@@ -1,11 +1,12 @@
-import { useContext, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useRef, useState, type FormEvent } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEnvelope, faLock, faSignInAlt, faUser, faUserPlus } from '@fortawesome/free-solid-svg-icons';
-import AuthContext from "../../Contexts/Auth/AuthContext";
-import NetworkContext from "../../Contexts/Network/NetworkContext";
-import { Alert, Button, Card, CardContent, Checkbox, Input, PageContainer } from "../../Components/ui";
+import { faEnvelope, faKey, faSignInAlt, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { useAuth } from "../../hooks/useAuth";
+import PasswordInput from "../../Components/PasswordInput";
+import { EMAIL_PATTERN, authErrorMessage, safeReturnUrl } from "../../Components/accountMessages";
+import { Alert, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 
 interface LoginErrors {
     email?: string;
@@ -13,8 +14,11 @@ interface LoginErrors {
 }
 
 const LoginPage = () => {
-
     const { t } = useTranslation();
+    const { login, loading, isAuthenticated } = useAuth();
+    const navigate = useNavigate();
+    const [queryParams] = useSearchParams();
+    const returnUrl = safeReturnUrl(queryParams.get("returnUrl"));
 
     const [email, setEmail] = useState<string>("");
     const [password, setPassword] = useState<string>("");
@@ -24,55 +28,48 @@ const LoginPage = () => {
     const emailRef = useRef<HTMLInputElement>(null);
     const passwordRef = useRef<HTMLInputElement>(null);
 
-    const authContext = useContext(AuthContext);
-    const networkContext = useContext(NetworkContext);
-
-    const navigate = useNavigate();
-    const [queryParams] = useSearchParams();
-
-    const getReturnUrl = () => {
-        if (queryParams.has("returnUrl")) {
-            return queryParams.get("returnUrl");
-        }
-        return "/";
-    };
-
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setServerError(null);
-        if (!email) {
-            setFieldErrors({ email: t('login_error_email_empty') });
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail) {
+            setFieldErrors({ email: t('account.errors.emailRequired') });
+            emailRef.current?.focus();
+            return;
+        }
+        if (!EMAIL_PATTERN.test(trimmedEmail)) {
+            setFieldErrors({ email: t('account.errors.emailInvalid') });
             emailRef.current?.focus();
             return;
         }
         if (!password) {
-            setFieldErrors({ password: t('login_error_password_empty') });
+            setFieldErrors({ password: t('account.errors.passwordRequired') });
             passwordRef.current?.focus();
             return;
         }
         setFieldErrors({});
-        const ret = await authContext.loginWithEmail(email, password);
-        if (ret.sucesso) {
-            const netRet = await networkContext.listByUser();
-            if (netRet.sucesso) {
-                navigate(getReturnUrl());
-            }
-            else {
-                setServerError(ret.mensagemErro);
-            }
-        }
-        else {
-            setServerError(ret.mensagemErro);
+        const result = await login({ email: trimmedEmail, password });
+        if (result.sucesso) {
+            navigate(returnUrl, { replace: true });
+        } else {
+            // Any login failure answers 401 with the same generic message (FR-010).
+            setServerError(authErrorMessage(t, result, { 401: 'account.errors.invalidCredentials' }));
+            setPassword("");
+            passwordRef.current?.focus();
         }
     };
+
+    if (isAuthenticated && !loading) {
+        return <Navigate to={returnUrl} replace />;
+    }
 
     return (
         <PageContainer variant="narrow">
             <Card as="section" aria-labelledby="login-title">
                 <CardContent className="flex flex-col gap-6">
                     <div className="text-center">
-                        <h1 id="login-title" tabIndex={-1} className="font-display text-2xl font-bold focus:outline-none">{t('login_title')}</h1>
-                        <p className="mt-1 text-sm text-muted-foreground">{t('login_instruction')}</p>
+                        <h1 id="login-title" tabIndex={-1} className="font-display text-2xl font-bold focus:outline-none">{t('account.login.title')}</h1>
+                        <p className="mt-1 text-sm text-muted-foreground">{t('account.login.instruction')}</p>
                     </div>
 
                     <form noValidate onSubmit={handleSubmit} aria-labelledby="login-title" className="flex flex-col gap-4">
@@ -92,45 +89,44 @@ const LoginPage = () => {
                             type="email"
                             autoComplete="email"
                             inputMode="email"
-                            label={t('login_email_label')}
-                            leftIcon={<FontAwesomeIcon icon={faUser} />}
-                            placeholder={t('login_email_placeholder')}
+                            required
+                            label={t('account.fields.emailLabel')}
+                            leftIcon={<FontAwesomeIcon icon={faEnvelope} />}
+                            placeholder={t('account.fields.emailPlaceholder')}
                             value={email}
                             error={fieldErrors.email}
                             onChange={(e) => setEmail(e.target.value)}
                         />
-                        <Input
+                        <PasswordInput
                             ref={passwordRef}
                             id="login-password"
-                            type="password"
                             autoComplete="current-password"
-                            label={t('login_password_label')}
-                            leftIcon={<FontAwesomeIcon icon={faLock} />}
-                            placeholder={t('login_password_placeholder')}
+                            required
+                            label={t('account.fields.passwordLabel')}
+                            placeholder={t('account.fields.passwordPlaceholder')}
                             value={password}
                             error={fieldErrors.password}
                             onChange={(e) => setPassword(e.target.value)}
                         />
-                        <Checkbox id="login-remember" label={t('login_remember_password_label')} />
                         <Button
                             type="submit"
                             variant="primary"
                             size="lg"
                             fullWidth
-                            loading={authContext.loading}
+                            loading={loading}
                             loadingText={t('loading')}
-                            leftIcon={<FontAwesomeIcon icon={faSignInAlt} />}
+                            leftIcon={<FontAwesomeIcon icon={faSignInAlt} aria-hidden="true" />}
                         >
-                            {t('login_button')}
+                            {t('account.login.submit')}
                         </Button>
                     </form>
 
                     <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
-                        <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faEnvelope} aria-hidden="true" />}>
-                            <Link to="/account/recovery-password">{t('login_recovery_password_button')}</Link>
+                        <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faKey} aria-hidden="true" />}>
+                            <Link to="/account/recovery-password">{t('account.login.forgotPassword')}</Link>
                         </Button>
                         <Button asChild variant="outline" leftIcon={<FontAwesomeIcon icon={faUserPlus} aria-hidden="true" />}>
-                            <Link to="/account/new-account">{t('login_create_account_button')}</Link>
+                            <Link to="/account/new-account">{t('account.login.createAccount')}</Link>
                         </Button>
                     </div>
                 </CardContent>

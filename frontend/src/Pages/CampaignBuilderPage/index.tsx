@@ -25,7 +25,10 @@ import { Badge } from '../../Components/ui/Badge';
 import { Tabs, type TabItem, type TabStatus } from '../../Components/ui/Tabs';
 import { useConfirm } from '../../Components/ui/ConfirmModal';
 import Breadcrumb from '../../Components/Breadcrumb';
-import { CampaignStatusBadge, entryTypeKey } from '../../Components/CampaignStatusBadge';
+import {
+  CampaignStatusBadge, DEFAULT_ENTRY_TYPE, ENTRY_TYPE_CONTEST, ENTRY_TYPE_COUPON, ENTRY_TYPE_DRAW,
+  ENTRY_TYPE_LEADERBOARD, entryTypeKey, entryTypeName,
+} from '../../Components/CampaignStatusBadge';
 
 interface PrizeFormItem {
   key: number;
@@ -42,11 +45,12 @@ interface PrizeFormItem {
   sortOrder: number;
 }
 
+/** 1 Sorteio, 2 Leaderboard, 3 Contest, 4 Cupom (see CampaignStatusBadge). */
 const ENTRY_TYPE_OPTIONS = [
-  { value: 0, icon: faTicket },
-  { value: 1, icon: faRankingStar },
-  { value: 2, icon: faCamera },
-  { value: 3, icon: faTag },
+  { value: ENTRY_TYPE_DRAW, icon: faTicket },
+  { value: ENTRY_TYPE_LEADERBOARD, icon: faRankingStar },
+  { value: ENTRY_TYPE_CONTEST, icon: faCamera },
+  { value: ENTRY_TYPE_COUPON, icon: faTag },
 ];
 
 const TIMEZONES = [
@@ -136,13 +140,15 @@ const CampaignBuilderPage = () => {
   // Edit mode: campaign as loaded, so fields without a form control are sent back unchanged
   const [loadedCampaign, setLoadedCampaign] = useState<CampaignInfo | null>(null);
 
-  // Step 1: Basic Info
+  // Step 1: basic info
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [timezone, setTimezone] = useState('');
-  const [entryType, setEntryType] = useState<number>(0);
+  // New campaign: 1 = Sorteio (database default). An unknown loaded value (e.g. 0) is kept as is:
+  // no option is checked and the review shows "unknown" until the organizer picks a type.
+  const [entryType, setEntryType] = useState<number>(DEFAULT_ENTRY_TYPE);
   const [winnerCount, setWinnerCount] = useState<number>(1);
   const [password, setPassword] = useState('');
 
@@ -184,7 +190,7 @@ const CampaignBuilderPage = () => {
           setStartTime(c.startTime || '');
           setEndTime(c.endTime || '');
           setTimezone(c.timezone || '');
-          setEntryType(c.entryType ?? 0);
+          setEntryType(c.entryType ?? DEFAULT_ENTRY_TYPE);
           setWinnerCount(c.winnerCount ?? 1);
           setPassword(c.password || '');
           setThemePrimaryColor(c.themePrimaryColor || '#3b82f6');
@@ -275,7 +281,8 @@ const CampaignBuilderPage = () => {
         description,
         startTime: startTime || null,
         endTime: endTime || null,
-        status: 1,
+        // 2 = Active in the backend status column (1 is Scheduled); see CampaignStatusBadge.
+        status: 2,
         nameRequired: true,
         emailRequired: true,
         phoneRequired: false,
@@ -487,7 +494,7 @@ const CampaignBuilderPage = () => {
               onChange={() => setEntryType(option.value)}
               icon={<FontAwesomeIcon icon={option.icon} />}
               label={t(entryTypeKey(option.value))}
-              description={t(`campaignBuilder.basic.entryTypeHint.${option.value}`)}
+              description={t(`campaignBuilder.basic.entryTypeHint.${entryTypeName(option.value)}`)}
             />
           ))}
         </div>

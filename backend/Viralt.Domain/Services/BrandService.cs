@@ -1,3 +1,4 @@
+using Viralt.Domain.Utils;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Campaign;
@@ -34,6 +35,7 @@ public class BrandService : IBrandService
     public BrandInfo Insert(BrandInsertInfo dto)
     {
         var model = MapToModel(dto);
+        model.CreatedAt = DbClock.UtcNow();
         var saved = _repository.Insert(model);
         return MapToDto(saved);
     }
@@ -75,6 +77,6 @@ public class BrandService : IBrandService
         LogoImage = dto.LogoImage,
         PrimaryColor = dto.PrimaryColor,
         CustomDomain = dto.CustomDomain,
-        CreatedAt = dto.CreatedAt
+        CreatedAt = DbClock.ToDb(dto.CreatedAt)
     };
 }

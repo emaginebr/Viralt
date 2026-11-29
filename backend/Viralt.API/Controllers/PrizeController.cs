@@ -1,7 +1,6 @@
 using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using NAuth.ACL.Interfaces;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Domain;
@@ -10,20 +9,16 @@ namespace Viralt.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class PrizeController : ControllerBase
+[Authorize]
+public class PrizeController : ViraltControllerBase
 {
     private readonly IPrizeService _prizeService;
-    private readonly IUserClient _userClient;
 
-    public PrizeController(
-        IPrizeService prizeService,
-        IUserClient userClient)
+    public PrizeController(IPrizeService prizeService)
     {
         _prizeService = prizeService;
-        _userClient = userClient;
     }
 
-    [Authorize]
     [HttpPost("insert")]
     public IActionResult Insert([FromBody] PrizeInsertInfo dto)
     {
@@ -32,20 +27,14 @@ public class PrizeController : ControllerBase
             if (dto == null)
                 return Ok(new StatusResult { Sucesso = false, Mensagem = "Prize is empty" });
 
-            var userSession = _userClient.GetUserInSession(HttpContext);
-            if (userSession == null)
-                return Unauthorized("Not Authorized");
-
-            var result = _prizeService.Insert(dto);
-            return Ok(result);
+            return Ok(_prizeService.Insert(dto, CurrentUserId));
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
-    [Authorize]
     [HttpPost("update")]
     public IActionResult Update([FromBody] PrizeUpdateInfo dto)
     {
@@ -54,35 +43,25 @@ public class PrizeController : ControllerBase
             if (dto == null)
                 return Ok(new StatusResult { Sucesso = false, Mensagem = "Prize is empty" });
 
-            var userSession = _userClient.GetUserInSession(HttpContext);
-            if (userSession == null)
-                return Unauthorized("Not Authorized");
-
-            var result = _prizeService.Update(dto);
-            return Ok(result);
+            return Ok(_prizeService.Update(dto, CurrentUserId));
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
-    [Authorize]
     [HttpDelete("delete/{id}")]
     public IActionResult Delete(long id)
     {
         try
         {
-            var userSession = _userClient.GetUserInSession(HttpContext);
-            if (userSession == null)
-                return Unauthorized("Not Authorized");
-
-            _prizeService.Delete(id);
+            _prizeService.Delete(id, CurrentUserId);
             return Ok(new StatusResult { Sucesso = true, Mensagem = "Prize deleted successfully" });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 }

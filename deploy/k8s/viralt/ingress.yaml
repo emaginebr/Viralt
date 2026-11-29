@@ -1,0 +1,62 @@
+# Roteamento público de viralt.emagine.com.br. Os caminhos chegam à API com o prefixo original (sem rewrite).
+# - Sem TLS: o HTTPS termina na Cloudflare e o túnel chega aqui por HTTP.
+# - Só o host principal. O www NÃO entra aqui nem no túnel: uma Redirect Rule da Cloudflare faz o
+#   301 www → viralt.emagine.com.br na borda. Não use `from-to-www-redirect`: atrás do túnel ele gera
+#   https://viralt.emagine.com.br:80/.
+# - O Viralt não tem rotas SSE/streaming, por isso não há ingress-stream.yaml. Se surgirem, elas
+#   vão num Ingress separado (anotações de buffer/timeout valem por objeto Ingress).
+# - proxy-body-size 10m: upload de imagens das campanhas (/api/Image).
+# - `pathType: Prefix` casa por SEGMENTO (/api casa /api e /api/x, não /apix). Para caminhos que
+#   não são um segmento inteiro, liste cada caminho exato com Prefix, por exemplo:
+#       - path: /.well-known/<documento-1>
+#         pathType: Prefix
+#         backend: { service: { name: viralt-api, port: { number: 8080 } } }
+#       - path: /.well-known/<documento-2>
+#         pathType: Prefix
+#         backend: { service: { name: viralt-api, port: { number: 8080 } } }
+#   NÃO use `ImplementationSpecific` para prefixo de texto (ex.: `/.well-known/doc-`): o caminho
+#   cai na rota `/` (SPA) e responde 502/404.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: viralt
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: viralt.emagine.com.br
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: viralt-api
+                port:
+                  number: 8080
+          # HotChocolate (MapGraphQL("/graphql")): schemas Admin e Public.
+          - path: /graphql
+            pathType: Prefix
+            backend:
+              service:
+                name: viralt-api
+                port:
+                  number: 8080
+          # Health da API (inclui o banco). Prefix casa por segmento: /health, e não /healthz,
+          # que continua no nginx do frontend.
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: viralt-api
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: viralt-web
+                port:
+                  number: 80

@@ -2,7 +2,7 @@ import type {
   PrizeInfo, PrizeInsertInfo, PrizeUpdateInfo,
   PrizeListResult, PrizeGetResult, PrizeStatusResult,
 } from '../types/prize';
-import { getApiUrl, getHeaders } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
 const API_BASE = `${getApiUrl()}/api/Prize`;
@@ -63,7 +63,7 @@ const toRequestBody = (data: PrizeInsertInfo | PrizeUpdateInfo): PrizeRequestBod
 class PrizeService {
   private config: PrizeServiceConfig;
 
-  constructor(config: PrizeServiceConfig = {}) {
+  constructor(config: PrizeServiceConfig = { onUnauthorized: handleUnauthorized }) {
     this.config = config;
   }
 
@@ -73,8 +73,7 @@ class PrizeService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(error || 'Request failed');
+      throw await readApiError(response);
     }
     return response.json();
   }

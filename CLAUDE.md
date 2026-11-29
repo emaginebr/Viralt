@@ -15,7 +15,7 @@ stack, convenções, estrutura de pastas e responsabilidades dos agentes.
 - Alterações na constitution só via `/speckit.constitution` (ou `/generate-constitution`).
 - Commits com prefixo `fix:` por padrão (GitVersion); outro prefixo (`feat:`, `major:`...) só quando o
   usuário pedir.
-- A v4 adota padrões que o código ainda não segue (JWT via `dotnet-auth`, Kubernetes). O que está descrito abaixo é o **estado atual** do código; veja a seção "Transição" da constitution. O frontend já está em Vite + Tailwind (feature 003).
+- O frontend está em Vite + Tailwind (feature 003); a autenticação é JWT própria e o deploy é no cluster Kubernetes (feature 004). Pendências restantes ficam na seção "Transição" da constitution.
 
 ## Important Constraints
 
@@ -28,7 +28,8 @@ stack, convenções, estrutura de pastas e responsabilidades dos agentes.
 
 - `backend/` — .NET solution (`Viralt.sln`, all `Viralt.*` projects, `Dockerfile`, `.dockerignore`)
 - `frontend/` — React app (Vite 6 + Tailwind CSS 4), with its own `Dockerfile` and `nginx.conf`
-- Root — `docker-compose.yml`, `docker-compose-prod.yml` (build contexts `./backend` and `./frontend`), `nginx/`, `SQL/`, `docs/`, `specs/`, `.env*`
+- `deploy/k8s/` — Kubernetes manifests (namespace `viralt`, skill `k8s-deploy`); deployed by `.github/workflows/deploy-prod.yml` (GHCR + kubectl)
+- Root — `docker-compose.yml` (local environment; build contexts `./backend` and `./frontend`), `SQL/`, `docs/`, `specs/`, `.env*`
 
 ### Backend (.NET 8)
 
@@ -91,7 +92,9 @@ Viralt.Tests            → xUnit unit tests (Domain/, Infra/ mirror the source 
 - Domain services receive/return DTOs at public API, work with Domain Models internally
 - Services contain manual `MapToDto()` / `MapToModel()` methods
 - Connection string key: `ConnectionStrings:ViraltContext`
-- Auth: Basic token scheme (`Authorization: Basic {token}`)
+- Auth: own JWT Bearer (skill `dotnet-auth`) — `api/auth` (register, login, me, PUT me, change-password, forgot-password, reset-password); `users` / `password_reset_tokens` tables; current user via `User.GetUserId()` (claim `sub`), never from body. Every panel endpoint and admin GraphQL query is scoped to the owner (other owners' data → 404 / empty). Lockout after 5 failures (15 min) + rate limit policy `auth` (10/min per IP)
+- Referral: `?ref=` uses the participant's public `referral_token`; the secret `token` is only for the participant's own actions
+- `/health` (DB check), forwarded headers, `Database:MigrateOnStartup`; dev seed: `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Viralt.API -- --seed` (account `demo@viralt.local` / `Demo1234!`, campaign `demo`)
 - Design-time factory: `backend/Viralt.Infra/Context/ViraltContextFactory.cs`
 
 **Database conventions (PostgreSQL):**
@@ -105,27 +108,25 @@ Viralt.Tests            → xUnit unit tests (Domain/, Infra/ mirror the source 
 
 ```
 frontend/src/
-├── Contexts/        → Auth, User, Network, Profile, Product, Order, Invoice, Image, Template
-│   └── Utils/ContextBuilder.tsx  → HOC that composes providers from array
-├── Services/        → API services (Axios-based legacy + fetch-based new)
-│   └── apiHelpers.ts             → getHeaders(auth), saveSession, loadSession, clearSession
+├── Contexts/        → Auth, Image, Campaign, Client, Prize, Winner, PublicCampaign (Context+Provider)
+├── Services/        → fetch-based API services (authService, campaignService, publicService…)
+│   └── apiHelpers.ts             → getHeaders(auth) (Bearer), session in localStorage `viralt:auth`, 401 → login
 ├── Pages/           → Route page components
 ├── Components/      → Shared UI components
 │   └── ui/          → Design system base components (Button, Input, Modal, Alert, Table, Tabs, DropdownMenu…)
 ├── styles/          → index.css (Tailwind) + theme.css (design tokens, copy of docs/design/theme.css)
 ├── test/            → Vitest setup and tests
-├── Business/        → Business logic layer (legacy pattern)
-├── DTO/             → Frontend data types (legacy pattern)
-├── Infra/           → Axios HttpClient (legacy pattern)
-├── hooks/           → Custom hooks (useAuth, useCampaign, useClient)
-├── types/           → TypeScript type definitions (user.ts, campaign.ts, client.ts)
-└── i18n.tsx         → i18next configuration
+├── hooks/           → Custom hooks (useAuth, useCampaign, useClient, usePrize, useWinner…)
+├── types/           → TypeScript type definitions (auth.ts, campaign.ts, client.ts…)
+└── i18n.tsx         → i18next configuration (pt, en, es; fallback pt)
 ```
 
-**Provider chain** (composed via `ContextBuilder` in App.tsx):
-`AuthProvider → UserProvider → NetworkProvider → ProfileProvider → ProductProvider → OrderProvider → InvoiceProvider → ImageProvider → TemplateProvider → NewAuthProvider → CampaignProvider → ClientProvider`
+**Provider chain** (nested explicitly in App.tsx):
+`AuthProvider → ImageProvider → CampaignProvider → ClientProvider → PrizeProvider → WinnerProvider → PublicCampaignProvider → ConfirmProvider`
 
-**New architecture files** (fetch-based, following react-arch skill):
+Panel routes (`/campaigns/*`, `/admin/*`, `/account/edit-account`, `/account/change-password`) are wrapped in `RequireAuth`.
+
+**Architecture files** (fetch-based, following react-architecture skill):
 - Types in `src/types/` — include `sucesso`, `mensagem`, `erros` (Portuguese API response keys)
 - Services in `src/Services/` — class-based with `handleResponse` and `getHeaders(true)`
 - Contexts in `src/Contexts/` — combined Context+Provider, `useCallback` on all methods
@@ -140,7 +141,8 @@ frontend/src/
 ### Backend (appsettings / docker-compose)
 - `ConnectionStrings__ViraltContext` — PostgreSQL connection string
 - `ASPNETCORE_ENVIRONMENT` — Development | Docker | Production
-- `NAuth__ApiURL`, `NAuth__BucketName`, `NAuth__JwtSecret` — NAuth authentication
+- `Jwt__Secret` (secret, ≥ 32 bytes — API refuses to start without it), `Jwt__Issuer` / `Jwt__Audience` (`viralt`), `Jwt__ExpirationDays` (90)
+- `Frontend__BaseUrl` — base of the password-reset link; `Cors__AllowedOrigins__N` — allowed origins outside Development; `Database__MigrateOnStartup` — apply EF migrations at startup (true in the cluster)
 - `MailerSend__ApiToken` (secret), `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` — direct MailerSend e-mail (winner notifications)
 - `S3__BucketName` (`emagine`), `S3__Prefix` (`viralt/`), `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey` / `S3__SecretKey` (secrets) — direct S3 storage
 

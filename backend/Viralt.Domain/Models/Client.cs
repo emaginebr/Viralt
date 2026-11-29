@@ -22,6 +22,9 @@ public class Client
     public bool IsDisqualified { get; set; }
 
     public virtual Campaign Campaign { get; set; }
+
+    /// <summary>Trimmed, lower-case e-mail (null/blank becomes empty), used to store and compare.</summary>
+    public static string NormalizeEmail(string email) => (email ?? string.Empty).Trim().ToLowerInvariant();
     public virtual ICollection<ClientEntry> ClientEntries { get; set; } = new List<ClientEntry>();
     public virtual ICollection<ClientReward> ClientRewards { get; set; } = new List<ClientReward>();
 }

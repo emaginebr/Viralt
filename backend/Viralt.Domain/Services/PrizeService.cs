@@ -1,3 +1,4 @@
+using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Campaign;
@@ -7,41 +8,58 @@ namespace Viralt.Domain.Services;
 
 public class PrizeService : IPrizeService
 {
-    private readonly IPrizeRepository<Prize> _repository;
+    public const string PRIZE_NOT_FOUND = "Prêmio não encontrado";
 
-    public PrizeService(IPrizeRepository<Prize> repository)
+    private readonly IPrizeRepository<Prize> _repository;
+    private readonly ICampaignRepository<Campaign> _campaignRepository;
+
+    public PrizeService(IPrizeRepository<Prize> repository, ICampaignRepository<Campaign> campaignRepository)
     {
         _repository = repository;
+        _campaignRepository = campaignRepository;
     }
 
-    public PrizeInfo GetById(long prizeId)
+    public PrizeInfo GetById(long prizeId, long userId)
     {
-        var model = _repository.GetById(prizeId);
-        return MapToDto(model);
+        return MapToDto(GetOwnedPrize(prizeId, userId));
     }
 
-    public IEnumerable<PrizeInfo> ListByCampaign(long campaignId)
+    public IEnumerable<PrizeInfo> ListByCampaign(long campaignId, long userId)
     {
-        return _repository.ListByCampaign(campaignId).Select(MapToDto);
+        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        return _repository.ListByCampaign(campaignId).Select(MapToDto).ToList();
     }
 
-    public PrizeInfo Insert(PrizeInsertInfo dto)
+    public PrizeInfo Insert(PrizeInsertInfo dto, long userId)
     {
+        _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
         var model = MapToModel(dto);
         var saved = _repository.Insert(model);
         return MapToDto(saved);
     }
 
-    public PrizeInfo Update(PrizeUpdateInfo dto)
+    public PrizeInfo Update(PrizeUpdateInfo dto, long userId)
     {
+        GetOwnedPrize(dto.PrizeId, userId);
+        // The target campaign must be owned as well (a prize cannot be moved to another organizer).
+        _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
         var model = MapToModel(dto);
         var updated = _repository.Update(model);
         return MapToDto(updated);
     }
 
-    public void Delete(long prizeId)
+    public void Delete(long prizeId, long userId)
     {
+        GetOwnedPrize(prizeId, userId);
         _repository.Delete(prizeId);
+    }
+
+    private Prize GetOwnedPrize(long prizeId, long userId)
+    {
+        var prize = _repository.GetById(prizeId);
+        if (prize == null || !_campaignRepository.IsOwnedBy(prize.CampaignId, userId))
+            throw new NotFoundException(PRIZE_NOT_FOUND);
+        return prize;
     }
 
     private static PrizeInfo MapToDto(Prize model)

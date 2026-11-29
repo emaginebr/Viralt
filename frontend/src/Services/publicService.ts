@@ -134,7 +134,10 @@ export interface RegisterData {
   phone: string;
   /** ISO date (DateTime?) */
   birthday: string | null;
-  /** Referrer's participant token (the backend resolves it with GetByToken) */
+  /**
+   * Referrer's public referral code, from `?ref=` (the backend resolves it with GetByReferralToken
+   * in the same campaign; the secret token is not accepted)
+   */
   referralToken: string | null;
   customFields?: Record<string, string> | null;
 }
@@ -143,9 +146,12 @@ export interface RegisterData {
 export interface RegisterResult {
   sucesso: boolean;
   mensagem?: string | null;
-  /** Participant token: identifies the participant in complete-entry, submit and myEntries */
+  /**
+   * Secret participant token: identifies the participant in complete-entry, submit and myEntries.
+   * Kept only in localStorage; never goes in a link.
+   */
   token?: string | null;
-  /** The participant's `referralToken` (not resolved by register: the referral uses `token`) */
+  /** The participant's public referral code (`clients.referral_token`): the value of `?ref=` */
   referralLink?: string | null;
   totalEntries?: number;
 }

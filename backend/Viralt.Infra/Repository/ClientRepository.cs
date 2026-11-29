@@ -25,7 +25,21 @@ public class ClientRepository : IClientRepository<Client>
 
     public Client GetByEmail(long campaignId, string email)
     {
-        return _context.Clients.FirstOrDefault(x => x.CampaignId == campaignId && x.Email == email);
+        // Case-insensitive (lower() in SQL), so rows stored before the normalization also match.
+        var normalized = Client.NormalizeEmail(email);
+        return _context.Clients.FirstOrDefault(x => x.CampaignId == campaignId && x.Email.ToLower() == normalized);
+    }
+
+    public Client GetByReferralToken(long campaignId, string referralToken)
+    {
+        if (string.IsNullOrWhiteSpace(referralToken))
+            return null;
+        return _context.Clients.FirstOrDefault(x => x.CampaignId == campaignId && x.ReferralToken == referralToken);
+    }
+
+    public bool ExistsReferralToken(long campaignId, string referralToken)
+    {
+        return _context.Clients.Any(x => x.CampaignId == campaignId && x.ReferralToken == referralToken);
     }
 
     public IEnumerable<Client> ListClients(long campaignId)

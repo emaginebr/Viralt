@@ -1,6 +1,6 @@
 import { createContext, useState, useCallback, PropsWithChildren } from 'react';
 import { publicService, toLocalClientEntry } from '../Services/publicService';
-import { loadParticipantToken, saveParticipantToken } from '../Services/apiHelpers';
+import { loadParticipantReferralCode, loadParticipantToken, saveParticipantToken } from '../Services/apiHelpers';
 import type { CampaignInfo } from '../types/campaign';
 import type { EntryMethodData } from '../types/campaignEntry';
 import type { PrizeInfo } from '../types/prize';
@@ -18,7 +18,10 @@ interface PublicCampaignContextType {
   entryMethods: EntryMethodData[];
   entries: ClientEntry[];
   leaderboard: LeaderboardEntry[];
+  /** Secret participant token (localStorage only; never in a link) */
   myToken: string | null;
+  /** Public referral code: the value of `?ref=` in the share link */
+  myReferralCode: string | null;
   myEntries: ClientEntry[];
   totalEntries: number;
   loading: boolean;
@@ -42,6 +45,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
   const [entries, setEntries] = useState<ClientEntry[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [myToken, setMyToken] = useState<string | null>(null);
+  const [myReferralCode, setMyReferralCode] = useState<string | null>(null);
   const [myEntries, setMyEntries] = useState<ClientEntry[]>([]);
   const [totalEntries, setTotalEntries] = useState<number>(0);
   const [loading, setLoading] = useState(false);
@@ -63,6 +67,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
       setEntryMethods(result ? result.entryMethods : []);
       // Returning participant: reuse the token saved at registration
       setMyToken(result ? loadParticipantToken(slug) : null);
+      setMyReferralCode(result ? loadParticipantReferralCode(slug) : null);
     } catch (err) {
       handleError(err);
     } finally {
@@ -76,8 +81,10 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
       setLoading(true);
       const result = await publicService.register(data);
       if (result.sucesso && result.token) {
-        saveParticipantToken(data.campaignSlug, result.token);
+        const referralCode = result.referralLink || null;
+        saveParticipantToken(data.campaignSlug, result.token, referralCode);
         setMyToken(result.token);
+        setMyReferralCode(referralCode);
         setTotalEntries(result.totalEntries ?? 0);
       }
       return result;
@@ -133,7 +140,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
   const clearError = useCallback(() => { setError(null); }, []);
 
   const value: PublicCampaignContextType = {
-    campaign, prizes, entryMethods, entries, leaderboard, myToken, myEntries, totalEntries, loading, error,
+    campaign, prizes, entryMethods, entries, leaderboard, myToken, myReferralCode, myEntries, totalEntries, loading, error,
     loadCampaign, register, completeEntry, loadLeaderboard, loadMyEntries, clearError,
   };
 

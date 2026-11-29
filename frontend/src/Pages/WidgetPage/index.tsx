@@ -5,7 +5,9 @@ import { toast } from 'sonner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowUpRightFromSquare, faCopy, faHourglassHalf } from '@fortawesome/free-solid-svg-icons';
 import { publicService, type ClientEntry } from '../../Services/publicService';
-import { loadParticipantToken, saveParticipantToken } from '../../Services/apiHelpers';
+import {
+  buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
+} from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
 import CountdownTimer from '../../Components/CountdownTimer';
 import CampaignJoinForm from '../../Components/CampaignJoinForm';
@@ -24,6 +26,8 @@ const WidgetPage = () => {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [myToken, setMyToken] = useState<string | null>(null);
+  /** Public referral code (`referralLink` of register): the only value that goes in `?ref=` */
+  const [myReferralCode, setMyReferralCode] = useState<string | null>(null);
   const [myEntries, setMyEntries] = useState<ClientEntry[]>([]);
   const focusSuccessRef = useRef(false);
 
@@ -40,6 +44,7 @@ const WidgetPage = () => {
           const storedToken = loadParticipantToken(slug);
           if (storedToken) {
             setMyToken(storedToken);
+            setMyReferralCode(loadParticipantReferralCode(slug));
             publicService.getMyEntries(storedToken)
               .then((entries) => { if (!cancelled) setMyEntries(entries); })
               .catch(() => { /* ok */ });
@@ -114,10 +119,11 @@ const WidgetPage = () => {
     setMeta('og:type', 'website');
   }, [selectedCampaign]);
 
-  const handleRegistered = useCallback(async (token: string) => {
-    if (slug) saveParticipantToken(slug, token);
+  const handleRegistered = useCallback(async (token: string, referralCode: string | null) => {
+    if (slug) saveParticipantToken(slug, token, referralCode);
     focusSuccessRef.current = true;
     setMyToken(token);
+    setMyReferralCode(referralCode);
     try {
       const entries = await publicService.getMyEntries(token);
       setMyEntries(entries);
@@ -145,7 +151,10 @@ const WidgetPage = () => {
   const campaign = selectedCampaign;
   const campaignSlug = campaign?.slug ?? slug;
   const fullPageUrl = campaignSlug ? `${window.location.origin}/c/${campaignSlug}` : null;
-  const referralLink = myToken && fullPageUrl ? `${fullPageUrl}?ref=${myToken}` : null;
+  // contracts/referral.md: the link carries the public referral code, never the secret token.
+  const referralLink = myReferralCode && campaignSlug
+    ? buildReferralLink(window.location.origin, campaignSlug, myReferralCode)
+    : null;
   const totalPoints = myEntries.reduce((sum, entry) => sum + (entry.points || 0), 0);
 
   return (

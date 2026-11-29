@@ -1,4 +1,4 @@
-import { useContext, useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import ReactCrop, { type Crop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import './ImageModal.css';
@@ -6,31 +6,22 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faUpload } from '@fortawesome/free-solid-svg-icons';
-import ImageContext from "../Contexts/Image/ImageContext";
+import { useImage } from "../hooks/useImage";
+import type { ImageUploadActionResult } from "../types/image";
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
 import { FileInput } from './ui/FileInput';
 
 enum ImageTypeEnum {
-    User = 1,
-    Network = 2,
-    Product = 3
+    User = 1
 }
 
 interface IImageModalParam {
     show: boolean,
     Image: ImageTypeEnum,
-    networkId?: number,
-    productId?: number,
     onClose: () => void,
     onSuccess?: (url: string) => void
 };
-
-interface UploadResult {
-    sucesso: boolean;
-    url?: string;
-    mensagemErro?: string;
-}
 
 const ImageModal = (param: IImageModalParam) => {
     const { t } = useTranslation();
@@ -48,7 +39,7 @@ const ImageModal = (param: IImageModalParam) => {
     const [, setCroppedBlob] = useState<Blob | null>(null);
     const imageRef = useRef<HTMLImageElement | null>(null);
 
-    const imageContext = useContext(ImageContext);
+    const imageContext = useImage();
 
     const readFile = (files: FileList | null) => {
         if (files && files.length > 0) {
@@ -103,23 +94,17 @@ const ImageModal = (param: IImageModalParam) => {
         const blob = await getCroppedImg();
         if (!blob) return false;
 
-        let ret: UploadResult;
+        let ret: ImageUploadActionResult;
         switch (param.Image) {
             case ImageTypeEnum.User:
                 ret = await imageContext.uploadImageUser(blob);
-                break;
-            case ImageTypeEnum.Network:
-                ret = await imageContext.uploadImageNetwork(param.networkId, blob);
-                break;
-            case ImageTypeEnum.Product:
-                ret = await imageContext.uploadImageProduct(param.productId, blob);
                 break;
             default:
                 return false;
         }
 
         if (!ret.sucesso) {
-            toast.error(t('imageModal.uploadError'), { description: ret.mensagemErro });
+            toast.error(t('imageModal.uploadError'), { description: ret.mensagem ?? undefined });
             return false;
         }
         if (param.onSuccess) {

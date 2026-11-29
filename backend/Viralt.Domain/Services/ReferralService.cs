@@ -1,3 +1,4 @@
+using Viralt.Domain.Utils;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Campaign;
@@ -23,7 +24,7 @@ public class ReferralService : IReferralService
             CampaignId = campaignId,
             ReferrerClientId = referrerClientId,
             ReferredClientId = referredClientId,
-            CreatedAt = DateTime.Now,
+            CreatedAt = DbClock.UtcNow(),
             BonusEntriesAwarded = bonusEntries
         };
 

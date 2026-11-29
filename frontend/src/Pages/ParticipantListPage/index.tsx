@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useClient } from '../../hooks/useClient';
 import type { ClientInfo } from '../../types/client';
-import { getApiUrl, getHeaders } from '../../Services/apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized } from '../../Services/apiHelpers';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Button } from '../../Components/ui/Button';
 import { Input } from '../../Components/ui/Input';
@@ -105,6 +105,7 @@ const ParticipantListPage = () => {
     // Use fetch with auth headers for download
     fetch(url, { headers: getHeaders(true) })
       .then((res) => {
+        if (res.status === 401) handleUnauthorized();
         if (!res.ok) throw new Error(t('participantList.exportFailed'));
         return res.blob();
       })

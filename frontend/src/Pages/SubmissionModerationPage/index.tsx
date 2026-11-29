@@ -5,9 +5,9 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { SubmissionInfo } from '../../types/submission';
+import type { SubmissionInfo, SubmissionListResult } from '../../types/submission';
 import { SubmissionStatus, SubmissionFileType } from '../../types/submission';
-import { getApiUrl, getHeaders } from '../../Services/apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from '../../Services/apiHelpers';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Card, CardContent, CardFooter } from '../../Components/ui/Card';
 import { Button } from '../../Components/ui/Button';
@@ -47,8 +47,15 @@ const SubmissionModerationPage = () => {
       const response = await fetch(`${apiBase}/listbycampaign/${campaignIdNum}`, {
         headers: getHeaders(true),
       });
-      if (!response.ok) throw new Error(t('submissionModeration.loadFailed'));
-      const data = await response.json();
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      if (!response.ok) {
+        const apiError = await readApiError(response);
+        throw new Error(apiError.status === 404 ? apiError.message : t('submissionModeration.loadFailed'));
+      }
+      const data: SubmissionListResult = await response.json();
       if (data.sucesso) {
         setSubmissions(data.submissions || []);
       } else {
@@ -81,10 +88,16 @@ const SubmissionModerationPage = () => {
         headers: getHeaders(true),
         body: JSON.stringify({ submissionId, status: newStatus }),
       });
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       if (!response.ok) throw new Error(t('submissionModeration.actionFailed'));
-      // Update local state
+      // Update local state with the moderated submission returned by the API (SubmissionListResult)
+      const data: SubmissionListResult = await response.json();
+      const moderated = data.submissions && data.submissions.length > 0 ? data.submissions[0] : null;
       setSubmissions((prev) => prev.map((s) =>
-        s.submissionId === submissionId ? { ...s, status: newStatus } : s
+        s.submissionId === submissionId ? (moderated ?? { ...s, status: newStatus }) : s
       ));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('submissionModeration.actionFailed'));

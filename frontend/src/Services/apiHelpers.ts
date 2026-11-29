@@ -1,5 +1,14 @@
-const AUTH_STORAGE_KEY = 'login-with-metamask:auth';
+import type { AuthSession, StatusResult } from '../types/auth';
+
+/** Organizer session in localStorage (data-model §5): `{ token, expiresAt, user }`. */
+export const AUTH_STORAGE_KEY = 'viralt:auth';
+/** Fired on `window` when an authenticated call answers 401 (AuthProvider redirects to the login). */
+export const AUTH_UNAUTHORIZED_EVENT = 'viralt:unauthorized';
+export const LOGIN_PATH = '/account/login';
+
 const PARTICIPANT_TOKEN_PREFIX = 'viralt:participant:';
+/** Suffix of the key that keeps the participant's public referral code next to the secret token. */
+const PARTICIPANT_REFERRAL_SUFFIX = ':ref';
 
 /**
  * Get the API base URL from environment (no trailing slash).
@@ -9,70 +18,167 @@ export const getApiUrl = (): string => {
   return (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 };
 
-/** Get the auth token from localStorage */
-export const getToken = (): string | null => {
+/** Parses an ISO date as UTC when it has no zone designator (the API serializes UTC). */
+export const parseUtcDate = (value: string | null | undefined): number => {
+  if (!value) return Number.NaN;
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(value);
+  return Date.parse(hasZone ? value : `${value}Z`);
+};
+
+/** True when the session has no valid `expiresAt` or it is already in the past. */
+export const isSessionExpired = (session: AuthSession, now: number = Date.now()): boolean => {
+  const expiresAt = parseUtcDate(session.expiresAt);
+  return Number.isNaN(expiresAt) || expiresAt <= now;
+};
+
+const isAuthSession = (value: unknown): value is AuthSession => {
+  if (!value || typeof value !== 'object') return false;
+  const session = value as Partial<AuthSession>;
+  return (
+    typeof session.token === 'string' &&
+    session.token.length > 0 &&
+    typeof session.expiresAt === 'string' &&
+    !!session.user &&
+    typeof session.user.userId === 'number'
+  );
+};
+
+/** Removes the session key of the old NAuth/MonexUp frontend, if it is still in the browser. */
+export const removeLegacySession = (): void => {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    const session = JSON.parse(raw);
-    return session?.token || null;
+    localStorage.removeItem('login-with-metamask:auth');
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+/** Clear the organizer session from localStorage */
+export const clearSession = (): void => {
+  try {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+/** Save the organizer session to localStorage */
+export const saveSession = (session: AuthSession): void => {
+  try {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    /* storage unavailable: the session lives only in memory */
+  }
+};
+
+/**
+ * Load the organizer session from localStorage. A malformed or expired session is removed and
+ * `null` is returned.
+ */
+export const loadSession = (): AuthSession | null => {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(AUTH_STORAGE_KEY);
   } catch {
     return null;
   }
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (isAuthSession(parsed) && !isSessionExpired(parsed)) return parsed;
+  } catch {
+    /* malformed JSON: dropped below */
+  }
+  clearSession();
+  return null;
+};
+
+/** JWT of the current (non-expired) session, or null. */
+export const getToken = (): string | null => {
+  const session = loadSession();
+  return session ? session.token : null;
+};
+
+/** Logged-in organizer id from the stored session, or null. */
+export const getSessionUserId = (): number | null => {
+  const session = loadSession();
+  return session ? session.user.userId : null;
 };
 
 /**
  * Get request headers.
- * @param auth If true, includes Authorization header with stored token.
+ * @param auth If true, includes `Authorization: Bearer {token}` with the stored session token.
+ * @param json If false, omits `Content-Type` (multipart uploads: the browser sets the boundary).
  */
-export const getHeaders = (auth: boolean = false): HeadersInit => {
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-  };
+export const getHeaders = (auth: boolean = false, json: boolean = true): Record<string, string> => {
+  const headers: Record<string, string> = {};
+  if (json) headers['Content-Type'] = 'application/json';
   if (auth) {
     const token = getToken();
-    if (token) {
-      headers['Authorization'] = `Basic ${token}`;
-    }
+    if (token) headers['Authorization'] = `Bearer ${token}`;
   }
   return headers;
 };
 
-/** Save auth session to localStorage */
-export const saveSession = (session: unknown): void => {
-  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-};
-
-/** Load auth session from localStorage */
-export const loadSession = <T>(): T | null => {
-  try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
+/**
+ * Called when an authenticated request answers 401: clears the session and notifies the
+ * AuthProvider, which redirects to `/account/login`.
+ */
+export const handleUnauthorized = (): void => {
+  clearSession();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
   }
 };
 
-/** Clear auth session from localStorage */
-export const clearSession = (): void => {
-  localStorage.removeItem(AUTH_STORAGE_KEY);
-};
+/** Error of a non-2xx API response, with the `{ sucesso: false, mensagem, erros }` body. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly erros: string[] | null;
 
-/** Logged-in user id from the stored session, or null. */
-export const getSessionUserId = (): number | null => {
-  const session = loadSession<{ userId?: number }>();
-  return session && typeof session.userId === 'number' ? session.userId : null;
+  constructor(status: number, message: string, erros: string[] | null = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.erros = erros;
+  }
+}
+
+/** Builds an ApiError from a failed response, reading `mensagem`/`erros` when the body is JSON. */
+export const readApiError = async (response: Response): Promise<ApiError> => {
+  let text = '';
+  try {
+    text = await response.text();
+  } catch {
+    /* no body */
+  }
+  if (text) {
+    try {
+      const body = JSON.parse(text) as Partial<StatusResult>;
+      if (body && typeof body === 'object' && (body.mensagem || body.erros)) {
+        const erros = Array.isArray(body.erros) ? body.erros : null;
+        const message = body.mensagem || (erros && erros.length > 0 ? erros.join(' ') : '');
+        return new ApiError(response.status, message || response.statusText || 'Request failed', erros);
+      }
+    } catch {
+      /* plain-text body */
+    }
+  }
+  return new ApiError(response.status, text || response.statusText || 'Request failed');
 };
 
 /**
  * Participant token (returned by POST /api/Public/register), kept per campaign slug so a returning
- * visitor keeps their entries. Storage errors (private mode, blocked third-party storage in the
- * widget iframe) are ignored: the token then lives only in memory.
+ * visitor keeps their entries. The public referral code (`referralLink` of the same response) is
+ * kept next to it, so the `?ref=` link survives a reload; the secret token never goes in a link.
+ * Storage errors (private mode, blocked third-party storage in the widget iframe) are ignored:
+ * the values then live only in memory.
  */
-export const saveParticipantToken = (slug: string, token: string): void => {
+export const saveParticipantToken = (slug: string, token: string, referralCode: string | null = null): void => {
   try {
     localStorage.setItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}`, token);
+    const referralKey = `${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_REFERRAL_SUFFIX}`;
+    if (referralCode) localStorage.setItem(referralKey, referralCode);
+    else localStorage.removeItem(referralKey);
   } catch {
     /* storage unavailable */
   }
@@ -87,11 +193,25 @@ export const loadParticipantToken = (slug: string): string | null => {
   }
 };
 
-/** Forget the participant token of a campaign slug. */
+/** Stored public referral code of the participant for a campaign slug, or null. */
+export const loadParticipantReferralCode = (slug: string): string | null => {
+  try {
+    return localStorage.getItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_REFERRAL_SUFFIX}`);
+  } catch {
+    return null;
+  }
+};
+
+/** Forget the participant token (and referral code) of a campaign slug. */
 export const clearParticipantToken = (slug: string): void => {
   try {
     localStorage.removeItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}`);
+    localStorage.removeItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_REFERRAL_SUFFIX}`);
   } catch {
     /* storage unavailable */
   }
 };
+
+/** Public referral link of a campaign: `{origin}/c/{slug}?ref={referralCode}` (contracts/referral.md). */
+export const buildReferralLink = (origin: string, slug: string, referralCode: string): string =>
+  `${origin}/c/${encodeURIComponent(slug)}?ref=${encodeURIComponent(referralCode)}`;

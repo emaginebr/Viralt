@@ -1,7 +1,22 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 4.0.0 → 4.0.1
+Version change: 4.0.2 → 4.0.3
+Bump rationale 4.0.3: PATCH — TODO(A11Y) resolvido pela feature 004: painel auditado com axe (WCAG 2.1 AA) com
+  dados reais, 0 violações em 16 telas × 2 larguras, e roteiro só por teclado concluído
+  (specs/004-constitution-transition/a11y.md).
+
+Histórico 4.0.1 → 4.0.2
+Bump rationale 4.0.2: PATCH — atualização da seção "Transição", sem mudança de regra.
+  - TODO(AUTH-JWT) resolvido pela feature 004-constitution-transition:
+    - JWT Bearer próprio via `dotnet-auth`, com as tabelas `users` e `password_reset_tokens`;
+    - isolamento por dono no REST e no GraphQL admin;
+    - NAuth removido do backend, do frontend e da configuração, incluindo a chave
+      `login-with-metamask:auth`, que deu lugar a `viralt:auth`;
+    - sem migração de contas, porque o sistema não estava em produção.
+Templates: ✅ sem impacto.
+
+Histórico 4.0.0 → 4.0.1
 Bump rationale 4.0.1: PATCH — atualização da seção "Transição", sem mudança de regra.
   - TODO(FRONTEND-VITE) resolvido pela feature 003-frontend-vite-tailwind (Vite 6 + Tailwind 4 +
     `VITE_*`, Bootstrap/MUI removidos, design system "Bilhete Premiado" em `docs/design/`).
@@ -383,12 +398,8 @@ Esta versão adota padrões que o código atual ainda não segue. Até cada migr
 feature própria via Spec Kit), o código legado é tolerado, mas **todo código novo segue a
 constitution** e nenhuma mudança pode ampliar o legado:
 
-- TODO(AUTH-JWT): substituir o NAuth (Basic token, `NAuth__*`, chave `login-with-metamask:auth`) por
-  JWT Bearer próprio via `dotnet-auth`, incluindo a migração de usuários.
 - TODO(DEPLOY-K8S): substituir o deploy via SSH (`docker-compose-prod.yml`, `.env.prod.example`,
   `deploy-prod.yml` atual) pelo deploy no cluster Kubernetes.
-- TODO(A11Y): as telas reescritas na feature 003 seguem a seção de Acessibilidade. As telas
-  públicas passam por auditoria automática (axe), mas o painel ainda não foi auditado.
 
 ## Governance
 
@@ -400,4 +411,4 @@ constitution** e nenhuma mudança pode ampliar o legado:
 - Todo plano (`/speckit.plan`) e toda revisão de código DEVEM verificar conformidade com estes
   princípios; desvios precisam de justificativa explícita no plano ("Complexity Tracking").
 
-**Version**: 4.0.1 | **Ratified**: 2026-04-02 | **Last Amended**: 2026-11-27
+**Version**: 4.0.3 | **Ratified**: 2026-04-02 | **Last Amended**: 2026-11-28

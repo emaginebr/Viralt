@@ -9,11 +9,14 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useCampaign } from '../../hooks/useCampaign';
 import type { CampaignInfo } from '../../types/campaign';
+import type { CampaignAnalytics } from '../../types/analytics';
+import { analyticsService } from '../../Services/analyticsService';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../Components/ui/Card';
 import { Button } from '../../Components/ui/Button';
 import { Badge } from '../../Components/ui/Badge';
 import { Alert } from '../../Components/ui/Alert';
+import { cn, focusRing } from '../../Components/ui/cn';
 import { Skeleton, SkeletonGroup, SkeletonText, SkeletonTitle } from '../../Components/ui/Skeleton';
 import Breadcrumb from '../../Components/Breadcrumb';
 import { CampaignStatusBadge, entryTypeKey } from '../../Components/CampaignStatusBadge';
@@ -25,17 +28,19 @@ interface StatCardProps {
   locale: string;
 }
 
+/**
+ * One group of the stats <dl>: the card is the <div> that directly holds only its <dt>/<dd> pair
+ * (valid <dl>); the decorative icon lives inside the <dd>, positioned against the card.
+ */
 const StatCard = ({ icon, value, label, locale }: StatCardProps) => (
-  <Card>
-    <CardContent className="flex items-center gap-4">
-      <span aria-hidden="true" className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xl text-primary">
+  <Card className="relative flex min-h-[5.5rem] flex-col justify-center p-5 pl-[5.25rem]">
+    <dt className="text-sm text-muted-foreground">{label}</dt>
+    <dd className="order-first font-display text-3xl font-extrabold tabular-nums">
+      <span aria-hidden="true" className="absolute left-5 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-primary-subtle text-xl text-primary">
         <FontAwesomeIcon icon={icon} />
       </span>
-      <div>
-        <p className="font-display text-3xl font-extrabold tabular-nums">{(value ?? 0).toLocaleString(locale)}</p>
-        <p className="text-sm text-muted-foreground">{label}</p>
-      </div>
-    </CardContent>
+      {(value ?? 0).toLocaleString(locale)}
+    </dd>
   </Card>
 );
 
@@ -80,6 +85,9 @@ const CampaignDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [embedCopied, setEmbedCopied] = useState(false);
+  const [analytics, setAnalytics] = useState<CampaignAnalytics | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsError, setAnalyticsError] = useState(false);
 
   useEffect(() => {
     if (campaignIdNum > 0) {
@@ -96,6 +104,20 @@ const CampaignDetailPage = () => {
         .finally(() => setLoading(false));
     }
   }, [campaignIdNum, getCampaignById, t]);
+
+  // Numbers come from the admin `campaignAnalytics` query (counted from the participants): the
+  // Campaign.TotalEntries/TotalParticipants columns are not kept up to date by the public flows.
+  useEffect(() => {
+    if (campaignIdNum <= 0) return undefined;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(false);
+    analyticsService.getCampaignAnalytics(campaignIdNum)
+      .then((data) => { if (!cancelled) setAnalytics(data ?? null); })
+      .catch(() => { if (!cancelled) setAnalyticsError(true); })
+      .finally(() => { if (!cancelled) setAnalyticsLoading(false); });
+    return () => { cancelled = true; };
+  }, [campaignIdNum]);
 
   const getEmbedCode = () => {
     if (!campaign?.slug) return '';
@@ -185,13 +207,23 @@ const CampaignDetailPage = () => {
         </span>
       </div>
 
-      <section aria-labelledby="campaign-stats" className="mb-8">
+      <section aria-labelledby="campaign-stats" aria-busy={analyticsLoading || undefined} className="mb-8">
         <h2 id="campaign-stats" className="sr-only">{t('campaignDetail.statsTitle')}</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <StatCard icon={faUsers} value={campaign.totalParticipants} label={t('campaignDetail.participants')} locale={i18n.language} />
-          <StatCard icon={faChartColumn} value={campaign.totalEntries} label={t('campaignDetail.totalEntries')} locale={i18n.language} />
-          <StatCard icon={faEye} value={campaign.viewCount} label={t('campaignDetail.views')} locale={i18n.language} />
-        </div>
+        {analyticsLoading ? (
+          <SkeletonGroup label={t('campaignDetail.statsLoading')} className="grid gap-4 md:grid-cols-3">
+            <Skeleton className="h-[5.5rem] rounded-lg" />
+            <Skeleton className="h-[5.5rem] rounded-lg" />
+            <Skeleton className="h-[5.5rem] rounded-lg" />
+          </SkeletonGroup>
+        ) : analyticsError || !analytics ? (
+          <Alert variant="danger">{t('campaignDetail.statsFailed')}</Alert>
+        ) : (
+          <dl className="grid gap-4 md:grid-cols-3">
+            <StatCard icon={faUsers} value={analytics.totalParticipants} label={t('campaignDetail.participants')} locale={i18n.language} />
+            <StatCard icon={faChartColumn} value={analytics.totalEntries} label={t('campaignDetail.totalEntries')} locale={i18n.language} />
+            <StatCard icon={faEye} value={analytics.totalViews} label={t('campaignDetail.views')} locale={i18n.language} />
+          </dl>
+        )}
       </section>
 
       <section aria-labelledby="campaign-actions" className="mb-8">
@@ -233,7 +265,12 @@ const CampaignDetailPage = () => {
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <pre className="overflow-x-auto rounded-md bg-muted p-4 font-mono text-sm">
+            <pre
+              role="region"
+              tabIndex={0}
+              aria-label={t('embedCode.label')}
+              className={cn('overflow-x-auto rounded-md bg-muted p-4 font-mono text-sm', focusRing)}
+            >
               <code>{getEmbedCode()}</code>
             </pre>
             <div>

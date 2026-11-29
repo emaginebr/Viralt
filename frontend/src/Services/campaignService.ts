@@ -2,7 +2,7 @@ import type {
   CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo,
   CampaignListResult, CampaignGetResult, StatusResult,
 } from '../types/campaign';
-import { getApiUrl, getHeaders } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
 const API_BASE = `${getApiUrl()}/api/Campaign`;
@@ -117,7 +117,8 @@ const toRequestBody = (data: CampaignInsertInfo | CampaignUpdateInfo, campaignId
     ...data,
     campaignId,
     userId: data.userId ?? 0,
-    entryType: String(data.entryType ?? 0),
+    // 1 = Sorteio, same default as the `campaigns.entry_type` column (1..4, see CampaignStatusBadge).
+    entryType: String(data.entryType ?? 1),
     // CampaignService.Update maps the whole DTO onto the row: missing counters would reset them to 0.
     totalEntries: update.totalEntries ?? 0,
     totalParticipants: update.totalParticipants ?? 0,
@@ -129,7 +130,7 @@ const toRequestBody = (data: CampaignInsertInfo | CampaignUpdateInfo, campaignId
 class CampaignService {
   private config: CampaignServiceConfig;
 
-  constructor(config: CampaignServiceConfig = {}) {
+  constructor(config: CampaignServiceConfig = { onUnauthorized: handleUnauthorized }) {
     this.config = config;
   }
 
@@ -139,8 +140,7 @@ class CampaignService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(error || 'Request failed');
+      throw await readApiError(response);
     }
     return response.json();
   }

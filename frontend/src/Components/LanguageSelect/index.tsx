@@ -4,6 +4,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faGlobe } from '@fortawesome/free-solid-svg-icons';
 import { cn, focusRing } from '../ui';
 
+/** Same default/fallback as src/i18n.tsx (not imported, to keep this component free of the i18n init side effect). */
+const DEFAULT_LANGUAGE = 'pt';
+
 export type LanguageSelectVariant = 'header' | 'footer';
 
 interface LanguageSelectProps {
@@ -16,8 +19,8 @@ interface LanguageOption {
   label: string;
 }
 
-/** Native names: each option is readable by whoever speaks that language. */
-const LANGUAGES: LanguageOption[] = [
+/** Native names: each option is readable by whoever speaks that language. Only pt, en and es. */
+export const LANGUAGES: LanguageOption[] = [
   { code: 'pt', label: 'Português' },
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' },
@@ -30,12 +33,12 @@ const LANGUAGES: LanguageOption[] = [
 const LanguageSelect = ({ variant = 'header' }: LanguageSelectProps) => {
   const { t, i18n } = useTranslation();
   const id = `lang-${useId().replace(/:/g, '')}`;
-  const current = (i18n.resolvedLanguage ?? i18n.language ?? 'en').slice(0, 2);
-  const value = LANGUAGES.some((lang) => lang.code === current) ? current : 'en';
+  const current = (i18n.resolvedLanguage ?? i18n.language ?? DEFAULT_LANGUAGE).slice(0, 2);
+  const value = LANGUAGES.some((lang) => lang.code === current) ? current : DEFAULT_LANGUAGE;
 
   useEffect(() => {
-    document.documentElement.lang = current;
-  }, [current]);
+    document.documentElement.lang = value === 'pt' ? 'pt-BR' : value;
+  }, [value]);
 
   const handleChange = (code: string): void => {
     void i18n.changeLanguage(code);

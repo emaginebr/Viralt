@@ -1,7 +1,7 @@
 import type {
   WinnerInfo, WinnerListResult, DrawRequest, StatusResult, NotifyAllResult,
 } from '../types/winner';
-import { getApiUrl, getHeaders } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
 const API_BASE = `${getApiUrl()}/api/Winner`;
@@ -39,7 +39,7 @@ const WINNER_FIELDS = `
 class WinnerService {
   private config: WinnerServiceConfig;
 
-  constructor(config: WinnerServiceConfig = {}) {
+  constructor(config: WinnerServiceConfig = { onUnauthorized: handleUnauthorized }) {
     this.config = config;
   }
 
@@ -49,8 +49,7 @@ class WinnerService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(error || 'Request failed');
+      throw await readApiError(response);
     }
     return response.json();
   }

@@ -10,7 +10,7 @@ namespace Viralt.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
-public class WinnerController : ControllerBase
+public class WinnerController : ViraltControllerBase
 {
     private readonly IWinnerService _winnerService;
 
@@ -24,25 +24,26 @@ public class WinnerController : ControllerBase
     {
         try
         {
-            _winnerService.NotifyWinner(winnerId);
+            _winnerService.NotifyWinner(winnerId, CurrentUserId);
             return Ok(new StatusResult { Sucesso = true, Mensagem = "Winner notified successfully" });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
     [HttpPost("notifyall/{campaignId}")]
-    public ActionResult<NotifyAllResult> NotifyAll(long campaignId)
+    [ProducesResponseType(typeof(NotifyAllResult), 200)]
+    public IActionResult NotifyAll(long campaignId)
     {
         try
         {
-            return Ok(_winnerService.NotifyAll(campaignId));
+            return Ok(_winnerService.NotifyAll(campaignId, CurrentUserId));
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 }

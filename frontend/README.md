@@ -1,32 +1,32 @@
 # Viralt Frontend
 
-Web client for **Viralt**: the admin dashboard (campaign builder, participants, winners, moderation), the public campaign page and the embeddable widget.
+Cliente web do **Viralt** (pacote npm `viralt`): o painel do organizador (campanhas, participantes, moderação, ganhadores e dashboard), as telas de conta, a página pública da campanha e o widget embarcável.
 
 ---
 
-## Tech Stack
+## Tecnologias
 
 - **React 18** + **TypeScript 5**
-- **Vite 6** (dev server, build, preview) with `@vitejs/plugin-react`
-- **Tailwind CSS 4** through `@tailwindcss/vite`, with tokens from the "Bilhete Premiado" design system
-- **Radix UI** for modals, alert dialogs, dropdown menus and tabs
-- **sonner** for toasts
-- **FontAwesome** for icons
-- **@fontsource-variable** for self-hosted fonts (Bricolage Grotesque, Figtree, JetBrains Mono)
-- **react-router-dom 6** for routing
-- **i18next** / **react-i18next** for i18n (pt, en, es)
-- **Vitest** + **Testing Library** + **jsdom** for tests
+- **Vite 6** (dev server, build e preview) com `@vitejs/plugin-react`
+- **Tailwind CSS 4** via `@tailwindcss/vite`, com os tokens do design system "Bilhete Premiado"
+- **Radix UI** para modais, diálogos de confirmação, menus e abas
+- **sonner** para toasts
+- **FontAwesome** para ícones
+- **@fontsource-variable** para as fontes self-hosted (Bricolage Grotesque, Figtree e JetBrains Mono)
+- **react-router-dom 6** para as rotas
+- **i18next** / **react-i18next** para os idiomas pt, en e es
+- **Vitest** + **Testing Library** + **jsdom** para os testes
 
 ---
 
-## Requirements
+## Requisitos
 
-- **Node.js 20 or newer.** The Docker image uses `node:22-alpine`.
-- npm (ships with Node)
+- **Node.js 20 ou mais recente.** A imagem Docker usa `node:22-alpine`.
+- npm (vem com o Node)
 
 ---
 
-## Getting Started
+## Primeiros passos
 
 ```bash
 cd frontend
@@ -34,134 +34,166 @@ npm install
 npm run dev
 ```
 
-The dev server runs at [http://localhost:3000](http://localhost:3000).
+O dev server sobe em [http://localhost:3000](http://localhost:3000). O `npm install` não precisa de `--legacy-peer-deps`.
 
-`npm install` no longer needs `--legacy-peer-deps`.
+Para ter dados de exemplo, suba a API com o seed de desenvolvimento (veja o [`README.md`](../README.md#seed-de-desenvolvimento) da raiz) e entre com a conta `demo@viralt.local` / `Demo1234!`.
 
 ---
 
 ## Scripts
 
-| Script | Command | Description |
+| Script | Comando | Descrição |
 |---|---|---|
-| `npm run dev` | `vite` | Starts the dev server on port 3000 |
-| `npm start` | `vite` | Alias of `npm run dev` |
-| `npm run build` | `tsc --noEmit && vite build` | Type-checks, then builds for production into `build/` |
-| `npm run preview` | `vite preview --port 3000` | Serves the production build locally on port 3000 |
-| `npm test` | `vitest run` | Runs the test suite once |
+| `npm run dev` | `vite` | Sobe o dev server na porta 3000 |
+| `npm start` | `vite` | Alias de `npm run dev` |
+| `npm run build` | `tsc --noEmit && vite build` | Confere os tipos e gera o build de produção em `build/` |
+| `npm run preview` | `vite preview --port 3000` | Serve o build de produção na porta 3000 |
+| `npm test` | `vitest run` | Roda os testes uma vez |
 
 ---
 
-## Environment Variables
+## Variáveis de ambiente
 
-Vite only exposes variables with the `VITE_` prefix. They are read from `.env`, `.env.[mode]` and `.env.local` in the `frontend/` folder. `REACT_APP_*` variables are **no longer used**.
+O Vite só expõe variáveis com o prefixo `VITE_`, lidas de `.env`, `.env.[mode]` e `.env.local` na pasta `frontend/`. No código, use `import.meta.env`. Variáveis `REACT_APP_*` e `process.env` **não são usadas**.
 
-| Variable | Description | Example |
+| Variável | Descrição | Exemplo |
 |---|---|---|
-| `VITE_API_URL` | Backend API base URL. If empty, the app calls the API on the same origin. In dev, when it is set, the Vite server also proxies `/api` to it | `https://localhost:44374` |
-| `VITE_SITE_BASENAME` | Router base path, also used as the Vite `base` | `/` |
-| `VITE_PROJECT_NAME` | Project name shown in the header and footer | `Viralt` |
-| `VITE_WEBSITE_NAME` | Site name used in the `<title>` of `index.html` | `Viralt - Viral Digital Marketing` |
+| `VITE_API_URL` | URL base da API. Vazia, o app chama a API na mesma origem. No dev, quando preenchida, o Vite também faz o proxy de `/api` e `/graphql` para ela | `http://localhost:5000` |
+| `VITE_SITE_BASENAME` | Base das rotas, usada também como `base` do Vite | `/` |
+| `VITE_PROJECT_NAME` | Nome do projeto exibido no header e no footer | `Viralt` |
+| `VITE_WEBSITE_NAME` | Nome do site usado no `<title>` do `index.html` | `Viralt` |
 
-Example `.env`:
-
-```env
-VITE_SITE_BASENAME=/
-VITE_PROJECT_NAME=Viralt
-VITE_WEBSITE_NAME=Viralt - Viral Digital Marketing
-VITE_API_URL=https://localhost:44374
-```
-
-> `VITE_*` values are embedded at build time. Changing them requires a new build.
+> Os valores `VITE_*` são embutidos no build. Mudar um deles exige um build novo.
 
 ---
 
-## Project Structure
+## Autenticação
+
+O organizador se autentica na API própria (`/api/auth`), com **JWT Bearer**.
+
+| Rota | Tela |
+|---|---|
+| `/account/new-account` | Cadastro |
+| `/account/login` | Login |
+| `/account/recovery-password` | Pedido do link de redefinição de senha |
+| `/account/reset-password` | Nova senha, a partir do link recebido por e-mail |
+| `/account/edit-account` | Edição de nome e e-mail (logado) |
+| `/account/change-password` | Troca de senha (logado) |
+
+- A sessão (`{ token, expiresAt, user }`) fica em `localStorage`, na chave `viralt:auth`. Uma sessão expirada ou malformada é descartada.
+- `getHeaders(true)` (`src/Services/apiHelpers.ts`) envia `Authorization: Bearer {token}`.
+- Um `401` da API limpa a sessão e leva ao login. As rotas do painel ficam atrás do `RequireAuth`.
+- O token do participante de uma campanha é separado e fica em `viralt:participant:{slug}`.
+
+### Indicação
+
+O link de indicação mostrado ao participante é `/c/{slug}?ref={código}`, com o **código público** do participante (`referralLink` da resposta da inscrição). O token secreto do participante nunca entra no link.
+
+---
+
+## Idiomas
+
+Os arquivos de tradução ficam em `public/locales/{pt,en,es}/translation.json`. O idioma padrão é `pt`. Um idioma salvo que não é suportado (por exemplo, um valor antigo em `localStorage.i18nextLng`) cai em `pt`.
+
+---
+
+## Estrutura do projeto
 
 ```
 frontend/
-├── index.html              → Vite entry HTML (<title> uses %VITE_WEBSITE_NAME%)
-├── vite.config.ts          → Vite, Tailwind, dev proxy and Vitest config
-├── nginx.conf              → nginx config used by the Docker image
+├── index.html              → HTML de entrada do Vite (<title> usa %VITE_WEBSITE_NAME%)
+├── vite.config.ts          → Vite, Tailwind, proxy de dev e Vitest
+├── nginx.conf              → Template do nginx usado pela imagem Docker
 ├── public/
-│   └── locales/            → i18n files (pt, en, es)/translation.json
+│   └── locales/            → Traduções (pt, en, es)/translation.json
 └── src/
-    ├── index.tsx           → App entry point
-    ├── App.tsx             → Routes and provider chain
-    ├── i18n.tsx            → i18next configuration
+    ├── index.tsx           → Ponto de entrada
+    ├── App.tsx             → Rotas (code-split com lazy) e cadeia de providers
+    ├── i18n.tsx            → Configuração do i18next
     ├── styles/
-    │   ├── index.css       → Global styles (imports Tailwind and the theme)
-    │   └── theme.css       → Design tokens (copy of docs/design/theme.css)
+    │   ├── index.css       → Estilos globais (importa o Tailwind e o tema)
+    │   └── theme.css       → Tokens (cópia de docs/design/theme.css)
     ├── Components/
-    │   ├── ui/             → Base components (Button, Input, Field, Modal, ConfirmModal,
+    │   ├── ui/             → Componentes base (Button, Input, Field, Select, Modal, ConfirmModal,
     │   │                     DropdownMenu, Tabs, Table, Pagination, Toaster, ...)
-    │   └── ...             → Shared app components (Header, Footer, CampaignWidget, ...)
-    ├── Pages/              → Route pages (one folder per page with index.tsx)
-    ├── Contexts/           → Context + Provider per entity
-    ├── Services/           → API services (fetch-based) and apiHelpers.ts
-    ├── hooks/              → Custom hooks (useAuth, useCampaign, useClient, ...)
-    ├── types/              → TypeScript types for the new architecture
-    ├── Business/, DTO/, Infra/ → Legacy layers
-    └── test/               → Vitest setup and tests
+    │   └── ...             → Componentes do app (Layout, Header, RequireAuth, CampaignWidget, ...)
+    ├── Pages/              → Páginas das rotas (uma pasta por página, com index.tsx)
+    ├── Contexts/           → Context + Provider por entidade
+    ├── Services/           → Serviços da API (fetch), graphqlClient.ts e apiHelpers.ts
+    ├── hooks/              → Hooks (useAuth, useCampaign, useClient, usePrize, useWinner, ...)
+    ├── types/              → Tipos TypeScript (auth, campaign, client, prize, winner, ...)
+    └── test/               → Setup do Vitest e testes
 ```
 
-New entities follow the `react-arch` skill: **Types → Service → Context → Hook → Provider**.
+Cadeia de providers em `App.tsx`: `AuthProvider → ImageProvider → CampaignProvider → ClientProvider → PrizeProvider → WinnerProvider → PublicCampaignProvider`.
+
+Entidades novas seguem a skill `react-arch`: **Types → Service → Context → Hook → Provider**.
 
 ---
 
-## Design System
+## Design system
 
-The UI follows the **"Bilhete Premiado"** design system. Its documentation lives in [`docs/design/README.md`](../docs/design/README.md): tokens, component specs and HTML mockups.
+A interface segue o design system **"Bilhete Premiado"**, documentado em [`docs/design/README.md`](../docs/design/README.md): tokens, especificação dos componentes e mockups HTML.
 
-- **Tokens:** `src/styles/theme.css` is a copy of [`docs/design/theme.css`](../docs/design/theme.css). If the tokens change, update the file in `docs/design/` and copy it again. Do not edit only the frontend copy.
-- **Palette:** the default Tailwind palette is **disabled**. Use only the semantic tokens defined in the theme, not classes like `bg-blue-500`.
-- **Base components:** import them from `src/Components/ui/` and do not restyle them in each page.
-- **Fonts:** self-hosted through `@fontsource-variable`. No CDN is used.
-- **Modals and menus:** Radix UI, wrapped by `Modal`, `ConfirmModal` and `DropdownMenu`.
-- **Toasts:** sonner, through `Toaster`.
-- **Icons:** FontAwesome (`@fortawesome/react-fontawesome`).
+- **Tokens:** `src/styles/theme.css` é uma cópia de [`docs/design/theme.css`](../docs/design/theme.css). Se os tokens mudarem, altere o arquivo em `docs/design/` e copie de novo. Não edite só a cópia do frontend.
+- **Paleta:** a paleta padrão do Tailwind está **desligada**. Use só os tokens semânticos do tema, e não classes como `bg-blue-500`.
+- **Componentes base:** importe de `src/Components/ui/` e não os reestilize em cada página.
+- **Fontes:** self-hosted via `@fontsource-variable`, sem CDN.
+- **Modais e menus:** Radix UI, encapsulado em `Modal`, `ConfirmModal` e `DropdownMenu`.
+- **Toasts:** sonner, via `Toaster`.
+- **Ícones:** FontAwesome (`@fortawesome/react-fontawesome`).
+
+### Acessibilidade
+
+O painel foi auditado com axe (regras WCAG 2.1 A e AA) a 375 px e a 1280 px. O resultado está em [`specs/004-constitution-transition/a11y.md`](../specs/004-constitution-transition/a11y.md). Telas novas devem manter o foco visível, a navegação por teclado e zero violações A/AA.
 
 ---
 
-## Tests
+## Testes
 
 ```bash
 npm test
 ```
 
-Vitest runs in a `jsdom` environment with global APIs enabled. The setup file is `src/test/setup.ts`, and tests live in `src/test/`.
+O Vitest roda em ambiente `jsdom`, com as APIs globais ligadas. O setup fica em `src/test/setup.ts`, e os testes ficam em `src/test/`.
 
 ---
 
-## Docker Build
+## Build Docker
 
-The `Dockerfile` has two stages:
+O `Dockerfile` tem dois estágios:
 
-1. **build** (`node:22-alpine`): runs `npm ci` and `npm run build`.
-2. **final** (`nginx:alpine`): serves `build/` with `nginx.conf` on port 80.
+1. **build** (`node:22-alpine`): roda `npm ci` e `npm run build`.
+2. **final** (`nginxinc/nginx-unprivileged:alpine`): serve `build/` com nginx **não root** (UID 101) na porta **8080**. O `nginx.conf` é um template: o entrypoint da imagem gera a configuração final com o resolver DNS do container.
 
-`VITE_API_URL` and `VITE_SITE_BASENAME` are passed as build args because they are embedded at build time:
+`VITE_API_URL` e `VITE_SITE_BASENAME` entram como build args, porque são embutidos no build:
 
 ```bash
 docker build \
   --build-arg VITE_API_URL= \
   --build-arg VITE_SITE_BASENAME=/ \
-  -t viralt-frontend ./frontend
+  -t viralt-web ./frontend
 ```
 
-Leave `VITE_API_URL` empty when the API is served on the same origin, for example behind the reverse proxy in `nginx/`. In the full stack, the image is built by `docker-compose.yml` / `docker-compose-prod.yml` at the repository root.
+O nginx da imagem:
+
+- responde `200` em `/healthz` (readiness e liveness no Kubernetes);
+- devolve `index.html` para as rotas do SPA;
+- faz o proxy de `/api/` e `/graphql` para `viralt-api:8080`. Esse proxy só é usado no `docker-compose.yml` local; no cluster, o Ingress envia essas rotas direto para a API.
+
+Deixe `VITE_API_URL` vazio quando a API estiver na mesma origem, como no cluster. No ambiente local, o `docker-compose.yml` da raiz constrói a imagem e publica a porta 8080 do container em `APP_PORT` (padrão 3000). O deploy de produção está descrito em [`deploy/k8s/README.md`](../deploy/k8s/README.md).
 
 ---
 
-## Case Sensitivity
+## Maiúsculas e minúsculas nas pastas
 
-Folder casing matters in Docker and Linux builds. Imports must match the casing on disk exactly:
+A caixa dos nomes das pastas importa nos builds Docker e Linux. Os imports precisam bater exatamente com o disco:
 
-| Folder | Casing |
+| Pasta | Caixa |
 |---|---|
-| `src/Contexts/` | uppercase **C** |
-| `src/Services/` | uppercase **S** |
-| `src/hooks/` | lowercase |
-| `src/types/` | lowercase |
+| `src/Contexts/` | **C** maiúsculo |
+| `src/Services/` | **S** maiúsculo |
+| `src/hooks/` | minúsculas |
+| `src/types/` | minúsculas |
 
-An import like `../contexts/AuthContext` works on Windows but fails in the Linux build.
+Um import como `../contexts/AuthContext` funciona no Windows, mas quebra no build Linux.

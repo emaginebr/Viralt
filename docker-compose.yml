@@ -23,9 +23,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Docker
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__ViraltContext: Host=viralt-db;Port=5432;Database=${DB_NAME};Username=${DB_USER};Password=${DB_PASSWORD}
-      NAuth__ApiURL: ${NAUTH_API_URL:-http://nauth-api:80}
-      NAuth__BucketName: ${NAUTH_BUCKET_NAME:-viralt}
-      NAuth__JwtSecret: ${NAUTH_JWT_SECRET}
+      Jwt__Secret: ${JWT_SECRET}
+      Frontend__BaseUrl: ${FRONTEND_BASE_URL:-http://localhost:3000}
+      Database__MigrateOnStartup: ${DB_MIGRATE_ON_STARTUP:-false}
       MailerSend__ApiToken: ${MAILERSEND_API_TOKEN}
       MailerSend__FromEmail: ${MAILERSEND_FROM_EMAIL:-noreply@viralt.com}
       MailerSend__FromName: ${MAILERSEND_FROM_NAME:-Viralt}
@@ -52,7 +52,7 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
     ports:
-      - "${APP_PORT:-3000}:80"
+      - "${APP_PORT:-3000}:8080"
     depends_on:
       - viralt-api
 

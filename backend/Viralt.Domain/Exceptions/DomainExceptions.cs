@@ -1,0 +1,34 @@
+namespace Viralt.Domain.Exceptions;
+
+/// <summary>Resource missing or owned by another organizer (HTTP 404, never reveals which).</summary>
+public class NotFoundException : Exception
+{
+    public const string DEFAULT_MESSAGE = "Registro não encontrado";
+
+    public NotFoundException(string message = DEFAULT_MESSAGE) : base(message) { }
+}
+
+/// <summary>Unique constraint violation, e.g. e-mail already registered (HTTP 409).</summary>
+public class ConflictException : Exception
+{
+    public ConflictException(string message) : base(message) { }
+}
+
+/// <summary>Invalid credentials or session (HTTP 401).</summary>
+public class UnauthorizedException : Exception
+{
+    public const string DEFAULT_MESSAGE = "Não autorizado";
+
+    public UnauthorizedException(string message = DEFAULT_MESSAGE) : base(message) { }
+}
+
+/// <summary>Invalid input or business rule violation (HTTP 400).</summary>
+public class DomainValidationException : Exception
+{
+    public IReadOnlyList<string> Errors { get; }
+
+    public DomainValidationException(string message, IEnumerable<string> errors = null) : base(message)
+    {
+        Errors = (errors ?? Enumerable.Empty<string>()).ToList();
+    }
+}

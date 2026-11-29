@@ -24,6 +24,14 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   wrapperClassName?: string;
 }
 
+/**
+ * Date/time inputs: Chrome moves focus to the internal segments (day/month/hour) and the host input
+ * never matches :focus-visible, so the shared focus ring would not show. The host does match :focus,
+ * so these types draw the same ring on `focus:` (T044).
+ */
+const SEGMENTED_TYPES = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
+const segmentedFocusRing = 'focus:outline-2 focus:outline-offset-2 focus:outline-ring focus:border-ring';
+
 const addonClasses =
   'inline-flex min-h-11 shrink-0 items-center border border-input bg-muted px-3 text-sm text-muted-foreground';
 
@@ -53,17 +61,19 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const isSearch = variant === 'search';
     const icon = leftIcon ?? (isSearch ? <FontAwesomeIcon icon={faMagnifyingGlass} /> : null);
     const hasError = Boolean(error);
+    const inputType = type ?? (isSearch ? 'search' : 'text');
 
     const input = (
       <input
         ref={ref}
         id={ids.id}
-        type={type ?? (isSearch ? 'search' : 'text')}
+        type={inputType}
         required={required}
         aria-invalid={hasError || undefined}
         aria-describedby={ids.describedBy}
         className={cn(
           controlClasses,
+          SEGMENTED_TYPES.has(inputType) && segmentedFocusRing,
           icon && 'pl-10',
           rightSlot && 'pr-12',
           leftAddon && 'rounded-l-none',

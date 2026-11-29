@@ -1,59 +1,35 @@
-import { useContext, useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faLock, faSave, faUser, faUserEdit } from '@fortawesome/free-solid-svg-icons';
-import AuthContext from "../../Contexts/Auth/AuthContext";
-import UserContext from "../../Contexts/User/UserContext";
+import { faEnvelope, faSave, faUserPen } from '@fortawesome/free-solid-svg-icons';
+import { useAuth } from "../../hooks/useAuth";
+import { isValidPassword } from "../../types/auth";
+import PasswordInput from "../../Components/PasswordInput";
+import { authErrorMessage } from "../../Components/accountMessages";
 import { Alert, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 
-type PasswordField = 'oldPassword' | 'newPassword' | 'confirmPassword';
+type PasswordField = 'currentPassword' | 'newPassword' | 'confirmPassword';
 type PasswordErrors = Partial<Record<PasswordField, string>>;
 
+/** Password change of the signed-in organizer (behind RequireAuth); the current password is required. */
 const PasswordPage = () => {
-
     const { t } = useTranslation();
+    const { user, changePassword } = useAuth();
 
-    const authContext = useContext(AuthContext);
-    const userContext = useContext(UserContext);
-
-    const [showAlert, setShowAlert] = useState<boolean>(true);
-
-    const [oldPassword, setOldPassword] = useState<string>("");
+    const [currentPassword, setCurrentPassword] = useState<string>("");
     const [newPassword, setNewPassword] = useState<string>("");
     const [confirmPassword, setConfirmPassword] = useState<string>("");
     const [errors, setErrors] = useState<PasswordErrors>({});
+    const [serverError, setServerError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState<boolean>(false);
 
     const refs: Record<PasswordField, RefObject<HTMLInputElement>> = {
-        oldPassword: useRef<HTMLInputElement>(null),
+        currentPassword: useRef<HTMLInputElement>(null),
         newPassword: useRef<HTMLInputElement>(null),
         confirmPassword: useRef<HTMLInputElement>(null),
     };
-
-    const throwError = (message: string) => {
-        toast.error(message);
-    };
-    const showSuccessMessage = (message: string) => {
-        toast.success(message);
-    };
-
-    const navigate = useNavigate();
-
-    useEffect(() => {
-        if (authContext.sessionInfo && authContext.sessionInfo?.userId > 0) {
-            userContext.getMe().then((ret) => {
-                if (!ret.sucesso) {
-                    throwError(ret.mensagemErro);
-                    return;
-                }
-                userContext.hasPassword();
-            });
-        }
-        else {
-            throwError(t('password_page_user_not_found'));
-        }
-    }, []);
 
     const fail = (field: PasswordField, message: string) => {
         const next: PasswordErrors = {};
@@ -64,36 +40,41 @@ const PasswordPage = () => {
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!userContext.user?.email) return;
-        if (userContext.userHasPassword) {
-            if (!oldPassword) {
-                fail('oldPassword', t('password_page_error_old_password_empty'));
-                return;
-            }
+        setServerError(null);
+        if (!currentPassword) {
+            fail('currentPassword', t('account.password.currentRequired'));
+            return;
         }
         if (!newPassword) {
-            fail('newPassword', t('password_page_error_new_password_empty'));
+            fail('newPassword', t('account.errors.passwordRequired'));
             return;
         }
-        if (!confirmPassword) {
-            fail('confirmPassword', t('password_page_error_confirm_password_empty'));
+        if (!isValidPassword(newPassword)) {
+            fail('newPassword', t('account.errors.passwordRules'));
             return;
         }
-        if (newPassword != confirmPassword) {
-            fail('confirmPassword', t('password_page_error_passwords_not_equal'));
+        if (newPassword !== confirmPassword) {
+            fail('confirmPassword', t('account.errors.passwordsNotEqual'));
             return;
         }
         setErrors({});
-        const ret = await userContext.changePassword(oldPassword, newPassword);
-        if (ret.sucesso) {
-            showSuccessMessage(ret.mensagemSucesso);
+        setSubmitting(true);
+        const result = await changePassword({ currentPassword, newPassword });
+        setSubmitting(false);
+        if (result.sucesso) {
+            toast.success(t('account.password.success'));
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            return;
         }
-        else {
-            throwError(ret.mensagemErro);
+        // 400 = wrong current password (a validation 400 lists `erros`, shown as they come).
+        if (result.status === 400 && !(result.erros && result.erros.length > 0)) {
+            fail('currentPassword', t('account.errors.wrongCurrentPassword'));
+            return;
         }
+        setServerError(authErrorMessage(t, result));
     };
-
-    const hasEmail = Boolean(userContext.user?.email);
 
     return (
         <PageContainer variant="narrow">
@@ -101,90 +82,79 @@ const PasswordPage = () => {
                 <CardContent className="flex flex-col gap-6">
                     <div className="text-center">
                         <h1 id="password-title" tabIndex={-1} className="font-display text-2xl font-bold focus:outline-none">
-                            {t('password_page_change_password_title')}
+                            {t('account.password.title')}
                         </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">{t('password_page_instruction')}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{t('account.password.instruction')}</p>
                     </div>
 
                     <form noValidate onSubmit={handleSubmit} aria-labelledby="password-title" className="flex flex-col gap-4">
+                        {serverError && (
+                            <Alert
+                                variant="danger"
+                                dismissible
+                                dismissLabel={t('shared.dismissAlert')}
+                                onDismiss={() => setServerError(null)}
+                            >
+                                {serverError}
+                            </Alert>
+                        )}
+                        {/* Lets password managers associate the new password with the account. */}
                         <Input
                             id="password-email"
                             type="email"
-                            label={t('form_label_email')}
-                            leftIcon={<FontAwesomeIcon icon={faUser} />}
+                            autoComplete="username"
+                            label={t('account.fields.emailLabel')}
+                            leftIcon={<FontAwesomeIcon icon={faEnvelope} />}
                             readOnly
-                            value={userContext.user?.email ?? ""}
+                            value={user?.email ?? ""}
                         />
-                        {userContext.userHasPassword &&
-                            <Input
-                                ref={refs.oldPassword}
-                                id="password-old"
-                                type="password"
-                                autoComplete="current-password"
-                                label={t('password_page_old_password_label')}
-                                leftIcon={<FontAwesomeIcon icon={faLock} />}
-                                placeholder={t('password_page_old_password_placeholder')}
-                                value={oldPassword}
-                                error={errors.oldPassword}
-                                onChange={(e) => setOldPassword(e.target.value)}
-                            />
-                        }
-                        <Input
+                        <PasswordInput
+                            ref={refs.currentPassword}
+                            id="password-current"
+                            autoComplete="current-password"
+                            required
+                            label={t('account.password.currentLabel')}
+                            placeholder={t('account.password.currentPlaceholder')}
+                            value={currentPassword}
+                            error={errors.currentPassword}
+                            onChange={(e) => setCurrentPassword(e.target.value)}
+                        />
+                        <PasswordInput
                             ref={refs.newPassword}
                             id="password-new"
-                            type="password"
                             autoComplete="new-password"
-                            label={t('password_page_new_password_label')}
-                            leftIcon={<FontAwesomeIcon icon={faLock} />}
-                            placeholder={t('password_page_new_password_placeholder')}
+                            required
+                            label={t('account.password.newLabel')}
+                            hint={t('account.fields.passwordHint')}
+                            placeholder={t('account.password.newPlaceholder')}
                             value={newPassword}
                             error={errors.newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                         />
-                        <Input
+                        <PasswordInput
                             ref={refs.confirmPassword}
                             id="password-confirm"
-                            type="password"
                             autoComplete="new-password"
-                            label={t('form_label_confirm_password')}
-                            leftIcon={<FontAwesomeIcon icon={faLock} />}
-                            placeholder={t('password_page_confirm_new_password_placeholder')}
+                            required
+                            label={t('account.password.confirmLabel')}
+                            placeholder={t('account.password.confirmPlaceholder')}
                             value={confirmPassword}
                             error={errors.confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                         />
 
-                        {showAlert && !hasEmail &&
-                            <Alert
-                                variant="warning"
-                                dismissible
-                                dismissLabel={t('shared.dismissAlert')}
-                                onDismiss={() => setShowAlert(false)}
-                            >
-                                {t('password_page_alert_enter_email_first_part_1')} <strong>{t('password_page_alert_password')}</strong>
-                                {t('password_page_alert_enter_email_first_part_2')} <strong>{t('password_page_alert_email')}</strong>!
-                            </Alert>
-                        }
-
-                        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-                            {!hasEmail &&
-                                <Button
-                                    variant="outline"
-                                    leftIcon={<FontAwesomeIcon icon={faUserEdit} />}
-                                    onClick={() => navigate("/account/edit-account")}
-                                >
-                                    {t('password_page_edit_account_button')}
-                                </Button>
-                            }
+                        <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
+                            <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faUserPen} aria-hidden="true" />}>
+                                <Link to="/account/edit-account">{t('edit_account')}</Link>
+                            </Button>
                             <Button
                                 type="submit"
                                 variant="primary"
-                                disabled={!hasEmail}
-                                loading={hasEmail && userContext.loadingUpdate}
+                                loading={submitting}
                                 loadingText={t('loading')}
-                                leftIcon={<FontAwesomeIcon icon={faSave} />}
+                                leftIcon={<FontAwesomeIcon icon={faSave} aria-hidden="true" />}
                             >
-                                {t('password_page_change_password_button')}
+                                {t('account.password.submit')}
                             </Button>
                         </div>
                     </form>

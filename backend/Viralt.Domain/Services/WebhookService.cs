@@ -1,3 +1,4 @@
+using Viralt.Domain.Utils;
 using System.Security.Cryptography;
 using System.Text;
 using Viralt.Domain.Interfaces.Services;
@@ -26,7 +27,7 @@ public class WebhookService : IWebhookService
     public WebhookInfo Insert(WebhookInsertInfo dto)
     {
         var model = MapToModel(dto);
-        model.CreatedAt = DateTime.UtcNow;
+        model.CreatedAt = DbClock.UtcNow();
         var saved = _repository.Insert(model);
         return MapToDto(saved);
     }

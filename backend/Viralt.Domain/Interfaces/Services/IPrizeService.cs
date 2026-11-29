@@ -1,10 +1,13 @@
+using Viralt.DTO.Campaign;
+
 namespace Viralt.Domain.Interfaces.Services;
 
+/// <summary>All operations are scoped to the campaigns of <c>userId</c> (claim <c>sub</c>).</summary>
 public interface IPrizeService
 {
-    Viralt.DTO.Campaign.PrizeInfo GetById(long prizeId);
-    IEnumerable<Viralt.DTO.Campaign.PrizeInfo> ListByCampaign(long campaignId);
-    Viralt.DTO.Campaign.PrizeInfo Insert(Viralt.DTO.Campaign.PrizeInsertInfo dto);
-    Viralt.DTO.Campaign.PrizeInfo Update(Viralt.DTO.Campaign.PrizeUpdateInfo dto);
-    void Delete(long prizeId);
+    PrizeInfo GetById(long prizeId, long userId);
+    IEnumerable<PrizeInfo> ListByCampaign(long campaignId, long userId);
+    PrizeInfo Insert(PrizeInsertInfo dto, long userId);
+    PrizeInfo Update(PrizeUpdateInfo dto, long userId);
+    void Delete(long prizeId, long userId);
 }

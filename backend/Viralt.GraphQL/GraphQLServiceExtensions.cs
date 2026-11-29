@@ -12,6 +12,8 @@ public static class GraphQLServiceExtensions
         services
             .AddGraphQLServer()
             .AddDiagnosticEventListener<GraphQLErrorLogger>()
+            // Required by [Authorize] on AdminQuery (uses the ASP.NET Core JWT Bearer identity).
+            .AddAuthorization()
             .AddQueryType()
             .AddTypeExtension<Admin.AdminQuery>()
             .AddTypeExtension<Public.PublicQuery>()

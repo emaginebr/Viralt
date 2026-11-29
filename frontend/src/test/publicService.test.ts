@@ -1,5 +1,24 @@
 // publicService.getCampaign: anonymous query against the public `campaign(slug)` field.
+// T031: the `?ref=` link uses the public referral code (`referralLink`), never the secret token.
+import { createElement } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { publicService } from '../Services/publicService';
+import {
+  buildReferralLink, clearParticipantToken, loadParticipantReferralCode, loadParticipantToken,
+  saveParticipantToken,
+} from '../Services/apiHelpers';
+import CampaignJoinForm from '../Components/CampaignJoinForm';
+import type { CampaignInfo } from '../types/campaign';
+
+// react-i18next: t() returns the key (the form only needs labels).
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string): string => key,
+    i18n: { language: 'pt', resolvedLanguage: 'pt', changeLanguage: () => Promise.resolve() },
+    ready: true,
+  }),
+}));
 
 interface GraphQLBody {
   query: string;
@@ -128,7 +147,7 @@ describe('publicService REST (PublicController)', () => {
     return { url, init, body: JSON.parse(init.body as string) as Record<string, unknown> };
   };
 
-  it('register sends RegisterRequest (campaignSlug, no campaignId) and returns the token', async () => {
+  it('register sends RegisterRequest (campaignSlug, no campaignId) and returns the token and the public code', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ sucesso: true, token: 'tok-123', referralLink: 'REF1', totalEntries: 0 }),
     );
@@ -139,7 +158,8 @@ describe('publicService REST (PublicController)', () => {
       email: 'ana@example.com',
       phone: '',
       birthday: null,
-      referralToken: 'friend-token',
+      // The friend's public referral code, as read from ?ref=
+      referralToken: 'FRIENDCODE',
     });
 
     const { url, init, body } = lastCall();
@@ -151,11 +171,12 @@ describe('publicService REST (PublicController)', () => {
       email: 'ana@example.com',
       phone: '',
       birthday: null,
-      referralToken: 'friend-token',
+      referralToken: 'FRIENDCODE',
     });
     expect(body).not.toHaveProperty('campaignId');
     expect(result.sucesso).toBe(true);
     expect(result.token).toBe('tok-123');
+    expect(result.referralLink).toBe('REF1');
     expect(result.totalEntries).toBe(0);
   });
 
@@ -193,5 +214,70 @@ describe('publicService REST (PublicController)', () => {
     const { url, body } = lastCall();
     expect(url).toMatch(/\/api\/Public\/track-view$/);
     expect(body).toEqual({ campaignSlug: 'summer', referrer: null });
+  });
+});
+
+describe('referral link (T031, contracts/referral.md)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the public referral code next to the secret token, so the link survives a reload', () => {
+    saveParticipantToken('summer', 'secret-tok', 'PUBLIC1');
+
+    expect(loadParticipantToken('summer')).toBe('secret-tok');
+    expect(loadParticipantReferralCode('summer')).toBe('PUBLIC1');
+    expect(loadParticipantReferralCode('other')).toBeNull();
+
+    clearParticipantToken('summer');
+    expect(loadParticipantToken('summer')).toBeNull();
+    expect(loadParticipantReferralCode('summer')).toBeNull();
+  });
+
+  it('a participant saved without a public code has no referral code (no link is built from the token)', () => {
+    saveParticipantToken('summer', 'secret-tok');
+
+    expect(loadParticipantToken('summer')).toBe('secret-tok');
+    expect(loadParticipantReferralCode('summer')).toBeNull();
+  });
+
+  it('buildReferralLink puts the public code in ?ref=', () => {
+    expect(buildReferralLink('https://viralt.example', 'summer', 'PUBLIC1'))
+      .toBe('https://viralt.example/c/summer?ref=PUBLIC1');
+  });
+
+  it('CampaignJoinForm sends the ?ref= code and hands back the token and the public referralLink', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({ sucesso: true, token: 'secret-tok', referralLink: 'PUBLIC1', totalEntries: 0 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const onRegistered = vi.fn();
+    const campaign = {
+      campaignId: 1,
+      slug: 'summer',
+      title: 'Summer',
+      nameRequired: false,
+      emailRequired: true,
+      phoneRequired: false,
+      termsUrl: null as string | null,
+    } as CampaignInfo;
+
+    render(createElement(CampaignJoinForm, {
+      campaign,
+      refToken: 'FRIENDCODE',
+      onRegistered,
+      idPrefix: 'test',
+    }));
+
+    await userEvent.type(screen.getByLabelText(/public\.email_label/), 'ana@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'public.join_button' }));
+
+    await waitFor(() => expect(onRegistered).toHaveBeenCalledWith('secret-tok', 'PUBLIC1'));
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ campaignSlug: 'summer', referralToken: 'FRIENDCODE' });
   });
 });

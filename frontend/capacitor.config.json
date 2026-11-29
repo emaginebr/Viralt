@@ -1,6 +1,6 @@
 {
-    "appId": "com.monexup.monexupapp",
-    "appName": "MonexUp App",
+    "appId": "br.com.emagine.viralt",
+    "appName": "Viralt",
     "bundledWebRuntime": false,
     "npmClient": "npm",
     "webDir": "build",

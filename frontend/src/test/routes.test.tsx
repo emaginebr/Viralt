@@ -5,6 +5,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
 import ScrollToTop from '../Components/ScrollToTop';
+import { saveSession } from '../Services/apiHelpers';
 
 // fetch (new services, GraphQL client, pages): every call resolves to an empty JSON object.
 // Installed in vi.hoisted so it exists before any module captures the global.
@@ -22,27 +23,6 @@ vi.hoisted(() => {
     }) as unknown as Response;
 
   globalThis.fetch = (async () => emptyResponse()) as typeof fetch;
-});
-
-// axios (legacy HttpClient): every verb resolves to an empty payload.
-vi.mock('axios', () => {
-  const response = { data: {}, status: 200, statusText: 'OK', headers: {}, config: {} };
-  const resolve = () => Promise.resolve(response);
-  const instance = {
-    get: resolve,
-    post: resolve,
-    put: resolve,
-    patch: resolve,
-    delete: resolve,
-    request: resolve,
-    defaults: { headers: { common: {} } },
-    interceptors: {
-      request: { use: () => 0, eject: (): void => undefined },
-      response: { use: () => 0, eject: (): void => undefined },
-    },
-  };
-  const axiosMock = { ...instance, create: () => instance, isAxiosError: () => false };
-  return { default: axiosMock, ...axiosMock };
 });
 
 // Translations are not loaded: the i18next backend is a no-op.
@@ -87,16 +67,28 @@ const ROUTES = [
   '/campaigns/1/participants',
   '/campaigns/1/submissions',
   '/campaigns/1/winners',
-  '/network',
-  '/network/search',
   '/account',
   '/account/login',
   '/account/new-account',
   '/account/edit-account',
   '/account/recovery-password',
   '/account/change-password',
+  '/account/reset-password',
+  '/account/reset-password?token=abc',
   '/admin',
   '/admin/dashboard',
+  '/c/abc',
+  '/widget/abc',
+  '/rota-inexistente',
+];
+
+/** Routes rendered without the Layout shell (no <main id="main">). */
+const STANDALONE = ['/c/abc', '/widget/abc', '/rota-inexistente'];
+
+/** Routes of the removed legacy screens (research R8): they must fall through to the 404 page. */
+const REMOVED_ROUTES = [
+  '/network',
+  '/network/search',
   '/admin/network',
   '/admin/teams',
   '/admin/teams/2',
@@ -108,13 +100,31 @@ const ROUTES = [
   '/admin/team-structure',
   '/admin/team-structure/new',
   '/admin/team-structure/1',
-  '/c/abc',
-  '/widget/abc',
-  '/rota-inexistente',
 ];
 
-/** Routes rendered without the Layout shell (no <main id="main">). */
-const STANDALONE = ['/c/abc', '/widget/abc', '/rota-inexistente'];
+/** Organizer panel routes: behind RequireAuth, they need a session. */
+const PROTECTED_ROUTES = [
+  '/campaigns',
+  '/campaigns/new',
+  '/campaigns/1',
+  '/campaigns/1/edit',
+  '/campaigns/1/participants',
+  '/campaigns/1/submissions',
+  '/campaigns/1/winners',
+  '/admin',
+  '/admin/dashboard',
+  '/account/edit-account',
+  '/account/change-password',
+];
+
+/** Stores a valid (non-expired) organizer session, as the login does. */
+const signIn = (): void => {
+  saveSession({
+    token: 'jwt-test',
+    expiresAt: new Date(Date.now() + 86400000).toISOString(),
+    user: { userId: 1, name: 'Ana', email: 'ana@example.com' },
+  });
+};
 
 /** Same tree as src/index.tsx, with MemoryRouter instead of BrowserRouter. */
 const renderAt = (path: string) =>
@@ -153,6 +163,81 @@ describe('App routes', () => {
       if (!STANDALONE.includes(path)) {
         expect(document.getElementById('main')).toBeInTheDocument();
       }
+    },
+    20000,
+  );
+
+  it.each(ROUTES.filter((path) => PROTECTED_ROUTES.includes(path)))(
+    'renders %s with a session',
+    async (path) => {
+      signIn();
+      renderAt(path);
+
+      await waitFor(() => expect(screen.queryByTestId('route-fallback')).not.toBeInTheDocument(), {
+        timeout: 10000,
+      });
+      await flush();
+
+      expect(document.getElementById('main')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 1, name: 'account.login.title' })).not.toBeInTheDocument();
+    },
+    20000,
+  );
+
+  it.each(PROTECTED_ROUTES)(
+    'redirects %s to the login without a session',
+    async (path) => {
+      renderAt(path);
+
+      await waitFor(() => expect(screen.queryByTestId('route-fallback')).not.toBeInTheDocument(), {
+        timeout: 10000,
+      });
+      await flush();
+
+      expect(screen.getByRole('heading', { level: 1, name: 'account.login.title' })).toBeInTheDocument();
+    },
+    20000,
+  );
+
+  it('reset-password without ?token= shows the incomplete-link alert and no form', async () => {
+    renderAt('/account/reset-password');
+
+    await waitFor(() => expect(screen.queryByTestId('route-fallback')).not.toBeInTheDocument(), {
+      timeout: 10000,
+    });
+    await flush();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'account.reset.title' })).toBeInTheDocument();
+    expect(screen.getByText('account.reset.missingToken')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/account\.password\.newLabel/)).not.toBeInTheDocument();
+  }, 20000);
+
+  it('reset-password with ?token= shows the new password form', async () => {
+    renderAt('/account/reset-password?token=abc');
+
+    await waitFor(() => expect(screen.queryByTestId('route-fallback')).not.toBeInTheDocument(), {
+      timeout: 10000,
+    });
+    await flush();
+
+    expect(screen.getByLabelText(/account\.password\.newLabel/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/account\.password\.confirmLabel/)).toBeInTheDocument();
+  }, 20000);
+
+  it.each(REMOVED_ROUTES)(
+    'renders the 404 page for the removed route %s',
+    async (path) => {
+      renderAt(path);
+
+      await waitFor(() => expect(screen.queryByTestId('route-fallback')).not.toBeInTheDocument(), {
+        timeout: 10000,
+      });
+      await flush();
+
+      expect(screen.getByRole('heading', { level: 1, name: '404' })).toBeInTheDocument();
+      expect(screen.getByText('error404_message')).toBeInTheDocument();
+      // The 404 page is standalone: no panel shell (sidebar navigation) around it.
+      expect(screen.queryByRole('navigation', { name: 'layout.mainNav' })).not.toBeInTheDocument();
     },
     20000,
   );

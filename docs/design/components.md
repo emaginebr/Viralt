@@ -551,14 +551,22 @@ inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold 
 | `info` | `bg-info-subtle text-info` | — |
 | `points` | `bg-accent text-accent-foreground border-2 border-foreground shadow-pop-sm font-display tabular-nums` | Selo "+5 pts" (público) |
 
-**Status de campanha** (mapeamento fixo, sempre com **texto + ícone + cor**):
+**Status de campanha** (mapeamento fixo, sempre com **texto + ícone + cor**). Os valores seguem a
+coluna `campaigns.status` do backend:
 
 | Status | Variante | Ícone | Texto (pt / en / es) |
 |---|---|---|---|
 | 0 Rascunho | `neutral` | `fa-pen` | Rascunho / Draft / Borrador |
-| 1 Ativa | `success` | `fa-circle-play` | Ativa / Active / Activa |
-| 2 Pausada | `warning` | `fa-circle-pause` | Pausada / Paused / Pausada |
+| 1 Agendada | `primary` | `fa-clock` | Agendada / Scheduled / Programada |
+| 2 Ativa | `success` | `fa-circle-play` | Ativa / Active / Activa |
 | 3 Encerrada | `info` | `fa-flag-checkered` | Encerrada / Ended / Finalizada |
+| 4 Pausada | `warning` | `fa-circle-pause` | Pausada / Paused / Pausada |
+| 5 Arquivada | `neutral` | `fa-box-archive` | Arquivada / Archived / Archivada |
+
+Valor fora da tabela: `neutral` com `fa-circle-question` e o texto Desconhecido / Unknown /
+Desconocido. Nas páginas públicas o badge não aparece (`hideUnknown`).
+
+Rascunho e Arquivada usam a mesma cor (`neutral`). O que os distingue é o ícone e o texto.
 
 Moderação de envios: Pendente (`warning`, `fa-hourglass-half`), Aprovado (`success`, `fa-check`) e
 Rejeitado (`danger`, `fa-xmark`).

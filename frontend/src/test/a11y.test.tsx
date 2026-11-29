@@ -1,0 +1,178 @@
+// T042: regressions for the axe findings in specs/004-constitution-transition/a11y.md, for the
+// campaign status mapping (backend: 0 Draft, 1 Scheduled, 2 Active, 3 Ended, 4 Paused, 5 Archived)
+// and for the campaign type mapping (backend `entry_type`: 1 Sorteio, 2 Leaderboard, 3 Contest, 4 Cupom).
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import DashboardPage from '../Pages/DashboardPage';
+import CampaignDetailPage from '../Pages/CampaignDetailPage';
+import {
+  CampaignStatusBadge, DEFAULT_ENTRY_TYPE, ENTRY_TYPE_VALUES, entryTypeKey,
+} from '../Components/CampaignStatusBadge';
+import { Input } from '../Components/ui/Input';
+
+// react-i18next: t() returns the key.
+vi.mock('react-i18next', () => {
+  const t = (key: string): string => key;
+  return {
+    useTranslation: () => ({ t, i18n: { language: 'pt', resolvedLanguage: 'pt' }, ready: true }),
+  };
+});
+
+const { getCampaignAnalytics } = vi.hoisted(() => ({ getCampaignAnalytics: vi.fn() }));
+
+vi.mock('../Services/analyticsService', () => ({
+  analyticsService: {
+    getDashboardAnalytics: () =>
+      Promise.resolve({ activeCampaigns: 1, totalParticipantsAll: 3, totalEntriesAll: 10 }),
+    getCampaignAnalytics,
+  },
+}));
+
+// The campaign row keeps stale counters (0): the detail page must show the analytics numbers.
+vi.mock('../hooks/useCampaign', () => {
+  const getCampaignById = () => Promise.resolve({
+    sucesso: true,
+    mensagem: null as string | null,
+    erros: null as string[] | null,
+    campaign: {
+      campaignId: 5,
+      title: 'Summer',
+      description: '',
+      status: 2,
+      slug: null as string | null,
+      entryType: 1,
+      startTime: null as string | null,
+      endTime: null as string | null,
+      totalEntries: 0,
+      totalParticipants: 0,
+      viewCount: 100,
+    },
+  });
+  return { useCampaign: () => ({ getCampaignById }) };
+});
+
+const renderCampaignDetail = () =>
+  render(
+    <MemoryRouter initialEntries={['/campaigns/5']}>
+      <Routes>
+        <Route path="/campaigns/:campaignId" element={<CampaignDetailPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+describe('DashboardPage stats <dl>', () => {
+  it('only has <div> groups, each directly holding one <dt> followed by one <dd>', async () => {
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    const term = await screen.findByText('adminUi.dashboard.totalEntries');
+    const list = term.closest('dl');
+    expect(list).not.toBeNull();
+
+    const groups = Array.from(list.children);
+    expect(groups).toHaveLength(3);
+    for (const group of groups) {
+      expect(group.tagName).toBe('DIV');
+      expect(Array.from(group.children).map((child) => child.tagName)).toEqual(['DT', 'DD']);
+    }
+
+    expect(term.tagName).toBe('DT');
+    expect(term.nextElementSibling).toHaveTextContent('10');
+  });
+});
+
+describe('Input focus ring', () => {
+  // T044: Chrome focuses the inner segments of date/time inputs, so the host only matches :focus.
+  it.each(['date', 'time', 'datetime-local'])('draws the ring on :focus for type=%s', (type) => {
+    render(<Input label="Início" type={type} />);
+    expect(screen.getByLabelText('Início')).toHaveClass('focus:outline-2', 'focus:outline-ring');
+  });
+
+  it('keeps only the focus-visible ring for text inputs', () => {
+    render(<Input label="Nome" />);
+    const input = screen.getByLabelText('Nome');
+    expect(input).toHaveClass('focus-visible:outline-2');
+    expect(input).not.toHaveClass('focus:outline-2');
+  });
+});
+
+describe('CampaignStatusBadge', () => {
+  it.each([
+    [0, 'campaignStatus.draft'],
+    [1, 'campaignStatus.scheduled'],
+    [2, 'campaignStatus.active'],
+    [3, 'campaignStatus.ended'],
+    [4, 'campaignStatus.paused'],
+    [5, 'campaignStatus.archived'],
+  ])('maps status %i to %s', (status, key) => {
+    render(<CampaignStatusBadge status={status} />);
+    expect(screen.getByText(key)).toBeInTheDocument();
+  });
+
+  it('renders nothing for an unknown status with hideUnknown', () => {
+    const { container } = render(<CampaignStatusBadge status={99} hideUnknown />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('Campaign entry type mapping', () => {
+  it.each([
+    [1, 'entryType.draw'],
+    [2, 'entryType.leaderboard'],
+    [3, 'entryType.contest'],
+    [4, 'entryType.coupon'],
+  ])('maps entry type %i to %s', (entryType, key) => {
+    expect(entryTypeKey(entryType)).toBe(key);
+  });
+
+  it.each([0, 5, -1, null, undefined])('falls back to entryType.unknown for %s', (entryType) => {
+    expect(entryTypeKey(entryType)).toBe('entryType.unknown');
+  });
+
+  it('offers the four types in order and defaults a new campaign to 1 (Sorteio)', () => {
+    expect(ENTRY_TYPE_VALUES).toEqual([1, 2, 3, 4]);
+    expect(DEFAULT_ENTRY_TYPE).toBe(1);
+  });
+});
+
+describe('CampaignDetailPage stats', () => {
+  beforeEach(() => {
+    getCampaignAnalytics.mockReset();
+  });
+
+  it('shows the campaignAnalytics numbers in a valid <dl>, not the campaign counters', async () => {
+    getCampaignAnalytics.mockResolvedValue({
+      totalParticipants: 7, totalEntries: 42, totalViews: 100, conversionRate: 7, referralCount: 0,
+    });
+    renderCampaignDetail();
+
+    const participants = await screen.findByText('campaignDetail.participants');
+    expect(getCampaignAnalytics).toHaveBeenCalledWith(5);
+
+    const list = participants.closest('dl');
+    expect(list).not.toBeNull();
+    const groups = Array.from(list.children);
+    expect(groups).toHaveLength(3);
+    for (const group of groups) {
+      expect(group.tagName).toBe('DIV');
+      expect(Array.from(group.children).map((child) => child.tagName)).toEqual(['DT', 'DD']);
+    }
+
+    expect(participants.tagName).toBe('DT');
+    expect(participants.nextElementSibling).toHaveTextContent('7');
+    expect(screen.getByText('campaignDetail.totalEntries').nextElementSibling).toHaveTextContent('42');
+    expect(screen.getByText('campaignDetail.views').nextElementSibling).toHaveTextContent('100');
+    expect(screen.getByText('entryType.draw')).toBeInTheDocument();
+  });
+
+  it('shows an error alert when campaignAnalytics fails', async () => {
+    getCampaignAnalytics.mockRejectedValue(new Error('boom'));
+    renderCampaignDetail();
+
+    expect(await screen.findByText('campaignDetail.statsFailed')).toBeInTheDocument();
+    expect(screen.queryByText('campaignDetail.participants')).not.toBeInTheDocument();
+  });
+});

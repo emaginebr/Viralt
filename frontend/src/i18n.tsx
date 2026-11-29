@@ -2,27 +2,29 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import HttpApi from 'i18next-http-backend';
-import { LanguageEnum } from './DTO/Enum/LanguageEnum';
 
-// This utility function maps your LanguageEnum to i18next standard codes
-// and helps select the correct flag.
-export const getLangInfo = (lngCode: string | LanguageEnum) => {
-  switch (lngCode) {
-    case LanguageEnum.English:
+/** Supported languages (constitution VI). pt is the default and the fallback. */
+export const SUPPORTED_LANGUAGES = ['pt', 'en', 'es'] as const;
+
+export const DEFAULT_LANGUAGE = 'pt';
+
+export interface LangInfo {
+  code: string;
+  flag: string;
+  nameKey: string;
+}
+
+// Maps a language code (pt-BR, en-US, es...) to the i18next code and its flag.
+// Anything outside pt/en/es falls back to pt.
+export const getLangInfo = (lngCode: string): LangInfo => {
+  const code = (lngCode || '').split('-')[0];
+  switch (code) {
     case 'en':
       return { code: 'en', flag: 'gb.svg', nameKey: 'language_english' };
-    case LanguageEnum.Spanish:
     case 'es':
       return { code: 'es', flag: 'es.svg', nameKey: 'language_spanish' };
-    case LanguageEnum.French:
-    case 'fr':
-      return { code: 'fr', flag: 'fr.svg', nameKey: 'language_french' };
-    case LanguageEnum.Portuguese:
-    case 'pt': // Using 'pt' as standard for Portuguese
-    case 'br': // Allow 'br' from existing code to map to 'pt'
-      return { code: 'pt', flag: 'br.svg', nameKey: 'language_portuguese' };
     default:
-      return { code: 'en', flag: 'gb.svg', nameKey: 'language_english' }; // Default to English
+      return { code: 'pt', flag: 'br.svg', nameKey: 'language_portuguese' };
   }
 };
 
@@ -31,8 +33,13 @@ i18n
   .use(LanguageDetector) // Detects user language
   .use(initReactI18next) // Passes i18n instance to react-i18next
   .init({
-    supportedLngs: ['en', 'pt', 'es', 'fr'],
-    fallbackLng: 'en',
+    supportedLngs: [...SUPPORTED_LANGUAGES],
+    // A saved or browser language outside the list (e.g. 'fr') resolves to pt.
+    fallbackLng: DEFAULT_LANGUAGE,
+    // pt-BR, en-US, es-AR... are accepted and resolve to pt, en, es.
+    nonExplicitSupportedLngs: true,
+    // Only /locales/{pt,en,es} exist: do not request region files such as /locales/pt-BR.
+    load: 'languageOnly',
     debug: import.meta.env.DEV, // Enable debug output in development
     detection: {
       order: ['querystring', 'cookie', 'localStorage', 'sessionStorage', 'navigator', 'htmlTag'],
@@ -47,9 +54,10 @@ i18n
   });
 
 // Keeps <html lang> in sync with the active language (WCAG 3.1.1), on startup and on every change.
+// resolvedLanguage comes first: it is always one of pt/en/es, even when the requested code was not.
 const syncHtmlLang = (lng?: string) => {
   if (typeof document === 'undefined') return;
-  const code = (lng || i18n.resolvedLanguage || i18n.language || 'en').split('-')[0];
+  const code = getLangInfo(i18n.resolvedLanguage || lng || i18n.language || DEFAULT_LANGUAGE).code;
   document.documentElement.lang = code === 'pt' ? 'pt-BR' : code;
 };
 

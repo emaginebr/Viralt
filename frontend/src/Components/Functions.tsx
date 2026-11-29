@@ -1,108 +1,21 @@
-import UserNetworkInfo from "../DTO/Domain/UserNetworkInfo";
-import { LanguageEnum } from "../DTO/Enum/LanguageEnum";
-import { UserRoleEnum } from "../DTO/Enum/UserRoleEnum";
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChevronDown, faGlobe } from '@fortawesome/free-solid-svg-icons';
-import { getLangInfo } from "../i18n";
+import { getLangInfo, SUPPORTED_LANGUAGES } from "../i18n";
 import { Button } from './ui/Button';
 import { DropdownMenu } from './ui/DropdownMenu';
 import { Select } from './ui/Select';
 import { cn } from './ui/cn';
-
-const showFrequencyMin = (frequency: number, t: (key: string) => string) => {
-    switch (frequency) {
-        case 0:
-            return t("frequency_unique");
-        case 7:
-            return t("frequency_week");
-        case 30:
-            return t("frequency_month");
-        case 60:
-            return t("frequency_bimonthly");
-        case 90:
-            return t("frequency_quarter");
-        case 180:
-            return t("frequency_half");
-        case 365:
-            return t("frequency_year");
-        default:
-            return String(frequency);
-    }
-};
-
-const showFrequencyMax = (frequency: number, t: (key: string) => string) => {
-    switch (frequency) {
-        case 0:
-            return t("frequency_unique_payment");
-        case 7:
-            return t("frequency_weekly_payment");
-        case 30:
-            return t("frequency_monthly_payment");
-        case 60:
-            return t("frequency_bimonthly_payment");
-        case 90:
-            return t("frequency_quarterly_payment");
-        case 180:
-            return t("frequency_semiannual_payment");
-        case 365:
-            return t("frequency_annual_payment");
-        default:
-            return String(frequency);
-    }
-};
-
-const showProfile = (user: UserNetworkInfo, t: (key: string) => string) => {
-    if (!user) {
-        return "";
-    }
-    if (user.profile) {
-        return user.profile?.name;
-    }
-    switch (user.role) {
-        case UserRoleEnum.Administrator:
-            return t("profile_administrator");
-        case UserRoleEnum.NetworkManager:
-            return t("profile_network_manager");
-        case UserRoleEnum.Seller:
-            return t("profile_seller");
-        case UserRoleEnum.User:
-            return t("profile_user");
-        default:
-            return "";
-    }
-};
-
-function formatPhoneNumber(phone: string) {
-    // Remove qualquer caractere que não seja número
-    const digits = phone.replace(/\D/g, '');
-
-    if (digits.length !== 11) return phone; // Retorna original se não tiver 11 dígitos
-
-    const ddd = digits.slice(0, 2);
-    const firstDigit = digits.slice(2, 3);
-    const firstPart = digits.slice(3, 7);
-    const secondPart = digits.slice(7);
-
-    return (
-        <span className="tabular-nums"><small className="text-muted-foreground">({ddd})</small> {firstDigit} {firstPart}-{secondPart}</span>
-    );
-}
 
 /** Language names are shown in their own language (autonyms), so they are not translated. */
 const LANGUAGE_AUTONYMS: Record<string, string> = {
     pt: 'Português',
     en: 'English',
     es: 'Español',
-    fr: 'Français',
 };
 
-const getSupportedLanguages = () => [
-    getLangInfo(LanguageEnum.Portuguese), // Default/BR
-    getLangInfo(LanguageEnum.English),
-    getLangInfo(LanguageEnum.Spanish),
-    getLangInfo(LanguageEnum.French),
-];
+/** pt first (default), then en and es. */
+const getSupportedLanguages = () => SUPPORTED_LANGUAGES.map((code) => getLangInfo(code));
 
 const flagUrl = (flag: string) => `${import.meta.env.BASE_URL}flags/${flag}`;
 
@@ -185,15 +98,4 @@ const LanguageSelect = ({ id = 'language-select', className }: LanguageSelectPro
     );
 };
 
-const langToStr = (lang: LanguageEnum) => {
-    // Use the centralized getLangInfo from i18n.ts
-    return getLangInfo(lang).code;
-};
-
-export { showFrequencyMin, showFrequencyMax, showProfile, formatPhoneNumber, MenuLanguage, LanguageSelect, langToStr };
-
-// Note: Functions like showFrequencyMin, showFrequencyMax, showProfile now expect 't' as an argument.
-// You'll need to call them like this from your components:
-// import { useTranslation } from 'react-i18next';
-// const { t } = useTranslation();
-// const freqText = showFrequencyMin(frequencyValue, t);
+export { MenuLanguage, LanguageSelect };

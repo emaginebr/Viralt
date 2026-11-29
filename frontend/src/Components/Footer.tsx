@@ -1,10 +1,9 @@
-import { useContext } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowUp } from "@fortawesome/free-solid-svg-icons";
 import { faFacebook, faInstagram, faLinkedin, faXTwitter, type IconDefinition } from "@fortawesome/free-brands-svg-icons";
-import AuthContext from "../Contexts/Auth/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import { cn } from "./ui/cn";
 
 interface SocialLink {
@@ -33,7 +32,7 @@ const linkClasses = cn(
 /** Public footer (Home and pages without the sidebar), on the dark "uva" surface. */
 const Footer = () => {
   const { t } = useTranslation();
-  const authContext = useContext(AuthContext);
+  const { isAuthenticated } = useAuth();
   const projectName = import.meta.env.VITE_PROJECT_NAME || 'Viralt';
   const year = new Date().getFullYear();
   const socialLinks = SOCIAL_LINKS.filter((link) => link.url);
@@ -84,7 +83,7 @@ const Footer = () => {
             {t('footer.account')}
           </h2>
           <ul className="mt-2 flex flex-col">
-            {authContext.sessionInfo ? (
+            {isAuthenticated ? (
               <>
                 <li><Link to="/account/edit-account" className={linkClasses}>{t('edit_account')}</Link></li>
                 <li><Link to="/account/change-password" className={linkClasses}>{t('change_password')}</Link></li>

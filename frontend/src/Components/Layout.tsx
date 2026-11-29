@@ -4,7 +4,7 @@ import Header, { type HeaderVariant } from './Header';
 import RouteFallback from './RouteFallback';
 
 /** Organizer routes get the panel shell (sidebar); the rest gets the public header. */
-const PANEL_PREFIXES = ['/campaigns', '/admin', '/network'];
+const PANEL_PREFIXES = ['/campaigns', '/admin'];
 
 const getLayoutVariant = (path: string): HeaderVariant =>
   PANEL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? 'panel' : 'public';

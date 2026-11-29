@@ -1,32 +1,25 @@
-import { useContext, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faBars,
-    faBox,
     faBullhorn,
     faChevronDown,
-    faDiagramProject,
-    faFileInvoiceDollar,
     faGaugeHigh,
     faHouse,
-    faIdBadge,
     faImage,
     faLock,
-    faNetworkWired,
     faPen,
     faPlus,
-    faReceipt,
     faRightFromBracket,
     faRightToBracket,
-    faUsers,
     faXmark,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
-import AuthContext from "../Contexts/Auth/AuthContext";
+import { useAuth } from "../hooks/useAuth";
+import { useImage } from "../hooks/useImage";
 import { ImageModal, ImageTypeEnum } from "./ImageModal";
 import { LanguageSelect, MenuLanguage } from "./Functions";
 import { Avatar } from "./ui/Avatar";
@@ -75,25 +68,6 @@ const PANEL_NAV: NavGroup[] = [
                 match: (path) => startsWith('/campaigns')(path) && path !== '/campaigns/new',
             },
             { to: '/campaigns/new', labelKey: 'layout.nav.newCampaign', icon: faPlus },
-        ],
-    },
-    {
-        id: 'store',
-        labelKey: 'layout.groups.store',
-        items: [
-            { to: '/admin/products', labelKey: 'layout.nav.products', icon: faBox, match: startsWith('/admin/products') },
-            { to: '/admin/orders', labelKey: 'layout.nav.orders', icon: faReceipt },
-            { to: '/admin/invoices', labelKey: 'layout.nav.invoices', icon: faFileInvoiceDollar },
-        ],
-    },
-    {
-        id: 'team',
-        labelKey: 'layout.groups.team',
-        items: [
-            { to: '/admin/network', labelKey: 'layout.nav.myNetwork', icon: faNetworkWired },
-            { to: '/network/search', labelKey: 'layout.nav.networks', icon: faDiagramProject },
-            { to: '/admin/team-structure', labelKey: 'layout.nav.profiles', icon: faIdBadge, match: startsWith('/admin/team-structure') },
-            { to: '/admin/teams', labelKey: 'layout.nav.users', icon: faUsers, match: startsWith('/admin/teams') },
         ],
     },
 ];
@@ -251,8 +225,8 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
-    const authContext = useContext(AuthContext);
-    const session = authContext.sessionInfo;
+    const { user: session, logout } = useAuth();
+    const { userImage } = useImage();
 
     const [showImageModal, setShowImageModal] = useState<boolean>(false);
     const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
@@ -264,11 +238,9 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
     };
 
     const handleLogout = () => {
-        const ret = authContext.logout();
-        if (!ret.sucesso) {
-            toast.error(t('messageToast.error'), { description: ret.mensagemErro });
-        }
-        navigate(0);
+        setDrawerOpen(false);
+        logout();
+        navigate("/account/login", { replace: true });
     };
 
     const userMenuItems: DropdownMenuItem[] = [
@@ -304,7 +276,7 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
             items={userMenuItems}
             trigger={
                 <Button variant="ghost" size="sm" className="group pl-1.5">
-                    <Avatar name={session.name} size="sm" />
+                    <Avatar name={session.name} src={userImage ?? undefined} size="sm" />
                     <span className="hidden max-w-40 truncate sm:inline">{session.name}</span>
                     <span className="sr-only sm:hidden">{t('layout.accountOf', { name: session.name })}</span>
                     <FontAwesomeIcon
@@ -489,7 +461,7 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
                                 {session ? (
                                     <div className="flex flex-col gap-2">
                                         <div className="flex items-center gap-3">
-                                            <Avatar name={session.name} />
+                                            <Avatar name={session.name} src={userImage ?? undefined} />
                                             <span className="min-w-0 truncate font-semibold">{session.name}</span>
                                         </div>
                                         <Button

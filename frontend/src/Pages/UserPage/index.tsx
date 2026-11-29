@@ -1,88 +1,263 @@
-import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCalendarAlt, faCamera, faEnvelope, faLock, faSave, faUser } from '@fortawesome/free-solid-svg-icons';
-import Moment from 'moment';
-import AuthContext from "../../Contexts/Auth/AuthContext";
-import UserContext from "../../Contexts/User/UserContext";
+import {
+    faCalendarAlt, faCamera, faEnvelope, faLock, faRightToBracket, faSave, faUser, faUserPlus,
+} from '@fortawesome/free-solid-svg-icons';
+import { useAuth } from "../../hooks/useAuth";
+import { useImage } from "../../hooks/useImage";
+import { parseUtcDate } from "../../Services/apiHelpers";
+import { isValidPassword } from "../../types/auth";
 import { ImageModal, ImageTypeEnum } from "../../Components/ImageModal";
-import { Avatar, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
+import PasswordInput from "../../Components/PasswordInput";
+import { EMAIL_PATTERN, authErrorMessage } from "../../Components/accountMessages";
+import { Alert, Avatar, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 
+type UserField = 'name' | 'email' | 'password' | 'confirmPassword';
+type UserErrors = Partial<Record<UserField, string>>;
+
+const FIELD_ORDER: UserField[] = ['name', 'email', 'password', 'confirmPassword'];
+const NAME_MIN_LENGTH = 2;
+const NAME_MAX_LENGTH = 120;
+
+/**
+ * Organizer account: sign-up at `/account/new-account` (anonymous) and profile at
+ * `/account/edit-account` (behind RequireAuth).
+ */
 const UserPage = () => {
+    const { t, i18n } = useTranslation();
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const insertMode = pathname.endsWith('/new-account');
 
-    const { t } = useTranslation();
+    const { isAuthenticated, user, profile, register, loadProfile, updateProfile } = useAuth();
+    const { userImage } = useImage();
 
-    const authContext = useContext(AuthContext);
-    const userContext = useContext(UserContext);
-
-    const [insertMode, setInsertMode] = useState<boolean>(false);
+    const [name, setName] = useState<string>("");
+    const [email, setEmail] = useState<string>("");
+    const [password, setPassword] = useState<string>("");
+    const [confirmPassword, setConfirmPassword] = useState<string>("");
+    const [errors, setErrors] = useState<UserErrors>({});
+    const [serverError, setServerError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState<boolean>(false);
     const [showImageModal, setShowImageModal] = useState<boolean>(false);
 
-    const [confirmPassword, setConfirmPassword] = useState<string>("");
-    const [confirmError, setConfirmError] = useState<string | null>(null);
-    const confirmRef = useRef<HTMLInputElement>(null);
-
-    Moment.locale('en');
-
-    const throwError = (message: string) => {
-        toast.error(message);
+    const refs: Record<UserField, RefObject<HTMLInputElement>> = {
+        name: useRef<HTMLInputElement>(null),
+        email: useRef<HTMLInputElement>(null),
+        password: useRef<HTMLInputElement>(null),
+        confirmPassword: useRef<HTMLInputElement>(null),
     };
-    const showSuccessMessage = (message: string) => {
-        toast.success(message);
-    };
+
+    // Profile: fill the form from the session right away, then refresh from GET /me.
+    useEffect(() => {
+        if (insertMode || !isAuthenticated) return;
+        if (user) {
+            setName(user.name);
+            setEmail(user.email);
+        }
+        loadProfile().then((result) => {
+            if (!result.sucesso && result.status !== 401) {
+                setServerError(authErrorMessage(t, result, { 404: 'account.profile.loadFailed' }));
+            }
+        });
+        // Runs once per mode: reloading on every session change would overwrite what is being typed.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [insertMode, isAuthenticated]);
 
     useEffect(() => {
-        if (authContext.sessionInfo) {
-            if (authContext.sessionInfo?.userId > 0) {
-                userContext.getMe().then((ret) => {
-                    if (ret.sucesso) {
-                        setInsertMode(false);
-                    }
-                    else {
-                        setInsertMode(true);
-                    }
-                });
-            }
-            else {
-                setInsertMode(true);
-            }
+        if (insertMode || !profile) return;
+        setName(profile.name ?? "");
+        setEmail(profile.email ?? "");
+    }, [insertMode, profile]);
+
+    if (insertMode && isAuthenticated && !submitting) {
+        return <Navigate to="/account/edit-account" replace />;
+    }
+
+    const validate = (): UserErrors => {
+        const next: UserErrors = {};
+        const trimmedName = name.trim();
+        if (trimmedName.length < NAME_MIN_LENGTH || trimmedName.length > NAME_MAX_LENGTH) {
+            next.name = t('account.errors.nameRequired');
         }
-        else {
-            setInsertMode(true);
+        const trimmedEmail = email.trim();
+        if (!trimmedEmail) next.email = t('account.errors.emailRequired');
+        else if (!EMAIL_PATTERN.test(trimmedEmail)) next.email = t('account.errors.emailInvalid');
+        if (insertMode) {
+            if (!password) next.password = t('account.errors.passwordRequired');
+            else if (!isValidPassword(password)) next.password = t('account.errors.passwordRules');
+            if (password && confirmPassword !== password) next.confirmPassword = t('account.errors.passwordsNotEqual');
         }
-    }, []);
+        return next;
+    };
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (insertMode) {
-            if (userContext.user?.password != confirmPassword) {
-                setConfirmError(t("userPage.errors.passwordsNotEqual"));
-                confirmRef.current?.focus();
-                return;
-            }
-            setConfirmError(null);
-            const ret = await userContext.insert(userContext.user);
-            if (ret.sucesso) {
-                showSuccessMessage(ret.mensagemSucesso);
-            }
-            else {
-                throwError(ret.mensagemErro);
-            }
+        setServerError(null);
+        const next = validate();
+        setErrors(next);
+        const firstInvalid = FIELD_ORDER.find((field) => next[field]);
+        if (firstInvalid) {
+            refs[firstInvalid].current?.focus();
+            return;
         }
-        else {
-            const ret = await userContext.update(userContext.user);
-            if (ret.sucesso) {
-                showSuccessMessage(ret.mensagemSucesso);
-            }
-            else {
-                throwError(ret.mensagemErro);
-            }
+
+        setSubmitting(true);
+        const data = { name: name.trim(), email: email.trim() };
+        const result = insertMode
+            ? await register({ ...data, password })
+            : await updateProfile(data);
+
+        if (result.sucesso && insertMode) {
+            // `submitting` stays true so the "already signed in" redirect does not race this one.
+            toast.success(t('account.register.success'));
+            navigate('/admin/dashboard', { replace: true });
+            return;
         }
+        setSubmitting(false);
+        if (result.sucesso) {
+            toast.success(t('account.profile.success'));
+            return;
+        }
+        if (result.status === 409) {
+            setErrors({ email: t('account.errors.emailInUse') });
+            refs.email.current?.focus();
+            return;
+        }
+        setServerError(authErrorMessage(t, result));
     };
 
-    const formatDate = (value: string | Date | null | undefined): string =>
-        value ? Moment(value).format("DD/MM/YYYY") : "";
+    const formatDate = (value: string | null | undefined): string => {
+        const time = parseUtcDate(value);
+        if (Number.isNaN(time)) return "";
+        return new Intl.DateTimeFormat(i18n.language, { dateStyle: 'long' }).format(new Date(time));
+    };
+
+    const titleKey = insertMode ? 'account.register.title' : 'account.profile.title';
+    const instructionKey = insertMode ? 'account.register.instruction' : 'account.profile.instruction';
+
+    const form = (
+        <form noValidate onSubmit={handleSubmit} aria-labelledby="user-title" className="flex flex-col gap-4">
+            {serverError && (
+                <Alert
+                    variant="danger"
+                    dismissible
+                    dismissLabel={t('shared.dismissAlert')}
+                    onDismiss={() => setServerError(null)}
+                >
+                    {serverError}
+                </Alert>
+            )}
+            <Input
+                ref={refs.name}
+                id="user-name"
+                autoComplete="name"
+                required
+                maxLength={NAME_MAX_LENGTH}
+                label={t('account.fields.nameLabel')}
+                leftIcon={<FontAwesomeIcon icon={faUser} />}
+                placeholder={t('account.fields.namePlaceholder')}
+                value={name}
+                error={errors.name}
+                onChange={(e) => setName(e.target.value)}
+            />
+            <Input
+                ref={refs.email}
+                id="user-email"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                required
+                label={t('account.fields.emailLabel')}
+                leftIcon={<FontAwesomeIcon icon={faEnvelope} />}
+                placeholder={t('account.fields.emailPlaceholder')}
+                value={email}
+                error={errors.email}
+                onChange={(e) => setEmail(e.target.value)}
+            />
+            {insertMode ? (
+                <>
+                    <PasswordInput
+                        ref={refs.password}
+                        id="user-password"
+                        autoComplete="new-password"
+                        required
+                        label={t('account.fields.passwordLabel')}
+                        hint={t('account.fields.passwordHint')}
+                        placeholder={t('account.fields.passwordPlaceholder')}
+                        value={password}
+                        error={errors.password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <PasswordInput
+                        ref={refs.confirmPassword}
+                        id="user-confirm-password"
+                        autoComplete="new-password"
+                        required
+                        label={t('account.fields.confirmPasswordLabel')}
+                        placeholder={t('account.fields.confirmPasswordPlaceholder')}
+                        value={confirmPassword}
+                        error={errors.confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                    />
+                </>
+            ) : (
+                <Input
+                    id="user-created-at"
+                    label={t('account.profile.createdAtLabel')}
+                    leftIcon={<FontAwesomeIcon icon={faCalendarAlt} />}
+                    readOnly
+                    value={formatDate(profile?.createdAt)}
+                />
+            )}
+            <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
+                {insertMode ? (
+                    <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faRightToBracket} aria-hidden="true" />}>
+                        <Link to="/account/login">{t('account.register.haveAccount')}</Link>
+                    </Button>
+                ) : (
+                    <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faLock} aria-hidden="true" />}>
+                        <Link to="/account/change-password">{t('change_password')}</Link>
+                    </Button>
+                )}
+                <Button
+                    type="submit"
+                    variant="primary"
+                    loading={submitting}
+                    loadingText={t('loading')}
+                    leftIcon={<FontAwesomeIcon icon={insertMode ? faUserPlus : faSave} aria-hidden="true" />}
+                    className="w-full sm:w-auto"
+                >
+                    {insertMode ? t('account.register.submit') : t('buttons.save')}
+                </Button>
+            </div>
+        </form>
+    );
+
+    const heading = (
+        <div className={insertMode ? "text-center" : undefined}>
+            <h1 id="user-title" tabIndex={-1} className="font-display text-2xl font-bold focus:outline-none">
+                {t(titleKey)}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t(instructionKey)}</p>
+        </div>
+    );
+
+    if (insertMode) {
+        return (
+            <PageContainer variant="narrow">
+                <Card as="section" aria-labelledby="user-title">
+                    <CardContent className="flex flex-col gap-6">
+                        {heading}
+                        {form}
+                    </CardContent>
+                </Card>
+            </PageContainer>
+        );
+    }
 
     return (
         <>
@@ -90,137 +265,24 @@ const UserPage = () => {
                 Image={ImageTypeEnum.User}
                 show={showImageModal}
                 onClose={() => setShowImageModal(false)}
-                onSuccess={(url: string) => {
-                    userContext.setUser({
-                        ...userContext.user,
-                        imageUrl: url
-                    });
-                }}
             />
             <PageContainer>
                 <Card as="section" aria-labelledby="user-title" className="mx-auto max-w-4xl">
                     <CardContent className="grid gap-8 md:grid-cols-4">
                         <div className="flex flex-col items-center gap-4 md:col-span-1">
-                            <Avatar name={userContext.user?.name} src={userContext.user?.imageUrl} size="lg" />
-                            {userContext.user?.userId > 0 &&
-                                <Button
-                                    variant="outline"
-                                    leftIcon={<FontAwesomeIcon icon={faCamera} aria-hidden="true" />}
-                                    onClick={() => setShowImageModal(true)}
-                                >
-                                    {t("userPage.changeImage")}
-                                </Button>
-                            }
+                            <Avatar name={name || user?.name} src={userImage} size="lg" />
+                            <Button
+                                variant="outline"
+                                leftIcon={<FontAwesomeIcon icon={faCamera} aria-hidden="true" />}
+                                onClick={() => setShowImageModal(true)}
+                            >
+                                {t('account.profile.changeImage')}
+                            </Button>
                         </div>
-
-                        <form noValidate onSubmit={handleSubmit} aria-labelledby="user-title" className="flex flex-col gap-4 md:col-span-3">
-                            <h1 id="user-title" tabIndex={-1} className="font-display text-2xl font-bold focus:outline-none">
-                                {userContext.user?.name || t("userPage.title")}
-                            </h1>
-                            {!insertMode &&
-                                <Input
-                                    id="user-hash"
-                                    label={t("userPage.hashLabel")}
-                                    leftIcon={<FontAwesomeIcon icon={faLock} />}
-                                    readOnly
-                                    className="font-mono text-sm"
-                                    value={userContext.user?.hash ?? ""}
-                                />
-                            }
-                            <Input
-                                id="user-name"
-                                autoComplete="name"
-                                label={t("userPage.nameLabel")}
-                                leftIcon={<FontAwesomeIcon icon={faUser} />}
-                                placeholder={t("userPage.namePlaceholder")}
-                                value={userContext.user?.name ?? ""}
-                                onChange={(e) => {
-                                    userContext.setUser({
-                                        ...userContext.user,
-                                        name: e.target.value
-                                    });
-                                }}
-                            />
-                            <Input
-                                id="user-email"
-                                type="email"
-                                autoComplete="email"
-                                inputMode="email"
-                                label={t("userPage.emailLabel")}
-                                leftIcon={<FontAwesomeIcon icon={faEnvelope} />}
-                                placeholder={t("userPage.emailPlaceholder")}
-                                value={userContext.user?.email ?? ""}
-                                onChange={(e) => {
-                                    userContext.setUser({
-                                        ...userContext.user,
-                                        email: e.target.value
-                                    });
-                                }}
-                            />
-                            {insertMode &&
-                                <>
-                                    <Input
-                                        id="user-password"
-                                        type="password"
-                                        autoComplete="new-password"
-                                        label={t("userPage.passwordLabel")}
-                                        leftIcon={<FontAwesomeIcon icon={faLock} />}
-                                        placeholder={t("userPage.passwordPlaceholder")}
-                                        value={userContext.user?.password ?? ""}
-                                        onChange={(e) => {
-                                            userContext.setUser({
-                                                ...userContext.user,
-                                                password: e.target.value
-                                            });
-                                        }}
-                                    />
-                                    <Input
-                                        ref={confirmRef}
-                                        id="user-confirm-password"
-                                        type="password"
-                                        autoComplete="new-password"
-                                        label={t("userPage.confirmPasswordLabel")}
-                                        leftIcon={<FontAwesomeIcon icon={faLock} />}
-                                        placeholder={t("userPage.confirmPasswordPlaceholder")}
-                                        value={confirmPassword}
-                                        error={confirmError}
-                                        onChange={(e) => {
-                                            setConfirmPassword(e.target.value);
-                                        }}
-                                    />
-                                </>
-                            }
-                            {!insertMode &&
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <Input
-                                        id="user-created-at"
-                                        label={t("userPage.createdAtLabel")}
-                                        leftIcon={<FontAwesomeIcon icon={faCalendarAlt} />}
-                                        readOnly
-                                        value={formatDate(userContext.user?.createAt)}
-                                    />
-                                    <Input
-                                        id="user-updated-at"
-                                        label={t("userPage.updatedAtLabel")}
-                                        leftIcon={<FontAwesomeIcon icon={faCalendarAlt} />}
-                                        readOnly
-                                        value={formatDate(userContext.user?.updateAt)}
-                                    />
-                                </div>
-                            }
-                            <div className="flex justify-end border-t border-border pt-4">
-                                <Button
-                                    type="submit"
-                                    variant="primary"
-                                    loading={userContext.loadingUpdate}
-                                    loadingText={t("loading")}
-                                    leftIcon={<FontAwesomeIcon icon={faSave} />}
-                                    className="w-full sm:w-auto"
-                                >
-                                    {t("buttons.save")}
-                                </Button>
-                            </div>
-                        </form>
+                        <div className="flex flex-col gap-6 md:col-span-3">
+                            {heading}
+                            {form}
+                        </div>
                     </CardContent>
                 </Card>
             </PageContainer>

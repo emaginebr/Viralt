@@ -8,9 +8,13 @@ import { Alert, Button, Checkbox, Input, cn } from '../ui';
 
 interface CampaignJoinFormProps {
   campaign: CampaignInfo;
+  /** Public referral code of the `?ref=` link (never the secret token). */
   refToken: string | null;
-  /** Called with the participant token after a successful registration. */
-  onRegistered: (token: string) => void;
+  /**
+   * Called after a successful registration with the secret participant token (kept only in
+   * localStorage) and the public referral code (`referralLink` of the response), used in `?ref=`.
+   */
+  onRegistered: (token: string, referralCode: string | null) => void;
   /** Prefix for the field ids (two forms never share the same document, but ids stay explicit). */
   idPrefix: string;
   /** Widget layout: tighter spacing, no hints and no privacy note. */
@@ -98,7 +102,7 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
         };
         const result = await publicService.register(data);
         if (result.sucesso && result.token) {
-          onRegistered(result.token);
+          onRegistered(result.token, result.referralLink || null);
         } else {
           setServerError(result.mensagem || t('public.errors.register_failed'));
         }

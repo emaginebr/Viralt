@@ -6,7 +6,9 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCopy, faEnvelope, faHourglassHalf, faTicket } from '@fortawesome/free-solid-svg-icons';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { publicService, toLocalClientEntry } from '../../Services/publicService';
-import { loadParticipantToken, saveParticipantToken } from '../../Services/apiHelpers';
+import {
+  buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
+} from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
 import type { LeaderboardEntry, ClientEntry } from '../../Services/publicService';
@@ -38,6 +40,8 @@ const PublicCampaignPage = () => {
   // Registration state
   const [registered, setRegistered] = useState(false);
   const [myToken, setMyToken] = useState<string | null>(null);
+  /** Public referral code (`referralLink` of register): the only value that goes in `?ref=` */
+  const [myReferralCode, setMyReferralCode] = useState<string | null>(null);
   const [myEntries, setMyEntries] = useState<ClientEntry[]>([]);
   const [completingId, setCompletingId] = useState<number | null>(null);
   const [serverTotal, setServerTotal] = useState<number | null>(null);
@@ -75,6 +79,7 @@ const PublicCampaignPage = () => {
           const storedToken = loadParticipantToken(slug);
           if (storedToken) {
             setMyToken(storedToken);
+            setMyReferralCode(loadParticipantReferralCode(slug));
             setRegistered(true);
             publicService.getMyEntries(storedToken).then(setMyEntries).catch(() => { /* ok */ });
           }
@@ -90,10 +95,11 @@ const PublicCampaignPage = () => {
   }, [slug]);
 
   // Registration succeeded (the form already called publicService.register)
-  const handleRegistered = useCallback(async (token: string) => {
-    if (slug) saveParticipantToken(slug, token);
+  const handleRegistered = useCallback(async (token: string, referralCode: string | null) => {
+    if (slug) saveParticipantToken(slug, token, referralCode);
     focusSuccessRef.current = true;
     setMyToken(token);
+    setMyReferralCode(referralCode);
     setRegistered(true);
     setServerTotal(0);
     setLiveMessage(t('public.success_title'));
@@ -185,8 +191,9 @@ const PublicCampaignPage = () => {
   }
 
   const youtubeEmbed = getYoutubeEmbedUrl(campaign.youtubeUrl);
-  const referralLink = myToken && campaign.slug
-    ? `${window.location.origin}/c/${campaign.slug}?ref=${myToken}`
+  // contracts/referral.md: the link carries the public referral code, never the secret token.
+  const referralLink = myReferralCode && campaign.slug
+    ? buildReferralLink(window.location.origin, campaign.slug, myReferralCode)
     : null;
   const shareText = referralLink ? t('public.share_message', { link: referralLink }) : '';
   const showActions = registered || entryMethods.length > 0;
