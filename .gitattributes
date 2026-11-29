@@ -1,0 +1,2 @@
+# Scripts shell sempre com LF (rodam em Linux: runners e WSL2)
+*.sh text eol=lf

@@ -1,34 +1,56 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi.Models;
 using System;
+using System.Linq;
 using System.Net.Mime;
 using System.Text.Json;
 using Viralt.Application;
+using Viralt.Infra.Context;
 
 namespace Viralt.API;
 
 public class Startup
 {
-    public Startup(IConfiguration configuration)
+    public const string CORS_POLICY = "ViraltCors";
+    public const string CORS_ALLOWED_ORIGINS_KEY = "Cors:AllowedOrigins";
+    public const string HEALTH_PATH = "/health";
+
+    public Startup(IConfiguration configuration, IWebHostEnvironment environment)
     {
         Configuration = configuration;
+        Environment = environment;
     }
 
     public IConfiguration Configuration { get; }
+    public IWebHostEnvironment Environment { get; }
 
     public void ConfigureServices(IServiceCollection services)
     {
         var connectionString = Configuration.GetConnectionString("ViraltContext");
         services.ConfigureServices(connectionString, Configuration);
+        // JWT Bearer + rate limiter. Throws at startup when Jwt:Secret is missing or < 32 bytes.
+        services.AddViraltAuthentication(Configuration);
 
         services.AddControllers();
-        services.AddHealthChecks();
+        services.AddHealthChecks()
+            .AddDbContextCheck<ViraltContext>("database");
+
+        // Behind the ingress / Cloudflare: trust X-Forwarded-For and X-Forwarded-Proto from the
+        // cluster network (skill k8s-deploy). Gives the real client IP to the rate limiter.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
+
         services.AddSwaggerGen(c =>
         {
             c.SwaggerDoc("v1", new OpenApiInfo
@@ -36,21 +58,48 @@ public class Startup
                 Title = "Viralt.API",
                 Version = "v1"
             });
+            // ApiKey-in-header form so it also works with the OpenAPI 2.0 serialization used below.
+            c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                Name = "Authorization",
+                In = ParameterLocation.Header,
+                Description = "JWT do organizador no formato: Bearer {token}"
+            });
+            c.AddSecurityRequirement(new OpenApiSecurityRequirement
+            {
+                {
+                    new OpenApiSecurityScheme
+                    {
+                        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+                    },
+                    Array.Empty<string>()
+                }
+            });
         });
-        services.AddCors(o => o.AddPolicy("MyPolicy", builder =>
+
+        var allowedOrigins = (Configuration.GetSection(CORS_ALLOWED_ORIGINS_KEY).Get<string[]>() ?? Array.Empty<string>())
+            .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .Select(origin => origin.Trim().TrimEnd('/'))
+            .ToArray();
+        services.AddCors(o => o.AddPolicy(CORS_POLICY, builder =>
         {
-            builder.AllowAnyOrigin()
-                   .AllowAnyMethod()
+            if (Environment.IsDevelopment())
+                builder.AllowAnyOrigin();
+            else
+                // Empty list = no cross-origin access (same origin through the ingress still works).
+                builder.WithOrigins(allowedOrigins);
+
+            builder.AllowAnyMethod()
                    .AllowAnyHeader();
         }));
-        services.AddHttpsRedirection(options =>
-        {
-            options.HttpsPort = 8080;
-        });
     }
 
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
+        // Must run first: scheme, remote IP and host come from the proxy headers.
+        app.UseForwardedHeaders();
+
         if (env.IsDevelopment())
         {
             app.UseDeveloperExceptionPage();
@@ -63,14 +112,14 @@ public class Startup
                 c.SwaggerEndpoint("/swagger/v1/swagger.json", "Viralt.API v1");
             });
         }
-        else
-        {
-            app.UseHttpsRedirection();
-        }
+        // No UseHttpsRedirection: TLS terminates outside the container (Cloudflare / ingress /
+        // nginx) and Kestrel serves plain HTTP on 8080. Probes hit /health over HTTP.
 
+        // Liveness at "/" (no dependency checks), kept for compatibility.
         app.UseHealthChecks("/",
             new HealthCheckOptions()
             {
+                Predicate = _ => false,
                 ResponseWriter = async (context, report) =>
                 {
                     var result = JsonSerializer.Serialize(
@@ -86,13 +135,16 @@ public class Startup
             });
 
         app.UseRouting();
-        app.UseCors("MyPolicy");
+        app.UseCors(CORS_POLICY);
+        app.UseRateLimiter();
 
         app.UseAuthentication();
         app.UseAuthorization();
 
         app.UseEndpoints(endpoints =>
         {
+            // Readiness: includes the database check (no details in the body).
+            endpoints.MapHealthChecks(HEALTH_PATH);
             endpoints.MapControllers();
             endpoints.MapGraphQL("/graphql");
         });

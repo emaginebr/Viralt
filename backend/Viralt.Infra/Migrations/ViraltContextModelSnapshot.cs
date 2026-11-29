@@ -72,6 +72,8 @@ namespace Viralt.Infra.Migrations
                     b.HasKey("BrandId")
                         .HasName("brands_pkey");
 
+                    b.HasIndex("UserId");
+
                     b.ToTable("brands", (string)null);
                 });
 
@@ -309,6 +311,8 @@ namespace Viralt.Infra.Migrations
                         .HasName("campaigns_pkey");
 
                     b.HasIndex("BrandId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("campaigns", (string)null);
                 });
@@ -626,6 +630,7 @@ namespace Viralt.Infra.Migrations
                         .HasColumnName("phone");
 
                     b.Property<string>("ReferralToken")
+                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("referral_token");
@@ -657,7 +662,9 @@ namespace Viralt.Infra.Migrations
                     b.HasKey("ClientId")
                         .HasName("clients_pkey");
 
-                    b.HasIndex("CampaignId");
+                    b.HasIndex("CampaignId", "ReferralToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clients_campaign_referral");
 
                     b.ToTable("clients", (string)null);
                 });
@@ -747,6 +754,49 @@ namespace Viralt.Infra.Migrations
                     b.HasIndex("RewardId");
 
                     b.ToTable("client_rewards", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.PasswordResetToken", b =>
+                {
+                    b.Property<long>("PasswordResetTokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("password_reset_token_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PasswordResetTokenId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("PasswordResetTokenId")
+                        .HasName("password_reset_tokens_pkey");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_password_reset_tokens_token_hash");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("password_reset_tokens", (string)null);
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.Prize", b =>
@@ -967,6 +1017,71 @@ namespace Viralt.Infra.Migrations
                     b.ToTable("unlock_rewards", (string)null);
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.User", b =>
+                {
+                    b.Property<long>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("UserId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)")
+                        .HasColumnName("email");
+
+                    b.Property<int>("FailedLoginCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("failed_login_count");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("last_login_at");
+
+                    b.Property<DateTime?>("LockoutUntil")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("lockout_until");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("users_pkey");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_users_email");
+
+                    b.ToTable("users", (string)null);
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.Vote", b =>
                 {
                     b.Property<long>("VoteId")
@@ -1040,6 +1155,8 @@ namespace Viralt.Infra.Migrations
                     b.HasKey("WebhookId")
                         .HasName("webhooks_pkey");
 
+                    b.HasIndex("UserId");
+
                     b.ToTable("webhooks", (string)null);
                 });
 
@@ -1102,12 +1219,27 @@ namespace Viralt.Infra.Migrations
                     b.ToTable("winners", (string)null);
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.Brand", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_brand");
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.Campaign", b =>
                 {
                     b.HasOne("Viralt.Domain.Models.Brand", "Brand")
                         .WithMany("Campaigns")
                         .HasForeignKey("BrandId")
                         .HasConstraintName("fk_brand_campaign");
+
+                    b.HasOne("Viralt.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_campaign");
 
                     b.Navigation("Brand");
                 });
@@ -1216,6 +1348,17 @@ namespace Viralt.Infra.Migrations
                     b.Navigation("Reward");
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.PasswordResetToken", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.User", "User")
+                        .WithMany("PasswordResetTokens")
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_password_reset_token");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.Prize", b =>
                 {
                     b.HasOne("Viralt.Domain.Models.Campaign", "Campaign")
@@ -1293,6 +1436,15 @@ namespace Viralt.Infra.Migrations
                         .HasConstraintName("fk_submission_vote");
 
                     b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.Webhook", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_webhook");
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.Winner", b =>
@@ -1377,6 +1529,11 @@ namespace Viralt.Infra.Migrations
             modelBuilder.Entity("Viralt.Domain.Models.UnlockReward", b =>
                 {
                     b.Navigation("ClientRewards");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.User", b =>
+                {
+                    b.Navigation("PasswordResetTokens");
                 });
 #pragma warning restore 612, 618
         }

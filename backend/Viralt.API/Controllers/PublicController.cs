@@ -1,3 +1,4 @@
+using Viralt.Domain.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,16 +59,20 @@ public class PublicController : ControllerBase
             if (campaign.Status != 2)
                 return Ok(new { sucesso = false, mensagem = "Campaign is not active" });
 
-            var existing = _clientService.GetByEmail(campaign.CampaignId, request.Email);
+            // One registration per e-mail per campaign, regardless of case or surrounding spaces.
+            var email = Client.NormalizeEmail(request.Email);
+            var existing = string.IsNullOrEmpty(email) ? null : _clientService.GetByEmail(campaign.CampaignId, email);
             if (existing != null)
                 return Ok(new { sucesso = false, mensagem = "Email already registered for this campaign" });
 
-            // Resolve referral
+            // Resolve referral by the public code, within the same campaign only. The secret
+            // Token is never accepted here; an unknown code is ignored (no error, no credit).
             long? referredByClientId = null;
             if (!string.IsNullOrWhiteSpace(request.ReferralToken))
             {
-                var referrer = _clientService.GetByToken(request.ReferralToken);
-                if (referrer != null)
+                var referrer = _clientService.GetByReferralToken(campaign.CampaignId, request.ReferralToken);
+                if (referrer != null &&
+                    Client.NormalizeEmail(referrer.Email) != email)
                     referredByClientId = referrer.ClientId;
             }
 
@@ -78,7 +83,7 @@ public class PublicController : ControllerBase
                 CampaignId = campaign.CampaignId,
                 Token = token,
                 Name = request.Name,
-                Email = request.Email,
+                Email = string.IsNullOrEmpty(email) ? null : email,
                 Phone = request.Phone,
                 Birthday = request.Birthday,
                 Status = 1,
@@ -142,7 +147,7 @@ public class PublicController : ControllerBase
 
                 // Daily entry: check 24h cooldown
                 if (existingEntry.CompletedAt.HasValue &&
-                    existingEntry.CompletedAt.Value.AddHours(24) > DateTime.Now)
+                    existingEntry.CompletedAt.Value.AddHours(24) > DbClock.UtcNow())
                     return Ok(new { sucesso = false, mensagem = "Daily entry can only be completed once every 24 hours" });
             }
 
@@ -152,7 +157,7 @@ public class PublicController : ControllerBase
                 EntryId = request.EntryId,
                 Status = 1,
                 EntryValue = request.EntryValue,
-                CompletedAt = DateTime.Now,
+                CompletedAt = DbClock.UtcNow(),
                 EntriesEarned = campaignEntry.Entries,
                 Verified = false
             };
@@ -191,15 +196,14 @@ public class PublicController : ControllerBase
             var view = new CampaignView
             {
                 CampaignId = campaign.CampaignId,
-                ViewedAt = DateTime.Now,
+                ViewedAt = DbClock.UtcNow(),
                 Referrer = request.Referrer
             };
 
             _campaignViewRepository.Insert(view);
 
             // Increment campaign view count
-            campaign.ViewCount += 1;
-            _campaignService.Update(campaign);
+            _campaignService.IncrementViewCount(campaign.CampaignId);
 
             return Ok(new StatusResult { Sucesso = true, Mensagem = "View tracked" });
         }

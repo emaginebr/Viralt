@@ -404,4 +404,7 @@ FodyWeavers.xsd
 .env
 *.env
 !.env.example
-!.env.prod.example
+
+# Kubeconfigs (credenciais do cluster; ver deploy/k8s/README.md)
+*.kubeconfig
+kubeconfig*

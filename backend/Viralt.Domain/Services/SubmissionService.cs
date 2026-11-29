@@ -1,3 +1,5 @@
+using Viralt.Domain.Utils;
+using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Campaign;
@@ -7,43 +9,52 @@ namespace Viralt.Domain.Services;
 
 public class SubmissionService : ISubmissionService
 {
+    public const string SUBMISSION_NOT_FOUND = "Envio não encontrado";
+    public const int STATUS_PENDING = 0;
+    public const int STATUS_APPROVED = 1;
+    public const int STATUS_REJECTED = 2;
+
     private readonly ISubmissionRepository<Submission> _repository;
     private readonly IVoteRepository<Vote> _voteRepository;
+    private readonly ICampaignRepository<Campaign> _campaignRepository;
 
     public SubmissionService(
         ISubmissionRepository<Submission> repository,
-        IVoteRepository<Vote> voteRepository)
+        IVoteRepository<Vote> voteRepository,
+        ICampaignRepository<Campaign> campaignRepository)
     {
         _repository = repository;
         _voteRepository = voteRepository;
+        _campaignRepository = campaignRepository;
     }
 
     public SubmissionInfo Submit(SubmissionInsertInfo dto)
     {
         var model = MapToModel(dto);
         model.Status = 0; // Pending
-        model.SubmittedAt = DateTime.Now;
+        model.SubmittedAt = DbClock.UtcNow();
         model.VoteCount = 0;
         var saved = _repository.Insert(model);
         return MapToDto(saved);
     }
 
-    public SubmissionInfo Approve(long submissionId)
+    public SubmissionInfo Approve(long submissionId, long userId)
     {
-        var model = _repository.GetById(submissionId);
-        if (model == null) return null;
-
-        model.Status = 1; // Approved
-        var updated = _repository.Update(model);
-        return MapToDto(updated);
+        return SetStatus(submissionId, STATUS_APPROVED, userId);
     }
 
-    public SubmissionInfo Reject(long submissionId)
+    public SubmissionInfo Reject(long submissionId, long userId)
+    {
+        return SetStatus(submissionId, STATUS_REJECTED, userId);
+    }
+
+    private SubmissionInfo SetStatus(long submissionId, int status, long userId)
     {
         var model = _repository.GetById(submissionId);
-        if (model == null) return null;
+        if (model == null || !_campaignRepository.IsOwnedBy(model.CampaignId, userId))
+            throw new NotFoundException(SUBMISSION_NOT_FOUND);
 
-        model.Status = 2; // Rejected
+        model.Status = status;
         var updated = _repository.Update(model);
         return MapToDto(updated);
     }
@@ -60,7 +71,7 @@ public class SubmissionService : ISubmissionService
         {
             SubmissionId = submissionId,
             IpAddress = ipAddress,
-            VotedAt = DateTime.Now
+            VotedAt = DbClock.UtcNow()
         };
         _voteRepository.Insert(vote);
 
@@ -69,9 +80,10 @@ public class SubmissionService : ISubmissionService
         return MapToDto(updated);
     }
 
-    public IEnumerable<SubmissionInfo> ListByCampaign(long campaignId)
+    public IEnumerable<SubmissionInfo> ListByCampaign(long campaignId, long userId)
     {
-        return _repository.ListByCampaign(campaignId).Select(MapToDto);
+        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        return _repository.ListByCampaign(campaignId).Select(MapToDto).ToList();
     }
 
     public IEnumerable<SubmissionInfo> ListApproved(long campaignId)

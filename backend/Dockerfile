@@ -23,4 +23,7 @@ RUN dotnet publish "Viralt.API.csproj" -c Release -o /app/publish /p:UseAppHost=
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+# Usuário não root das imagens .NET 8 (`app`, UID 1654 = $APP_UID); no cluster: runAsUser 1654.
+# A imagem base já ouve na porta 8080 (ASPNETCORE_HTTP_PORTS=8080).
+USER $APP_UID
 ENTRYPOINT ["dotnet", "Viralt.API.dll"]

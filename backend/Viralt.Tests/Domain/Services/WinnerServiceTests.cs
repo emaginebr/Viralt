@@ -11,6 +11,7 @@ namespace Viralt.Tests.Domain.Services;
 public class WinnerServiceTests
 {
     private const long CampaignId = 10;
+    private const long OwnerId = 7;
     private const string ProviderErrorMessage = "MailerSend: HTTP 500";
 
     private readonly Mock<IWinnerRepository<Winner>> _winnerRepositoryMock;
@@ -30,7 +31,7 @@ public class WinnerServiceTests
 
         _campaignRepositoryMock
             .Setup(r => r.GetById(CampaignId))
-            .Returns(new Campaign { CampaignId = CampaignId, Title = "Summer Giveaway" });
+            .Returns(new Campaign { CampaignId = CampaignId, UserId = OwnerId, Title = "Summer Giveaway" });
 
         _winnerRepositoryMock
             .Setup(r => r.Update(It.IsAny<Winner>()))
@@ -78,7 +79,7 @@ public class WinnerServiceTests
         var winner = ArrangeWinner(1, 100, "Ana", "ana@example.com");
 
         // Act
-        _sut.NotifyWinner(1);
+        _sut.NotifyWinner(1, OwnerId);
 
         // Assert
         Assert.True(winner.Notified);
@@ -97,7 +98,7 @@ public class WinnerServiceTests
             .ThrowsAsync(new InvalidOperationException(ProviderErrorMessage));
 
         // Act
-        var ex = Assert.Throws<InvalidOperationException>(() => _sut.NotifyWinner(1));
+        var ex = Assert.Throws<InvalidOperationException>(() => _sut.NotifyWinner(1, OwnerId));
 
         // Assert
         Assert.Contains(ProviderErrorMessage, ex.Message);
@@ -117,7 +118,7 @@ public class WinnerServiceTests
             .ReturnsAsync(true);
 
         // Act
-        _sut.NotifyWinner(1);
+        _sut.NotifyWinner(1, OwnerId);
 
         // Assert
         Assert.NotNull(sent);
@@ -133,7 +134,7 @@ public class WinnerServiceTests
         ArrangeWinner(1, 100, "Ana", "ana@example.com");
         _campaignRepositoryMock
             .Setup(r => r.GetById(CampaignId))
-            .Returns(new Campaign { CampaignId = CampaignId, Title = "<b>Promo & Cia</b>" });
+            .Returns(new Campaign { CampaignId = CampaignId, UserId = OwnerId, Title = "<b>Promo & Cia</b>" });
         MailerInfo sent = null;
         _mailerSendAppServiceMock
             .Setup(m => m.SendMail(It.IsAny<MailerInfo>()))
@@ -141,7 +142,7 @@ public class WinnerServiceTests
             .ReturnsAsync(true);
 
         // Act
-        _sut.NotifyWinner(1);
+        _sut.NotifyWinner(1, OwnerId);
 
         // Assert
         Assert.NotNull(sent);
@@ -166,7 +167,7 @@ public class WinnerServiceTests
             .ThrowsAsync(new InvalidOperationException(ProviderErrorMessage));
 
         // Act
-        NotifyAllResult result = _sut.NotifyAll(CampaignId);
+        NotifyAllResult result = _sut.NotifyAll(CampaignId, OwnerId);
 
         // Assert
         Assert.Equal(3, result.Total);
@@ -199,7 +200,7 @@ public class WinnerServiceTests
             .Returns(new List<Winner>());
 
         // Act
-        var result = _sut.NotifyAll(CampaignId);
+        var result = _sut.NotifyAll(CampaignId, OwnerId);
 
         // Assert
         Assert.True(result.Sucesso);
@@ -207,6 +208,27 @@ public class WinnerServiceTests
         Assert.Equal(0, result.Notificados);
         Assert.Empty(result.Falhas);
         _mailerSendAppServiceMock.Verify(m => m.SendMail(It.IsAny<MailerInfo>()), Times.Never);
+    }
+
+    [Fact]
+    public void DrawWinners_ShouldNotWriteUtcKindToTimestampWithoutTimeZone_WhenDrawing()
+    {
+        // Arrange
+        _clientRepositoryMock
+            .Setup(r => r.ListClients(CampaignId))
+            .Returns(new List<Client> { new() { ClientId = 100, CampaignId = CampaignId, TotalEntries = 3 } });
+        Winner inserted = null;
+        _winnerRepositoryMock
+            .Setup(r => r.Insert(It.IsAny<Winner>()))
+            .Callback<Winner>(w => inserted = w)
+            .Returns<Winner>(w => w);
+
+        // Act
+        _sut.DrawWinners(CampaignId, 1, 2, OwnerId);
+
+        // Assert
+        Assert.NotNull(inserted);
+        Assert.NotEqual(DateTimeKind.Utc, inserted.SelectedAt.Kind);
     }
 
     [Fact]
@@ -221,7 +243,7 @@ public class WinnerServiceTests
             .Returns(new List<Winner> { alreadyNotified, pending });
 
         // Act
-        var result = _sut.NotifyAll(CampaignId);
+        var result = _sut.NotifyAll(CampaignId, OwnerId);
 
         // Assert
         Assert.Equal(1, result.Total);

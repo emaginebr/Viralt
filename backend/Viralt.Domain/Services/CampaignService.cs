@@ -1,3 +1,4 @@
+using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
@@ -8,16 +9,25 @@ namespace Viralt.Domain.Services;
 
 public class CampaignService : ICampaignService
 {
-    private readonly ICampaignRepository<Campaign> _repository;
+    public const string BRAND_NOT_FOUND = "Marca não encontrada";
 
-    public CampaignService(ICampaignRepository<Campaign> repository)
+    private readonly ICampaignRepository<Campaign> _repository;
+    private readonly IBrandRepository<Brand> _brandRepository;
+
+    public CampaignService(ICampaignRepository<Campaign> repository, IBrandRepository<Brand> brandRepository)
     {
         _repository = repository;
+        _brandRepository = brandRepository;
     }
 
-    public CampaignInfo Insert(CampaignInfo dto)
+    public CampaignInfo Insert(CampaignInfo dto, long userId)
     {
+        EnsureBrandOwned(dto.BrandId, userId);
+
         var model = MapToModel(dto);
+        model.CampaignId = 0;
+        // The owner always comes from the authenticated user, never from the body.
+        model.UserId = userId;
 
         if (!string.IsNullOrWhiteSpace(dto.Title) && string.IsNullOrWhiteSpace(dto.Slug))
         {
@@ -28,17 +38,47 @@ public class CampaignService : ICampaignService
         return MapToDto(saved);
     }
 
-    public CampaignInfo Update(CampaignInfo dto)
+    public CampaignInfo Update(CampaignInfo dto, long userId)
     {
+        _repository.GetOwnedCampaign(dto.CampaignId, userId);
+        EnsureBrandOwned(dto.BrandId, userId);
+
         var model = MapToModel(dto);
+        // Ownership cannot be transferred through the body.
+        model.UserId = userId;
         var updated = _repository.Update(model);
         return MapToDto(updated);
     }
 
-    public CampaignInfo GetById(long campaignId)
+    public CampaignInfo GetById(long campaignId, long userId)
     {
-        var model = _repository.GetById(campaignId);
-        return MapToDto(model);
+        return MapToDto(_repository.GetOwnedCampaign(campaignId, userId));
+    }
+
+    public CampaignInfo Duplicate(long campaignId, long userId)
+    {
+        var existing = MapToDto(_repository.GetOwnedCampaign(campaignId, userId));
+
+        existing.CampaignId = 0;
+        existing.Title = existing.Title + " (Copy)";
+        existing.Slug = null;
+        existing.IsPublished = false;
+        existing.TotalEntries = 0;
+        existing.TotalParticipants = 0;
+        existing.ViewCount = 0;
+
+        return Insert(existing, userId);
+    }
+
+    public void Delete(long campaignId, long userId)
+    {
+        _repository.GetOwnedCampaign(campaignId, userId);
+        _repository.Delete(campaignId);
+    }
+
+    public List<CampaignInfo> ListByUser(long userId)
+    {
+        return _repository.ListByUser(userId).Select(MapToDto).ToList();
     }
 
     public CampaignInfo GetBySlug(string slug)
@@ -47,19 +87,20 @@ public class CampaignService : ICampaignService
         return MapToDto(model);
     }
 
-    public List<CampaignInfo> ListCampaigns(int take)
+    public void IncrementViewCount(long campaignId)
     {
-        return _repository.ListCampaigns(take).Select(MapToDto).ToList();
+        var model = _repository.GetById(campaignId);
+        if (model == null) return;
+        model.ViewCount += 1;
+        _repository.Update(model);
     }
 
-    public void Delete(long campaignId)
+    private void EnsureBrandOwned(long? brandId, long userId)
     {
-        _repository.Delete(campaignId);
-    }
-
-    public List<CampaignInfo> ListByUser(long userId)
-    {
-        return _repository.ListByUser(userId).Select(MapToDto).ToList();
+        if (!brandId.HasValue) return;
+        var brand = _brandRepository.GetById(brandId.Value);
+        if (brand == null || brand.UserId != userId)
+            throw new NotFoundException(BRAND_NOT_FOUND);
     }
 
     private static CampaignInfo MapToDto(Campaign model)
@@ -121,8 +162,8 @@ public class CampaignService : ICampaignService
         UserId = dto.UserId,
         Title = dto.Title,
         Description = dto.Description,
-        StartTime = dto.StartTime,
-        EndTime = dto.EndTime,
+        StartTime = dto.StartTime.HasValue ? DbClock.ToDb(dto.StartTime.Value) : null,
+        EndTime = dto.EndTime.HasValue ? DbClock.ToDb(dto.EndTime.Value) : null,
         Status = dto.Status,
         NameRequired = dto.NameRequired,
         EmailRequired = dto.EmailRequired,

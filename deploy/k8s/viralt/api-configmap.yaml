@@ -1,0 +1,39 @@
+# Configuração NÃO secreta da API, injetada como variáveis de ambiente (envFrom; no .NET `__` = `:`).
+# Segredos ficam no Secret viralt-api-secrets, criado pela pipeline a partir dos secrets VIRALT_*
+# do GitHub (ConnectionStrings__ViraltContext, Jwt__Secret, MailerSend__ApiToken, S3__AccessKey,
+# S3__SecretKey, BazzucaMedia__ApiKey). Chaves: specs/004-constitution-transition/data-model.md §6.
+# Jwt__Issuer/Jwt__Audience (`viralt`) já vêm do appsettings.json e não são repetidas aqui.
+# A API configura UseForwardedHeaders no código (R9), por isso não há
+# ASPNETCORE_FORWARDEDHEADERS_ENABLED.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: viralt-api-env
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+
+  # Autenticação JWT
+  Jwt__ExpirationDays: "90"
+
+  # Base do link de redefinição de senha (mesmo host do Ingress)
+  Frontend__BaseUrl: https://viralt.emagine.com.br
+
+  # Primeiro deploy com banco vazio sobe sem passo manual (a startupProbe cobre o Migrate()).
+  Database__MigrateOnStartup: "true"
+
+  # Origens permitidas fora de Development (lista: __0, __1, ...). O painel e o widget servido
+  # pelo próprio frontend são da mesma origem; inclua aqui os sites que embarcam o widget, se houver.
+  Cors__AllowedOrigins__0: https://viralt.emagine.com.br
+
+  # E-mail (MailerSend). O token é secret (VIRALT_MAILERSEND_API_TOKEN).
+  MailerSend__FromEmail: noreply@viralt.com
+  MailerSend__FromName: Viralt
+
+  # Armazenamento (S3). As chaves de acesso são secrets (VIRALT_S3_ACCESS_KEY / VIRALT_S3_SECRET_KEY).
+  # PENDENTE: preencher Region, ServiceUrl e PublicBaseUrl com os valores do bucket de produção
+  # (hoje vazios, como no appsettings.Production.json) antes do primeiro deploy.
+  S3__BucketName: emagine
+  S3__Prefix: viralt/
+  S3__Region: ""
+  S3__ServiceUrl: ""
+  S3__PublicBaseUrl: ""

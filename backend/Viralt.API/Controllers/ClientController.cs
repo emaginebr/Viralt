@@ -1,18 +1,16 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Viralt.Domain.Interfaces.Services;
-using Viralt.DTO.Client;
 using Viralt.DTO.Domain;
 
 namespace Viralt.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ClientController : ControllerBase
+[Authorize]
+public class ClientController : ViraltControllerBase
 {
     private readonly IClientService _clientService;
 
@@ -21,51 +19,42 @@ public class ClientController : ControllerBase
         _clientService = clientService;
     }
 
-    [Authorize]
     [HttpPost("disqualify/{id}")]
     public IActionResult Disqualify(long id)
     {
         try
         {
-            var client = _clientService.GetById(id);
-            if (client == null)
-                return NotFound(new StatusResult { Sucesso = false, Mensagem = "Participante não encontrado" });
-
-            client.IsDisqualified = true;
-            _clientService.Update(client);
-
+            _clientService.Disqualify(id, CurrentUserId);
             return Ok(new StatusResult { Sucesso = true, Mensagem = "Participante desqualificado" });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
-    [Authorize]
     [HttpDelete("delete/{id}")]
     public IActionResult Delete(long id)
     {
         try
         {
-            _clientService.Delete(id);
+            _clientService.Delete(id, CurrentUserId);
             return Ok(new StatusResult { Sucesso = true, Mensagem = "Participante excluído" });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
-    [Authorize]
     [HttpGet("export/{campaignId}")]
     public IActionResult Export(long campaignId, [FromQuery] string format = "csv")
     {
         try
         {
-            var clients = _clientService.ListByCampaign(campaignId);
+            var clients = _clientService.ListByCampaign(campaignId, CurrentUserId);
 
-            if (format.ToLower() == "json")
+            if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
             {
                 return Ok(clients);
             }
@@ -83,7 +72,7 @@ public class ClientController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 }

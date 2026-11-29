@@ -1,30 +1,24 @@
 using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using NAuth.ACL.Interfaces;
-using Viralt.Domain.Models;
+using Viralt.Domain.Interfaces.Services;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Domain;
-using Viralt.Infra.Interfaces.Repository;
 
 namespace Viralt.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class CampaignFieldController : ControllerBase
+[Authorize]
+public class CampaignFieldController : ViraltControllerBase
 {
-    private readonly ICampaignFieldRepository<CampaignField> _repository;
-    private readonly IUserClient _userClient;
+    private readonly ICampaignFieldService _campaignFieldService;
 
-    public CampaignFieldController(
-        ICampaignFieldRepository<CampaignField> repository,
-        IUserClient userClient)
+    public CampaignFieldController(ICampaignFieldService campaignFieldService)
     {
-        _repository = repository;
-        _userClient = userClient;
+        _campaignFieldService = campaignFieldService;
     }
 
-    [Authorize]
     [HttpPost("insert")]
     public IActionResult Insert([FromBody] CampaignFieldInfo dto)
     {
@@ -33,21 +27,14 @@ public class CampaignFieldController : ControllerBase
             if (dto == null)
                 return Ok(new StatusResult { Sucesso = false, Mensagem = "CampaignField is empty" });
 
-            var userSession = _userClient.GetUserInSession(HttpContext);
-            if (userSession == null)
-                return Unauthorized("Not Authorized");
-
-            var model = MapToModel(dto);
-            var saved = _repository.Insert(model);
-            return Ok(MapToDto(saved));
+            return Ok(_campaignFieldService.Insert(dto, CurrentUserId));
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
-    [Authorize]
     [HttpPost("update")]
     public IActionResult Update([FromBody] CampaignFieldInfo dto)
     {
@@ -56,58 +43,25 @@ public class CampaignFieldController : ControllerBase
             if (dto == null)
                 return Ok(new StatusResult { Sucesso = false, Mensagem = "CampaignField is empty" });
 
-            var userSession = _userClient.GetUserInSession(HttpContext);
-            if (userSession == null)
-                return Unauthorized("Not Authorized");
-
-            var model = MapToModel(dto);
-            var updated = _repository.Update(model);
-            return Ok(MapToDto(updated));
+            return Ok(_campaignFieldService.Update(dto, CurrentUserId));
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
 
-    [Authorize]
     [HttpDelete("delete/{id}")]
     public IActionResult Delete(long id)
     {
         try
         {
-            var userSession = _userClient.GetUserInSession(HttpContext);
-            if (userSession == null)
-                return Unauthorized("Not Authorized");
-
-            _repository.Delete(id);
+            _campaignFieldService.Delete(id, CurrentUserId);
             return Ok(new StatusResult { Sucesso = true, Mensagem = "CampaignField deleted successfully" });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, ex.Message);
+            return HandleException(ex);
         }
     }
-
-    private static CampaignFieldInfo MapToDto(CampaignField model)
-    {
-        if (model == null) return null;
-        return new CampaignFieldInfo
-        {
-            FieldId = model.FieldId,
-            CampaignId = model.CampaignId,
-            FieldType = model.FieldType,
-            Title = model.Title,
-            Required = model.Required
-        };
-    }
-
-    private static CampaignField MapToModel(CampaignFieldInfo dto) => new()
-    {
-        FieldId = dto.FieldId,
-        CampaignId = dto.CampaignId,
-        FieldType = dto.FieldType,
-        Title = dto.Title,
-        Required = dto.Required
-    };
 }

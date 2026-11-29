@@ -1,17 +1,20 @@
 using System;
+using System.Text;
 using System.Threading;
+using System.Threading.RateLimiting;
 using System.Threading.Tasks;
 using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using NAuth.ACL;
-using NAuth.ACL.Interfaces;
-using NAuth.DTO.Settings;
+using Microsoft.IdentityModel.Tokens;
 using Viralt.Domain.Interfaces.Core;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
@@ -30,6 +33,11 @@ namespace Viralt.Application;
 
 public static class Startup
 {
+    /// <summary>Rate limit policy for the anonymous auth routes (login, register, forgot, reset).</summary>
+    public const string AUTH_RATE_LIMIT_POLICY = "auth";
+    public const int AUTH_RATE_LIMIT_PERMITS = 10;
+    public static readonly TimeSpan AUTH_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
+
     public static IServiceCollection ConfigureServices(
         this IServiceCollection services,
         string connectionString,
@@ -65,15 +73,8 @@ public static class Startup
         services.AddSingleton<IAmazonS3>(sp => CreateS3Client(sp.GetRequiredService<IOptions<S3Setting>>().Value));
         #endregion
 
-        #region NAuth
-        services.Configure<NAuthSetting>(configuration.GetSection("NAuth"));
-        services.AddScoped<IUserClient, UserClient>();
-        #endregion
-
-        #region Authentication
-        services.AddAuthentication("BasicAuthentication")
-            .AddScheme<AuthenticationSchemeOptions, NAuthHandler>("BasicAuthentication", null);
-        #endregion
+        services.Configure<FrontendSetting>(configuration.GetSection(FrontendSetting.SECTION));
+        services.AddSingleton(TimeProvider.System);
 
         #region Infra
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -98,15 +99,20 @@ public static class Startup
         services.AddScoped<IWebhookRepository<Webhook>, WebhookRepository>();
         services.AddScoped<IUnlockRewardRepository<UnlockReward>, UnlockRewardRepository>();
         services.AddScoped<IClientRewardRepository<ClientReward>, ClientRewardRepository>();
+        services.AddScoped<IUserRepository<User>, UserRepository>();
+        services.AddScoped<IPasswordResetTokenRepository<PasswordResetToken>, PasswordResetTokenRepository>();
         #endregion
 
         #region AppServices
         services.AddScoped<IImageAppService, ImageAppService>();
         services.AddScoped<IMailerSendAppService, MailerSendAppService>();
+        services.AddScoped<IPasswordHashAppService, PasswordHashAppService>();
         #endregion
 
         #region Domain Services
         services.AddScoped<ICampaignService, CampaignService>();
+        services.AddScoped<ICampaignEntryService, CampaignEntryService>();
+        services.AddScoped<ICampaignFieldService, CampaignFieldService>();
         services.AddScoped<IClientService, ClientService>();
         services.AddScoped<IPrizeService, PrizeService>();
         services.AddScoped<IWinnerService, WinnerService>();
@@ -114,11 +120,76 @@ public static class Startup
         services.AddScoped<ISubmissionService, SubmissionService>();
         services.AddScoped<IWebhookService, WebhookService>();
         services.AddScoped<IBrandService, BrandService>();
+        // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
+        services.AddScoped<IDevSeedService, DevSeedService>();
         #endregion
 
         #region GraphQL
         services.AddViraltGraphQL();
         #endregion
+
+        return services;
+    }
+
+    /// <summary>
+    /// Organizer authentication (skill dotnet-auth): JWT Bearer HS256, token issuing, AuthService
+    /// and the <see cref="AUTH_RATE_LIMIT_POLICY"/> rate limit policy. Only the HTTP API calls it,
+    /// so the background worker does not need <c>Jwt:Secret</c>.
+    /// Fails fast (throws at startup) when <c>Jwt:Secret</c> is missing or shorter than 32 bytes.
+    /// </summary>
+    public static IServiceCollection AddViraltAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(JwtSettings.SECTION);
+        var jwt = section.Get<JwtSettings>() ?? new JwtSettings();
+        jwt.Validate();
+
+        services.Configure<JwtSettings>(section);
+        services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.MapInboundClaims = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwt.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = jwt.Audience,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Secret)),
+                    ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+                    ClockSkew = TimeSpan.FromMinutes(1),
+                    NameClaimType = "name",
+                    RoleClaimType = "role"
+                };
+            });
+        services.AddAuthorization();
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddPolicy(AUTH_RATE_LIMIT_POLICY, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    // Client IP; behind the ingress it comes from X-Forwarded-For (UseForwardedHeaders).
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = AUTH_RATE_LIMIT_PERMITS,
+                        Window = AUTH_RATE_LIMIT_WINDOW,
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                context.HttpContext.Response.ContentType = "application/json";
+                await context.HttpContext.Response.WriteAsync(
+                    "{\"sucesso\":false,\"mensagem\":\"Muitas tentativas. Aguarde um minuto e tente novamente.\",\"erros\":[]}",
+                    cancellationToken);
+            };
+        });
 
         return services;
     }

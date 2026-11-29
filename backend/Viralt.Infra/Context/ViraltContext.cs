@@ -31,6 +31,8 @@ public partial class ViraltContext : DbContext
     public virtual DbSet<Webhook> Webhooks { get; set; }
     public virtual DbSet<UnlockReward> UnlockRewards { get; set; }
     public virtual DbSet<ClientReward> ClientRewards { get; set; }
+    public virtual DbSet<User> Users { get; set; }
+    public virtual DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -89,6 +91,13 @@ public partial class ViraltContext : DbContext
                 .HasForeignKey(d => d.BrandId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_brand_campaign");
+
+            // No navigation property on purpose: GraphQL infers types from Campaign and must
+            // never reach the User entity (password hash).
+            entity.HasOne<User>().WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_campaign");
         });
 
         modelBuilder.Entity<CampaignEntry>(entity =>
@@ -182,7 +191,7 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.Phone).HasMaxLength(30).HasColumnName("phone");
             entity.Property(e => e.Status).HasColumnName("status");
             entity.Property(e => e.Token).HasMaxLength(180).HasColumnName("token");
-            entity.Property(e => e.ReferralToken).HasMaxLength(20).HasColumnName("referral_token");
+            entity.Property(e => e.ReferralToken).IsRequired().HasMaxLength(20).HasColumnName("referral_token");
             entity.Property(e => e.ReferredByClientId).HasColumnName("referred_by_client_id");
             entity.Property(e => e.IpAddress).HasMaxLength(45).HasColumnName("ip_address");
             entity.Property(e => e.CountryCode).HasMaxLength(2).HasColumnName("country_code");
@@ -191,6 +200,10 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.EmailVerified).HasDefaultValue(false).HasColumnName("email_verified");
             entity.Property(e => e.IsWinner).HasDefaultValue(false).HasColumnName("is_winner");
             entity.Property(e => e.IsDisqualified).HasDefaultValue(false).HasColumnName("is_disqualified");
+
+            entity.HasIndex(e => new { e.CampaignId, e.ReferralToken })
+                .IsUnique()
+                .HasDatabaseName("ix_clients_campaign_referral");
 
             entity.HasOne(d => d.Campaign).WithMany(p => p.Clients)
                 .HasForeignKey(d => d.CampaignId)
@@ -309,6 +322,11 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.PrimaryColor).HasMaxLength(7).HasColumnName("primary_color");
             entity.Property(e => e.CustomDomain).HasMaxLength(260).HasColumnName("custom_domain");
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+
+            entity.HasOne<User>().WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_brand");
         });
 
         modelBuilder.Entity<Referral>(entity =>
@@ -394,6 +412,11 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.Events).HasColumnName("events");
             entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+
+            entity.HasOne<User>().WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_webhook");
         });
 
         modelBuilder.Entity<UnlockReward>(entity =>
@@ -435,6 +458,45 @@ public partial class ViraltContext : DbContext
                 .HasForeignKey(d => d.RewardId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_reward_client_reward");
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(e => e.UserId).HasName("users_pkey");
+            entity.ToTable("users");
+
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(120).HasColumnName("name");
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(180).HasColumnName("email");
+            entity.Property(e => e.PasswordHash).IsRequired().HasMaxLength(512).HasColumnName("password_hash");
+            entity.Property(e => e.IsActive).HasDefaultValue(true).HasColumnName("is_active");
+            entity.Property(e => e.FailedLoginCount).HasDefaultValue(0).HasColumnName("failed_login_count");
+            entity.Property(e => e.LockoutUntil).HasColumnType("timestamp without time zone").HasColumnName("lockout_until");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
+            entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone").HasColumnName("last_login_at");
+
+            entity.HasIndex(e => e.Email).IsUnique().HasDatabaseName("ix_users_email");
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.HasKey(e => e.PasswordResetTokenId).HasName("password_reset_tokens_pkey");
+            entity.ToTable("password_reset_tokens");
+
+            entity.Property(e => e.PasswordResetTokenId).HasColumnName("password_reset_token_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(64).HasColumnName("token_hash");
+            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone").HasColumnName("expires_at");
+            entity.Property(e => e.UsedAt).HasColumnType("timestamp without time zone").HasColumnName("used_at");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+
+            entity.HasIndex(e => e.TokenHash).IsUnique().HasDatabaseName("ix_password_reset_tokens_token_hash");
+
+            entity.HasOne(d => d.User).WithMany(p => p.PasswordResetTokens)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_password_reset_token");
         });
 
         OnModelCreatingPartial(modelBuilder);

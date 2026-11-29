@@ -1,3 +1,6 @@
+using Viralt.Domain.Utils;
+using System.Security.Cryptography;
+using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Client;
@@ -7,21 +10,28 @@ namespace Viralt.Domain.Services;
 
 public class ClientService : IClientService
 {
-    private readonly IClientRepository<Client> _repository;
-    private static readonly Random _random = new();
-    private const string AlphanumericChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    public const string CLIENT_NOT_FOUND = "Participante não encontrado";
 
-    public ClientService(IClientRepository<Client> repository)
+    private readonly IClientRepository<Client> _repository;
+    private readonly ICampaignRepository<Campaign> _campaignRepository;
+    private const string ALPHANUMERIC_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    public const int REFERRAL_TOKEN_LENGTH = 12;
+    private const int REFERRAL_TOKEN_MAX_ATTEMPTS = 10;
+
+    public ClientService(IClientRepository<Client> repository, ICampaignRepository<Campaign> campaignRepository)
     {
         _repository = repository;
+        _campaignRepository = campaignRepository;
     }
 
     public ClientInfo Insert(ClientInfo dto)
     {
         var model = MapToModel(dto);
-        model.CreatedAt = DateTime.Now;
+        model.CreatedAt = DbClock.UtcNow();
+        if (!string.IsNullOrWhiteSpace(model.Email))
+            model.Email = Client.NormalizeEmail(model.Email);
         model.TotalEntries = 0;
-        model.ReferralToken = GenerateReferralToken();
+        model.ReferralToken = GenerateReferralToken(model.CampaignId);
         var saved = _repository.Insert(model);
         return MapToDto(saved);
     }
@@ -45,31 +55,60 @@ public class ClientService : IClientService
         return MapToDto(model);
     }
 
+    public ClientInfo GetByReferralToken(long campaignId, string referralToken)
+    {
+        if (string.IsNullOrWhiteSpace(referralToken))
+            return null;
+        var model = _repository.GetByReferralToken(campaignId, referralToken.Trim());
+        return MapToDto(model);
+    }
+
     public ClientInfo GetByEmail(long campaignId, string email)
     {
         var model = _repository.GetByEmail(campaignId, email);
         return MapToDto(model);
     }
 
-    public List<ClientInfo> ListByCampaign(long campaignId)
+    public List<ClientInfo> ListByCampaign(long campaignId, long userId)
     {
+        _campaignRepository.GetOwnedCampaign(campaignId, userId);
         return _repository.ListClients(campaignId).Select(MapToDto).ToList();
     }
 
-    public void Delete(long clientId)
+    public ClientInfo Disqualify(long clientId, long userId)
     {
+        var model = GetOwnedClient(clientId, userId);
+        model.IsDisqualified = true;
+        return MapToDto(_repository.Update(model));
+    }
+
+    public void Delete(long clientId, long userId)
+    {
+        GetOwnedClient(clientId, userId);
         _repository.Delete(clientId);
     }
 
-    private static string GenerateReferralToken()
+    private Client GetOwnedClient(long clientId, long userId)
     {
-        var chars = new char[8];
-        lock (_random)
+        var model = _repository.GetById(clientId);
+        if (model == null || !_campaignRepository.IsOwnedBy(model.CampaignId, userId))
+            throw new NotFoundException(CLIENT_NOT_FOUND);
+        return model;
+    }
+
+    /// <summary>
+    /// Generates the public referral code (the value that goes in <c>?ref=</c>). It is unique per
+    /// campaign and unrelated to the secret <c>Token</c>.
+    /// </summary>
+    private string GenerateReferralToken(long campaignId)
+    {
+        for (var attempt = 0; attempt < REFERRAL_TOKEN_MAX_ATTEMPTS; attempt++)
         {
-            for (int i = 0; i < 8; i++)
-                chars[i] = AlphanumericChars[_random.Next(AlphanumericChars.Length)];
+            var candidate = RandomNumberGenerator.GetString(ALPHANUMERIC_CHARS, REFERRAL_TOKEN_LENGTH);
+            if (!_repository.ExistsReferralToken(campaignId, candidate))
+                return candidate;
         }
-        return new string(chars);
+        throw new InvalidOperationException("Não foi possível gerar um código de indicação único.");
     }
 
     private static ClientInfo MapToDto(Client model)
@@ -102,12 +141,12 @@ public class ClientService : IClientService
     {
         ClientId = dto.ClientId,
         CampaignId = dto.CampaignId,
-        CreatedAt = dto.CreatedAt,
+        CreatedAt = DbClock.ToDb(dto.CreatedAt),
         Token = dto.Token,
         Name = dto.Name,
         Email = dto.Email,
         Phone = dto.Phone,
-        Birthday = dto.Birthday,
+        Birthday = dto.Birthday.HasValue ? DbClock.ToDb(dto.Birthday.Value) : null,
         Status = dto.Status,
         ReferralToken = dto.ReferralToken,
         ReferredByClientId = dto.ReferredByClientId,
