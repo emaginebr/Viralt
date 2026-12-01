@@ -340,7 +340,7 @@ A produção roda no cluster Kubernetes da emagine (DigitalOcean), atrás da Clo
 
 ```mermaid
 flowchart LR
-    push["Push em main<br/>ou execução manual"] --> test["test<br/>dotnet test e npm test"]
+    push["Execução manual<br/>(Actions, ref)"] --> test["test<br/>dotnet test e npm test"]
     push --> manifests["manifests<br/>kubectl kustomize"]
     test --> images["images<br/>build e push no GHCR"]
     images --> deploy["deploy<br/>kubectl apply -k e rollout status"]

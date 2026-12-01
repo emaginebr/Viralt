@@ -118,7 +118,7 @@ export KUBECONFIG="$HOME/.kube/do-nyc2-emagine-k8s.kubeconfig"
 
 ## Deploy
 
-Automático a cada push em `main`, ou manual: Actions → **Deploy Production** → `ref` = `main` (ou
+Só manual (um push em `main` não publica): Actions → **Deploy Production** → `ref` = `main` (ou
 uma tag). A pipeline roda os testes (`dotnet test` em `backend/`, `npm ci && npm test && npm run
 build` em `frontend/`), publica as imagens `ghcr.io/emaginebr/viralt-api` e `viralt-web` com as
 tags `sha-<commit>`, `<ref>` e, em `main`, `latest`, cria os Secrets do cluster, aplica
@@ -175,7 +175,7 @@ proxies de outros servidores e remover do GitHub os secrets do deploy antigo (ex
 
 | Ação | Como |
 |---|---|
-| Deploy | push em `main`, ou Actions → Deploy Production (`ref`) |
+| Deploy | manual: Actions → Deploy Production (`ref`) |
 | Atenção no rollback | as migrations rodam no startup e não são desfeitas: voltar a uma imagem anterior a uma migration só é seguro se o schema novo for compatível com ela |
 | Rollback rápido | Deploy Production com a tag anterior e `skip_tests=true` (a imagem já existe, o build é pulado) |
 | Rollback de emergência | `kubectl -n viralt rollout undo deployment/viralt-api` (e `viralt-web`) |

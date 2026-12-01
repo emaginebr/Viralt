@@ -12,11 +12,7 @@ name: Deploy Production
 # usa `set -x` nem imprime valores, e arquivos temporários ficam em $RUNNER_TEMP com umask 077.
 
 on:
-  # Push em main publica main (contracts/k8s-deploy.md). Sem `inputs` no push: a ref é o branch
-  # do push e os testes sempre rodam.
-  push:
-    branches:
-      - main
+  # Só manual (Actions → Deploy Production → ref). O push em main não publica.
   workflow_dispatch:
     inputs:
       ref:
