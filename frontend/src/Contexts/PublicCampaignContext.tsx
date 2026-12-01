@@ -106,7 +106,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
       });
       if (result.sucesso) {
         const earned = result.entriesEarned ?? 0;
-        setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned)]);
+        setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned, result.completedAt ?? null)]);
         setTotalEntries((prev) => (typeof result.totalEntries === 'number' ? result.totalEntries : prev + earned));
       }
       return result;

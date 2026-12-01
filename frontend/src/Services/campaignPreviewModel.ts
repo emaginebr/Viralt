@@ -1,0 +1,147 @@
+import type { CampaignInfo } from '../types/campaign';
+import type { PrizeInfo } from '../types/prize';
+import type { EntryMethodData } from '../types/campaignEntry';
+import type { CampaignBuilderFormState } from '../types/campaignBuilder';
+import type { EntryMethodStateResult } from './entryMethodState';
+import type { LeaderboardEntry } from './publicService';
+import { needsTargetUrl } from './entryMethodValidation';
+
+/** Status shown by the preview of a campaign not saved yet (2 = Active, as after publishing). */
+const PREVIEW_STATUS_ACTIVE = 2;
+
+/** Props of `CampaignPageView` in `mode="preview"` (everything but the mode and the callbacks). */
+export interface CampaignPreviewModel {
+  campaign: CampaignInfo;
+  prizes: PrizeInfo[];
+  entryMethods: EntryMethodData[];
+  entryStates: Map<number, EntryMethodStateResult>;
+  participant: { registered: boolean; totalPoints: number; completedCount: number; referralLink: string | null };
+  leaderboard: LeaderboardEntry[];
+  pendingMandatory: boolean;
+  campaignOpen: boolean;
+  /** Campaign primary color (applied by the preview container as the page theme) */
+  themePrimaryColor: string | null;
+  /** Organizer background (`null` = brand default), applied like on the public page */
+  themeBgColor: string | null;
+}
+
+const orNull = (value: string): string | null => (value.trim() ? value : null);
+
+/**
+ * Builds the preview of the public page from the builder form, in memory (research R11): no
+ * request, nothing saved. Entry actions keep the list order and are `available`, or `locked` when
+ * they unlock after some points (the preview shows a new visitor, with 0 points).
+ *
+ * `base` is the campaign as loaded in edit mode: fields without a form control (images, video,
+ * slug, counters…) come from it.
+ */
+export const buildPreviewModel = (
+  form: CampaignBuilderFormState,
+  base: CampaignInfo | null = null,
+): CampaignPreviewModel => {
+  const { basic, login, appearance, settings, entryItems, prizeItems } = form;
+
+  const campaign: CampaignInfo = {
+    campaignId: base?.campaignId ?? 0,
+    userId: base?.userId ?? 0,
+    title: basic.title.trim(),
+    description: basic.description,
+    startTime: orNull(basic.startTime),
+    endTime: orNull(basic.endTime),
+    status: base?.status ?? PREVIEW_STATUS_ACTIVE,
+    nameRequired: login.nameRequired,
+    emailRequired: login.emailRequired,
+    phoneRequired: login.phoneRequired,
+    minAge: base?.minAge ?? null,
+    bgImage: base?.bgImage ?? '',
+    topImage: base?.topImage ?? '',
+    youtubeUrl: base?.youtubeUrl ?? '',
+    customCss: appearance.customCss,
+    minEntry: base?.minEntry ?? null,
+    slug: base?.slug ?? null,
+    timezone: orNull(basic.timezone),
+    maxEntriesPerUser: base?.maxEntriesPerUser ?? null,
+    winnerCount: basic.winnerCount,
+    isPublished: true,
+    password: orNull(basic.password),
+    themePrimaryColor: orNull(appearance.themePrimaryColor),
+    themeSecondaryColor: orNull(appearance.themeSecondaryColor),
+    themeBgColor: orNull(appearance.themeBgColor),
+    themeFont: orNull(appearance.themeFont),
+    logoImage: orNull(appearance.logoImage),
+    termsUrl: orNull(settings.termsUrl),
+    redirectUrl: orNull(settings.redirectUrl),
+    welcomeEmailEnabled: settings.welcomeEmailEnabled,
+    welcomeEmailSubject: orNull(settings.welcomeEmailSubject),
+    welcomeEmailBody: orNull(settings.welcomeEmailBody),
+    geoCountries: orNull(settings.geoCountries),
+    blockVpn: settings.blockVpn,
+    requireEmailVerification: login.requireEmailVerification,
+    entryType: basic.entryType,
+    totalEntries: base?.totalEntries ?? 0,
+    totalParticipants: base?.totalParticipants ?? 0,
+    viewCount: base?.viewCount ?? 0,
+    gaTrackingId: orNull(settings.gaTrackingId),
+    fbPixelId: orNull(settings.fbPixelId),
+    tiktokPixelId: orNull(settings.tiktokPixelId),
+    gtmId: orNull(settings.gtmId),
+    brandId: base?.brandId ?? null,
+    language: base?.language ?? null,
+  };
+
+  // Unsaved items have no id: negative ids keep the keys and element ids unique.
+  const entryMethods: EntryMethodData[] = entryItems.map((item, index): EntryMethodData => {
+    const unlockAfterPoints = item.mandatory ? 0 : Math.max(0, Number.isFinite(item.unlockAfterPoints) ? item.unlockAfterPoints : 0);
+    return {
+      entryMethodId: item.entryId ?? -(index + 1),
+      title: item.title.trim(),
+      description: null,
+      points: Number.isFinite(item.entries) ? item.entries : 0,
+      entryType: item.entryType,
+      icon: null,
+      url: needsTargetUrl(item.entryType) ? orNull(item.targetUrl.trim()) : null,
+      daily: item.daily,
+      mandatory: item.mandatory,
+      unlockAfterPoints,
+      sortOrder: index,
+    };
+  });
+
+  const entryStates = new Map<number, EntryMethodStateResult>(
+    entryMethods.map((entry): [number, EntryMethodStateResult] => [
+      entry.entryMethodId,
+      entry.unlockAfterPoints > 0
+        ? { state: 'locked', pointsMissing: entry.unlockAfterPoints }
+        : { state: 'available', pointsMissing: 0 },
+    ]),
+  );
+
+  // Same order as the public page (the API sorts the prizes by `sortOrder`; the sort is stable).
+  const prizes: PrizeInfo[] = prizeItems.map((prize, index): PrizeInfo => ({
+    prizeId: prize.prizeId ?? -(index + 1),
+    campaignId: campaign.campaignId,
+    title: prize.title,
+    description: orNull(prize.description),
+    image: orNull(prize.image),
+    quantity: prize.quantity,
+    prizeType: prize.prizeType,
+    couponCode: orNull(prize.couponCode),
+    sortOrder: prize.sortOrder,
+    minEntriesRequired: prize.minEntriesRequired ?? null,
+  })).sort((a, b) => a.sortOrder - b.sortOrder);
+
+  return {
+    campaign,
+    prizes,
+    entryMethods,
+    entryStates,
+    participant: { registered: false, totalPoints: 0, completedCount: 0, referralLink: null },
+    leaderboard: [],
+    pendingMandatory: false,
+    campaignOpen: true,
+    themePrimaryColor: campaign.themePrimaryColor,
+    themeBgColor: campaign.themeBgColor,
+  };
+};
+
+export default buildPreviewModel;

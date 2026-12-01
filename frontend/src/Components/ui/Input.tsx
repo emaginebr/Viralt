@@ -33,7 +33,7 @@ const SEGMENTED_TYPES = new Set(['date', 'time', 'datetime-local', 'month', 'wee
 const segmentedFocusRing = 'focus:outline-2 focus:outline-offset-2 focus:outline-ring focus:border-ring';
 
 const addonClasses =
-  'inline-flex min-h-11 shrink-0 items-center border border-input bg-muted px-3 text-sm text-muted-foreground';
+  'inline-flex min-h-11 shrink-0 items-center border border-input bg-surface-2 px-3 text-sm text-muted-foreground';
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   (

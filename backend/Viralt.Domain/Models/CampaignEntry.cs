@@ -12,6 +12,8 @@ public class CampaignEntry
     public string EntryLabel { get; set; }
     public string EntryValue { get; set; }
     public int SortOrder { get; set; }
+    /// <summary>Points (<c>Client.TotalEntries</c>) the participant needs before this entry is available; 0 = from the start.</summary>
+    public int UnlockAfterPoints { get; set; }
     public string Icon { get; set; }
     public string Instructions { get; set; }
     public bool RequireVerification { get; set; }
@@ -21,5 +23,6 @@ public class CampaignEntry
 
     public virtual Campaign Campaign { get; set; }
     public virtual ICollection<CampaignEntryOption> CampaignEntryOptions { get; set; } = new List<CampaignEntryOption>();
-    public virtual ClientEntry ClientEntry { get; set; }
+    /// <summary>Completions of this entry (one per participant, or one per day when <see cref="Daily"/>).</summary>
+    public virtual ICollection<ClientEntry> ClientEntries { get; set; } = new List<ClientEntry>();
 }

@@ -31,6 +31,9 @@ public class CampaignEntryDefinitionInfo
     [JsonPropertyName("entryValue")]
     public string EntryValue { get; set; }
 
+    [JsonPropertyName("unlockAfterPoints")]
+    public int UnlockAfterPoints { get; set; }
+
     [JsonPropertyName("sortOrder")]
     public int SortOrder { get; set; }
 

@@ -1,0 +1,174 @@
+// T028 (US1): "Métodos de pontuar" step of the campaign builder.
+import { useState } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import EntriesStep from '../Pages/CampaignBuilderPage/steps/EntriesStep';
+import { ConfirmProvider } from '../Components/ui/ConfirmModal';
+import { ENTRY_ACTION_TYPE } from '../Services/entryActionCatalog';
+import { hasEntryMethodErrors, unreachableUnlockTotal } from '../Services/entryMethodValidation';
+import type { EntryMethodFormItem } from '../types/campaignEntry';
+
+// react-i18next: t() returns the key.
+vi.mock('react-i18next', () => {
+  const t = (key: string): string => key;
+  return {
+    useTranslation: () => ({ t, i18n: { language: 'pt', resolvedLanguage: 'pt' }, ready: true }),
+  };
+});
+
+const item = (overrides: Partial<EntryMethodFormItem> = {}): EntryMethodFormItem => ({
+  key: 'a',
+  entryType: ENTRY_ACTION_TYPE.VISIT_PAGE,
+  title: 'Visite nosso site',
+  entries: 1,
+  daily: false,
+  mandatory: false,
+  unlockAfterPoints: 0,
+  targetUrl: 'https://example.com',
+  ...overrides,
+});
+
+let latest: EntryMethodFormItem[] = [];
+
+const Harness = ({ initial = [], showAllErrors = false }: { initial?: EntryMethodFormItem[]; showAllErrors?: boolean }) => {
+  const [items, setItems] = useState<EntryMethodFormItem[]>(initial);
+  latest = items;
+  return (
+    <ConfirmProvider>
+      <EntriesStep items={items} onChange={setItems} showAllErrors={showAllErrors} />
+    </ConfirmProvider>
+  );
+};
+
+const titleInputs = (): HTMLInputElement[] =>
+  screen.getAllByLabelText(/campaignBuilder\.entries\.fields\.title/) as HTMLInputElement[];
+
+describe('EntriesStep', () => {
+  beforeEach(() => {
+    latest = [];
+  });
+
+  it('adds a VisitPage task through the picker; "coming soon" actions do nothing', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.entries.add' }));
+    const dialog = await screen.findByRole('dialog');
+
+    // An unavailable action stays focusable (aria-disabled) and does not close the picker.
+    const instagram = within(dialog).getByRole('button', { name: /entryActions\.instagramFollow\.name/ });
+    expect(instagram).toHaveAttribute('aria-disabled', 'true');
+    await user.click(instagram);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(latest).toHaveLength(0);
+
+    await user.click(within(dialog).getByRole('button', { name: 'entryActions.visitPage.name' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(latest).toHaveLength(1);
+    expect(latest[0]).toMatchObject({
+      entryType: ENTRY_ACTION_TYPE.VISIT_PAGE,
+      title: 'entryActions.visitPage.defaultLabel',
+      entries: 1,
+      mandatory: false,
+      unlockAfterPoints: 0,
+    });
+    expect(titleInputs()[0]).toHaveValue('entryActions.visitPage.defaultLabel');
+    await waitFor(() => expect(titleInputs()[0]).toHaveFocus());
+  });
+
+  it('flags an invalid URL on blur and blocks publishing', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[item({ targetUrl: '' })]} />);
+
+    const url = screen.getByLabelText(/campaignBuilder\.entries\.fields\.targetUrl/);
+    await user.type(url, 'ftp://example.com');
+    await user.tab();
+
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('campaignBuilder.entries.errors.urlInvalid')).toBeInTheDocument();
+    expect(url.getAttribute('aria-describedby')).toContain('-error');
+    expect(hasEntryMethodErrors(latest)).toBe(true);
+
+    await user.clear(url);
+    await user.type(url, 'https://example.com');
+    expect(hasEntryMethodErrors(latest)).toBe(false);
+  });
+
+  it('shows every error at once after "Próximo" (showAllErrors), with the step alert', () => {
+    render(<Harness initial={[item({ title: '  ', targetUrl: 'example.com' })]} showAllErrors />);
+
+    expect(screen.getByText('campaignBuilder.entries.stepAlert')).toBeInTheDocument();
+    expect(screen.getByLabelText(/campaignBuilder\.entries\.fields\.title/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/campaignBuilder\.entries\.fields\.targetUrl/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('mandatory disables "unlock after" and resets it to 0', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[item({ unlockAfterPoints: 5 }), item({ key: 'b', entries: 10 })]} />);
+
+    const unlock = screen.getAllByLabelText(/campaignBuilder\.entries\.fields\.unlock/)[0];
+    expect(unlock).toBeEnabled();
+    expect(unlock).toHaveValue(5);
+
+    await user.click(screen.getAllByRole('checkbox', { name: /campaignBuilder\.entries\.fields\.mandatory/ })[0]);
+
+    expect(unlock).toBeDisabled();
+    expect(unlock).toHaveValue(0);
+    expect(latest[0]).toMatchObject({ mandatory: true, unlockAfterPoints: 0 });
+  });
+
+  it('moves tasks with Up/Down; the ends are aria-disabled', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[item({ key: 'a', title: 'A' }), item({ key: 'b', title: 'B' })]} />);
+
+    const ups = screen.getAllByRole('button', { name: 'campaignBuilder.entries.moveUp' });
+    const downs = screen.getAllByRole('button', { name: 'campaignBuilder.entries.moveDown' });
+    expect(ups[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(downs[1]).toHaveAttribute('aria-disabled', 'true');
+
+    // Up on the first item is ignored.
+    await user.click(ups[0]);
+    expect(titleInputs().map((input) => input.value)).toEqual(['A', 'B']);
+
+    await user.click(downs[0]);
+    expect(titleInputs().map((input) => input.value)).toEqual(['B', 'A']);
+    expect(latest.map((entry) => entry.key)).toEqual(['b', 'a']);
+    // Focus follows the moved item.
+    await waitFor(() => expect(document.getElementById('entry-a-down')).toHaveFocus());
+
+    await user.click(screen.getAllByRole('button', { name: 'campaignBuilder.entries.moveUp' })[1]);
+    expect(titleInputs().map((input) => input.value)).toEqual(['A', 'B']);
+  });
+
+  it('removes an unsaved task at once and asks before removing a saved one', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[item({ key: 'a', title: 'A' }), item({ key: 'b', title: 'B', entryId: 7 })]} />);
+
+    const removeButtons = screen.getAllByRole('button', { name: 'campaignBuilder.entries.removeNamed' });
+    await user.click(removeButtons[0]);
+    expect(latest.map((entry) => entry.key)).toEqual(['b']);
+
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.entries.removeNamed' }));
+    const confirmDialog = await screen.findByRole('alertdialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'campaignBuilder.entries.remove' }));
+    await waitFor(() => expect(latest).toHaveLength(0));
+    expect(screen.getByRole('button', { name: 'campaignBuilder.entries.add' })).toBeInTheDocument();
+  });
+
+  it('warns (without blocking) when the unlock threshold can never be reached', () => {
+    const locked = item({ key: 'a', unlockAfterPoints: 5 });
+    const other = item({ key: 'b', entries: 2 });
+    render(<Harness initial={[locked, other]} />);
+
+    expect(screen.getByText('campaignBuilder.entries.warnings.unreachable')).toBeInTheDocument();
+    const unlock = screen.getAllByLabelText(/campaignBuilder\.entries\.fields\.unlock/)[0];
+    expect(unlock.getAttribute('aria-describedby')).toContain('entry-a-unlock-warning');
+    expect(unlock).not.toHaveAttribute('aria-invalid');
+    expect(hasEntryMethodErrors([locked, other])).toBe(false);
+
+    // A daily task among the others makes the threshold reachable over time.
+    expect(unreachableUnlockTotal(locked, [locked, { ...other, daily: true }])).toBeNull();
+    expect(unreachableUnlockTotal(locked, [locked, other])).toBe(2);
+  });
+});

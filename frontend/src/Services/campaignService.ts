@@ -1,7 +1,8 @@
 import type {
   CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo,
-  CampaignListResult, CampaignGetResult, StatusResult,
+  CampaignListResult, CampaignGetResult, CampaignDetailResult, StatusResult,
 } from '../types/campaign';
+import type { EntryMethod } from '../types/campaignEntry';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
@@ -62,11 +63,64 @@ const CAMPAIGN_FIELDS = `
   language
 `;
 
+/** Entry action fields of admin `campaignById { campaignEntries }` (contracts/entry-methods-api.md §3). */
+const CAMPAIGN_ENTRY_FIELDS = `
+  entryId
+  entryType
+  title
+  entries
+  daily
+  mandatory
+  unlockAfterPoints
+  sortOrder
+  targetUrl
+  icon
+`;
+
 /** Fields of CampaignInfo that the GraphQL schema hides. */
 type HiddenCampaignField = 'userId' | 'password' | 'geoCountries' | 'welcomeEmailSubject' | 'welcomeEmailBody';
 
 /** `Campaign` as returned by GraphQL. */
 interface CampaignNode extends Omit<CampaignInfo, HiddenCampaignField> {}
+
+/** `CampaignEntry` as returned by admin `campaignById { campaignEntries }`. */
+interface CampaignEntryNode {
+  entryId: number;
+  entryType: number;
+  title: string | null;
+  entries: number | null;
+  daily: boolean | null;
+  mandatory: boolean | null;
+  unlockAfterPoints: number | null;
+  sortOrder: number | null;
+  targetUrl: string | null;
+  icon: string | null;
+}
+
+/** `campaignById` item: the campaign plus its entry actions. */
+interface CampaignWithEntriesNode extends CampaignNode {
+  campaignEntries?: CampaignEntryNode[] | null;
+}
+
+const toEntryMethod = (node: CampaignEntryNode, campaignId: number): EntryMethod => ({
+  entryId: node.entryId,
+  campaignId,
+  entryType: node.entryType,
+  title: node.title ?? '',
+  entries: node.entries ?? 0,
+  daily: node.daily ?? false,
+  mandatory: node.mandatory ?? false,
+  unlockAfterPoints: node.unlockAfterPoints ?? 0,
+  sortOrder: node.sortOrder ?? 0,
+  targetUrl: node.targetUrl ?? null,
+  icon: node.icon ?? null,
+});
+
+/** Entry actions of a `campaignById` node, sorted by `sortOrder` (ties keep the entryId order). */
+const toEntryMethods = (node: CampaignWithEntriesNode): EntryMethod[] =>
+  (node.campaignEntries ?? [])
+    .map((entry) => toEntryMethod(entry, node.campaignId))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.entryId - b.entryId);
 
 /**
  * Campaign DTO as returned by REST insert/update (Viralt.DTO.Campaign.CampaignInfo):
@@ -191,20 +245,34 @@ class CampaignService {
     return this.list(MAX_PAGE_SIZE);
   }
 
-  /** Get a campaign by ID (GraphQL `campaignById` is a list: first item or null) */
-  async getById(id: number): Promise<CampaignGetResult> {
+  /**
+   * Get a campaign by ID with its entry actions (GraphQL `campaignById` is a list: first item or
+   * null). `entryMethods` is ordered by `sortOrder` and empty when the campaign is not found.
+   */
+  async getById(id: number): Promise<CampaignDetailResult> {
     const query = `
       query GetCampaignById($id: Long!) {
         campaignById(id: $id) {
           ${CAMPAIGN_FIELDS}
+          campaignEntries {
+            ${CAMPAIGN_ENTRY_FIELDS}
+          }
         }
       }
     `;
-    const data = await graphqlQuery<{ campaignById: CampaignNode[] | null }>(
+    const data = await graphqlQuery<{ campaignById: CampaignWithEntriesNode[] | null }>(
       GRAPHQL_ADMIN, query, { id }, true
     );
     const node = data?.campaignById?.[0];
-    return { sucesso: true, mensagem: null, erros: null, campaign: node ? fromNode(node) : null };
+    if (!node) return { sucesso: true, mensagem: null, erros: null, campaign: null, entryMethods: [] };
+
+    const campaignFields: CampaignWithEntriesNode = { ...node };
+    delete campaignFields.campaignEntries;
+    return {
+      sucesso: true, mensagem: null, erros: null,
+      campaign: fromNode(campaignFields),
+      entryMethods: toEntryMethods(node),
+    };
   }
 
   /** Get a campaign by slug (GraphQL `campaignBySlug` is a list: first item or null) */

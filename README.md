@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/design/brand/viralt-logo@2x.png">
+    <img src="docs/design/brand/viralt-logo-light@2x.png" alt="Viralt" width="240">
+  </picture>
+</p>
+
 # Viralt - Plataforma de campanhas virais
 
 ![.NET](https://img.shields.io/badge/.NET-8-blue)
@@ -6,7 +13,21 @@
 
 ## Visão geral
 
-**Viralt** é uma plataforma de campanhas virais para marcas, criadores de conteúdo e empresas: sorteios, concursos, ações de engajamento e widgets embarcáveis, inspirada no SweepWidget. O organizador cria a campanha no painel, publica a página pública (`/c/:slug`) ou o widget (`/widget/:slug`), acompanha os participantes e sorteia os ganhadores.
+**Viralt** é uma plataforma de campanhas virais para marcas, criadores de conteúdo e empresas: sorteios, concursos, ações de engajamento e widgets embarcáveis, inspirada no SweepWidget. O organizador cria a campanha no painel, define os **métodos de pontuar** (tarefas que dão pontos ao participante), publica a página pública (`/c/:slug`) ou o widget (`/widget/:slug`), acompanha os participantes e sorteia os ganhadores.
+
+### Fluxo de criação de campanha
+
+```mermaid
+flowchart LR
+    s1["1. Informações básicas"] --> s2["2. Métodos de pontuar"]
+    s2 --> s3["3. Prêmios"]
+    s3 --> s4["4. Login<br/>(opcional)"]
+    s4 --> s5["5. Aparência<br/>(opcional)"]
+    s5 --> s6["6. Configurações<br/>(opcional)"]
+    s6 --> s7["7. Revisar e publicar"]
+```
+
+Os passos opcionais podem ser pulados (valem os padrões). Em todos os passos, um preview mostra a página pública como o participante vai vê-la, sem gravar nada. A publicação exige título, ao menos um método de pontuar válido e, em sorteios, ao menos um prêmio. Detalhes em [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md).
 
 O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, GraphQL com HotChocolate) e um frontend **React 18 + TypeScript** (Vite 6, Tailwind CSS 4). A produção roda no cluster Kubernetes da emagine.
 
@@ -14,8 +35,10 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 
 ## 🚀 Funcionalidades
 
-- 🎯 **Construtor de campanhas** - prêmios, ações de entrada, campos personalizados, página pública e widget embarcável
-- 👥 **Participantes e indicação** - inscrição pela página pública, pontos por ação e link de indicação `?ref=` com o código público do participante
+- 🎯 **Construtor de campanhas em 7 passos** - Informações básicas → Métodos de pontuar → Prêmios → Login (opcional) → Aparência (opcional) → Configurações (opcional) → Revisar e publicar, com preview da página pública ao lado do formulário (ou em tela cheia no celular)
+- ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Catálogo com 49 ações, das quais "Visitar página" já está disponível. Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
+- 📱 **Página pública mobile-first** - `/c/:slug` em coluna única, com cartões de tarefa e o estado de cada uma (disponível, concluída, bloqueada, aguardando obrigatória). O ícone de olho no painel abre a página
+- 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante
 - 🛡️ **Moderação** - aprovação dos envios dos participantes
 - 🏆 **Sorteio de ganhadores** - seleção e notificação por e-mail (MailerSend)
 - 📊 **Painel** - dashboard com métricas das campanhas
@@ -34,8 +57,9 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 - **JWT Bearer (HS256)** - autenticação própria, senhas com hash PBKDF2
 
 ### Frontend
-- **React 18 + TypeScript 5**, **Vite 6**, **Tailwind CSS 4** com o design system "Bilhete Premiado" ([`docs/design/README.md`](docs/design/README.md))
+- **React 18 + TypeScript 5**, **Vite 6**, **Tailwind CSS 4** com o design system "Viralt — noite em ascensão", em tema escuro e derivado da logomarca (veja [Identidade visual](#-identidade-visual))
 - **Radix UI**, **sonner**, **FontAwesome**, **i18next**
+- **Fredoka** (títulos) e **Figtree** (texto), auto-hospedadas via `@fontsource-variable`
 
 ### Integrações
 - **MailerSend** - e-mail (ganhadores e redefinição de senha)
@@ -51,6 +75,32 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 
 ---
 
+## 🎨 Identidade visual
+
+A identidade do Viralt nasce da logomarca ([`docs/viralt-logo.png`](docs/viralt-logo.png)) e vale para o site inteiro: home, autenticação, painel, construtor, modais, página pública e widget. Ela substituiu a direção "Bilhete Premiado" da feature 003.
+
+- **Tema escuro único**, sem alternância: fundo noite violeta `#120B1F`, superfícies em degraus (`#1C1330`, `#271B40`, `#2E2249`) e texto claro `#F5F0FF`.
+- **Paleta amostrada da logo**: magenta `#FF4F9A` para ação (`primary`), violeta `#7B2CF0` como contraponto (`secondary`) e âmbar `#FDB022` para pontos e conquistas (`accent`). O gradiente da logo (âmbar → laranja → magenta → violeta) é a assinatura em bordas, faixas e destaques.
+- **Tipografia**: Fredoka nos títulos e Figtree no texto corrido.
+- **Logo e variantes**: logo completa para fundo escuro (escrita branca), variante para fundo claro (escrita escura, só em exceções como o fundo claro escolhido pelo organizador), símbolo "V" isolado para espaços pequenos, favicon e ícones do manifest.
+- **Acessibilidade**: todas as combinações de texto e fundo passam WCAG 2.1 AA e o foco do teclado é visível em todos os fundos.
+- **Personalização por campanha**: a cor principal, a cor de fundo e a fonte do organizador continuam valendo na página pública, no widget e no preview, com contraste automático.
+- **Construtor responsivo**: o layout dos 7 passos se reorganiza por container query (faixas `narrow`, `medium` e `wide`), sem rolagem horizontal de 320 a 1920 px.
+
+No frontend, só existem as cores do tema (a paleta padrão do Tailwind está desligada). Telas novas usam os componentes de `frontend/src/Components/ui/` e os tokens (`bg-primary`, `text-foreground`, `bg-surface`...), nunca cores avulsas.
+
+| Documento | Conteúdo |
+|---|---|
+| [`docs/design/README.md`](docs/design/README.md) | Visão geral do pacote de design e mockups |
+| [`docs/design/tokens.md`](docs/design/tokens.md) | Paleta, papéis das cores, gradientes, tipografia, raios, sombras e tabela de contraste |
+| [`docs/design/theme.css`](docs/design/theme.css) | `@theme` do Tailwind 4 (copiado para `frontend/src/styles/theme.css`) |
+| [`docs/design/brand/README.md`](docs/design/brand/README.md) | Variantes da logo, ícones, área de respiro, tamanho mínimo e regras de uso |
+| [`docs/design/components.md`](docs/design/components.md) | Componentes base no tema escuro, `BrandLogo` e stepper do construtor |
+| [`docs/design/builder-layout.md`](docs/design/builder-layout.md) | Layout do construtor por container query |
+| [`docs/design/archive/bilhete-premiado/`](docs/design/archive/bilhete-premiado/) | Direção anterior, arquivada como histórico |
+
+---
+
 ## 📁 Estrutura do projeto
 
 ```
@@ -59,7 +109,7 @@ Viralt/
 ├── frontend/                # App React + Vite (Dockerfile e nginx.conf)
 ├── deploy/k8s/              # Manifestos Kubernetes (bootstrap/ e viralt/)
 ├── .github/workflows/       # Pipelines (deploy-prod.yml)
-├── docs/                    # Documentação (design system em docs/design/)
+├── docs/                    # Documentação (design system e logo em docs/design/)
 ├── specs/                   # Especificações das features (Spec Kit)
 ├── SQL/                     # Backups do banco
 ├── iLanding/                # Template estático de landing page
@@ -109,7 +159,8 @@ O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/gr
 | Documento | Descrição |
 |---|---|
 | [`frontend/README.md`](frontend/README.md) | Detalhes do frontend: scripts, variáveis, estrutura e build |
-| [`docs/design/README.md`](docs/design/README.md) | Design system "Bilhete Premiado" |
+| [`docs/design/README.md`](docs/design/README.md) | Design system "Viralt — noite em ascensão" (tema escuro, paleta da logo, Fredoka + Figtree) |
+| [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, regras de cumprimento, catálogo de ações e fluxo de criação em 7 passos |
 | [`docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md`](docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md) | Especificação funcional da plataforma |
 | [`deploy/k8s/README.md`](deploy/k8s/README.md) | Deploy e operação no cluster Kubernetes |
 | [`specs/004-constitution-transition/a11y.md`](specs/004-constitution-transition/a11y.md) | Auditoria de acessibilidade do painel |
@@ -200,7 +251,7 @@ Configure `Jwt:Secret` (32 bytes ou mais) no `appsettings.Development.json` loca
 
 ### Seed de desenvolvimento
 
-Com `ASPNETCORE_ENVIRONMENT=Development`, a API cria dados de exemplo: a conta `demo@viralt.local` (senha `Demo1234!`) e a campanha publicada `demo`, com prêmios, ações, participantes, um envio e um ganhador.
+Com `ASPNETCORE_ENVIRONMENT=Development`, a API cria dados de exemplo: a conta `demo@viralt.local` (senha `Demo1234!`) e a campanha publicada `demo`, com prêmios, métodos de pontuar "Visitar página", participantes, um envio e um ganhador.
 
 ```bash
 cd backend

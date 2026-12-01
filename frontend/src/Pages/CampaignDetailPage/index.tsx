@@ -35,7 +35,7 @@ interface StatCardProps {
 const StatCard = ({ icon, value, label, locale }: StatCardProps) => (
   <Card className="relative flex min-h-[5.5rem] flex-col justify-center p-5 pl-[5.25rem]">
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="order-first font-display text-3xl font-extrabold tabular-nums">
+    <dd className="order-first font-display text-3xl font-bold tabular-nums">
       <span aria-hidden="true" className="absolute left-5 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-full bg-primary-subtle text-xl text-primary">
         <FontAwesomeIcon icon={icon} />
       </span>
@@ -56,7 +56,7 @@ const ActionCard = ({ icon, title, description, to, linkLabel }: ActionCardProps
   <Card variant="interactive" className="flex flex-col">
     <CardHeader>
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-muted text-lg">
+        <span aria-hidden="true" className="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-muted text-lg text-accent">
           <FontAwesomeIcon icon={icon} />
         </span>
         <div>
@@ -138,11 +138,11 @@ const CampaignDetailPage = () => {
   if (loading) {
     return (
       <PageContainer>
-        <SkeletonGroup label={t('campaignDetail.loading')} className="flex flex-col gap-6">
+        <SkeletonGroup label={t('campaignDetail.loading')} className="@container/page flex flex-col gap-6">
           <Skeleton className="h-4 w-40" />
           <SkeletonTitle />
           <SkeletonText lines={2} />
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 @2xl/page:grid-cols-3">
             <Skeleton className="h-24 rounded-lg" />
             <Skeleton className="h-24 rounded-lg" />
             <Skeleton className="h-24 rounded-lg" />
@@ -207,10 +207,11 @@ const CampaignDetailPage = () => {
         </span>
       </div>
 
-      <section aria-labelledby="campaign-stats" aria-busy={analyticsLoading || undefined} className="mb-8">
+      {/* Columns follow the content width (sidebar open), not the viewport (builder-layout.md §6). */}
+      <section aria-labelledby="campaign-stats" aria-busy={analyticsLoading || undefined} className="@container/page mb-8">
         <h2 id="campaign-stats" className="sr-only">{t('campaignDetail.statsTitle')}</h2>
         {analyticsLoading ? (
-          <SkeletonGroup label={t('campaignDetail.statsLoading')} className="grid gap-4 md:grid-cols-3">
+          <SkeletonGroup label={t('campaignDetail.statsLoading')} className="grid gap-4 @2xl/page:grid-cols-3">
             <Skeleton className="h-[5.5rem] rounded-lg" />
             <Skeleton className="h-[5.5rem] rounded-lg" />
             <Skeleton className="h-[5.5rem] rounded-lg" />
@@ -218,7 +219,7 @@ const CampaignDetailPage = () => {
         ) : analyticsError || !analytics ? (
           <Alert variant="danger">{t('campaignDetail.statsFailed')}</Alert>
         ) : (
-          <dl className="grid gap-4 md:grid-cols-3">
+          <dl className="grid gap-4 @2xl/page:grid-cols-3 [&>*]:min-w-0">
             <StatCard icon={faUsers} value={analytics.totalParticipants} label={t('campaignDetail.participants')} locale={i18n.language} />
             <StatCard icon={faChartColumn} value={analytics.totalEntries} label={t('campaignDetail.totalEntries')} locale={i18n.language} />
             <StatCard icon={faEye} value={analytics.totalViews} label={t('campaignDetail.views')} locale={i18n.language} />
@@ -226,9 +227,9 @@ const CampaignDetailPage = () => {
         )}
       </section>
 
-      <section aria-labelledby="campaign-actions" className="mb-8">
+      <section aria-labelledby="campaign-actions" className="@container/page mb-8">
         <h2 id="campaign-actions" className="mb-4 font-display text-xl font-bold">{t('campaignDetail.manageTitle')}</h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 @2xl/page:grid-cols-3 [&>*]:min-w-0">
           <ActionCard
             icon={faUsers}
             title={t('campaignDetail.manageParticipants')}
@@ -269,7 +270,7 @@ const CampaignDetailPage = () => {
               role="region"
               tabIndex={0}
               aria-label={t('embedCode.label')}
-              className={cn('overflow-x-auto rounded-md bg-muted p-4 font-mono text-sm', focusRing)}
+              className={cn('relative overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-sm', focusRing)}
             >
               <code>{getEmbedCode()}</code>
             </pre>

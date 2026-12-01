@@ -2,6 +2,7 @@ using Moq;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
+using Viralt.Domain.Validators;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Client;
 using Viralt.Infra.Interfaces.AppServices;
@@ -63,8 +64,8 @@ public class OwnershipTests
         _submissionRepo.Setup(r => r.GetById(SubmissionOfA)).Returns(new Submission { SubmissionId = SubmissionOfA, CampaignId = CampaignOfA });
     }
 
-    private CampaignService CampaignService() => new(_campaignRepo.Object, _brandRepo.Object);
-    private CampaignEntryService EntryService() => new(_entryRepo.Object, _campaignRepo.Object);
+    private CampaignService CampaignService() => new(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object);
+    private CampaignEntryService EntryService() => new(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator());
     private CampaignFieldService FieldService() => new(_fieldRepo.Object, _campaignRepo.Object);
     private PrizeService PrizeService() => new(_prizeRepo.Object, _campaignRepo.Object);
     private WinnerService WinnerService() => new(_winnerRepo.Object, _clientRepo.Object, _campaignRepo.Object, _prizeRepo.Object, _mailer.Object);
@@ -184,6 +185,59 @@ public class OwnershipTests
         Assert.Throws<NotFoundException>(() =>
             EntryService().Update(new CampaignEntryDefinitionInfo { EntryId = EntryOfA, CampaignId = CampaignOfA }, OwnerB));
 
+        _entryRepo.Verify(r => r.Update(It.IsAny<CampaignEntry>()), Times.Never);
+    }
+
+    [Fact]
+    public void EntryInsert_ShouldThrowNotFoundBeforeValidation_WhenForeignEntryHasInvalidUnlockAfterPoints()
+    {
+        // Mandatory + unlockAfterPoints is invalid, but a foreign campaign must answer 404 first.
+        Assert.Throws<NotFoundException>(() =>
+            EntryService().Insert(new CampaignEntryDefinitionInfo { CampaignId = CampaignOfA, Mandatory = true, UnlockAfterPoints = -1 }, OwnerB));
+
+        _entryRepo.Verify(r => r.Insert(It.IsAny<CampaignEntry>()), Times.Never);
+    }
+
+    [Fact]
+    public void EntryUpdate_ShouldPersistUnlockAfterPoints_WhenOwnerUpdatesOwnEntry()
+    {
+        _entryRepo.Setup(r => r.Update(It.IsAny<CampaignEntry>())).Returns<CampaignEntry>(e => e);
+        var dto = new CampaignEntryDefinitionInfo
+        {
+            EntryId = EntryOfA,
+            CampaignId = CampaignOfA,
+            EntryType = (int)EntryActionType.VisitPage,
+            Title = "Visite",
+            Entries = 5,
+            UnlockAfterPoints = 4,
+            TargetUrl = "https://exemplo.com"
+        };
+
+        var updated = EntryService().Update(dto, OwnerA);
+
+        Assert.Equal(4, updated.UnlockAfterPoints);
+        _entryRepo.Verify(r => r.Update(It.Is<CampaignEntry>(e => e.UnlockAfterPoints == 4)), Times.Once);
+    }
+
+    [Fact]
+    public void EntryUpdate_ShouldThrowValidation_WhenOwnerSendsMandatoryEntryWithUnlockAfterPoints()
+    {
+        var dto = new CampaignEntryDefinitionInfo
+        {
+            EntryId = EntryOfA,
+            CampaignId = CampaignOfA,
+            EntryType = (int)EntryActionType.VisitPage,
+            Title = "Visite",
+            Entries = 1,
+            Mandatory = true,
+            UnlockAfterPoints = 2,
+            TargetUrl = "https://exemplo.com"
+        };
+
+        var ex = Assert.Throws<DomainValidationException>(() => EntryService().Update(dto, OwnerA));
+
+        Assert.Equal(CampaignEntryService.INVALID_ENTRY, ex.Message);
+        Assert.Contains(CampaignEntryValidator.MANDATORY_WITH_UNLOCK, ex.Errors);
         _entryRepo.Verify(r => r.Update(It.IsAny<CampaignEntry>()), Times.Never);
     }
 

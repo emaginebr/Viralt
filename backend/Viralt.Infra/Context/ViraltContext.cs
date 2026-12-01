@@ -115,6 +115,7 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.Mandatory).HasDefaultValue(false).HasColumnName("mandatory");
             entity.Property(e => e.Title).IsRequired().HasMaxLength(300).HasColumnName("title");
             entity.Property(e => e.SortOrder).HasDefaultValue(0).HasColumnName("sort_order");
+            entity.Property(e => e.UnlockAfterPoints).HasDefaultValue(0).HasColumnName("unlock_after_points");
             entity.Property(e => e.RequireVerification).HasDefaultValue(false).HasColumnName("require_verification");
             entity.Property(e => e.Icon).HasMaxLength(80).HasColumnName("icon");
             entity.Property(e => e.Instructions).HasMaxLength(500).HasColumnName("instructions");
@@ -213,28 +214,32 @@ public partial class ViraltContext : DbContext
 
         modelBuilder.Entity<ClientEntry>(entity =>
         {
-            entity.HasKey(e => e.EntryId).HasName("client_entries_pkey");
+            // 1:N: one row per completion (several participants, or one per day for daily entries).
+            entity.HasKey(e => e.ClientEntryId).HasName("client_entries_pkey");
             entity.ToTable("client_entries");
 
-            entity.Property(e => e.EntryId).ValueGeneratedNever().HasColumnName("entry_id");
-            entity.Property(e => e.ClientEntryId).ValueGeneratedOnAdd().HasColumnName("client_entry_id");
+            entity.Property(e => e.ClientEntryId).HasColumnName("client_entry_id");
+            entity.Property(e => e.EntryId).HasColumnName("entry_id");
             entity.Property(e => e.ClientId).HasColumnName("client_id");
             entity.Property(e => e.EntryValue).HasMaxLength(300).HasColumnName("entry_value");
             entity.Property(e => e.Status).HasDefaultValue(1).HasColumnName("status");
-            entity.Property(e => e.CompletedAt).HasColumnType("timestamp without time zone").HasColumnName("completed_at");
+            entity.Property(e => e.CompletedAt).IsRequired().HasColumnType("timestamp without time zone").HasColumnName("completed_at");
             entity.Property(e => e.Verified).HasDefaultValue(false).HasColumnName("verified");
             entity.Property(e => e.VerificationData).HasColumnName("verification_data");
             entity.Property(e => e.EntriesEarned).HasDefaultValue(0).HasColumnName("entries_earned");
+
+            entity.HasIndex(e => new { e.ClientId, e.EntryId })
+                .HasDatabaseName("ix_client_entries_client_entry");
 
             entity.HasOne(d => d.Client).WithMany(p => p.ClientEntries)
                 .HasForeignKey(d => d.ClientId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_client_entry_client");
 
-            entity.HasOne(d => d.Entry).WithOne(p => p.ClientEntry)
-                .HasForeignKey<ClientEntry>(d => d.EntryId)
+            entity.HasOne(d => d.Entry).WithMany(p => p.ClientEntries)
+                .HasForeignKey(d => d.EntryId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("fk_client_entry_entry");
+                .HasConstraintName("fk_campaign_entry_client_entry");
         });
 
         modelBuilder.Entity<Prize>(entity =>

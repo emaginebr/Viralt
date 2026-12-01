@@ -52,6 +52,7 @@ export const Toaster = ({ position }: ToasterProps) => {
 
   return (
     <SonnerToaster
+      theme="dark"
       position={resolved}
       closeButton
       duration={5000}
@@ -66,7 +67,7 @@ export const Toaster = ({ position }: ToasterProps) => {
         unstyled: true,
         classNames: {
           toast:
-            'relative flex w-full items-start gap-3 rounded-md border border-border bg-surface p-4 pr-12 text-sm text-foreground shadow-md',
+            'relative flex w-full items-start gap-3 rounded-md border border-border bg-surface-2 p-4 pr-12 text-sm text-foreground shadow-md',
           title: 'font-semibold',
           description: 'text-muted-foreground',
           icon: 'mt-0.5 shrink-0',

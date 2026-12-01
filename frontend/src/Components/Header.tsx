@@ -22,6 +22,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useImage } from "../hooks/useImage";
 import { ImageModal, ImageTypeEnum } from "./ImageModal";
 import { LanguageSelect, MenuLanguage } from "./Functions";
+import BrandLogo from "./BrandLogo";
 import { Avatar } from "./ui/Avatar";
 import { Button } from "./ui/Button";
 import { DropdownMenu, type DropdownMenuItem } from "./ui/DropdownMenu";
@@ -79,35 +80,40 @@ const PUBLIC_NAV: NavItem[] = [
 
 const isActive = (item: NavItem, path: string) => (item.match ? item.match(path) : path === item.to);
 
-const inverseFocus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse';
-
+/** Sidebar item (components.md §18.1): active = amber bar + surface-2 + weight (not color only). */
 const sidebarLinkClasses = (active: boolean) =>
     cn(
-        'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
-        inverseFocus,
+        'group/nav flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
+        focusRing,
         active
-            ? 'bg-accent font-semibold text-accent-foreground'
-            : 'text-secondary-muted-foreground hover:bg-secondary-hover hover:text-secondary-foreground',
+            ? 'relative bg-surface-2 font-semibold text-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-accent'
+            : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground',
     );
 
 interface BrandProps {
-    inverse?: boolean;
     onNavigate?: () => void;
+    /** Shows only the mark below 360 px of viewport (mobile top bar). */
+    compact?: boolean;
 }
 
-const Brand = ({ inverse = false, onNavigate }: BrandProps) => {
+/** Brand logo linking home (components.md §18, data-model §1). */
+const Brand = ({ onNavigate, compact = false }: BrandProps) => {
     const projectName = import.meta.env.VITE_PROJECT_NAME || 'Viralt';
     return (
         <Link
             to="/"
             onClick={onNavigate}
-            className={cn(
-                'flex min-h-11 items-center rounded-md font-display text-xl font-extrabold',
-                inverse ? cn('text-secondary-foreground', inverseFocus) : cn('text-foreground', focusRing),
-            )}
+            aria-label={projectName}
+            className={cn('flex min-h-11 shrink-0 items-center rounded-md', focusRing)}
         >
-            {projectName}
-            <span className={inverse ? 'text-accent' : 'text-primary'} aria-hidden="true">.</span>
+            {compact ? (
+                <>
+                    <BrandLogo variant="mark" className="h-8 min-[360px]:hidden" />
+                    <BrandLogo className="hidden h-9 min-[360px]:block" />
+                </>
+            ) : (
+                <BrandLogo className="h-9" />
+            )}
         </Link>
     );
 };
@@ -130,7 +136,7 @@ const PanelNav = ({ label, idPrefix, path, onNavigate }: PanelNavProps) => {
                     <div key={group.id}>
                         <h2
                             id={headingId}
-                            className="px-3 pb-1 pt-4 font-sans text-xs font-semibold uppercase tracking-wide text-secondary-muted-foreground"
+                            className="px-3 pb-1 pt-4 font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground"
                         >
                             {t(group.labelKey)}
                         </h2>
@@ -145,7 +151,11 @@ const PanelNav = ({ label, idPrefix, path, onNavigate }: PanelNavProps) => {
                                             aria-current={active ? 'page' : undefined}
                                             className={sidebarLinkClasses(active)}
                                         >
-                                            <FontAwesomeIcon icon={item.icon} className="w-5 text-center" aria-hidden="true" />
+                                            <FontAwesomeIcon
+                                                icon={item.icon}
+                                                className={cn('w-5 text-center', active && 'text-accent')}
+                                                aria-hidden="true"
+                                            />
                                             {t(item.labelKey)}
                                         </Link>
                                     </li>
@@ -176,7 +186,7 @@ const Drawer = ({ open, onOpenChange, side, navigatedRef, trigger, children }: D
         <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
             <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay/60 motion-safe:data-[state=open]:animate-fade-in" />
+                <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay/70 motion-safe:data-[state=open]:animate-fade-in" />
                 <DialogPrimitive.Content
                     aria-describedby={undefined}
                     onCloseAutoFocus={(event) => {
@@ -187,10 +197,10 @@ const Drawer = ({ open, onOpenChange, side, navigatedRef, trigger, children }: D
                         }
                     }}
                     className={cn(
-                        'fixed inset-y-0 z-50 flex max-w-[85vw] flex-col shadow-lg focus-visible:outline-none',
+                        'fixed inset-y-0 z-50 flex max-w-[85vw] flex-col bg-surface text-surface-foreground shadow-lg focus-visible:outline-none',
                         side === 'left'
-                            ? 'left-0 w-72 bg-secondary text-secondary-foreground motion-safe:data-[state=open]:animate-slide-in-left'
-                            : 'right-0 w-80 bg-surface text-surface-foreground motion-safe:data-[state=open]:animate-fade-in',
+                            ? 'left-0 w-72 border-r border-border motion-safe:data-[state=open]:animate-slide-in-left'
+                            : 'right-0 w-80 border-l border-border motion-safe:data-[state=open]:animate-fade-in',
                     )}
                 >
                     <DialogPrimitive.Title className="sr-only">{t('layout.menuTitle')}</DialogPrimitive.Title>
@@ -201,11 +211,7 @@ const Drawer = ({ open, onOpenChange, side, navigatedRef, trigger, children }: D
     );
 };
 
-interface DrawerCloseProps {
-    inverse?: boolean;
-}
-
-const DrawerClose = ({ inverse }: DrawerCloseProps) => {
+const DrawerClose = () => {
     const { t } = useTranslation();
     return (
         <DialogPrimitive.Close asChild>
@@ -213,7 +219,6 @@ const DrawerClose = ({ inverse }: DrawerCloseProps) => {
                 variant="ghost"
                 size="icon"
                 aria-label={t('layout.closeMenu')}
-                className={inverse ? cn('text-secondary-foreground hover:bg-secondary-hover', 'focus-visible:outline-ring-inverse') : undefined}
             >
                 <FontAwesomeIcon icon={faXmark} className="text-lg" aria-hidden="true" />
             </Button>
@@ -330,14 +335,14 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
                 {skipLink}
                 {imageModal}
 
-                <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-secondary text-secondary-foreground lg:flex">
-                    <div className="flex h-16 items-center px-6">
-                        <Brand inverse />
+                <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-surface text-foreground lg:flex">
+                    <div className="flex h-16 items-center px-5">
+                        <Brand />
                     </div>
                     <PanelNav label={t('layout.mainNav')} idPrefix="sidebar" path={location.pathname} />
                 </aside>
 
-                <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-surface/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+                <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
                     <Drawer
                         open={drawerOpen}
                         onOpenChange={setDrawerOpen}
@@ -345,9 +350,9 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
                         navigatedRef={navigatedRef}
                         trigger={menuButton}
                     >
-                        <div className="flex h-16 items-center justify-between px-4">
-                            <Brand inverse onNavigate={closeDrawerOnNavigate} />
-                            <DrawerClose inverse />
+                        <div className="flex h-16 items-center justify-between border-b border-border px-4">
+                            <Brand onNavigate={closeDrawerOnNavigate} />
+                            <DrawerClose />
                         </div>
                         <PanelNav
                             label={t('layout.mobileNav')}
@@ -357,7 +362,7 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
                         />
                     </Drawer>
                     <span className="lg:hidden">
-                        <Brand />
+                        <Brand compact />
                     </span>
                     <div className="ml-auto flex items-center gap-1">
                         <MenuLanguage />
@@ -373,18 +378,20 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
      * ------------------------------------------------------------------ */
     const publicLinkClasses = (active: boolean) =>
         cn(
-            'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors duration-150 hover:text-primary',
+            'inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors duration-150',
             focusRing,
-            active && 'font-semibold underline decoration-primary decoration-2 underline-offset-8',
+            active
+                ? 'font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-8'
+                : 'text-muted-foreground hover:text-foreground',
         );
 
     return (
         <>
             {skipLink}
             {imageModal}
-            <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
+            <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/90 backdrop-blur-md">
                 <div className="mx-auto flex h-full w-full max-w-6xl items-center gap-2 px-4 sm:px-6 lg:px-8">
-                    <Brand />
+                    <Brand compact />
 
                     <nav aria-label={t('layout.mainNav')} className="ml-6 hidden lg:block">
                         <ul className="flex items-center gap-1">
@@ -442,10 +449,10 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
                                                     onClick={closeDrawerOnNavigate}
                                                     aria-current={active ? 'page' : undefined}
                                                     className={cn(
-                                                        'flex min-h-12 items-center gap-3 px-4 text-base font-semibold hover:bg-muted',
+                                                        'flex min-h-12 items-center gap-3 px-4 text-base font-semibold hover:bg-surface-2',
                                                         focusRing,
                                                         '-outline-offset-2',
-                                                        active && 'border-l-4 border-primary bg-primary-subtle',
+                                                        active && 'border-l-4 border-accent bg-surface-2',
                                                     )}
                                                 >
                                                     <FontAwesomeIcon icon={item.icon} className="w-5 text-center text-muted-foreground" aria-hidden="true" />

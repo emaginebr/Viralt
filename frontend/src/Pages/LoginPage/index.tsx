@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEnvelope, faKey, faSignInAlt, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from "../../hooks/useAuth";
 import PasswordInput from "../../Components/PasswordInput";
+import BrandLogo from "../../Components/BrandLogo";
 import { EMAIL_PATTERN, authErrorMessage, safeReturnUrl } from "../../Components/accountMessages";
 import { Alert, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 
@@ -65,6 +66,7 @@ const LoginPage = () => {
 
     return (
         <PageContainer variant="narrow">
+            <BrandLogo className="mx-auto mb-8 h-10" />
             <Card as="section" aria-labelledby="login-title">
                 <CardContent className="flex flex-col gap-6">
                     <div className="text-center">

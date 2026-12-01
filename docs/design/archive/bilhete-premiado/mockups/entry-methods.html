@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Métodos de pontuar, preview e página pública | Viralt Design System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<!-- Mesmo @theme de docs/design/theme.css (cópia literal; não editar aqui) -->
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/*
+ * Viralt Design System — direção "Bilhete Premiado"
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * Destino na implementação: frontend/src/styles/theme.css
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes (Google Fonts), carregadas no <head> do index.html:
+ *   <link rel="preconnect" href="https://fonts.googleapis.com">
+ *   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ *   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+ *
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind é desligada para que só os
+   * tokens semânticos existam (SC-008: nada de bg-red-500 avulso).
+   * bg-transparent, bg-current e bg-inherit continuam disponíveis.
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base */
+  --color-background: #fff8f1;          /* papel quente: fundo da página */
+  --color-foreground: #1a1423;          /* tinta: texto principal */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1423;
+  --color-muted: #f4ece4;               /* faixas, cabeçalho de tabela, hover neutro */
+  --color-muted-foreground: #5c5266;    /* texto secundário, placeholder, metadados */
+  --color-border: #e7dcd1;              /* divisores decorativos (não delimita controles) */
+  --color-input: #8c8194;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1423;             /* scrim de modal e de hero: usar /60 ou /72 */
+
+  /* Marca */
+  --color-primary: #c2185b;             /* framboesa: CTA, links de ação, seleção */
+  --color-primary-hover: #9e1049;
+  --color-primary-foreground: #ffffff;
+  --color-primary-subtle: #fce4ee;
+
+  --color-secondary: #2b2250;           /* uva escura: sidebar, botão secundário, página atual */
+  --color-secondary-hover: #3c3270;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #cfc7ea; /* texto secundário sobre secondary */
+
+  --color-accent: #ffc738;              /* amarelo bilhete: pontos, destaque, item ativo na sidebar */
+  --color-accent-hover: #f2b517;
+  --color-accent-foreground: #1a1423;
+  --color-accent-subtle: #fff1c7;
+
+  /* Estados */
+  --color-success: #13703a;
+  --color-success-hover: #0e5a2e;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1b12;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #2b5bdb;                /* anel de foco sobre fundos claros */
+  --color-ring-inverse: #ffc738;        /* anel de foco sobre secondary (sidebar) e overlay */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Escala única (SC-008). Corpo nunca abaixo de text-base no mobile. */
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.01em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.015em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.02em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.025em; /* só título do hero (desktop) */
+
+  /* ------------------------------------------------------------------
+   * Raios
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: badges retangulares, checkbox */
+  --radius-md: 0.625rem;  /* 10px: botões, inputs, alertas */
+  --radius-lg: 1rem;      /* 16px: cards, modais, tabela */
+  --radius-xl: 1.5rem;    /* 24px: hero, widget */
+  --radius-full: 9999px;  /* pílulas e avatares */
+
+  /* ------------------------------------------------------------------
+   * Sombras. "pop" é a assinatura do lado público (sombra dura, sem blur).
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 20 35 / 0.06), 0 1px 1px 0 rgb(26 20 35 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(26 20 35 / 0.10), 0 2px 4px -2px rgb(26 20 35 / 0.06);
+  --shadow-lg: 0 16px 40px -8px rgb(26 20 35 / 0.22), 0 4px 10px -4px rgb(26 20 35 / 0.10);
+  --shadow-pop: 4px 4px 0 0 #1a1423;
+  --shadow-pop-sm: 2px 2px 0 0 #1a1423;
+
+  /* ------------------------------------------------------------------
+   * Movimento. Durações usadas como duration-150 / duration-200 / duration-300
+   * (o Tailwind 4 não tem namespace de duração; estes valores ficam
+   * expostos como variáveis CSS para JS e para var()).
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;   /* hover, cor, foco */
+  --duration-base: 200ms;   /* entrada de modal, toast, abas */
+  --duration-slow: 300ms;   /* skeleton -> conteúdo, sucesso da inscrição */
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);  /* entrada */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);        /* saída */
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system (assinatura "bilhete").
+ * São tokens de forma: usar só nestes componentes (PrizeCard, widget).
+ * -------------------------------------------------------------------- */
+
+/* Recortes semicirculares nas laterais, como um bilhete de rifa. */
+@utility ticket {
+  --ticket-notch: 0.75rem;
+  --ticket-at: 50%;
+  mask:
+    radial-gradient(circle var(--ticket-notch) at 0 var(--ticket-at), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--ticket-notch) at 100% var(--ticket-at), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+/* Linha picotada (divisor do bilhete). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* Rede de segurança para prefers-reduced-motion. Os componentes já usam
+   * motion-safe:, isto cobre animações de terceiros (sonner, Radix). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+</style>
+</head>
+<body class="bg-muted text-foreground">
+<!-- Board de mockups: docs/design/entry-methods.md. Cada bloco reproduz uma seção da spec. -->
+<div class="mx-auto flex max-w-[1400px] flex-col gap-14 px-6 py-10">
+  <header>
+    <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 005 · T002</p>
+    <h1 class="font-display text-3xl font-extrabold">Métodos de pontuar, preview e página pública</h1>
+    <p class="mt-1 max-w-prose text-muted-foreground">Mockup estático da spec <code class="font-mono text-sm">docs/design/entry-methods.md</code>. Não é código de produção.</p>
+  </header>
+
+  <!-- ================================================================
+       A. Construtor a 1280 px (área útil 960 px: passos | formulário | preview)
+       ================================================================ -->
+  <section aria-labelledby="board-a">
+    <h2 id="board-a" class="mb-4 font-display text-xl font-bold">A · Construtor a 1280 px (§1, §4.2, §4.3, §5)</h2>
+    <div class="w-[960px] rounded-lg bg-background p-0">
+      <div class="grid grid-cols-[11rem_minmax(0,1fr)_19rem] gap-6">
+        <!-- Passos -->
+        <nav aria-label="Passos da campanha" class="self-start">
+          <ol class="flex flex-col gap-1" role="tablist" aria-orientation="vertical">
+            <li><button role="tab" aria-selected="false" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-success text-success-foreground text-xs"><i class="fa-solid fa-check" aria-hidden="true"></i><span class="sr-only">concluída</span></span><span>Informações básicas</span></button></li>
+            <li><button role="tab" aria-selected="true" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-primary bg-primary-subtle px-3 py-2 text-left text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground text-xs tabular-nums">2</span><span class="flex min-w-0 flex-col items-start gap-1">Métodos de pontuar <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums" aria-hidden="true">2</span></span></button></li>
+            <li><button role="tab" aria-selected="false" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted"><span class="grid size-7 shrink-0 place-items-center rounded-full border border-input text-xs tabular-nums">3</span><span>Prêmios</span></button></li>
+            <li><button role="tab" aria-selected="false" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted"><span class="grid size-7 shrink-0 place-items-center rounded-full border border-input text-xs tabular-nums">4</span><span class="flex flex-col items-start gap-1">Login <span class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">Opcional</span></span></button></li>
+            <li><button role="tab" aria-selected="false" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted"><span class="grid size-7 shrink-0 place-items-center rounded-full border border-input text-xs tabular-nums">5</span><span class="flex flex-col items-start gap-1">Aparência <span class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">Opcional</span></span></button></li>
+            <li><button role="tab" aria-selected="false" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted"><span class="grid size-7 shrink-0 place-items-center rounded-full border border-input text-xs tabular-nums">6</span><span class="flex flex-col items-start gap-1">Configurações <span class="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">Opcional</span></span></button></li>
+            <li><button role="tab" aria-selected="false" class="flex min-h-11 w-full items-center gap-3 rounded-md border-l-4 border-transparent px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-muted"><span class="grid size-7 shrink-0 place-items-center rounded-full border border-input text-xs tabular-nums">7</span><span>Revisar e publicar</span></button></li>
+          </ol>
+        </nav>
+
+        <!-- Formulário: passo Métodos de pontuar -->
+        <div class="@container/step min-w-0 rounded-lg border border-border bg-surface shadow-sm">
+          <div class="px-5 pt-5">
+            <h2 class="font-display text-xl font-bold">Métodos de pontuar</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Defina as tarefas que o participante cumpre para ganhar pontos. Cada ponto é uma chance a mais no sorteio ou uma posição melhor no ranking.</p>
+          </div>
+          <div class="flex flex-col gap-5 p-5">
+            <p class="sr-only" aria-live="polite"></p>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-display text-lg font-bold">Tarefas <span class="text-muted-foreground tabular-nums">(2)</span></h3>
+              <p class="text-sm text-muted-foreground tabular-nums">Até 4 pontos por participante (+ tarefas diárias)</p>
+            </div>
+            <ol class="flex flex-col gap-4">
+              <!-- Item 1: obrigatória -->
+              <li>
+                <fieldset class="rounded-lg border border-border bg-surface shadow-sm" aria-describedby="e1-summary">
+                  <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+                    <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg"><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+                    <legend class="float-left min-w-0 flex-1 font-display text-base font-bold"><span class="text-muted-foreground tabular-nums">1.</span> Visitar página
+                      <span id="e1-summary" class="block truncate font-sans text-sm font-normal text-muted-foreground">Visite nosso site · 1 ponto · Obrigatória</span></legend>
+                    <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 1">
+                      <button type="button" aria-disabled="true" aria-label="Mover “Visite nosso site” para cima" class="grid size-11 place-items-center rounded-md hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                      <button type="button" aria-label="Mover “Visite nosso site” para baixo" class="grid size-11 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+                      <button type="button" aria-label="Remover “Visite nosso site”" class="ml-1 inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-danger hover:bg-danger-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-5 p-4">
+                    <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+                      <div class="flex flex-col gap-1.5"><label for="e1-title" class="text-sm font-semibold">Rótulo</label><input id="e1-title" value="Visite nosso site" aria-describedby="e1-title-hint" class="min-h-11 rounded-md border border-input bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><p id="e1-title-hint" class="text-sm text-muted-foreground">Texto que o participante vê no botão da tarefa.</p></div>
+                      <div class="flex flex-col gap-1.5"><label for="e1-pts" class="text-sm font-semibold">Pontos</label><input id="e1-pts" type="number" min="1" value="1" class="min-h-11 rounded-md border border-input bg-surface px-3 text-base tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"></div>
+                    </div>
+                    <div class="flex flex-col gap-1.5"><label for="e1-url" class="text-sm font-semibold">URL da página</label>
+                      <div class="relative"><i class="fa-solid fa-link pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true"></i><input id="e1-url" type="url" value="https://lojaexemplo.com.br" aria-describedby="e1-url-hint" class="min-h-11 w-full rounded-md border border-input bg-surface pl-10 pr-3 font-mono text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"></div>
+                      <p id="e1-url-hint" class="text-sm text-muted-foreground">Abre em nova aba quando o participante tocar na tarefa.</p></div>
+                    <div class="grid gap-3 @md/step:grid-cols-2">
+                      <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-primary"><span class="text-base"><i class="fa-solid fa-rotate mr-1.5 text-muted-foreground" aria-hidden="true"></i>Diária<span class="block text-sm text-muted-foreground">Pode ser feita uma vez por dia.</span></span></label>
+                      <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="checkbox" checked class="mt-0.5 size-5 shrink-0 accent-primary"><span class="text-base"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória<span class="block text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras. Fica liberada desde o início.</span></span></label>
+                    </div>
+                    <div class="flex flex-col gap-1.5 @md/step:max-w-60"><label for="e1-unlock" class="text-sm font-semibold">Liberar após</label>
+                      <div class="flex opacity-50"><input id="e1-unlock" type="number" value="0" disabled aria-describedby="e1-unlock-hint" class="min-h-11 w-full rounded-l-md border border-input bg-surface px-3 text-base tabular-nums"><span class="inline-flex min-h-11 items-center rounded-r-md border border-l-0 border-input bg-muted px-3 text-sm text-muted-foreground">pontos</span></div>
+                      <p id="e1-unlock-hint" class="flex items-center gap-2 text-sm text-muted-foreground"><i class="fa-solid fa-lock" aria-hidden="true"></i>Tarefas obrigatórias ficam liberadas desde o início.</p></div>
+                  </div>
+                </fieldset>
+              </li>
+              <!-- Item 2: URL inválida + desbloqueio inalcançável -->
+              <li>
+                <fieldset class="rounded-lg border border-danger bg-surface shadow-sm" aria-describedby="e2-summary">
+                  <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+                    <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg"><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+                    <legend class="float-left min-w-0 flex-1 font-display text-base font-bold"><span class="text-muted-foreground tabular-nums">2.</span> Visitar página
+                      <span id="e2-summary" class="block truncate font-sans text-sm font-normal text-muted-foreground">Conheça a coleção · 3 pontos · Diária · libera com 5</span></legend>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-danger-subtle px-2.5 py-1 text-xs font-semibold text-danger"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Com erros</span>
+                    <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 2">
+                      <button type="button" aria-label="Mover “Conheça a coleção” para cima" class="grid size-11 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                      <button type="button" aria-disabled="true" aria-label="Mover “Conheça a coleção” para baixo" class="grid size-11 place-items-center rounded-md aria-disabled:cursor-default aria-disabled:opacity-50"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+                      <button type="button" aria-label="Remover “Conheça a coleção”" class="ml-1 inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold text-danger hover:bg-danger-subtle"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-5 p-4">
+                    <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+                      <div class="flex flex-col gap-1.5"><label for="e2-title" class="text-sm font-semibold">Rótulo</label><input id="e2-title" value="Conheça a coleção" class="min-h-11 rounded-md border border-input bg-surface px-3 text-base"></div>
+                      <div class="flex flex-col gap-1.5"><label for="e2-pts" class="text-sm font-semibold">Pontos</label><input id="e2-pts" type="number" value="3" class="min-h-11 rounded-md border border-input bg-surface px-3 text-base tabular-nums"></div>
+                    </div>
+                    <div class="flex flex-col gap-1.5"><label for="e2-url" class="text-sm font-semibold">URL da página</label>
+                      <div class="relative"><i class="fa-solid fa-link pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true"></i><input id="e2-url" type="url" value="lojaexemplo/colecao" aria-invalid="true" aria-describedby="e2-url-hint e2-url-error" class="min-h-11 w-full rounded-md border-2 border-danger bg-surface pl-10 pr-3 font-mono text-sm"></div>
+                      <p id="e2-url-hint" class="text-sm text-muted-foreground">Abre em nova aba quando o participante tocar na tarefa.</p>
+                      <p id="e2-url-error" class="flex items-start gap-2 text-sm font-medium text-danger"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Informe uma URL completa, começando com http:// ou https://.</p></div>
+                    <div class="grid gap-3 @md/step:grid-cols-2">
+                      <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="checkbox" checked class="mt-0.5 size-5 shrink-0 accent-primary"><span class="text-base"><i class="fa-solid fa-rotate mr-1.5 text-muted-foreground" aria-hidden="true"></i>Diária<span class="block text-sm text-muted-foreground">Pode ser feita uma vez por dia.</span></span></label>
+                      <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-primary"><span class="text-base"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória<span class="block text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras. Fica liberada desde o início.</span></span></label>
+                    </div>
+                    <div class="flex flex-col gap-1.5 @md/step:max-w-80"><label for="e2-unlock" class="text-sm font-semibold">Liberar após</label>
+                      <div class="flex max-w-60"><input id="e2-unlock" type="number" value="5" aria-describedby="e2-unlock-hint e2-unlock-warn" class="min-h-11 w-full rounded-l-md border border-input bg-surface px-3 text-base tabular-nums"><span class="inline-flex min-h-11 items-center rounded-r-md border border-l-0 border-input bg-muted px-3 text-sm text-muted-foreground">pontos</span></div>
+                      <p id="e2-unlock-hint" class="text-sm text-muted-foreground">0 = liberada desde o início.</p>
+                      <p id="e2-unlock-warn" class="flex gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-foreground"><i class="fa-solid fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i>Esta tarefa nunca será liberada: as outras tarefas somam só 1 ponto.</p></div>
+                  </div>
+                </fieldset>
+              </li>
+            </ol>
+            <button type="button" class="inline-flex min-h-11 items-center gap-2 self-start rounded-md border border-input bg-surface px-4 font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-plus" aria-hidden="true"></i>Adicionar método de pontuar</button>
+          </div>
+          <div class="flex items-center gap-2 border-t border-border px-5 py-4">
+            <div class="ml-auto flex gap-2">
+              <button class="min-h-11 rounded-md border border-input bg-surface px-4 font-semibold hover:bg-muted">Anterior</button>
+              <button class="min-h-11 rounded-md bg-secondary px-4 font-semibold text-secondary-foreground hover:bg-secondary-hover">Próximo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <aside aria-labelledby="preview-title" class="self-start">
+          <div class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="preview-title" class="flex items-center gap-2 font-sans text-sm font-semibold"><i class="fa-solid fa-mobile-screen text-muted-foreground" aria-hidden="true"></i>Preview</h2>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold"><i class="fa-solid fa-eye" aria-hidden="true"></i>Somente visualização</span>
+            </div>
+            <div class="rounded-[2.25rem] border-[10px] border-secondary bg-secondary shadow-lg">
+              <div class="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-secondary-hover" aria-hidden="true"></div>
+              <div role="region" aria-label="Preview da página da campanha" aria-describedby="preview-note" tabindex="0"
+                   class="h-[36rem] w-[281px] overflow-y-auto overscroll-contain rounded-[1.5rem] bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse">
+                <div inert class="w-[375px] [zoom:0.75]" data-clone-of="public-page"></div>
+              </div>
+            </div>
+            <p id="preview-note" class="text-xs text-muted-foreground">Atualiza enquanto você edita. Nada é salvo nem registrado aqui.<span class="sr-only"> O resumo em texto está no passo Revisar e publicar.</span></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       B. Estado vazio + barra "Ver preview" (< 1280 px) e modal "Escolher ação"
+       ================================================================ -->
+  <section aria-labelledby="board-b">
+    <h2 id="board-b" class="mb-4 font-display text-xl font-bold">B · Estado vazio a 375 px, barra "Ver preview" e modal "Escolher ação" (§1.1, §2, §4.4)</h2>
+    <div class="flex flex-wrap items-start gap-10">
+      <!-- Celular: estado vazio -->
+      <div class="@container/step w-[375px] overflow-hidden rounded-lg border border-border bg-background">
+        <div class="p-4">
+          <div class="flex flex-col items-center gap-4 rounded-md border-2 border-dashed border-input bg-surface px-4 py-8 text-center">
+            <span aria-hidden="true" class="grid size-14 place-items-center rounded-full border-2 border-foreground bg-accent text-2xl text-accent-foreground shadow-pop-sm"><i class="fa-solid fa-list-check"></i></span>
+            <h3 class="font-display text-xl font-bold">Como o participante ganha pontos</h3>
+            <ol class="grid w-full max-w-md gap-3 text-left text-sm @md/step:grid-cols-3">
+              <li class="flex items-start gap-2"><span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-secondary-foreground tabular-nums">1</span>Ele se inscreve na campanha.</li>
+              <li class="flex items-start gap-2"><span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-secondary-foreground tabular-nums">2</span>Cumpre as tarefas que você definir (ex.: visitar seu site).</li>
+              <li class="flex items-start gap-2"><span aria-hidden="true" class="grid size-7 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-secondary-foreground tabular-nums">3</span>Ganha pontos a cada tarefa. Mais pontos, mais chances.</li>
+            </ol>
+            <p class="text-sm text-muted-foreground">Adicione pelo menos uma tarefa para publicar a campanha.</p>
+            <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-plus" aria-hidden="true"></i>Adicionar método de pontuar</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 border-t border-border bg-surface/95 px-4 py-3">
+          <button type="button" aria-haspopup="dialog" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-surface px-3 font-semibold hover:bg-muted"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i><span class="sr-only">Ver </span>Preview</button>
+          <div class="ml-auto flex gap-2">
+            <button class="min-h-11 rounded-md border border-input bg-surface px-3 font-semibold">Anterior</button>
+            <button class="min-h-11 rounded-md bg-secondary px-3 font-semibold text-secondary-foreground">Próximo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Escolher ação (desktop, max-w-2xl) -->
+      <div class="relative w-[42rem] max-w-full rounded-lg bg-surface p-6 shadow-lg" role="dialog" aria-modal="true" aria-labelledby="picker-title" aria-describedby="picker-desc">
+        <h2 id="picker-title" class="pr-12 font-display text-xl font-bold">Escolher ação</h2>
+        <p id="picker-desc" class="mt-2 text-sm text-muted-foreground">Escolha o que o participante vai fazer para ganhar pontos. Por enquanto, só “Visitar página” está disponível; as outras ações chegam em breve.</p>
+        <button type="button" aria-label="Fechar" class="absolute right-3 top-3 grid size-11 place-items-center rounded-md hover:bg-muted"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <p id="picker-soon-note" class="sr-only">Esta ação ainda não está disponível.</p>
+        <div class="mt-6 flex max-h-[28rem] flex-col gap-6 overflow-y-auto pr-1" id="picker-body"></div>
+        <div class="mt-6 flex justify-end"><button class="min-h-11 rounded-md border border-input bg-surface px-4 font-semibold hover:bg-muted">Cancelar</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       C. EntryMethodCard: 6 estados + visitante + obrigatória
+       ================================================================ -->
+  <section aria-labelledby="board-c">
+    <h2 id="board-c" class="mb-4 font-display text-xl font-bold">C · EntryMethodCard: estados (§3)</h2>
+    <ul class="grid grid-cols-[repeat(auto-fill,343px)] gap-6" id="card-gallery"></ul>
+  </section>
+
+  <!-- ================================================================
+       D. Página pública a 375 px (coluna única max-w-xl)
+       ================================================================ -->
+  <section aria-labelledby="board-d">
+    <h2 id="board-d" class="mb-4 font-display text-xl font-bold">D · Página pública a 375 px (§6)</h2>
+    <div class="w-[375px] overflow-hidden rounded-lg border border-border bg-background">
+      <div id="public-page" class="mx-auto w-full max-w-xl px-4 pb-16">
+        <div class="flex h-16 items-center gap-2"><span class="grid size-9 place-items-center rounded-full border-2 border-foreground bg-accent font-display text-lg font-extrabold text-accent-foreground" aria-hidden="true">L</span><span class="truncate font-display text-lg font-bold">Loja Exemplo</span></div>
+        <div class="@container/page flex flex-col gap-8">
+          <!-- 1 Hero -->
+          <section aria-labelledby="pp-title" class="relative isolate overflow-hidden rounded-xl border-2 border-foreground bg-secondary shadow-pop">
+            <div class="absolute inset-0 -z-10 bg-linear-to-b from-overlay/0 from-10% via-overlay/72 via-45% to-overlay/85"></div>
+            <div class="flex min-h-72 flex-col justify-end gap-3 p-5 text-primary-foreground @sm/page:min-h-80 @sm/page:p-6">
+              <span class="self-start rounded-full bg-success-subtle px-2.5 py-1 text-xs font-semibold text-success"><i class="fa-solid fa-circle-play mr-1" aria-hidden="true"></i>Ativa</span>
+              <h1 id="pp-title" class="font-display text-3xl font-extrabold @sm/page:text-4xl">Sorteio de Natal</h1>
+              <p class="text-base">Concorra a um kit completo da coleção de verão.</p>
+            </div>
+          </section>
+          <!-- 2 Status -->
+          <section aria-label="Status" class="rounded-lg border border-border bg-surface p-5 shadow-sm">
+            <p class="mb-3 flex items-center gap-2 text-sm font-semibold"><i class="fa-solid fa-hourglass-half text-primary" aria-hidden="true"></i>Termina em</p>
+            <div class="grid grid-cols-4 gap-2" aria-hidden="true">
+              <div class="rounded-md bg-secondary px-2 py-2 text-center text-secondary-foreground"><p class="font-display text-2xl font-extrabold tabular-nums">12</p><p class="text-xs uppercase tracking-wide text-secondary-muted-foreground">dias</p></div>
+              <div class="rounded-md bg-secondary px-2 py-2 text-center text-secondary-foreground"><p class="font-display text-2xl font-extrabold tabular-nums">04</p><p class="text-xs uppercase tracking-wide text-secondary-muted-foreground">horas</p></div>
+              <div class="rounded-md bg-secondary px-2 py-2 text-center text-secondary-foreground"><p class="font-display text-2xl font-extrabold tabular-nums">31</p><p class="text-xs uppercase tracking-wide text-secondary-muted-foreground">min</p></div>
+              <div class="rounded-md bg-secondary px-2 py-2 text-center text-secondary-foreground"><p class="font-display text-2xl font-extrabold tabular-nums">09</p><p class="text-xs uppercase tracking-wide text-secondary-muted-foreground">seg</p></div>
+            </div>
+            <p class="sr-only">A campanha termina em 24 de dezembro de 2026, às 23h59.</p>
+            <p class="mt-3 text-sm text-muted-foreground"><b class="font-semibold text-foreground tabular-nums">1.248</b> participantes</p>
+          </section>
+          <!-- 3 Progresso -->
+          <section aria-labelledby="pp-progress" class="rounded-lg border-2 border-foreground bg-surface shadow-pop">
+            <div class="rounded-t-lg bg-success-subtle p-5 text-center">
+              <h2 id="pp-progress" tabindex="-1" class="font-display text-2xl font-bold">Você está participando!</h2>
+            </div>
+            <div class="perforation mx-5"></div>
+            <div class="flex items-center justify-between gap-4 p-5">
+              <div><p class="text-sm text-muted-foreground">Você tem</p><p class="font-display text-4xl font-extrabold tabular-nums" aria-live="polite">1 <span class="text-xl">ponto</span></p></div>
+              <p class="max-w-40 text-right text-sm text-muted-foreground">Cumpra mais tarefas para ganhar pontos.</p>
+            </div>
+          </section>
+          <!-- 4 Tarefas -->
+          <section aria-labelledby="pp-tasks">
+            <h2 id="pp-tasks" class="font-display text-2xl font-bold">Tarefas</h2>
+            <p class="mt-1 text-sm text-muted-foreground">Cumpra tarefas para ganhar pontos.</p>
+            <ul class="mt-4 flex flex-col gap-3" id="public-tasks"></ul>
+          </section>
+          <!-- 5 Prêmios -->
+          <section aria-labelledby="pp-prizes">
+            <h2 id="pp-prizes" class="font-display text-2xl font-bold">Prêmios</h2>
+            <ul class="mt-4 flex flex-col gap-5">
+              <li class="ticket overflow-hidden rounded-lg border-2 border-foreground bg-surface shadow-pop" style="--ticket-at: 9rem">
+                <div class="h-36 w-full bg-accent-subtle"></div>
+                <div class="perforation"></div>
+                <div class="p-4"><p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">1º prêmio</p><p class="font-display text-lg font-bold">Kit coleção de verão</p><p class="text-sm text-muted-foreground tabular-nums">1 unidade</p></div>
+              </li>
+            </ul>
+          </section>
+          <!-- 6 Ranking -->
+          <section aria-labelledby="pp-rank">
+            <h2 id="pp-rank" class="font-display text-2xl font-bold">Ranking</h2>
+            <ol class="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
+              <li class="flex min-h-11 items-center gap-3 px-4 py-2"><span class="w-6 font-semibold tabular-nums">1</span><span class="flex-1">Ana P.</span><span class="tabular-nums">42</span></li>
+              <li class="flex min-h-11 items-center gap-3 px-4 py-2"><span class="w-6 font-semibold tabular-nums">2</span><span class="flex-1">Bruno S.</span><span class="tabular-nums">37</span></li>
+              <li class="flex min-h-11 items-center gap-3 bg-accent-subtle px-4 py-2"><span class="w-6 font-semibold tabular-nums">88</span><span class="flex-1 font-semibold">Você <span class="font-normal text-muted-foreground">(você)</span></span><span class="tabular-nums">1</span></li>
+            </ol>
+          </section>
+          <!-- 7 Termos -->
+          <section aria-labelledby="pp-terms">
+            <h2 id="pp-terms" class="font-display text-lg font-bold">Regulamento</h2>
+            <details class="mt-2 rounded-md border border-border bg-surface px-4">
+              <summary class="flex min-h-11 cursor-pointer items-center font-semibold">Ler regulamento</summary>
+              <p class="pb-4 text-sm text-muted-foreground">Promoção válida de 01/12 a 24/12/2026…</p>
+            </details>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* Só para montar o mockup (evita duplicar markup). Não é referência de implementação. */
+const btnBase = 'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const btnActive = btnBase + ' bg-accent text-accent-foreground hover:bg-accent-hover border-2 border-foreground shadow-pop-sm';
+const btnDone = btnBase + ' bg-surface text-success border border-success/40 cursor-default';
+const btnOff = btnBase + ' bg-muted text-muted-foreground border border-border cursor-default';
+
+const badge = (cls, icon, text) => `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${cls}"><i class="fa-solid ${icon}" aria-hidden="true"></i>${text}</span>`;
+const points = (n) => `<span class="inline-flex shrink-0 items-center rounded-full border-2 border-foreground bg-accent px-2.5 py-1 font-display text-xs font-semibold text-accent-foreground shadow-pop-sm tabular-nums">+${n} ${n === 1 ? 'ponto' : 'pontos'}</span>`;
+
+function card({ id, caption, title, pts, mandatory, daily, state, joined = true, toUnlock, progress }) {
+  const cardCls = (state === 'done' || state === 'doneToday') ? 'bg-success-subtle border border-success/30'
+    : (mandatory && state === 'available' && joined) ? 'bg-surface border-2 border-primary' : 'bg-surface border border-border';
+  const badges = [mandatory ? badge('bg-primary-subtle text-primary', 'fa-asterisk', 'Obrigatória') : '', daily ? badge('bg-info-subtle text-info', 'fa-rotate', 'Diária') : ''].join('');
+  let button, status = '';
+  const sid = `em-${id}-status`;
+  switch (state) {
+    case 'available':
+      if (!joined) {
+        button = `<button type="button" class="${btnActive}" aria-describedby="${sid}">Visitar página<span class="sr-only">: ${title}, +${pts} pontos</span></button>`;
+        status = `<p id="${sid}" class="flex items-center gap-2 text-sm text-muted-foreground"><i class="fa-solid fa-user-plus" aria-hidden="true"></i>Inscreva-se para ganhar pontos</p>`;
+      } else {
+        button = `<button type="button" class="${btnActive}">Visitar página<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="sr-only">: ${title}, +${pts} pontos (abre em nova aba)</span></button>`;
+        if (mandatory) status = `<p class="flex items-center gap-2 text-sm font-semibold text-primary"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>Comece por esta tarefa.</p>`;
+      }
+      break;
+    case 'done':
+      button = `<button type="button" aria-disabled="true" class="${btnDone}"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Concluída</button>`; break;
+    case 'doneToday':
+      button = `<button type="button" aria-disabled="true" aria-describedby="${sid}" class="${btnDone}"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Concluída hoje</button>`;
+      status = `<p id="${sid}" class="flex items-center gap-2 text-sm text-muted-foreground"><i class="fa-solid fa-clock" aria-hidden="true"></i>Disponível de novo amanhã</p>`; break;
+    case 'locked':
+      button = `<button type="button" aria-disabled="true" aria-describedby="${sid}" class="${btnOff}"><i class="fa-solid fa-lock" aria-hidden="true"></i>Visitar página</button>`;
+      status = `<div><p id="${sid}" class="flex items-center gap-2 text-sm font-semibold text-foreground"><i class="fa-solid fa-lock" aria-hidden="true"></i>${toUnlock === 1 ? 'Falta 1 ponto' : `Faltam ${toUnlock} pontos`} para liberar</p><div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true"><div class="h-full rounded-full bg-primary" style="width:${progress}%"></div></div></div>`; break;
+    case 'waitingMandatory':
+      button = `<button type="button" aria-disabled="true" aria-describedby="${sid}" class="${btnOff}"><i class="fa-solid fa-lock" aria-hidden="true"></i>Visitar página</button>`;
+      status = `<p id="${sid}" class="flex items-center gap-2 text-sm text-foreground"><i class="fa-solid fa-list-check" aria-hidden="true"></i>Conclua as tarefas obrigatórias primeiro</p>`; break;
+    case 'closed':
+      button = `<button type="button" aria-disabled="true" aria-describedby="${sid}" class="${btnOff}"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>Visitar página</button>`;
+      status = `<p id="${sid}" class="flex items-center gap-2 text-sm text-foreground"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>Campanha encerrada</p>`; break;
+  }
+  const art = `<article aria-labelledby="em-${id}-title" class="flex flex-col gap-3 rounded-lg ${cardCls} p-4 shadow-sm">
+    <div class="flex items-start gap-3">
+      <span aria-hidden="true" class="grid size-11 shrink-0 place-items-center rounded-md ${state.startsWith('done') ? 'bg-surface' : 'bg-muted'} text-xl"><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="em-${id}-title" class="font-sans text-base font-semibold break-words">${title}</h3>${badges ? `<div class="flex flex-wrap gap-1.5">${badges}</div>` : ''}</div>
+      ${points(pts)}
+    </div>${button}${status}</article>`;
+  return caption ? `<li><p class="mb-2 font-mono text-xs text-muted-foreground">${caption}</p>${art}</li>` : `<li>${art}</li>`;
+}
+
+document.getElementById('card-gallery').innerHTML = [
+  card({ id: 'g1', caption: 'available', title: 'Visite nosso site', pts: 3, state: 'available' }),
+  card({ id: 'g2', caption: 'available + obrigatória', title: 'Conheça a loja', pts: 1, mandatory: true, state: 'available' }),
+  card({ id: 'g3', caption: 'available (visitante não inscrito)', title: 'Visite nosso site', pts: 3, state: 'available', joined: false }),
+  card({ id: 'g4', caption: 'done', title: 'Conheça a loja', pts: 1, mandatory: true, state: 'done' }),
+  card({ id: 'g5', caption: 'doneToday', title: 'Veja a oferta do dia', pts: 2, daily: true, state: 'doneToday' }),
+  card({ id: 'g6', caption: 'locked', title: 'Conheça a coleção', pts: 5, state: 'locked', toUnlock: 3, progress: 40 }),
+  card({ id: 'g7', caption: 'waitingMandatory', title: 'Visite o blog', pts: 2, state: 'waitingMandatory' }),
+  card({ id: 'g8', caption: 'closed', title: 'Visite nosso site', pts: 3, state: 'closed' }),
+].join('');
+
+document.getElementById('public-tasks').innerHTML = [
+  card({ id: 'p1', title: 'Visite nosso site', pts: 1, mandatory: true, state: 'done' }),
+  card({ id: 'p2', title: 'Veja a oferta do dia', pts: 2, daily: true, state: 'available' }),
+  card({ id: 'p3', title: 'Conheça a coleção', pts: 3, state: 'locked', toUnlock: 4, progress: 20 }),
+].join('');
+
+/* Catálogo (data-model §3, ícones de entry-methods.md §2.4) */
+const cats = [
+  ['social', 'Redes sociais', 'fa-share-nodes', [['Instagram','fa-brands fa-instagram'],['Facebook','fa-brands fa-facebook'],['YouTube','fa-brands fa-youtube'],['TikTok','fa-brands fa-tiktok'],['X','fa-brands fa-x-twitter'],['Pinterest','fa-brands fa-pinterest'],['Threads','fa-brands fa-threads'],['Twitch','fa-brands fa-twitch'],['LinkedIn','fa-brands fa-linkedin'],['Telegram','fa-brands fa-telegram'],['Discord','fa-brands fa-discord'],['Reddit','fa-brands fa-reddit']]],
+  ['engagement', 'Engajamento', 'fa-hand-pointer', [['Visitar página','fa-solid fa-arrow-up-right-from-square', true],['Indicar amigos','fa-solid fa-user-plus'],['Assinar newsletter','fa-solid fa-envelope-open-text'],['Enviar arquivo','fa-solid fa-cloud-arrow-up'],['Código secreto','fa-solid fa-key'],['Deixar avaliação','fa-solid fa-star-half-stroke']]],
+  ['purchase', 'Compras', 'fa-cart-shopping', [['Compra na Shopify','fa-brands fa-shopify'],['Compra na WooCommerce','fa-solid fa-bag-shopping'],['Compra manual','fa-solid fa-receipt']]],
+  ['other', 'Outros', 'fa-shapes', [['Crie a sua','fa-solid fa-wand-magic-sparkles'],['Carteira de cripto','fa-solid fa-wallet'],['Bônus de fidelidade','fa-solid fa-medal']]],
+];
+const item = ([name, icon, available]) => available
+  ? `<li><button type="button" class="flex min-h-16 w-full items-center gap-3 rounded-md border-2 border-foreground bg-surface p-3 text-left shadow-pop-sm transition-colors duration-150 hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-lg text-accent-foreground"><i class="${icon}"></i></span><span class="min-w-0 text-sm font-semibold">${name}</span></button></li>`
+  : `<li><button type="button" aria-disabled="true" aria-describedby="picker-soon-note" class="flex min-h-16 w-full cursor-default items-center gap-3 rounded-md border border-border bg-muted p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-lg text-muted-foreground"><i class="${icon}"></i></span><span class="flex min-w-0 flex-col gap-1"><span class="text-sm font-semibold text-muted-foreground">${name}</span><span class="inline-flex items-center gap-1.5 self-start rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-foreground"><i class="fa-solid fa-clock" aria-hidden="true"></i>Em breve</span></span></button></li>`;
+document.getElementById('picker-body').innerHTML = cats.map(([id, label, icon, items]) =>
+  `<section aria-labelledby="cat-${id}"><h3 id="cat-${id}" class="mb-3 flex items-center gap-2 font-sans text-sm font-semibold uppercase tracking-wide text-muted-foreground"><i class="fa-solid ${icon}" aria-hidden="true"></i>${label} <span class="tabular-nums">· ${items.length}</span></h3><ul class="grid grid-cols-2 gap-2 sm:grid-cols-3">${items.map(item).join('')}</ul></section>`).join('');
+
+/* Preview: clona a página pública (mesmo componente nos dois lugares). */
+const src = document.getElementById('public-page');
+document.querySelectorAll('[data-clone-of="public-page"]').forEach((el) => {
+  const clone = src.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach((n) => n.setAttribute('id', 'pv-' + n.id));
+  el.appendChild(clone);
+});
+</script>
+</body>
+</html>

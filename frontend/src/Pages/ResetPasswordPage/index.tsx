@@ -8,6 +8,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { isValidPassword } from "../../types/auth";
 import PasswordInput from "../../Components/PasswordInput";
 import { authErrorMessage } from "../../Components/accountMessages";
+import BrandLogo from "../../Components/BrandLogo";
 import { Alert, Button, Card, CardContent, PageContainer } from "../../Components/ui";
 
 type ResetField = 'newPassword' | 'confirmPassword';
@@ -86,6 +87,7 @@ const ResetPasswordPage = () => {
 
     return (
         <PageContainer variant="narrow">
+            <BrandLogo className="mx-auto mb-8 h-10" />
             <Card as="section" aria-labelledby="reset-title">
                 <CardContent className="flex flex-col gap-6">
                     <div className="text-center">

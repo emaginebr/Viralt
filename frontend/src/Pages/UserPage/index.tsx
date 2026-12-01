@@ -12,6 +12,7 @@ import { parseUtcDate } from "../../Services/apiHelpers";
 import { isValidPassword } from "../../types/auth";
 import { ImageModal, ImageTypeEnum } from "../../Components/ImageModal";
 import PasswordInput from "../../Components/PasswordInput";
+import BrandLogo from "../../Components/BrandLogo";
 import { EMAIL_PATTERN, authErrorMessage } from "../../Components/accountMessages";
 import { Alert, Avatar, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 
@@ -249,6 +250,7 @@ const UserPage = () => {
     if (insertMode) {
         return (
             <PageContainer variant="narrow">
+                <BrandLogo className="mx-auto mb-8 h-10" />
                 <Card as="section" aria-labelledby="user-title">
                     <CardContent className="flex flex-col gap-6">
                         {heading}

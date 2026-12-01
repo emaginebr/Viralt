@@ -34,6 +34,12 @@ import { usePaginationLabels } from "../../hooks/usePaginationLabels";
 
 const PAGE_SIZE = 9;
 
+/** Router basename (`VITE_SITE_BASENAME`) without the trailing slash ("/" → ""). */
+const BASENAME = (import.meta.env.VITE_SITE_BASENAME ?? '').replace(/\/+$/, '');
+
+/** Absolute path of the public page, outside the router (it opens in a new tab). */
+const publicCampaignHref = (slug: string): string => `${BASENAME}/c/${encodeURIComponent(slug)}`;
+
 const CampaignSearchPage = () => {
 
     const { t, i18n } = useTranslation();
@@ -100,6 +106,24 @@ const CampaignSearchPage = () => {
     const formatDate = (value: string | null) =>
         value ? new Date(value).toLocaleDateString(i18n.language) : '—';
 
+    /** Public page of the campaign (`/c/{slug}`), opened in a new tab (research R14). */
+    const publicLink = (campaign: CampaignInfo) => {
+        if (!campaign.slug) return null;
+        const label = t('campaignSearch.actions.openPublicNamed', { title: campaign.title });
+        return (
+            <a
+                href={publicCampaignHref(campaign.slug)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                title={label}
+                className={buttonClasses({ variant: 'ghost', size: 'icon' })}
+            >
+                <FontAwesomeIcon icon={faEye} aria-hidden="true" />
+            </a>
+        );
+    };
+
     const iconLink = (to: string, icon: typeof faEye, label: string) => (
         <Link to={to} aria-label={label} title={label} className={buttonClasses({ variant: 'ghost', size: 'icon' })}>
             <FontAwesomeIcon icon={icon} aria-hidden="true" />
@@ -161,7 +185,7 @@ const CampaignSearchPage = () => {
             className: 'px-2 py-1',
             accessor: (campaign) => (
                 <div className="flex items-center justify-end">
-                    {iconLink(`/campaigns/${campaign.campaignId}`, faEye, t('campaignSearch.actions.viewNamed', { title: campaign.title }))}
+                    {publicLink(campaign)}
                     {iconLink(`/campaigns/${campaign.campaignId}/edit`, faPen, t('campaignSearch.actions.editNamed', { title: campaign.title }))}
                     <DropdownMenu
                         align="end"

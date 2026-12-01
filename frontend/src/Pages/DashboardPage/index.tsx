@@ -58,7 +58,7 @@ const DashboardPage = () => {
                     // the decorative icon lives inside the <dd>, positioned against the card.
                     <Card key={stat.label} className="relative flex min-h-[5.5rem] flex-col justify-center p-5 pl-[5.25rem]">
                         <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-                        <dd className="order-first font-display text-3xl font-extrabold tabular-nums">
+                        <dd className="order-first font-display text-3xl font-bold tabular-nums">
                             <span aria-hidden="true" className={cn("absolute left-5 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center rounded-md text-xl", stat.iconClass)}>
                                 <FontAwesomeIcon icon={stat.icon} fixedWidth />
                             </span>
@@ -99,7 +99,7 @@ const DashboardPage = () => {
                                 <Link
                                     to={item.to}
                                     className={cn(
-                                        'flex min-h-14 items-center gap-3 px-5 py-3 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-muted',
+                                        'flex min-h-14 items-center gap-3 px-5 py-3 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-surface-2',
                                         focusRing,
                                         'focus-visible:-outline-offset-2',
                                     )}

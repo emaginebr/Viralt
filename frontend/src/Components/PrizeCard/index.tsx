@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTrophy } from '@fortawesome/free-solid-svg-icons';
@@ -10,33 +9,34 @@ interface PrizeCardProps {
   position?: number;
 }
 
-/** The notch sits on the perforation, right below the fixed-height image (h-36 = 9rem). */
-const ticketStyle = { '--ticket-at': '9rem' } as CSSProperties;
-
-/** Prize "ticket" (docs/design/components.md §18.2). */
+/** Prize card: Card `highlight` with the brand edge (docs/design/components.md §21). */
 const PrizeCard = ({ prize, position }: PrizeCardProps) => {
   const { t } = useTranslation();
 
   return (
-    <article
-      className="ticket flex h-full flex-col rounded-lg border-2 border-foreground bg-surface shadow-pop"
-      style={ticketStyle}
-    >
+    <article className="brand-edge flex h-full flex-col rounded-lg text-surface-foreground shadow-pop">
       {prize.image ? (
-        <img src={prize.image} alt={prize.title} className="h-36 w-full rounded-t-md object-cover" />
+        <img
+          src={prize.image}
+          alt={prize.title}
+          className="h-36 w-full rounded-t-[calc(var(--radius-lg)-2px)] object-cover"
+        />
       ) : (
-        <div aria-hidden="true" className="grid h-36 w-full place-items-center rounded-t-md bg-accent-subtle text-4xl">
+        <div
+          aria-hidden="true"
+          className="grid h-36 w-full place-items-center rounded-t-[calc(var(--radius-lg)-2px)] bg-surface-2 text-4xl text-accent"
+        >
           <FontAwesomeIcon icon={faTrophy} />
         </div>
       )}
       <div className="perforation" />
       <div className="flex flex-1 flex-col gap-1 p-4">
         {position !== undefined && (
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+          <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
             {t('prize.position', { position })}
           </p>
         )}
-        <h3 className="font-sans text-base font-bold">{prize.title}</h3>
+        <h3 className="font-display text-lg font-semibold">{prize.title}</h3>
         {prize.description && <p className="text-sm text-muted-foreground">{prize.description}</p>}
         <p className="mt-auto pt-2 text-sm text-muted-foreground">{t('prize.quantity', { count: prize.quantity })}</p>
         {prize.minEntriesRequired != null && prize.minEntriesRequired > 0 && (

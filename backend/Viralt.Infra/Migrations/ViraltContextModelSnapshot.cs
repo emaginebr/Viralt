@@ -407,6 +407,12 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("title");
 
+                    b.Property<int>("UnlockAfterPoints")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("unlock_after_points");
+
                     b.HasKey("EntryId")
                         .HasName("campaign_entries_pkey");
 
@@ -671,10 +677,6 @@ namespace Viralt.Infra.Migrations
 
             modelBuilder.Entity("Viralt.Domain.Models.ClientEntry", b =>
                 {
-                    b.Property<long>("EntryId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("entry_id");
-
                     b.Property<long>("ClientEntryId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
@@ -686,7 +688,7 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("client_id");
 
-                    b.Property<DateTime?>("CompletedAt")
+                    b.Property<DateTime>("CompletedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("completed_at");
 
@@ -695,6 +697,10 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("entries_earned");
+
+                    b.Property<long?>("EntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry_id");
 
                     b.Property<string>("EntryValue")
                         .HasMaxLength(300)
@@ -717,10 +723,13 @@ namespace Viralt.Infra.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("verified");
 
-                    b.HasKey("EntryId")
+                    b.HasKey("ClientEntryId")
                         .HasName("client_entries_pkey");
 
-                    b.HasIndex("ClientId");
+                    b.HasIndex("EntryId");
+
+                    b.HasIndex("ClientId", "EntryId")
+                        .HasDatabaseName("ix_client_entries_client_entry");
 
                     b.ToTable("client_entries", (string)null);
                 });
@@ -1319,10 +1328,9 @@ namespace Viralt.Infra.Migrations
                         .HasConstraintName("fk_client_entry_client");
 
                     b.HasOne("Viralt.Domain.Models.CampaignEntry", "Entry")
-                        .WithOne("ClientEntry")
-                        .HasForeignKey("Viralt.Domain.Models.ClientEntry", "EntryId")
-                        .IsRequired()
-                        .HasConstraintName("fk_client_entry_entry");
+                        .WithMany("ClientEntries")
+                        .HasForeignKey("EntryId")
+                        .HasConstraintName("fk_campaign_entry_client_entry");
 
                     b.Navigation("Client");
 
@@ -1501,7 +1509,7 @@ namespace Viralt.Infra.Migrations
                 {
                     b.Navigation("CampaignEntryOptions");
 
-                    b.Navigation("ClientEntry");
+                    b.Navigation("ClientEntries");
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.CampaignField", b =>

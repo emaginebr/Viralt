@@ -103,6 +103,53 @@ describe('campaignService', () => {
     const result = await campaignService.getById(99);
 
     expect(result.campaign).toBeNull();
+    expect(result.entryMethods).toEqual([]);
+  });
+
+  it('getById asks campaignEntries (with unlockAfterPoints) and exposes entryMethods sorted by sortOrder', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      data: {
+        campaignById: [{
+          campaignId: 5,
+          title: 'First',
+          entryType: 1,
+          campaignEntries: [
+            { entryId: 21, entryType: 1, title: 'Later', entries: 5, daily: false, mandatory: false, unlockAfterPoints: 4, sortOrder: 2, targetUrl: 'https://b.example', icon: 'visit-page' },
+            { entryId: 20, entryType: 1, title: 'Site', entries: 2, daily: false, mandatory: true, unlockAfterPoints: 0, sortOrder: 0, targetUrl: 'https://a.example', icon: null },
+            { entryId: 22, entryType: 1, title: 'Daily', entries: 1, daily: true, mandatory: false, unlockAfterPoints: null, sortOrder: 1, targetUrl: 'https://c.example', icon: null },
+          ],
+        }],
+      },
+    }));
+
+    const result = await campaignService.getById(5);
+
+    const body = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(body.query).toMatch(/campaignEntries\s*\{/);
+    for (const field of ['entryId', 'entryType', 'entries', 'daily', 'mandatory', 'unlockAfterPoints', 'sortOrder', 'targetUrl', 'icon']) {
+      expect(body.query).toMatch(new RegExp(`\\b${field}\\b`));
+    }
+    for (const field of ['externalEntryId', 'externalProvider', 'entryValue', 'clientEntries', 'campaignEntryOptions']) {
+      expect(body.query).not.toMatch(new RegExp(`\\b${field}\\b`));
+    }
+
+    expect(result.campaign).not.toHaveProperty('campaignEntries');
+    expect(result.entryMethods.map((e) => e.entryId)).toEqual([20, 22, 21]);
+    expect(result.entryMethods[0]).toEqual({
+      entryId: 20,
+      campaignId: 5,
+      entryType: 1,
+      title: 'Site',
+      entries: 2,
+      daily: false,
+      mandatory: true,
+      unlockAfterPoints: 0,
+      sortOrder: 0,
+      targetUrl: 'https://a.example',
+      icon: null,
+    });
+    expect(result.entryMethods[1].unlockAfterPoints).toBe(0);
+    expect(result.entryMethods[2].unlockAfterPoints).toBe(4);
   });
 
   it('list uses offset paging (skip/take, items/totalCount) and caps take at 50', async () => {

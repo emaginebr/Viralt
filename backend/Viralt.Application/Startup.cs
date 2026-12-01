@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Amazon;
 using Amazon.Runtime;
 using Amazon.S3;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +20,7 @@ using Viralt.Domain.Interfaces.Core;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
+using Viralt.Domain.Validators;
 using Viralt.DTO.Settings;
 using Viralt.Infra;
 using Viralt.Infra.AppServices;
@@ -112,6 +114,7 @@ public static class Startup
         #region Domain Services
         services.AddScoped<ICampaignService, CampaignService>();
         services.AddScoped<ICampaignEntryService, CampaignEntryService>();
+        services.AddScoped<IEntryCompletionService, EntryCompletionService>();
         services.AddScoped<ICampaignFieldService, CampaignFieldService>();
         services.AddScoped<IClientService, ClientService>();
         services.AddScoped<IPrizeService, PrizeService>();
@@ -122,6 +125,10 @@ public static class Startup
         services.AddScoped<IBrandService, BrandService>();
         // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
         services.AddScoped<IDevSeedService, DevSeedService>();
+        #endregion
+
+        #region Validators (FluentValidation)
+        services.AddValidatorsFromAssemblyContaining<CampaignEntryValidator>(ServiceLifetime.Scoped);
         #endregion
 
         #region GraphQL

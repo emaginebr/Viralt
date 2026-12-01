@@ -204,7 +204,7 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
                 href={campaign.termsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-sm font-semibold text-primary underline underline-offset-2 focus-ring"
+                className="rounded-sm font-semibold text-link underline underline-offset-2 hover:text-link-hover focus-ring"
               >
                 {t('public.terms_link')}
                 <span className="sr-only"> {t('shared.opensNewTab')}</span>

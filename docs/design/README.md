@@ -1,18 +1,58 @@
-# Viralt Design System: "Bilhete Premiado"
+# Viralt Design System: "Viralt — noite em ascensão" (tema escuro)
 
-Pacote de design da feature `specs/003-frontend-vite-tailwind` (tarefas T004–T008). É o ponto único
-de consumo para o `react-developer`. **Status: aguardando aprovação (T009).**
+Pacote de design da feature `specs/006-logo-brand-redesign` (tarefas T003–T010, contrato
+`contracts/design-handoff.md` D1–D7). É o ponto único de consumo para o `react-developer`.
+**Status: aguardando aprovação (T011).**
 
-| Artefato | Propósito | Origem |
-|---|---|---|
-| [`tokens.md`](./tokens.md) | Direção visual, tokens semânticos, tipografia, raios, sombras, foco, movimento e tabela de contraste WCAG | T004 · `ui-ux-pro-max`, `design-system` |
-| [`theme.css`](./theme.css) | `@theme` do Tailwind 4 e utilitários `ticket`, `perforation` e `focus-ring`. Copiar para `frontend/src/styles/theme.css` | T005 · `design-system` |
-| [`components.md`](./components.md) | Spec dos componentes base §1–18 e dos itens do inventário T003 §19–29 (DropdownMenu, InputGroup, FileInput, ColorInput, Quill, Crop, ConfirmModal, Avatar, List, PageContainer, Header público e Home) | T006 · `ui-styling` |
-| [`mockups/public-campaign.html`](./mockups/public-campaign.html) | Página pública: board com desktop 1280 e mobile 375 (erro de campo e sucesso). `?frame=1` abre a página sozinha | T007 |
-| [`mockups/widget.html`](./mockups/widget.html) | Widget dentro de um site hospedeiro com CSS agressivo, e mobile 375 no estado de sucesso | T007 |
-| [`mockups/admin-list.html`](./mockups/admin-list.html) | Layout do painel com sidebar, top bar, menus e drawer, mais a lista de campanhas (busca, filtros, badges, paginação, alerta e ConfirmModal via "⋮ → Excluir" ou `?modal=delete`) | T008 |
-| [`mockups/admin-form.html`](./mockups/admin-form.html) | Construtor de campanha: abas verticais, validação, radio cards, ColorInput, FileInput, editor rico e modal de publicação aberto | T008 |
-| [`mockups/home.html`](./mockups/home.html) | Landing (Hero, Como funciona, Recursos, Preços, CTA e Footer) com o menu móvel | Pedido extra (inventário T003) |
+A identidade nasce da logomarca [`docs/viralt-logo.png`](../viralt-logo.png): fundo noite violeta,
+magenta para ação, violeta como contraponto, âmbar para pontos e conquistas, e o gradiente da logo
+como assinatura em bordas e destaques. Site inteiro em tema escuro, sem alternância (FR-011).
 
-Os mockups abrem direto no navegador. Eles carregam Tailwind 4 (browser), Google Fonts e
-FontAwesome via CDN, e o `@theme` embutido é cópia literal de `theme.css`.
+| # | Artefato | Propósito | Origem |
+|---|---|---|---|
+| D1 | [`tokens.md`](./tokens.md) | Direção visual, paleta amostrada da logo, papéis, gradientes, tipografia (Fredoka + Figtree), raios, sombras, foco, **tabela de contraste (135 pares, 0 falhas)**, conjuntos neutros claro/escuro da campanha e regra da cor do organizador | `ui-ux-pro-max`, `design-system` |
+| D2 | [`theme.css`](./theme.css) | `@theme` do Tailwind 4 com os mesmos nomes de token + `surface-2`, `link`, `on-gradient`, `brand-*`, faixas do construtor, `color-scheme: dark`, utilitários `brand-edge`, `text-gradient-brand`, `bg-brand-gradient(-warm)`, `perforation`, `focus-ring` e os conjuntos `[data-tone]`. Copiar literalmente para `frontend/src/styles/theme.css` | `design-system` |
+| D3 | [`brand/`](./brand/README.md) | Variantes da logo (fundo escuro, fundo claro, símbolo), favicon, apple-touch-icon, ícones do manifest, regras de uso e o script reproduzível [`generate-brand-assets.cjs`](./brand/generate-brand-assets.cjs) | `brand`, puppeteer + canvas |
+| D4 | [`components.md`](./components.md) | Componentes base revistos para o escuro, `BrandLogo`, stepper do construtor, padrões públicos e o **apêndice A** (migração de classes por arquivo) | `ui-styling` |
+| D5 | [`builder-layout.md`](./builder-layout.md) | Faixas `narrow`/`medium`/`wide` por container query, largura mínima do formulário (560 px), medição por viewport e grids internos dos 7 passos | `ui-ux-pro-max` |
+| D6 | [`mockups/`](./mockups/) | Telas no tema escuro (abaixo) | `frontend-design` |
+| — | [`entry-methods.md`](./entry-methods.md) | Feature 005 (métodos de pontuar, preview, página pública). Comportamento vigente; cores e layout do construtor substituídos por D4/D5 (nota no topo) | 005 |
+
+## Mockups (D6)
+
+Abrem direto no navegador (Tailwind 4 browser, Google Fonts e FontAwesome via CDN). O `@theme` de
+cada um é cópia literal de `theme.css`, mantida por
+[`mockups/sync-theme.cjs`](./mockups/sync-theme.cjs) (`node docs/design/mockups/sync-theme.cjs`
+depois de qualquer mudança no tema). As imagens da marca vêm de `../brand/`.
+
+| Mockup | Conteúdo |
+|---|---|
+| [`home.html`](./mockups/home.html) | Landing: header com logo, hero com palavra em gradiente e mini-campanha, Como funciona, Recursos, Preços (plano recomendado com `brand-edge`), CTA em `gradient-brand-warm` e footer |
+| [`auth.html`](./mockups/auth.html) | Login com logo, alerta de erro, campos recuados e foco visível |
+| [`admin-list.html`](./mockups/admin-list.html) | Painel: sidebar `surface` com item ativo âmbar, top bar, alerta, filtros, tabela com badges de status, menu "mais ações" aberto e paginação |
+| [`builder.html`](./mockups/builder.html) | Construtor em três quadros: **1366 px `medium`** (stepper horizontal + formulário 721 px + preview 301 px), **1600 px `wide`** (passos verticais + formulário 625 px + preview 399 px, passo Aparência) e **375 px `narrow`** (stepper + formulário + "Ver preview") |
+| [`public-campaign.html`](./mockups/public-campaign.html) | Página pública a 1280 e 375 px, no padrão da marca e com **fundo claro do organizador** (`data-tone="light"`, cor `#0A7B83`), inscrição e estado inscrito, "feito com" com a logo clara |
+| [`widget.html`](./mockups/widget.html) | Widget dentro de um blog claro de terceiros e a 375 px no estado de sucesso |
+
+Verificação feita com puppeteer + axe-core (WCAG 2.1 A/AA) a 375 e 1280/1366 px: **0 violações e 0
+rolagem horizontal** em todos os mockups; no construtor, nenhum elemento fora do quadro e todos os
+rótulos de passo em 1 linha.
+
+## Substituído: "Bilhete Premiado" (feature 003)
+
+A direção anterior (framboesa `#C2185B`, uva `#2B2250`, amarelo bilhete `#FFC738`, fundo papel,
+Bricolage Grotesque, recorte de bilhete `ticket`) foi **substituída** por esta. Os arquivos ficam
+como histórico em [`archive/bilhete-premiado/`](./archive/bilhete-premiado/) (tokens, theme.css,
+components, entry-methods e os 6 mockups, incluindo `admin-form.html` e `entry-methods.html`, que
+deram lugar a `builder.html`).
+
+## Para o `react-developer`
+
+1. Copiar `theme.css` → `frontend/src/styles/theme.css`; trocar a fonte (`@fontsource-variable/fredoka`
+   no lugar de `bricolage-grotesque`).
+2. Copiar `brand/*.png` para `frontend/public/assets/brand/` e os ícones para
+   `public/assets/img/` e `public/` (brand/README.md §1); `theme-color` `#120B1F`; manifest.
+3. Criar `BrandLogo` (components.md §20) e aplicar o apêndice A de `components.md`.
+4. Construtor: builder-layout.md (container queries, `useContainerBand`, stepper).
+5. `campaignTheme`: tokens.md §8 (normalização do fundo, `data-tone`, cor principal só como
+   preenchimento).

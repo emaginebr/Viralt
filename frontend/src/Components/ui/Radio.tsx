@@ -45,7 +45,10 @@ export const Radio = forwardRef<HTMLInputElement, RadioProps>(
           {...rest}
         />
         {isCard && icon && (
-          <span aria-hidden="true" className="mt-0.5 text-lg text-primary">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-lg text-accent group-has-[:checked]:bg-primary group-has-[:checked]:text-primary-foreground"
+          >
             {icon}
           </span>
         )}
@@ -88,7 +91,8 @@ export const RadioGroup = ({ legend, hideLegend, error, className, children }: R
     <fieldset
       aria-describedby={errorId}
       aria-invalid={Boolean(error) || undefined}
-      className={cn('flex flex-col gap-2', className)}
+      // `min-w-0`: a fieldset defaults to `min-width: min-content`, which would widen its container.
+      className={cn('flex min-w-0 flex-col gap-2', className)}
     >
       <legend className={hideLegend ? 'sr-only' : 'mb-1 text-sm font-semibold text-foreground'}>{legend}</legend>
       {children}

@@ -166,7 +166,7 @@ const SubmissionModerationPage = () => {
       </p>
 
       {loading ? (
-        <SkeletonGroup label={t('submissionModeration.loading')} className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <SkeletonGroup label={t('submissionModeration.loading')} className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
           {Array.from({ length: 6 }, (_, index) => (
             <Skeleton key={index} className="aspect-4/5 rounded-lg" />
           ))}
@@ -188,9 +188,9 @@ const SubmissionModerationPage = () => {
             const name = submission.caption || t('submissionModeration.submissionNumber', { id: submission.submissionId });
 
             return (
-              <li key={submission.submissionId}>
+              <li key={submission.submissionId} className="min-w-0">
                 <Card as="article" className="flex h-full flex-col overflow-hidden" aria-busy={isActioning || undefined}>
-                  <div className="relative aspect-4/3 bg-foreground">
+                  <div className="relative aspect-4/3 bg-overlay">
                     {isVideo ? (
                       <video
                         src={submission.fileUrl}
@@ -211,7 +211,7 @@ const SubmissionModerationPage = () => {
                     <div className="absolute right-2 top-2">{getStatusBadge(submission.status)}</div>
                   </div>
                   <CardContent className="flex flex-1 flex-col gap-2">
-                    {submission.caption && <p className="font-semibold">{submission.caption}</p>}
+                    {submission.caption && <p className="font-semibold break-words [overflow-wrap:anywhere]">{submission.caption}</p>}
                     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-muted-foreground">
                       <dt>{t('submissionModeration.votes')}</dt>
                       <dd className="tabular-nums text-foreground">{submission.voteCount}</dd>

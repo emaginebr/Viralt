@@ -85,7 +85,7 @@ const LanguageSelect = ({ variant = 'header' }: LanguageSelectProps) => {
           value={value}
           onChange={(e) => handleChange(e.target.value)}
           className={cn(
-            'min-h-11 cursor-pointer appearance-none rounded-md border border-input bg-surface pl-9 pr-9 text-sm font-medium hover:border-foreground',
+            'min-h-11 cursor-pointer appearance-none rounded-md border border-input bg-background pl-9 pr-9 text-sm font-medium text-foreground hover:border-foreground/70',
             focusRing,
           )}
         >

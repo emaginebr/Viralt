@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Viralt.Domain.Models;
+using Viralt.DTO.Campaign;
 using Viralt.Infra.Context;
 
 namespace Viralt.Tests.Helpers;
@@ -61,7 +62,14 @@ public sealed class ReferralFixture : IDisposable
         };
         Context.Clients.AddRange(ClientA, ClientC);
 
-        EntryOfX = new CampaignEntry { CampaignId = CampaignX.CampaignId, Title = "Seguir no Instagram", Entries = 2 };
+        EntryOfX = new CampaignEntry
+        {
+            CampaignId = CampaignX.CampaignId,
+            EntryType = (int)EntryActionType.VisitPage,
+            Title = "Visite nosso site",
+            Entries = 2,
+            TargetUrl = "https://exemplo.com"
+        };
         Context.CampaignEntries.Add(EntryOfX);
         Context.SaveChanges();
 
