@@ -106,9 +106,9 @@ const CountdownTimer = ({ endDate, variant = 'blocks' }: CountdownTimerProps) =>
       <p className="sr-only">{srText}</p>
       <div className="grid grid-cols-4 gap-2" aria-hidden="true">
         {blocks.map((block) => (
-          <div key={block.key} className="rounded-md bg-secondary px-1 py-2 text-center text-secondary-foreground">
-            <span className="block font-display text-3xl font-extrabold tabular-nums">{block.value}</span>
-            <span className="text-xs uppercase tracking-wide text-secondary-muted-foreground">{block.label}</span>
+          <div key={block.key} className="rounded-md bg-surface-2 px-1 py-2 text-center text-foreground">
+            <span className="block font-display text-3xl font-bold tabular-nums">{block.value}</span>
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">{block.label}</span>
           </div>
         ))}
       </div>

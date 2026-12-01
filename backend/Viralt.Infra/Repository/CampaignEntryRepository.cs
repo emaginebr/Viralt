@@ -44,6 +44,9 @@ public class CampaignEntryRepository : ICampaignEntryRepository<CampaignEntry>
     {
         var entity = _context.CampaignEntries.Find(entryId)
             ?? throw new KeyNotFoundException($"CampaignEntry {entryId} not found.");
+        // ClientSetNull only nulls tracked dependents: load the completions so they are kept with
+        // entry_id = NULL (the points already earned stay with the participants).
+        _context.Entry(entity).Collection(e => e.ClientEntries).Load();
         _context.CampaignEntries.Remove(entity);
         _context.SaveChanges();
     }

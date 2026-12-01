@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import Footer from "../../Components/Footer";
-import { Button } from "../../Components/ui";
+import { cn } from "../../Components/ui/cn";
 import Hero from "./Hero";
 import Features, { HowItWorks } from "./Features";
 
@@ -12,21 +12,23 @@ const FinalCta = () => {
     const { t } = useTranslation();
     return (
         <section aria-labelledby="cta-title" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-start gap-6 rounded-xl bg-secondary p-8 text-secondary-foreground md:flex-row md:items-center md:justify-between lg:p-12">
+            <div className="flex flex-col items-start gap-6 rounded-xl bg-brand-gradient-warm p-8 text-on-gradient md:flex-row md:items-center md:justify-between lg:p-12">
                 <div>
-                    <h2 id="cta-title" className="font-display text-3xl font-extrabold">{t('homeLanding.cta.title')}</h2>
-                    <p className="mt-2 text-secondary-muted-foreground">{t('homeLanding.cta.subtitle')}</p>
+                    <h2 id="cta-title" className="font-display text-3xl font-bold">{t('homeLanding.cta.title')}</h2>
+                    <p className="mt-2 font-medium text-on-gradient">{t('homeLanding.cta.subtitle')}</p>
                 </div>
-                <Button
-                    asChild
-                    variant="accent"
-                    size="lg"
-                    pop
-                    className="shrink-0 focus-visible:outline-ring-inverse!"
-                    rightIcon={<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />}
+                {/* Dark pill over the warm gradient; the focus ring is the inverse one (components.md §18.3). */}
+                <Link
+                    to="/campaigns/new"
+                    className={cn(
+                        'inline-flex min-h-13 shrink-0 items-center gap-2 rounded-md bg-background px-6 text-lg font-semibold text-foreground',
+                        'transition-colors duration-150 hover:bg-surface',
+                        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse',
+                    )}
                 >
-                    <Link to="/campaigns/new">{t('homeLanding.hero.ctaPrimary')}</Link>
-                </Button>
+                    {t('homeLanding.hero.ctaPrimary')}
+                    <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+                </Link>
             </div>
         </section>
     );

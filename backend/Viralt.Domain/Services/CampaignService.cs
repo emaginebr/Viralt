@@ -10,19 +10,28 @@ namespace Viralt.Domain.Services;
 public class CampaignService : ICampaignService
 {
     public const string BRAND_NOT_FOUND = "Marca não encontrada";
+    public const string PUBLISH_WITHOUT_ENTRIES = "A campanha precisa de ao menos um método de pontuar para ser publicada.";
 
     private readonly ICampaignRepository<Campaign> _repository;
     private readonly IBrandRepository<Brand> _brandRepository;
+    private readonly ICampaignEntryRepository<CampaignEntry> _entryRepository;
 
-    public CampaignService(ICampaignRepository<Campaign> repository, IBrandRepository<Brand> brandRepository)
+    public CampaignService(
+        ICampaignRepository<Campaign> repository,
+        IBrandRepository<Brand> brandRepository,
+        ICampaignEntryRepository<CampaignEntry> entryRepository)
     {
         _repository = repository;
         _brandRepository = brandRepository;
+        _entryRepository = entryRepository;
     }
 
     public CampaignInfo Insert(CampaignInfo dto, long userId)
     {
         EnsureBrandOwned(dto.BrandId, userId);
+        // A new campaign has no entry methods yet, so it can never be created already published.
+        if (dto.IsPublished)
+            throw new DomainValidationException(PUBLISH_WITHOUT_ENTRIES);
 
         var model = MapToModel(dto);
         model.CampaignId = 0;
@@ -40,8 +49,12 @@ public class CampaignService : ICampaignService
 
     public CampaignInfo Update(CampaignInfo dto, long userId)
     {
-        _repository.GetOwnedCampaign(dto.CampaignId, userId);
+        var existing = _repository.GetOwnedCampaign(dto.CampaignId, userId);
         EnsureBrandOwned(dto.BrandId, userId);
+        // Only the transition to published requires an entry method: campaigns that are already
+        // published (including legacy ones without entries) stay editable.
+        if (dto.IsPublished && !existing.IsPublished && !_entryRepository.ListEntries(dto.CampaignId).Any())
+            throw new DomainValidationException(PUBLISH_WITHOUT_ENTRIES);
 
         var model = MapToModel(dto);
         // Ownership cannot be transferred through the body.

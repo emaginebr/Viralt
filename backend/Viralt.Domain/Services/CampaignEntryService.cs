@@ -1,3 +1,4 @@
+using FluentValidation;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
@@ -9,22 +10,29 @@ namespace Viralt.Domain.Services;
 public class CampaignEntryService : ICampaignEntryService
 {
     public const string ENTRY_NOT_FOUND = "Ação não encontrada";
+    public const string INVALID_ENTRY = "Método de pontuar inválido";
 
     private readonly ICampaignEntryRepository<CampaignEntry> _repository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
+    private readonly IValidator<CampaignEntryDefinitionInfo> _validator;
 
     public CampaignEntryService(
         ICampaignEntryRepository<CampaignEntry> repository,
-        ICampaignRepository<Campaign> campaignRepository)
+        ICampaignRepository<Campaign> campaignRepository,
+        IValidator<CampaignEntryDefinitionInfo> validator)
     {
         _repository = repository;
         _campaignRepository = campaignRepository;
+        _validator = validator;
     }
 
     public CampaignEntryDefinitionInfo Insert(CampaignEntryDefinitionInfo dto, long userId)
     {
+        // Ownership first: a foreign campaign answers 404 before any validation detail leaks.
         _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
-        var model = MapToModel(dto);
+        Validate(dto);
+
+        var model = WithDefaultIcon(MapToModel(dto));
         model.EntryId = 0;
         return MapToDto(_repository.Insert(model));
     }
@@ -34,7 +42,26 @@ public class CampaignEntryService : ICampaignEntryService
         GetOwnedEntry(dto.EntryId, userId);
         // The target campaign must be owned as well (an entry cannot be moved to another organizer).
         _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
-        return MapToDto(_repository.Update(MapToModel(dto)));
+        Validate(dto);
+        return MapToDto(_repository.Update(WithDefaultIcon(MapToModel(dto))));
+    }
+
+    private static CampaignEntry WithDefaultIcon(CampaignEntry model)
+    {
+        if (string.IsNullOrWhiteSpace(model.Icon) && model.EntryType == (int)EntryActionType.VisitPage)
+            model.Icon = EntryActionTypes.VISIT_PAGE_ICON;
+        return model;
+    }
+
+    /// <summary>Trims the free-text fields and applies <see cref="Validators.CampaignEntryValidator"/> (HTTP 400 on failure).</summary>
+    private void Validate(CampaignEntryDefinitionInfo dto)
+    {
+        dto.Title = dto.Title?.Trim();
+        dto.TargetUrl = dto.TargetUrl?.Trim();
+
+        var result = _validator.Validate(dto);
+        if (!result.IsValid)
+            throw new DomainValidationException(INVALID_ENTRY, result.Errors.Select(e => e.ErrorMessage).Distinct());
     }
 
     public void Reorder(IEnumerable<CampaignEntryReorderInfo> items, long userId)
@@ -77,6 +104,7 @@ public class CampaignEntryService : ICampaignEntryService
             Entries = model.Entries,
             Daily = model.Daily,
             Mandatory = model.Mandatory,
+            UnlockAfterPoints = model.UnlockAfterPoints,
             EntryLabel = model.EntryLabel,
             EntryValue = model.EntryValue,
             SortOrder = model.SortOrder,
@@ -98,6 +126,7 @@ public class CampaignEntryService : ICampaignEntryService
         Entries = dto.Entries,
         Daily = dto.Daily,
         Mandatory = dto.Mandatory,
+        UnlockAfterPoints = dto.UnlockAfterPoints,
         EntryLabel = dto.EntryLabel,
         EntryValue = dto.EntryValue,
         SortOrder = dto.SortOrder,

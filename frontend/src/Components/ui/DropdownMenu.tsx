@@ -60,7 +60,7 @@ export const DropdownMenu = ({ trigger, items, align = 'end', side = 'bottom', c
         side={side}
         sideOffset={6}
         className={cn(
-          'z-50 min-w-56 rounded-md border border-border bg-surface p-1.5 text-sm text-foreground shadow-md',
+          'z-50 min-w-56 rounded-md border border-border bg-surface-2 p-1.5 text-sm text-foreground shadow-md',
           'motion-safe:data-[state=open]:animate-pop-in',
           className,
         )}

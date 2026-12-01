@@ -34,7 +34,7 @@ const GalleryGrid = ({ submissions, onVote, votedIds }: GalleryGridProps) => {
             key={submission.submissionId}
             className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface text-surface-foreground shadow-sm"
           >
-            <div className="relative aspect-4/3 overflow-hidden bg-secondary">
+            <div className="relative aspect-4/3 overflow-hidden bg-surface-2">
               {isVideo ? (
                 <>
                   <video
@@ -46,7 +46,7 @@ const GalleryGrid = ({ submissions, onVote, votedIds }: GalleryGridProps) => {
                   />
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 grid place-items-center text-5xl text-secondary-foreground opacity-80"
+                    className="pointer-events-none absolute inset-0 grid place-items-center text-5xl text-muted-foreground"
                   >
                     <FontAwesomeIcon icon={faPlay} />
                   </span>

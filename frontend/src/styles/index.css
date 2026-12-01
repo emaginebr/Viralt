@@ -18,3 +18,12 @@
     cursor: pointer;
   }
 }
+
+/*
+ * react-loading-skeleton: cores do tema escuro em vez do cinza claro padrão (components.md §12).
+ * Fora de @layer de propósito: o CSS da biblioteca não tem camada e venceria uma regra em camada.
+ */
+.react-loading-skeleton {
+  --base-color: var(--color-muted);
+  --highlight-color: var(--color-surface-2);
+}

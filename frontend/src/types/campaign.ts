@@ -1,5 +1,7 @@
 /** Campaign Types — Types for the campaign system */
 
+import type { EntryMethod } from './campaignEntry';
+
 /** Main campaign information */
 export interface CampaignInfo {
   campaignId: number;
@@ -118,9 +120,19 @@ export interface CampaignListResult {
 /** Campaign get API result */
 export interface CampaignGetResult {
   campaign: CampaignInfo | null;
+  /**
+   * Entry actions of the campaign ordered by `sortOrder`. Filled by `campaignService.getById`
+   * (admin `campaignById { campaignEntries }`); absent on insert/update/getBySlug.
+   */
+  entryMethods?: EntryMethod[];
   sucesso: boolean;
   mensagem: string | null;
   erros: string[] | null;
+}
+
+/** `campaignService.getById` result: always carries `entryMethods` (empty when not found). */
+export interface CampaignDetailResult extends CampaignGetResult {
+  entryMethods: EntryMethod[];
 }
 
 /** Status-only result (reuse from user types if preferred) */

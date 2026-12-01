@@ -1,9 +1,11 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Viralt.API.Controllers;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
+using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 using Viralt.Infra.Repository;
 using Viralt.Tests.Helpers;
@@ -24,13 +26,13 @@ public class PublicControllerTests : IDisposable
     {
         var campaignRepository = new CampaignRepository(_db.Context);
         var clientRepository = new ClientRepository(_db.Context);
+        var campaignEntryRepository = new CampaignEntryRepository(_db.Context);
 
         _sut = new PublicController(
             new ClientService(clientRepository, campaignRepository),
-            new CampaignService(campaignRepository, new BrandRepository(_db.Context)),
+            new CampaignService(campaignRepository, new BrandRepository(_db.Context), campaignEntryRepository),
             new ReferralService(new ReferralRepository(_db.Context), clientRepository),
-            new ClientEntryRepository(_db.Context),
-            new CampaignEntryRepository(_db.Context),
+            new EntryCompletionService(clientRepository, campaignEntryRepository, campaignRepository, new ClientEntryRepository(_db.Context)),
             new Mock<ICampaignViewRepository<CampaignView>>().Object,
             campaignRepository,
             new Mock<ISubmissionService>().Object);
@@ -41,7 +43,7 @@ public class PublicControllerTests : IDisposable
     private static T Prop<T>(IActionResult result, string name)
     {
         var ok = Assert.IsType<OkObjectResult>(result);
-        var property = ok.Value!.GetType().GetProperty(name);
+        var property = ok.Value!.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase);
         Assert.NotNull(property);
         return (T)property!.GetValue(ok.Value)!;
     }
@@ -197,7 +199,7 @@ public class PublicControllerTests : IDisposable
         Assert.False(Prop<bool>(result, "sucesso"));
         Assert.Equal("Client not found", Prop<string>(result, "mensagem"));
         var ok = Assert.IsType<OkObjectResult>(result);
-        Assert.Null(ok.Value!.GetType().GetProperty("totalEntries"));
+        Assert.Null(Assert.IsType<EntryCompletionResult>(ok.Value).TotalEntries);
         Assert.Equal(entriesBefore, _db.Context.ClientEntries.Count());
         Assert.Equal(3, ReloadEntries(_db.ClientA));
     }
@@ -212,5 +214,85 @@ public class PublicControllerTests : IDisposable
         // Assert
         Assert.Equal(Prop<string>(withUnknown, "mensagem"), Prop<string>(withReferral, "mensagem"));
         Assert.Equal(Prop<bool>(withUnknown, "sucesso"), Prop<bool>(withReferral, "sucesso"));
+    }
+
+    // ---------- complete-entry delegated to IEntryCompletionService (T033) ----------
+
+    private CampaignEntry AddEntryOfX(int entries)
+    {
+        var entry = new CampaignEntry
+        {
+            CampaignId = _db.CampaignX.CampaignId,
+            EntryType = (int)EntryActionType.VisitPage,
+            Title = "Outra visita",
+            Entries = entries,
+            TargetUrl = "https://exemplo.com/outra"
+        };
+        _db.Context.CampaignEntries.Add(entry);
+        _db.Context.SaveChanges();
+        return entry;
+    }
+
+    private static EntryCompletionResult Result(IActionResult result) =>
+        Assert.IsType<EntryCompletionResult>(Assert.IsType<OkObjectResult>(result).Value);
+
+    [Fact]
+    public void CompleteEntry_ShouldReturnPointsAndNewTotal_WhenSecretTokenCompletesAvailableEntry()
+    {
+        // Arrange: A has 3 points
+        var entry = AddEntryOfX(entries: 5);
+
+        // Act
+        var result = Result(_sut.CompleteEntry(new CompleteEntryRequest { Token = ReferralFixture.SecretTokenA, EntryId = entry.EntryId }));
+
+        // Assert
+        Assert.True(result.Sucesso);
+        Assert.Null(result.Code);
+        Assert.Equal(5, result.EntriesEarned);
+        Assert.Equal(8, result.TotalEntries);
+        Assert.NotNull(result.CompletedAt);
+        Assert.Equal(8, ReloadEntries(_db.ClientA));
+        Assert.Single(_db.Context.ClientEntries, c => c.EntryId == entry.EntryId && c.ClientId == _db.ClientA.ClientId);
+    }
+
+    [Fact]
+    public void CompleteEntry_ShouldReturn200WithCode_WhenEntryWasAlreadyCompleted()
+    {
+        // Act: A already completed EntryOfX in the fixture
+        var action = _sut.CompleteEntry(new CompleteEntryRequest { Token = ReferralFixture.SecretTokenA, EntryId = _db.EntryOfX.EntryId });
+
+        // Assert
+        var result = Result(action);
+        Assert.False(result.Sucesso);
+        Assert.Equal(EntryCompletionCodes.ALREADY_COMPLETED, result.Code);
+        Assert.Equal(3, ReloadEntries(_db.ClientA));
+    }
+
+    [Fact]
+    public void CompleteEntry_ShouldReturnClientNotFoundCode_WhenReferralTokenIsSent()
+    {
+        var result = Result(_sut.CompleteEntry(new CompleteEntryRequest { Token = ReferralFixture.ReferralTokenA, EntryId = _db.EntryOfX.EntryId }));
+
+        Assert.Equal(EntryCompletionCodes.CLIENT_NOT_FOUND, result.Code);
+    }
+
+    [Fact]
+    public void CompleteEntry_ShouldReturnEntryNotFoundCode_WhenEntryBelongsToAnotherCampaign()
+    {
+        // Act: ClientC (campaign Y) tries the entry of campaign X
+        var result = Result(_sut.CompleteEntry(new CompleteEntryRequest { Token = ReferralFixture.SecretTokenC, EntryId = _db.EntryOfX.EntryId }));
+
+        // Assert
+        Assert.Equal(EntryCompletionCodes.ENTRY_NOT_FOUND, result.Code);
+        Assert.Equal(5, ReloadEntries(_db.ClientC));
+    }
+
+    [Fact]
+    public void CompleteEntry_ShouldReturnInvalidRequestCode_WhenBodyIsNull()
+    {
+        var result = Result(_sut.CompleteEntry(null));
+
+        Assert.False(result.Sucesso);
+        Assert.Equal(EntryCompletionCodes.INVALID_REQUEST, result.Code);
     }
 }

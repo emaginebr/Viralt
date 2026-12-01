@@ -19,5 +19,8 @@ namespace Viralt.DTO.Campaign
 
         [JsonPropertyName("entryValue")]
         public string EntryValue { get; set; }
+
+        [JsonPropertyName("unlockAfterPoints")]
+        public int UnlockAfterPoints { get; set; }
     }
 }

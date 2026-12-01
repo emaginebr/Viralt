@@ -3,7 +3,7 @@
 import { createElement } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { publicService } from '../Services/publicService';
+import { publicService, toLocalClientEntry } from '../Services/publicService';
 import {
   buildReferralLink, clearParticipantToken, loadParticipantReferralCode, loadParticipantToken,
   saveParticipantToken,
@@ -50,6 +50,7 @@ const campaignNode = (campaignId: number, slug: string) => ({
   campaignEntries: [
     { entryId: 20, campaignId, title: 'Share', entries: 3, sortOrder: 5, entryType: 1, icon: null, instructions: null, entryLabel: null, targetUrl: null },
     { entryId: 10, campaignId, title: 'Follow', entries: 1, sortOrder: 1, entryType: 2, icon: 'instagram', instructions: 'Follow us', entryLabel: null as string | null, targetUrl: 'https://example.com' },
+    { entryId: 30, campaignId, title: 'Bonus', entries: 5, sortOrder: 9, entryType: 1, icon: 'visit-page', instructions: null as string | null, entryLabel: null as string | null, targetUrl: 'https://bonus.example', daily: true, mandatory: false, unlockAfterPoints: 4 },
   ],
 });
 
@@ -90,6 +91,20 @@ describe('publicService.getCampaign', () => {
     expect(body.query).not.toMatch(/\bcouponCode\b/);
   });
 
+  it('asks unlockAfterPoints (and the other rule fields) of campaignEntries, never the hidden ones', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaign: [] } }));
+
+    await publicService.getCampaignDetails('my-slug');
+
+    const entriesBlock = /campaignEntries\s*\{([^}]*)\}/.exec(lastBody().query)?.[1] ?? '';
+    for (const field of ['entryId', 'entryType', 'title', 'entries', 'daily', 'mandatory', 'unlockAfterPoints', 'sortOrder', 'targetUrl', 'icon', 'instructions']) {
+      expect(entriesBlock).toMatch(new RegExp(`\\b${field}\\b`));
+    }
+    for (const field of ['externalEntryId', 'externalProvider', 'entryValue', 'clientEntries', 'campaignEntryOptions']) {
+      expect(entriesBlock).not.toMatch(new RegExp(`\\b${field}\\b`));
+    }
+  });
+
   it('returns the first item of the list', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ data: { campaign: [campaignNode(7, 'first'), campaignNode(8, 'second')] } }),
@@ -117,7 +132,15 @@ describe('publicService.getCampaign', () => {
 
     expect(details.prizes.map((p) => p.prizeId)).toEqual([1, 2]);
     expect(details.prizes.every((p) => p.couponCode === null)).toBe(true);
-    expect(details.entryMethods.map((e) => e.entryMethodId)).toEqual([10, 20]);
+    expect(details.entryMethods.map((e) => e.entryMethodId)).toEqual([10, 20, 30]);
+    expect(details.entryMethods[2]).toMatchObject({
+      entryMethodId: 30,
+      points: 5,
+      daily: true,
+      mandatory: false,
+      unlockAfterPoints: 4,
+      sortOrder: 9,
+    });
     expect(details.entryMethods[0]).toEqual({
       entryMethodId: 10,
       title: 'Follow',
@@ -126,6 +149,10 @@ describe('publicService.getCampaign', () => {
       entryType: 2,
       icon: 'instagram',
       url: 'https://example.com',
+      daily: false,
+      mandatory: false,
+      unlockAfterPoints: 0,
+      sortOrder: 1,
     });
   });
 });
@@ -204,6 +231,60 @@ describe('publicService REST (PublicController)', () => {
     expect(body).not.toHaveProperty('clientToken');
     expect(body).not.toHaveProperty('entryMethodId');
     expect(result).toEqual({ sucesso: true, entriesEarned: 3, totalEntries: 7 });
+  });
+
+  it('completeEntry exposes completedAt on success', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ sucesso: true, entriesEarned: 3, totalEntries: 8, completedAt: '2026-12-01T14:03:00' }),
+    );
+
+    const result = await publicService.completeEntry({ token: 'tok-123', entryId: 45, entryValue: null });
+
+    expect(result.completedAt).toBe('2026-12-01T14:03:00');
+  });
+
+  it('completeEntry exposes the refusal code and pointsMissing (HTTP 200, sucesso: false)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ sucesso: false, mensagem: 'Tarefa bloqueada', code: 'locked', pointsMissing: 2 }),
+    );
+
+    const result = await publicService.completeEntry({ token: 'tok-123', entryId: 45, entryValue: null });
+
+    expect(result.sucesso).toBe(false);
+    expect(result.code).toBe('locked');
+    expect(result.pointsMissing).toBe(2);
+  });
+
+  it('getMyEntries keeps every completion row (several per daily action) with completedAt', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      data: {
+        myEntries: [
+          { clientEntryId: 1, clientId: 9, entryId: 45, status: 1, entryValue: null, completedAt: '2026-11-29T15:00:00', entriesEarned: 1, entry: { campaignId: 7 } },
+          { clientEntryId: 2, clientId: 9, entryId: 45, status: 1, entryValue: null, completedAt: '2026-11-30T15:00:00', entriesEarned: 1, entry: { campaignId: 7 } },
+          { clientEntryId: 3, clientId: 9, entryId: 46, status: 1, entryValue: null, completedAt: '2026-11-30T16:00:00', entriesEarned: 2, entry: null },
+        ],
+      },
+    }));
+
+    const entries = await publicService.getMyEntries('tok-123');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as GraphQLBody;
+    expect(body.query).toMatch(/\bmyEntries\(token: \$token\)/);
+    expect(body.query).toMatch(/\bcompletedAt\b/);
+    expect(body.variables).toEqual({ token: 'tok-123' });
+
+    expect(entries).toHaveLength(3);
+    expect(entries.filter((e) => e.entryMethodId === 45).map((e) => e.completedAt))
+      .toEqual(['2026-11-29T15:00:00', '2026-11-30T15:00:00']);
+    expect(entries[2]).toMatchObject({ clientEntryId: 3, entryMethodId: 46, points: 2, completedAt: '2026-11-30T16:00:00' });
+  });
+
+  it('toLocalClientEntry uses the completedAt returned by the API, or now in UTC without Z', () => {
+    expect(toLocalClientEntry(45, 3, '2026-12-01T14:03:00').completedAt).toBe('2026-12-01T14:03:00');
+    const local = toLocalClientEntry(45, 3);
+    expect(local.completedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/);
+    expect(local.points).toBe(3);
   });
 
   it('trackView sends TrackViewRequest (campaignSlug, referrer)', async () => {

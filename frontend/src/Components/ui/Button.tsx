@@ -16,7 +16,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Public-page signature: hard shadow + border (CTA "Participar agora"). */
+  /** Public-page signature: short magenta glow, no border (CTA "Participar agora"). */
   pop?: boolean;
   loading?: boolean;
   /** Label shown while loading (e.g. "Enviando…"). Defaults to the children. */
@@ -31,8 +31,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
   secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary-hover',
-  outline: 'border border-input bg-surface text-foreground hover:bg-muted',
-  ghost: 'bg-transparent text-foreground hover:bg-muted',
+  outline: 'border border-input bg-transparent text-foreground hover:bg-surface-2',
+  ghost: 'bg-transparent text-foreground hover:bg-surface-2',
   danger: 'bg-danger text-danger-foreground hover:bg-danger-hover',
   accent: 'bg-accent text-accent-foreground hover:bg-accent-hover',
 };
@@ -45,7 +45,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 };
 
 const popClasses =
-  'shadow-pop border-2 border-foreground motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:shadow-pop-sm';
+  'shadow-pop motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0';
 
 export const buttonClasses = ({
   variant = 'primary',

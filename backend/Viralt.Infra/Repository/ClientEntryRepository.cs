@@ -23,8 +23,27 @@ public class ClientEntryRepository : IClientEntryRepository<ClientEntry>
         return _context.ClientEntries.Where(x => x.ClientId == clientId).ToList();
     }
 
+    public IEnumerable<ClientEntry> ListByClientAndEntry(long clientId, long entryId)
+    {
+        return _context.ClientEntries
+            .Where(x => x.ClientId == clientId && x.EntryId == entryId)
+            .OrderByDescending(x => x.CompletedAt)
+            .ToList();
+    }
+
     public ClientEntry Insert(ClientEntry model)
     {
+        _context.ClientEntries.Add(model);
+        _context.SaveChanges();
+        return model;
+    }
+
+    public ClientEntry InsertAndCredit(ClientEntry model, int pointsToAdd)
+    {
+        var client = _context.Clients.Find(model.ClientId)
+            ?? throw new KeyNotFoundException($"Client {model.ClientId} not found.");
+
+        client.TotalEntries += pointsToAdd;
         _context.ClientEntries.Add(model);
         _context.SaveChanges();
         return model;

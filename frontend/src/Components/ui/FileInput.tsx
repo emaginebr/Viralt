@@ -75,11 +75,10 @@ export const FileInput = forwardRef<HTMLInputElement, FileInputProps>(
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           className={cn(
-            'flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed bg-surface p-6 text-center',
+            'flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center',
             'transition-colors duration-150 hover:border-primary hover:bg-primary-subtle',
             'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
-            error ? 'border-danger' : 'border-input',
-            dragging && 'border-primary bg-primary-subtle',
+            dragging ? 'border-primary bg-primary-subtle' : cn('bg-background', error ? 'border-danger' : 'border-input'),
           )}
         >
           <FontAwesomeIcon icon={faCloudArrowUp} aria-hidden="true" className="text-2xl text-muted-foreground" />

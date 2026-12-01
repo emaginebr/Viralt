@@ -18,7 +18,7 @@ export const choiceLabelClasses = (variant: ChoiceVariant, disabled?: boolean): 
   cn(
     'flex min-h-11 cursor-pointer items-start gap-3',
     variant === 'card'
-      ? 'rounded-md border border-input bg-surface p-4 transition-colors duration-150 hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-primary-subtle'
+      ? 'rounded-md border border-input bg-background p-4 transition-colors duration-150 hover:bg-surface-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle'
       : 'py-2.5',
     disabled && 'opacity-50 pointer-events-none',
   );

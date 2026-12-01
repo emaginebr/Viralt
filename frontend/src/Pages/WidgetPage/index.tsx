@@ -13,8 +13,9 @@ import CountdownTimer from '../../Components/CountdownTimer';
 import CampaignJoinForm from '../../Components/CampaignJoinForm';
 import { CampaignStatusBadge } from '../../Components/CampaignStatusBadge';
 import LanguageSelect from '../../Components/LanguageSelect';
-import { campaignThemeStyle } from '../../Components/campaignTheme';
-import { Alert, Button, Spinner, buttonClasses } from '../../Components/ui';
+import { brandLogoToneFor, campaignThemeAttributes } from '../../Components/campaignTheme';
+import { MadeWithBrand } from '../../Components/BrandLogo';
+import { Alert, Button, Spinner, buttonClasses, cn, richContentClasses } from '../../Components/ui';
 
 const WidgetPage = () => {
   const { t } = useTranslation();
@@ -80,23 +81,6 @@ const WidgetPage = () => {
     };
   }, [slug]);
 
-  // Apply theme CSS variables from campaign data
-  useEffect(() => {
-    if (!selectedCampaign) return;
-    const root = document.documentElement;
-    if (selectedCampaign.themePrimaryColor) root.style.setProperty('--theme-primary', selectedCampaign.themePrimaryColor);
-    if (selectedCampaign.themeSecondaryColor) root.style.setProperty('--theme-secondary', selectedCampaign.themeSecondaryColor);
-    if (selectedCampaign.themeBgColor) root.style.setProperty('--theme-bg', selectedCampaign.themeBgColor);
-    if (selectedCampaign.themeFont) root.style.setProperty('--theme-font', selectedCampaign.themeFont);
-
-    return () => {
-      root.style.removeProperty('--theme-primary');
-      root.style.removeProperty('--theme-secondary');
-      root.style.removeProperty('--theme-bg');
-      root.style.removeProperty('--theme-font');
-    };
-  }, [selectedCampaign]);
-
   // Set Open Graph meta tags
   useEffect(() => {
     if (!selectedCampaign) return;
@@ -159,26 +143,28 @@ const WidgetPage = () => {
 
   return (
     // Root measured by the ResizeObserver: no viewport-based height here (contract).
-    <div ref={rootRef} className="bg-background p-3 sm:p-4">
+    // The organizer background (when applied) and the neutral set go on this root (contracts/frontend-ui.md).
+    <div
+      ref={rootRef}
+      className="bg-background p-3 text-foreground sm:p-4"
+      {...(campaign ? campaignThemeAttributes(campaign.themePrimaryColor, campaign.themeBgColor) : {})}
+    >
       {!campaign ? (
         <div className="flex justify-center p-4">
           <Spinner size="sm" label={t('loading')} />
         </div>
       ) : (
-        <main
-          className="mx-auto w-full max-w-md overflow-hidden rounded-xl border-2 border-foreground bg-surface shadow-pop"
-          style={campaignThemeStyle(campaign.themePrimaryColor)}
-        >
+        <main className="mx-auto w-full max-w-md overflow-hidden rounded-xl border border-border bg-surface text-surface-foreground">
+          <div className="h-1 bg-brand-gradient" aria-hidden="true" />
           {/* Compact header */}
-          <div className="relative isolate overflow-hidden bg-secondary px-4 pb-4 pt-5 text-secondary-foreground">
-            <span aria-hidden="true" className="absolute -right-10 -top-10 -z-10 size-48 rounded-full bg-primary opacity-40" />
+          <div className="px-4 pb-4 pt-4">
             <div className="flex items-center gap-2">
               {campaign.logoImage ? (
-                <img src={campaign.logoImage} alt="" className="h-8 w-auto max-w-24 rounded-sm bg-surface object-contain" />
+                <img src={campaign.logoImage} alt="" className="h-8 w-auto max-w-24 rounded-sm object-contain" />
               ) : (
                 <span
                   aria-hidden="true"
-                  className="grid size-8 place-items-center rounded-full border-2 border-secondary-foreground bg-accent font-display text-sm font-extrabold text-accent-foreground"
+                  className="grid size-9 place-items-center rounded-full bg-accent font-display text-lg font-bold text-accent-foreground"
                 >
                   {campaign.title.charAt(0).toUpperCase()}
                 </span>
@@ -187,13 +173,13 @@ const WidgetPage = () => {
                 <CampaignStatusBadge status={campaign.status} hideUnknown />
               </span>
             </div>
-            <h1 className="mt-3 font-display text-2xl font-extrabold">{campaign.title}</h1>
+            <h1 className="mt-3 font-display text-2xl font-bold">{campaign.title}</h1>
             {campaign.endTime && (
-              <p className="mt-2 flex items-center gap-2 text-sm text-secondary-muted-foreground">
+              <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
                 <FontAwesomeIcon icon={faHourglassHalf} aria-hidden="true" />
                 <span>
                   {t('public.ends_in')}{' '}
-                  <span className="text-secondary-foreground">
+                  <span className="font-display text-base text-foreground tabular-nums">
                     <CountdownTimer endDate={campaign.endTime} variant="compact" />
                   </span>
                 </span>
@@ -205,7 +191,7 @@ const WidgetPage = () => {
 
           {campaign.description && (
             <div
-              className="border-b border-border px-4 py-3 text-sm"
+              className={cn('border-y border-border px-4 py-3 text-sm', richContentClasses)}
               dangerouslySetInnerHTML={{ __html: campaign.description }}
             />
           )}
@@ -265,11 +251,10 @@ const WidgetPage = () => {
           )}
 
           {/* Widget footer */}
-          <footer className="flex items-center justify-between gap-2 border-t border-border px-4 py-1 text-xs text-muted-foreground">
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-2 px-4 py-1 text-xs text-muted-foreground">
             <LanguageSelect variant="footer" />
-            <p className="inline-flex min-h-11 items-center gap-1 px-1">
-              {t('public.made_with')} <b className="font-display text-foreground">Viralt</b>
-            </p>
+            {/* Inside the card (surface), so the logo follows the card's set, not the outer background. */}
+            <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} className="px-1" />
           </footer>
         </main>
       )}

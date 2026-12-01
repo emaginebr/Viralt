@@ -4,7 +4,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowUp } from "@fortawesome/free-solid-svg-icons";
 import { faFacebook, faInstagram, faLinkedin, faXTwitter, type IconDefinition } from "@fortawesome/free-brands-svg-icons";
 import { useAuth } from "../hooks/useAuth";
-import { cn } from "./ui/cn";
+import BrandLogo from "./BrandLogo";
+import { cn, focusRing } from "./ui/cn";
 
 interface SocialLink {
   label: string;
@@ -24,12 +25,12 @@ const SOCIAL_LINKS: SocialLink[] = [
 ];
 
 const linkClasses = cn(
-  'inline-flex min-h-11 items-center rounded-sm text-sm text-secondary-muted-foreground',
-  'hover:text-secondary-foreground hover:underline underline-offset-4',
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse',
+  'inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground',
+  'hover:text-foreground hover:underline underline-offset-4',
+  focusRing,
 );
 
-/** Public footer (Home and pages without the sidebar), on the dark "uva" surface. */
+/** Public footer (Home and pages without the sidebar), on `surface` (components.md §18.3). */
 const Footer = () => {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
@@ -38,16 +39,18 @@ const Footer = () => {
   const socialLinks = SOCIAL_LINKS.filter((link) => link.url);
 
   return (
-    <footer className="bg-secondary text-secondary-foreground">
+    <footer className="relative border-t border-border bg-surface text-foreground">
+      <div className="absolute inset-x-0 top-0 h-0.5 bg-brand-gradient" aria-hidden="true" />
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[2fr_1fr_1fr] lg:px-8">
         <div className="flex flex-col gap-3">
           <Link
             to="/"
-            className="inline-flex min-h-11 w-fit items-center rounded-md font-display text-2xl font-extrabold text-secondary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse"
+            aria-label={projectName}
+            className={cn('inline-flex min-h-11 w-fit items-center rounded-md', focusRing)}
           >
-            {projectName}<span className="text-accent" aria-hidden="true">.</span>
+            <BrandLogo className="h-9" />
           </Link>
-          <p className="max-w-sm text-sm text-secondary-muted-foreground">{t('footer.tagline')}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">{t('footer.tagline')}</p>
           {socialLinks.length > 0 && (
             <ul className="mt-2 flex gap-1" aria-label={t('footer.social')}>
               {socialLinks.map((link) => (
@@ -57,7 +60,7 @@ const Footer = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={t('footer.socialLink', { network: link.label })}
-                    className="inline-flex size-11 items-center justify-center rounded-md text-secondary-foreground hover:bg-secondary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse"
+                    className={cn('inline-flex size-11 items-center justify-center rounded-md text-foreground hover:bg-surface-2', focusRing)}
                   >
                     <FontAwesomeIcon icon={link.icon} aria-hidden="true" />
                   </a>
@@ -68,7 +71,7 @@ const Footer = () => {
         </div>
 
         <nav aria-labelledby="footer-product">
-          <h2 id="footer-product" className="font-sans text-xs font-semibold uppercase tracking-wide text-secondary-muted-foreground">
+          <h2 id="footer-product" className="font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t('footer.product')}
           </h2>
           <ul className="mt-2 flex flex-col">
@@ -79,7 +82,7 @@ const Footer = () => {
         </nav>
 
         <nav aria-labelledby="footer-account">
-          <h2 id="footer-account" className="font-sans text-xs font-semibold uppercase tracking-wide text-secondary-muted-foreground">
+          <h2 id="footer-account" className="font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t('footer.account')}
           </h2>
           <ul className="mt-2 flex flex-col">
@@ -98,14 +101,14 @@ const Footer = () => {
         </nav>
       </div>
 
-      <div className="border-t border-secondary-hover">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-sm text-secondary-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+      <div className="border-t border-border">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <p>{t('footer.copyright', { year, name: projectName })}</p>
           <a
             href="#main"
             className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-md px-3 font-semibold text-secondary-foreground hover:bg-secondary-hover',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse',
+              'inline-flex min-h-11 items-center gap-2 rounded-md px-3 font-semibold text-foreground hover:bg-surface-2',
+              focusRing,
             )}
           >
             <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" />

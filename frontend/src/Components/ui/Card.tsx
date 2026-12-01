@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from './cn';
 
-export type CardVariant = 'default' | 'interactive' | 'ticket' | 'inverted';
+export type CardVariant = 'default' | 'interactive' | 'highlight' | 'inverted';
 export type CardElement = 'section' | 'article' | 'div';
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
@@ -16,9 +16,10 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
 const variantClasses: Record<CardVariant, string> = {
   default: 'rounded-lg border border-border bg-surface text-surface-foreground shadow-sm',
   interactive:
-    'relative rounded-lg border border-border bg-surface text-surface-foreground shadow-sm transition-shadow duration-150 hover:shadow-md',
-  ticket: 'ticket rounded-lg border-2 border-foreground bg-surface text-surface-foreground shadow-pop',
-  inverted: 'rounded-lg border border-secondary bg-secondary text-secondary-foreground shadow-sm',
+    'relative rounded-lg border border-border bg-surface text-surface-foreground shadow-sm transition-colors duration-150 hover:border-input hover:bg-surface-2',
+  /** Highlight (replaces `ticket`): gradient brand edge + magenta glow (components.md §4). */
+  highlight: 'brand-edge rounded-lg text-surface-foreground shadow-pop',
+  inverted: 'rounded-lg border border-border bg-surface-2 text-foreground shadow-sm',
 };
 
 export const Card = ({ variant = 'default', as = 'div', header, footer, className, children, ...rest }: CardProps) => {
@@ -35,7 +36,7 @@ export const Card = ({ variant = 'default', as = 'div', header, footer, classNam
 export interface CardPartProps extends HTMLAttributes<HTMLDivElement> {}
 
 export const CardHeader = ({ className, ...rest }: CardPartProps) => (
-  <div className={cn('flex items-start justify-between gap-4 px-5 pt-5 md:px-6 md:pt-6', className)} {...rest} />
+  <div className={cn('flex flex-wrap items-start justify-between gap-4 px-5 pt-5 md:px-6 md:pt-6', className)} {...rest} />
 );
 
 export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
@@ -44,7 +45,7 @@ export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 
 export const CardTitle = ({ as = 'h2', className, ...rest }: CardTitleProps) => {
   const Heading = as;
-  return <Heading className={cn('font-display text-lg font-bold', className)} {...rest} />;
+  return <Heading className={cn('font-display text-lg font-semibold', className)} {...rest} />;
 };
 
 export interface CardDescriptionProps extends HTMLAttributes<HTMLParagraphElement> {}

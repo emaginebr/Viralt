@@ -80,6 +80,7 @@ const CAMPAIGN_ENTRY_FIELDS = `
   entries
   daily
   mandatory
+  unlockAfterPoints
   entryLabel
   sortOrder
   icon
@@ -96,17 +97,39 @@ export interface LeaderboardEntry {
   position: number;
 }
 
-/** Client entry (action completed by participant) */
+/**
+ * Client entry: one completion of an entry action by the participant. A daily action may have
+ * several rows (one per local day); see `Services/entryMethodState.ts`.
+ */
 export interface ClientEntry {
   clientEntryId: number;
   clientId: number;
   campaignId: number;
+  /** `CampaignEntry.entryId` (null when the action was deleted: the completion is kept) */
   entryMethodId: number;
   value: string | null;
   points: number;
+  /**
+   * When the action was completed: UTC `timestamp without time zone`, serialized without `Z`
+   * (parse with `parseUtcDate`).
+   */
+  completedAt: string | null;
+  /** @deprecated same value as `completedAt` (kept for the current pages) */
   createdAt: string;
   status: number;
 }
+
+/** Refusal codes of `complete-entry` (contracts/entry-methods-api.md §4), evaluated in this order. */
+export type CompleteEntryCode =
+  | 'invalid_request'
+  | 'client_not_found'
+  | 'entry_not_found'
+  | 'campaign_closed'
+  | 'entry_type_unavailable'
+  | 'mandatory_pending'
+  | 'locked'
+  | 'already_completed'
+  | 'already_completed_today';
 
 /** Winner info */
 export interface WinnerInfo {
@@ -164,13 +187,22 @@ export interface CompleteEntryData {
   entryValue: string | null;
 }
 
-/** POST /api/Public/complete-entry response: `{ sucesso, entriesEarned, totalEntries }` or `{ sucesso: false, mensagem }` */
+/**
+ * POST /api/Public/complete-entry response: `{ sucesso, entriesEarned, totalEntries, completedAt }`
+ * or, on refusal (still HTTP 200), `{ sucesso: false, mensagem, code, pointsMissing? }`.
+ */
 export interface CompleteEntryResult {
   sucesso: boolean;
   mensagem?: string | null;
+  /** Refusal code, used for the localized message (`entryMethod.errors.<code>`). Unknown codes may come from newer APIs. */
+  code?: CompleteEntryCode | string | null;
   entriesEarned?: number;
   /** Participant's new total (includes referral bonuses) */
   totalEntries?: number;
+  /** UTC timestamp of the completion, without `Z` (success only) */
+  completedAt?: string | null;
+  /** Points still missing to unlock the action (`code: 'locked'` only) */
+  pointsMissing?: number | null;
 }
 
 /** POST /api/Public/track-view body (TrackViewRequest) */
@@ -225,6 +257,8 @@ interface CampaignEntryNode {
   entries: number;
   daily: boolean;
   mandatory: boolean;
+  /** 0 = available from the start */
+  unlockAfterPoints: number | null;
   entryLabel: string | null;
   sortOrder: number;
   icon: string | null;
@@ -279,6 +313,10 @@ const toEntryMethod = (node: CampaignEntryNode): EntryMethodData => ({
   entryType: node.entryType,
   icon: node.icon ?? null,
   url: node.targetUrl ?? null,
+  daily: node.daily ?? false,
+  mandatory: node.mandatory ?? false,
+  unlockAfterPoints: node.unlockAfterPoints ?? 0,
+  sortOrder: node.sortOrder ?? 0,
 });
 
 const toCampaignInfo = (node: CampaignNode): CampaignInfo => {
@@ -296,20 +334,32 @@ const toCampaignInfo = (node: CampaignNode): CampaignInfo => {
   };
 };
 
+/** Current UTC instant in the API format (`timestamp without time zone`: no `Z`). */
+const utcNowWithoutZone = (): string => new Date().toISOString().replace(/Z$/, '');
+
 /**
- * Local ClientEntry for an entry action just completed: complete-entry only returns
- * `entriesEarned`/`totalEntries`, so the row is built here until myEntries is reloaded.
+ * Local ClientEntry for an entry action just completed: complete-entry returns no ClientEntry
+ * (only `entriesEarned`/`totalEntries`/`completedAt`), so the row is built here until myEntries is
+ * reloaded. `completedAt` is the one returned by the API, or "now" (UTC) when absent.
  */
-export const toLocalClientEntry = (entryId: number, entriesEarned: number): ClientEntry => ({
-  clientEntryId: 0,
-  clientId: 0,
-  campaignId: 0,
-  entryMethodId: entryId,
-  value: null,
-  points: entriesEarned,
-  createdAt: new Date().toISOString(),
-  status: 1,
-});
+export const toLocalClientEntry = (
+  entryId: number,
+  entriesEarned: number,
+  completedAt: string | null = null,
+): ClientEntry => {
+  const at = completedAt || utcNowWithoutZone();
+  return {
+    clientEntryId: 0,
+    clientId: 0,
+    campaignId: 0,
+    entryMethodId: entryId,
+    value: null,
+    points: entriesEarned,
+    completedAt: at,
+    createdAt: at,
+    status: 1,
+  };
+};
 
 /** Public Service — Unauthenticated API operations for campaign participants */
 class PublicService {
@@ -389,7 +439,10 @@ class PublicService {
     }));
   }
 
-  /** Get entries for a participant by token (GraphQL, no auth) */
+  /**
+   * Get every completion of a participant by token (GraphQL, no auth). Rows are not merged: a daily
+   * action has one row per completion, each with its own `completedAt` (UTC without `Z`).
+   */
   async getMyEntries(token: string): Promise<ClientEntry[]> {
     const query = `
       query GetMyEntries($token: String!) {
@@ -417,6 +470,7 @@ class PublicService {
       entryMethodId: node.entryId,
       value: node.entryValue ?? null,
       points: node.entriesEarned ?? 0,
+      completedAt: node.completedAt ?? null,
       createdAt: node.completedAt ?? null,
       status: node.status,
     }));

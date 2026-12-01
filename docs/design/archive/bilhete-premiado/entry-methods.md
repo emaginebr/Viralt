@@ -1,0 +1,576 @@
+# Métodos de pontuar, construtor em 7 passos, preview e página pública (T002)
+
+> Feature `specs/005-campaign-entry-methods`. Fonte funcional: `contracts/builder-ui.md`,
+> `data-model.md` §3–§6 e `spec.md`. Tokens: [`theme.css`](./theme.css) e [`tokens.md`](./tokens.md).
+> Componentes base: [`components.md`](./components.md). Mockup:
+> [`mockups/entry-methods.html`](./mockups/entry-methods.html).
+>
+> Especificação de design, não código React. Implementação: `react-developer` (T023, T024, T036,
+> T041, T047, T048, T049). **Status: aguardando aprovação.**
+
+## 0. Direção e regras gerais
+
+- **Direção**: a mesma "Bilhete Premiado" (pop editorial). No **painel** (construtor) o registro é
+  sóbrio: cards `shadow-sm`, sem `shadow-pop`. No **lado público** (cartão de tarefa, página) a
+  assinatura aparece no selo de pontos (`Badge points`) e no CTA de inscrição.
+- **Só tokens existentes.** Nenhuma cor nova. Valores arbitrários são usados apenas para medidas
+  (`w-[375px]`, `rounded-[2.5rem]`), nunca para cor.
+- **Ícones**: FontAwesome 6 (Solid e Brands, já no `package.json` 6.6). Ícone decorativo com
+  `aria-hidden="true"`; ícone sozinho em botão exige nome acessível.
+- **Alvos**: tudo que é clicável tem `min-h-11` (44 px) ou `size-11`. Cartões públicos usam botões
+  de `min-h-12` (48 px). Entre alvos, `gap-2` ou mais.
+- **Foco**: `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`
+  (components.md §0). Sobre `bg-secondary`, `outline-ring-inverse`.
+- **Indisponível mas explicável → `aria-disabled="true"`** (continua focável, o leitor de tela lê o
+  motivo pelo `aria-describedby`). `disabled` nativo só quando o motivo já está no rótulo de outro
+  controle próximo (ver §1.3, "Liberar após").
+- **Nunca só cor**: todo estado tem texto e ícone de forma distinta.
+- **Movimento**: só `motion-safe:` (fade/pop de 200 ms). Nada de animar altura.
+- **Textos**: pt-BR abaixo; as chaves i18n seguem `contracts/builder-ui.md` §5 (pt, en, es). Prever
+  ~30% a mais de largura para o espanhol: nenhum texto em largura fixa.
+
+---
+
+## 1. Passo "Métodos de pontuar" (`EntriesStep`)
+
+Arquivo alvo: `Pages/CampaignBuilderPage/steps/EntriesStep.tsx`. Usa o mesmo invólucro dos outros
+passos (`Card` com `CardTitle` "Métodos de pontuar" e `CardDescription`).
+
+**CardDescription**: "Defina as tarefas que o participante cumpre para ganhar pontos. Cada ponto é
+uma chance a mais no sorteio ou uma posição melhor no ranking."
+
+**Container queries.** O formulário pode ficar estreito (≈ 430 px a 1280 px, §4.2). Por isso o
+conteúdo do passo usa `@container/step` na raiz, e os grids internos usam variantes de container
+(`@md/step:`, `@lg/step:`), não de viewport. `@md` = 28 rem (448 px), `@lg` = 32 rem (512 px).
+
+### 1.1 Estado vazio
+
+```html
+<div class="flex flex-col items-center gap-4 rounded-md border-2 border-dashed border-input bg-surface px-4 py-8 text-center">
+  <span aria-hidden="true" class="grid size-14 place-items-center rounded-full border-2 border-foreground bg-accent text-2xl text-accent-foreground shadow-pop-sm">
+    <i class="fa-solid fa-list-check"></i>
+  </span>
+  <h3 class="font-display text-xl font-bold">Como o participante ganha pontos</h3>
+  <ol class="grid w-full max-w-md gap-3 text-left text-sm @md/step:grid-cols-3">
+    <li class="flex items-start gap-2"><span class="… size-7 rounded-full bg-secondary text-secondary-foreground font-semibold tabular-nums" aria-hidden="true">1</span>Ele se inscreve na campanha.</li>
+    <li …>2 … Cumpre as tarefas que você definir (ex.: visitar seu site).</li>
+    <li …>3 … Ganha pontos a cada tarefa. Mais pontos, mais chances.</li>
+  </ol>
+  <p class="max-w-md text-sm text-muted-foreground">Adicione pelo menos uma tarefa para publicar a campanha.</p>
+  <Button variant="primary" leftIcon="fa-plus">Adicionar método de pontuar</Button>
+</div>
+```
+
+- O número de cada passo é decorativo (`aria-hidden`); a `<ol>` já dá a ordem ao leitor de tela.
+- O botão abre o modal "Escolher ação" (§2). Ao fechar sem escolher, o foco volta a ele (Radix).
+
+### 1.2 Lista de tarefas
+
+```
+<p class="sr-only" aria-live="polite" id="entries-live"></p>      ← anúncios do passo (§1.6)
+<div class="flex flex-wrap items-baseline justify-between gap-2">
+  <h3 class="font-display text-lg font-bold">Tarefas <span class="text-muted-foreground tabular-nums">(2)</span></h3>
+  <p class="text-sm text-muted-foreground tabular-nums">Até 4 pontos por participante</p>
+</div>
+<ol class="flex flex-col gap-4"> <li> EntryItem </li> … </ol>
+<Button variant="outline" leftIcon="fa-plus" class="self-start">Adicionar método de pontuar</Button>
+```
+
+- "Até N pontos por participante" soma as tarefas não diárias + uma vez cada diária; com alguma
+  diária, acrescentar "(+ tarefas diárias)". É só informativo.
+- A ordem da `<ol>` é a ordem pública e do preview.
+
+### 1.3 Item de tarefa (`<fieldset>`)
+
+```html
+<li id="entry-{key}">
+<fieldset class="rounded-lg border border-border bg-surface shadow-sm"
+          aria-describedby="entry-{key}-summary">
+  <!-- Cabeçalho -->
+  <div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+    <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg">
+      <i class="fa-solid fa-arrow-up-right-from-square"></i>
+    </span>
+    <legend class="float-left min-w-0 flex-1 font-display text-base font-bold">
+      <span class="text-muted-foreground tabular-nums">1.</span> Visitar página
+      <span class="block truncate font-sans text-sm font-normal text-muted-foreground" id="entry-{key}-summary">Visite nosso site · 3 pontos · Diária</span>
+    </legend>
+    <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 1">
+      <Button variant="ghost" size="icon" aria-label="Mover “Visite nosso site” para cima"><i class="fa-solid fa-arrow-up"></i></Button>
+      <Button variant="ghost" size="icon" aria-label="Mover “Visite nosso site” para baixo"><i class="fa-solid fa-arrow-down"></i></Button>
+      <Button variant="ghost" size="sm" class="text-danger hover:bg-danger-subtle" leftIcon="fa-trash"
+              aria-label="Remover “Visite nosso site”">Remover</Button>
+    </div>
+  </div>
+  <!-- Campos -->
+  <div class="flex flex-col gap-5 p-4 @lg/step:p-5"> … </div>
+</fieldset>
+</li>
+```
+
+> `float-left` no `<legend>` é o truque padrão para posicioná-lo dentro de um contêiner flex sem o
+> encaixe na borda do `fieldset`. Alternativa equivalente: `<legend class="sr-only">` + um título
+> visual `aria-hidden`, como já é feito no passo Configurações.
+
+**Campos** (componentes `Input`/`Checkbox` de `ui/`, com `Field` = label + hint + erro):
+
+| Campo | Componente e classes | Rótulo (pt) | Hint / descrição | Regras |
+|---|---|---|---|---|
+| Rótulo (`title`) | `Input`, `maxLength=300` | Rótulo | "Texto que o participante vê no botão da tarefa." | Pré-preenchido com o `defaultLabel` da ação ("Visite nosso site"). Obrigatório |
+| Pontos (`entries`) | `Input type="number" min=1 step=1 inputMode="numeric" class="tabular-nums"` | Pontos | "Quantos pontos o participante ganha ao cumprir." | Padrão 1. ≥ 1 |
+| URL (`targetUrl`) | `Input type="url" inputMode="url" autoComplete="url" class="font-mono"` com `leftAddon` ícone `fa-link` | URL da página | "Abre em nova aba quando o participante tocar na tarefa." | Só VisitPage. http/https absoluta. Placeholder `https://seusite.com.br` |
+| Diária (`daily`) | `Checkbox` variante `card` | Diária | "Pode ser feita uma vez por dia." | — |
+| Obrigatória (`mandatory`) | `Checkbox` variante `card` | Obrigatória | "O participante precisa cumprir esta antes das outras. Fica liberada desde o início." | Ao marcar: "Liberar após" vira 0 e fica desabilitado |
+| Liberar após (`unlockAfterPoints`) | `Input type="number" min=0 step=1 class="tabular-nums"`, `rightAddon` texto "pontos" | Liberar após | "0 = liberada desde o início." | ≥ 0. Desabilitado (nativo) quando Obrigatória |
+
+Layout dos campos:
+
+```
+<div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]"> Rótulo | Pontos </div>
+URL (linha inteira)
+<div class="grid gap-3 @md/step:grid-cols-2"> Diária | Obrigatória </div>   ← checkbox card
+<div class="@md/step:max-w-60"> Liberar após </div>
+```
+
+Ícones nos checkbox card (à esquerda do texto, `aria-hidden`): Diária `fa-rotate`, Obrigatória
+`fa-asterisk`.
+
+**"Liberar após" desabilitado por Obrigatória**: o input recebe `disabled` e o hint troca para
+"Tarefas obrigatórias ficam liberadas desde o início." (ícone `fa-lock`, `text-muted-foreground`).
+O hint continua ligado por `aria-describedby`. O motivo também está na descrição do checkbox
+Obrigatória, que é o controle imediatamente anterior, por isso o `disabled` nativo é aceitável aqui.
+Ao desmarcar Obrigatória, o input volta a 0 habilitado (não restaura valor antigo).
+
+### 1.4 Subir, Descer e Remover
+
+| Botão | Componente | Comportamento | Acessibilidade |
+|---|---|---|---|
+| Subir | `ghost size="icon"` (`size-11`), `fa-arrow-up` | Troca com o item anterior | `aria-label="Mover “{rótulo}” para cima"`. No 1º item: `aria-disabled="true"` (não `disabled`), sem ação |
+| Descer | idem, `fa-arrow-down` | Troca com o próximo | `aria-label="Mover “{rótulo}” para baixo"`. No último: `aria-disabled="true"` |
+| Remover | `ghost size="sm"`, `text-danger hover:bg-danger-subtle`, `fa-trash` + texto "Remover" | Não salva: remove na hora. Já salva (`entryId`): abre `ConfirmModal` | `aria-label="Remover “{rótulo}”"`. Separado de Subir/Descer por `gap-1` + `ml-1` (destrutivo no fim do grupo) |
+
+- **Por que `aria-disabled` em Subir/Descer**: depois de subir até o topo, o foco continua no mesmo
+  botão. Com `disabled` nativo o foco se perderia para o `body`. Classes:
+  `aria-disabled:opacity-50 aria-disabled:cursor-default` (o ícone é o único conteúdo e o nome está
+  no `aria-label`). **Sem** `pointer-events-none`: o handler ignora o clique, e o botão continua
+  focável.
+- **Foco após mover**: segue o item (o mesmo botão no item na nova posição).
+- **Foco após remover**: vai para o `<legend>`/título do próximo item; se era o último, para o
+  anterior; se a lista ficou vazia, para o botão "Adicionar método de pontuar" do estado vazio.
+- **ConfirmModal (tarefa salva)**: título "Remover tarefa?"; descrição "“{rótulo}” sai da página da
+  campanha. Os pontos que os participantes já ganharam com ela continuam valendo."; botões
+  "Cancelar" (`outline`, foco inicial) e "Remover" (`danger`).
+- Mobile (< `@md/step`): o grupo de ações quebra para uma linha própria, alinhado à direita
+  (`flex-wrap` no cabeçalho). "Remover" mantém o texto visível.
+
+### 1.5 Validação e avisos inline
+
+Todos ficam logo abaixo do campo, com ícone + texto, `id="{campo}-{key}-error|warning"` ligado por
+`aria-describedby` (concatenado com o hint). Erros aparecem no `blur` do campo e ao tentar avançar ou
+publicar; avisos aparecem assim que a condição existe.
+
+| Caso | Tipo | Visual | Texto (pt) | ARIA |
+|---|---|---|---|---|
+| Rótulo vazio | Erro (bloqueia publicar) | `text-sm text-danger`, `fa-circle-exclamation`; input `border-danger` | "Informe o rótulo da tarefa." | `aria-invalid="true"` |
+| URL inválida | Erro | idem | "Informe uma URL completa, começando com http:// ou https://." | `aria-invalid="true"` |
+| Pontos < 1 | Erro | idem | "Os pontos precisam ser 1 ou mais." | `aria-invalid="true"` |
+| Liberar após < 0 | Erro | idem | "Use 0 ou mais. 0 libera desde o início." | `aria-invalid="true"` |
+| Desbloqueio inalcançável | **Aviso (não bloqueia)** | `flex gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-foreground`, ícone `fa-triangle-exclamation text-warning` | "Esta tarefa nunca será liberada: as outras tarefas somam só {N} pontos." | **Sem** `aria-invalid`; só `aria-describedby` no input "Liberar após" |
+
+- **Cálculo do aviso** (contrato): `unlockAfterPoints` > soma de `entries` das demais tarefas.
+  Recomendação a confirmar com o produto: se alguma das demais for diária, o desbloqueio é
+  alcançável com o tempo; nesse caso, não mostrar o aviso.
+- O fieldset com erro ganha `border-danger` e, no cabeçalho, um `Badge danger` "Com erros"
+  (`fa-circle-exclamation`). O passo na lista de passos recebe o status `error` (§5).
+- Ao clicar "Próximo" com erro no passo: **não bloqueia** a navegação (só a publicação bloqueia,
+  contrato §1), mas mostra um `Alert warning` no topo do passo: "Há tarefas com problemas. Corrija
+  antes de publicar." com links âncora para cada campo com erro.
+
+### 1.6 Anúncios (`aria-live="polite"` do passo)
+
+| Evento | Texto anunciado |
+|---|---|
+| Tarefa adicionada | "Tarefa “Visite nosso site” adicionada na posição 2." (foco vai para o campo Rótulo) |
+| Movida | "“Visite nosso site” movida para a posição 1 de 3." |
+| Removida | "Tarefa “Visite nosso site” removida." |
+
+---
+
+## 2. Modal "Escolher ação" (`EntryActionPicker`)
+
+Arquivo alvo: `Components/EntryActionPicker/index.tsx`, sobre o `Modal` (Radix Dialog). Catálogo:
+`entryActionCatalog.ts` (data-model §4).
+
+### 2.1 Estrutura
+
+| Parte | Especificação |
+|---|---|
+| Modal | `size="lg"` (`max-w-2xl`). Título "Escolher ação". Descrição: "Escolha o que o participante vai fazer para ganhar pontos. Por enquanto, só “Visitar página” está disponível; as outras ações chegam em breve." |
+| Corpo | `flex flex-col gap-6`. Uma `<section aria-labelledby="cat-{id}">` por categoria, nesta ordem: Redes sociais, Engajamento, Compras, Outros |
+| Título da categoria | `<h3 id="cat-{id}" class="mb-3 flex items-center gap-2 font-sans text-sm font-semibold uppercase tracking-wide text-muted-foreground">` + ícone + nome + contagem `tabular-nums` ("Redes sociais · 31") |
+| Grade | `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-3">` (`role="list"`) |
+| Item | `<button type="button">` dentro de `<li>` (ver 2.2) |
+| Footer | Só "Cancelar" (`outline`). A escolha acontece no clique do item |
+
+Ícones das categorias: Redes sociais `fa-share-nodes`, Engajamento `fa-hand-pointer`, Compras
+`fa-cart-shopping`, Outros `fa-shapes`.
+
+### 2.2 Item da grade
+
+```html
+<!-- Disponível -->
+<button type="button" class="flex min-h-16 w-full items-center gap-3 rounded-md border-2 border-foreground bg-surface p-3 text-left
+        shadow-pop-sm transition-colors duration-150 hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+  <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-lg text-accent-foreground"><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+  <span class="min-w-0 text-sm font-semibold">Visitar página</span>
+</button>
+
+<!-- Em breve -->
+<button type="button" aria-disabled="true" aria-describedby="picker-soon-note"
+        class="flex min-h-16 w-full items-center gap-3 rounded-md border border-border bg-muted p-3 text-left cursor-default focus-visible:outline-2 …">
+  <span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-lg text-muted-foreground"><i class="fa-brands fa-instagram"></i></span>
+  <span class="flex min-w-0 flex-col gap-1">
+    <span class="text-sm font-semibold text-muted-foreground">Instagram</span>
+    <Badge variant="neutral" icon="fa-clock" class="self-start">Em breve</Badge>
+  </span>
+</button>
+<p id="picker-soon-note" class="sr-only">Esta ação ainda não está disponível.</p>
+```
+
+- Disponível vs. em breve se distinguem por **borda dupla + sombra pop + selo "Em breve" em texto**,
+  não só pela cor. Contraste: `muted-foreground` sobre `muted` = 6,30:1 (AA), sem `opacity` no texto.
+- Item "Em breve": continua focável (`aria-disabled`), o clique não faz nada e não fecha o modal. O
+  nome acessível fica "Instagram, Em breve" (o selo está dentro do botão).
+- Dentro de cada categoria, os itens disponíveis vêm primeiro; o resto em ordem alfabética do nome
+  traduzido.
+- **Foco inicial** (`initialFocus`): no item "Visitar página" (o único disponível), com
+  `scrollIntoView({ block: 'center' })`. Assim, no celular, o usuário não precisa rolar 30 itens de
+  redes sociais.
+- Escolher: fecha o modal, adiciona o item no fim da lista, foca o campo Rótulo do item novo e
+  anuncia (§1.6). O retorno de foco padrão do Radix é sobrescrito nesse caso
+  (`onCloseAutoFocus` → `preventDefault`).
+- Teclado: `Tab` percorre os itens na ordem visual (grade simples, sem roving tabindex — são
+  ~49 itens, mas o foco inicial já está no disponível). `Esc` fecha.
+
+### 2.3 Comportamento no celular (< `sm`, 640 px)
+
+- O modal vira **tela cheia**: `inset-0 max-w-none h-dvh max-h-dvh rounded-none p-0 translate-y-0
+  top-0` (nova variante `size="full"` do `Modal`, ver §4.4, reutilizada aqui só abaixo de `sm`:
+  `size={isMobile ? 'full' : 'lg'}`).
+- Cabeçalho fixo: `sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-surface px-4 py-3`
+  com o título e o X (`size-11`, `aria-label="Fechar"`). Corpo com `overflow-y-auto px-4 py-4`.
+- Grade de 2 colunas (≈ 165 px por item a 375 px). Nomes longos quebram linha (sem `truncate`).
+- Sem footer: o X e o `Esc`/gesto de voltar fecham.
+
+### 2.4 Catálogo: nomes e ícones sugeridos (pt-BR)
+
+A categoria canônica é a do `data-model.md` §3; para 26–45 ("Redes sociais / Outros") a sugestão
+abaixo vale até o `entryActionCatalog.ts` decidir. `fa-brands` quando a marca existe no FA 6.6;
+senão um `fa-solid` genérico.
+
+| Categoria | Ações (ícone) |
+|---|---|
+| Redes sociais | Instagram (`fa-brands fa-instagram`), Facebook (`fa-facebook`), YouTube (`fa-youtube`), TikTok (`fa-tiktok`), X (`fa-x-twitter`), Pinterest (`fa-pinterest`), Threads (`fa-threads`), Twitch (`fa-twitch`), LinkedIn (`fa-linkedin`), Telegram (`fa-telegram`), Discord (`fa-discord`), Bluesky (`fa-bluesky`), Kick (`fa-solid fa-tv`), Reddit (`fa-reddit`), Spotify (`fa-spotify`), SoundCloud (`fa-soundcloud`), Tumblr (`fa-tumblr`), Medium (`fa-medium`), Snapchat (`fa-snapchat`), Vimeo (`fa-vimeo-v`), Bandcamp (`fa-bandcamp`), Substack (`fa-solid fa-newspaper`), Podcast (`fa-solid fa-podcast`), Patreon (`fa-patreon`), Steam (`fa-steam`), Goodreads (`fa-goodreads`) |
+| Engajamento | **Visitar página** (`fa-solid fa-arrow-up-right-from-square`, disponível), Indicar amigos (`fa-user-plus`), Assinar newsletter (`fa-envelope-open-text`), Enviar arquivo (`fa-cloud-arrow-up`), Campo bônus no formulário (`fa-pen-to-square`), Código secreto (`fa-key`), Comentar no blog (`fa-comment`), Baixar o app (`fa-mobile-screen-button`), Deixar avaliação (`fa-star-half-stroke`), Responder pesquisa (`fa-square-poll-vertical`), Adicionar à agenda (`fa-calendar-plus`) |
+| Compras | Compra na Shopify (`fa-brands fa-shopify`), Compra na WooCommerce (`fa-solid fa-bag-shopping`), Compra manual (`fa-receipt`) |
+| Outros | Crie a sua (`fa-wand-magic-sparkles`), Carteira de cripto (`fa-wallet`), Bônus de fidelidade (`fa-medal`), Etsy (`fa-brands fa-etsy`), eBay (`fa-ebay`), Eventbrite (`fa-solid fa-ticket`), RSS (`fa-rss`), Financiamento coletivo (`fa-hand-holding-dollar`), Product Hunt (`fa-brands fa-product-hunt`) |
+
+`defaultLabel` de Visitar página: "Visite nosso site".
+
+---
+
+## 3. `EntryMethodCard` (participante)
+
+Arquivo alvo: `Components/EntryMethodCard/index.tsx` (substitui §18.3 de components.md). Novas
+props: `state: 'available' | 'done' | 'doneToday' | 'locked' | 'waitingMandatory' | 'closed'`,
+`pointsToUnlock?: number`, `joined: boolean`, `mode: 'live' | 'preview'`, `loading?: boolean`,
+`onComplete?`, `onJoinFirst?`.
+
+### 3.1 Anatomia (mobile-first, uma coluna)
+
+```html
+<li>
+<article aria-labelledby="em-{id}-title" class="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm">
+  <div class="flex items-start gap-3">
+    <span aria-hidden="true" class="grid size-11 shrink-0 place-items-center rounded-md bg-muted text-xl">
+      <i class="fa-solid fa-arrow-up-right-from-square"></i>
+    </span>
+    <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+      <h3 id="em-{id}-title" class="font-sans text-base font-semibold break-words">Visite nosso site</h3>
+      <div class="flex flex-wrap gap-1.5">   <!-- selos, só se houver -->
+        <Badge variant="primary" icon="fa-asterisk">Obrigatória</Badge>
+        <Badge variant="info" icon="fa-rotate">Diária</Badge>
+      </div>
+    </div>
+    <Badge variant="points" class="shrink-0">+3 pontos</Badge>
+  </div>
+  <button … class="… w-full min-h-12" aria-describedby="em-{id}-status">…</button>
+  <p id="em-{id}-status" class="flex items-center gap-2 text-sm">…texto de apoio…</p>  <!-- só se houver -->
+</article>
+</li>
+```
+
+- Selo de pontos: `Badge points` "+1 ponto" / "+N pontos" (plural i18n), `tabular-nums`.
+- Selo **Obrigatória**: `Badge primary` + `fa-asterisk`. Selo **Diária**: `Badge info` + `fa-rotate`.
+- Tarefa obrigatória ainda não cumprida (`available`): o card ganha destaque
+  `border-2 border-primary` e o texto de apoio "Comece por esta tarefa." (`fa-arrow-right`,
+  `text-primary`). Destaque por borda mais espessa **e** texto, não só cor.
+- Botão: largura total, `min-h-12` (48 px), `text-base font-semibold`, `rounded-md`.
+- Texto de apoio: `text-sm`; ícone `aria-hidden`; ligado ao botão por `aria-describedby`.
+
+### 3.2 Os 6 estados
+
+| Estado | Card | Botão (texto, ícone, classes) | Interação | Texto de apoio (ícone) |
+|---|---|---|---|---|
+| `available` | `bg-surface border-border` (obrigatória: `border-2 border-primary`) | "Visitar página", `rightIcon fa-arrow-up-right-from-square`, Button `accent` + `border-2 border-foreground shadow-pop-sm` | Ativo. Abre `targetUrl` em nova aba **no próprio clique** e credita | — (obrigatória: "Comece por esta tarefa.") |
+| `done` | `bg-success-subtle border-success/30` | "Concluída", `leftIcon fa-circle-check`, `bg-surface text-success border border-success/40` | `aria-disabled="true"`, sem ação | — |
+| `doneToday` | `bg-success-subtle border-success/30` | "Concluída hoje", `fa-circle-check`, mesmas classes de `done` | `aria-disabled="true"` | "Disponível de novo amanhã" (`fa-clock`, `text-muted-foreground`) |
+| `locked` | `bg-surface border-border` | "Visitar página", `leftIcon fa-lock`, `bg-muted text-muted-foreground border border-border` | `aria-disabled="true"` | "Faltam {N} pontos para liberar" / "Falta 1 ponto para liberar" (`fa-lock`, `text-foreground font-semibold`) + barra (abaixo) |
+| `waitingMandatory` | `bg-surface border-border` | "Visitar página", `leftIcon fa-lock`, classes de `locked` | `aria-disabled="true"` | "Conclua as tarefas obrigatórias primeiro" (`fa-list-check`) |
+| `closed` | `bg-surface border-border` | "Visitar página", `leftIcon fa-flag-checkered`, classes de `locked` | `aria-disabled="true"` | "Campanha encerrada" (`fa-flag-checkered`) |
+
+Regras transversais:
+
+- **`aria-disabled`, não `disabled`**: o botão segue focável e o leitor lê "Visitar página,
+  indisponível, Faltam 3 pontos para liberar". Classes: `aria-disabled:cursor-default
+  aria-disabled:shadow-none`, sem `opacity` no texto (contraste `muted-foreground`/`muted` = 6,30:1;
+  `success`/`surface` = 6,16:1). O handler ignora o clique quando `aria-disabled`.
+- **Barra de progresso do `locked`**: `mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted`
+  com preenchimento `h-full rounded-full bg-primary` em `width: {total/unlock}%`; `aria-hidden`
+  (o texto já diz quanto falta).
+- **Nome acessível do botão ativo**: texto visível "Visitar página" + `<span class="sr-only">:
+  Visite nosso site, +3 pontos (abre em nova aba)</span>`. Começa pelo texto visível (WCAG 2.5.3).
+- **Visitante não inscrito** (`joined=false`, estado calculado `available`): o botão fica com o
+  visual `available`, mas sem o ícone de nova aba, e o texto de apoio é "Inscreva-se para ganhar
+  pontos" (`fa-user-plus`, `text-muted-foreground`). O clique não abre a URL: chama `onJoinFirst`,
+  que rola até o formulário de inscrição e foca o primeiro campo. A dica também é anunciada pela
+  região `aria-live` da página.
+- **Carregando** (crédito em andamento, depois de abrir a aba): `aria-busy="true"`, Spinner `sm` no
+  lugar do ícone, rótulo "Registrando…", largura mantida.
+- **Sucesso**: o card troca para `done`/`doneToday`; o selo "+N pontos" faz
+  `motion-safe:animate-pop-in`; a região `aria-live="polite"` da página anuncia "+3 pontos! Você tem
+  8 pontos." O foco **fica** no botão (agora `aria-disabled`, "Concluída").
+- **Erro do servidor** (`code`): toast `error` com `entryMethod.errors.<code>`; o card volta ao
+  estado anterior.
+
+### 3.3 Versão preview (`mode="preview"`)
+
+- Mesmo visual dos estados (o preview mostra `available`, ou `locked` quando o desbloqueio > 0,
+  conforme T046), mas **inerte**: sem `onClick`, sem `href`, sem chamadas.
+- A inércia vem do contêiner do preview (`inert`, §4.3); o card em si não precisa de
+  `aria-disabled`. Visualmente não muda nada (o organizador precisa ver a página como ela será).
+- O selo de pontos e os selos Obrigatória/Diária refletem o formulário em tempo real.
+
+---
+
+## 4. Preview (`CampaignPreview`)
+
+Arquivo alvo: `Components/CampaignPreview/index.tsx`. Renderiza o `CampaignPageView` com
+`mode="preview"`.
+
+### 4.1 Requisito crítico: o `CampaignPageView` não pode usar breakpoints de viewport
+
+Dentro da moldura de 375 px, num monitor de 1440 px, `sm:`/`md:`/`lg:` **são verdadeiros**: o
+preview mostraria o layout de desktop. Por isso:
+
+- a raiz do `CampaignPageView` tem `@container/page`;
+- toda responsividade interna usa variantes de container (`@sm/page:`, `@md/page:`), nunca `sm:`,
+  `md:`, `lg:`;
+- nada de `fixed`, `min-h-dvh`, `h-screen` ou `sticky` dentro do `CampaignPageView` (o header e o
+  skip link ficam na `PublicCampaignPage`, fora dele).
+
+Com a coluna única `max-w-xl` (§6), quase não há variação: só o tamanho do `h1` e o padding do hero.
+
+### 4.2 Layout do construtor (≥ 1280 px, `xl`)
+
+Largura útil a 1280 px: 1280 − 256 (sidebar) − 64 (padding `lg:px-8`) = **960 px**. Três colunas
+de tamanho natural (passos 16 rem + preview 400 px) deixariam ~250 px para o formulário. Solução:
+
+| Faixa | Grid | Passos | Formulário | Preview |
+|---|---|---|---|---|
+| `xl` (1280–1535) | `xl:grid-cols-[11rem_minmax(0,1fr)_19rem] xl:gap-6` | 176 px, rótulos em até 2 linhas | ≈ 430 px (container queries, §1) | moldura de 304 px: conteúdo de **375 px lógicos** renderizado com `zoom: 0.75` |
+| `2xl` (≥ 1536) | `2xl:grid-cols-[13rem_minmax(0,1fr)_25rem] 2xl:gap-8` | 208 px | ≈ 560 px | moldura de 400 px, `zoom: 1` |
+| `lg` (1024–1279) | `lg:grid-cols-[16rem_1fr]` (como hoje) | vertical | — | botão "Ver preview" |
+| < `lg` | uma coluna, passos em abas horizontais | — | — | botão "Ver preview" |
+
+- O `zoom` é aplicado ao **conteúdo** dentro da tela da moldura (não à moldura), então o layout
+  continua sendo calculado a 375 px; só a renderização é reduzida. `zoom` é suportado nos três
+  motores (Firefox 126+). Classe: `xl:[zoom:0.75] 2xl:[zoom:1]`.
+- **Decisão para aprovação**: reduzir o preview a 75% entre 1280 e 1535 px. Alternativa sem `zoom`:
+  preview a 100% e formulário de ~330 px nessa faixa (pior para preencher).
+
+### 4.3 Moldura de celular (coluna `xl`)
+
+```html
+<aside class="hidden xl:block" aria-labelledby="preview-title">
+  <div class="sticky top-24 flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2">
+      <h2 id="preview-title" class="flex items-center gap-2 font-sans text-sm font-semibold">
+        <i class="fa-solid fa-mobile-screen text-muted-foreground" aria-hidden="true"></i> Preview
+      </h2>
+      <Badge variant="neutral" icon="fa-eye">Somente visualização</Badge>
+    </div>
+    <!-- moldura -->
+    <div class="rounded-[2.25rem] border-[10px] border-secondary bg-secondary shadow-lg 2xl:border-[12px] 2xl:rounded-[2.75rem]">
+      <div class="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-secondary-hover" aria-hidden="true"></div>  <!-- alto-falante -->
+      <div role="region" aria-label="Preview da página da campanha" aria-describedby="preview-note"
+           tabindex="0"
+           class="h-[min(48rem,calc(100dvh-11rem))] w-[281px] overflow-y-auto overscroll-contain rounded-[1.5rem] bg-background 2xl:w-[375px]
+                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring-inverse">
+        <div inert class="w-[375px] xl:[zoom:0.75] 2xl:[zoom:1]" style="--color-primary: … (tema da campanha)">
+          <CampaignPageView mode="preview" … />
+        </div>
+      </div>
+    </div>
+    <p id="preview-note" class="text-xs text-muted-foreground">Atualiza enquanto você edita. Nada é salvo nem registrado aqui.</p>
+  </div>
+</aside>
+```
+
+- `sticky top-24` (abaixo da top bar de 64 px). A altura da tela acompanha o viewport e rola por
+  dentro (`overscroll-contain` para não rolar a página junto).
+- A **região** é focável (`tabindex="0"`) para rolar pelo teclado (mesma regra da Table §8); o
+  conteúdo é `inert` (nenhum controle interno recebe foco ou clique). O anel usa `ring-inverse` por
+  estar sobre a moldura `secondary`.
+- `inert` também tira o conteúdo da árvore de acessibilidade. Isso é intencional: o preview é um
+  apoio visual; o equivalente textual completo está no passo "Revisar e publicar". O
+  `aria-describedby` deixa isso claro: acrescentar ao `#preview-note` um `sr-only` "O resumo em
+  texto está no passo Revisar e publicar."
+- Tema: o contêiner interno recebe as mesmas variáveis de tema da página pública (tokens.md §1.1).
+- Atualização: a cada render, sem debounce visível (SC-003 ≤ 1 s). Sem animação de troca.
+- Campos vazios mostram placeholders discretos no preview: título vazio → "Título da campanha"
+  (`text-muted-foreground`); sem tarefas → o cartão vazio "As tarefas aparecem aqui."
+
+### 4.4 Abaixo de 1280 px: botão "Ver preview" e modal tela cheia
+
+**Botão.** O rodapé do passo (Anterior / Próximo) vira uma barra fixa abaixo de `xl`:
+
+```
+<div class="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur-sm
+            sm:mx-0 sm:rounded-b-lg xl:static xl:border-t xl:bg-transparent">
+  <Button variant="outline" leftIcon="fa-mobile-screen" class="xl:hidden" aria-haspopup="dialog">Ver preview</Button>
+  <div class="ml-auto flex gap-2"> Anterior (outline) · Próximo (secondary) </div>
+</div>
+```
+
+- Abaixo de `sm`, o rótulo pode encurtar para "Preview" visualmente, mas o nome acessível continua
+  "Ver preview" (`<span class="sr-only">Ver </span>Preview`).
+- Respeitar `env(safe-area-inset-bottom)` no padding inferior (`pb-[max(0.75rem,env(safe-area-inset-bottom))]`).
+
+**Modal** (`Modal size="full"`, nova variante; mudança em `Components/ui/Modal.tsx`):
+
+| Parte | Classes |
+|---|---|
+| `Content` `full` | `fixed inset-0 z-50 flex h-dvh max-h-dvh w-full max-w-none translate-y-0 flex-col rounded-none bg-background p-0 motion-safe:data-[state=open]:animate-fade-in` |
+| Cabeçalho | `flex items-center gap-3 border-b border-border bg-surface px-4 py-3`: `Title` "Preview" (`font-display text-lg font-bold`), `Description` "Assim os participantes veem a página." (`text-sm text-muted-foreground`), e à direita Button `outline` `leftIcon fa-xmark` "Fechar" (texto visível, não só X) |
+| Corpo | `flex-1 overflow-y-auto`. < `sm`: o `CampaignPageView` ocupa a tela inteira (o aparelho já é um celular, sem moldura). ≥ `sm`: fundo `bg-muted`, moldura de 375 px centralizada (`mx-auto my-6`, mesma moldura do §4.3, `zoom:1`, altura `calc(100dvh-8rem)`) |
+| Conteúdo | `inert`, como no §4.3, com a mesma região `aria-label="Preview da página da campanha"` |
+
+- `Esc` e "Fechar" fecham; o foco volta ao botão "Ver preview" (Radix). Ao fechar, a posição de
+  rolagem do formulário é preservada (o modal não desmonta o formulário).
+- O modal não tem footer nem ações: é só visualização.
+
+---
+
+## 5. Passos do construtor e selo "Opcional"
+
+`TABS = ['basic','entries','prizes','login','appearance','settings','review']`, sobre as Tabs
+"etapas" (components.md §12 e §21).
+
+| # | Passo (pt) | Ícone | Selo | Status |
+|---|---|---|---|---|
+| 1 | Informações básicas | `fa-circle-info` | — | `complete` com título; `error` em Revisar sem título |
+| 2 | Métodos de pontuar | `fa-list-check` | contagem `Badge neutral` (ex.: 2) | `complete` com ≥ 1 tarefa válida; `error` se houver tarefa inválida |
+| 3 | Prêmios | `fa-trophy` | contagem | como hoje (sorteio sem prêmio = `error` em Revisar) |
+| 4 | Login | `fa-right-to-bracket` | **Opcional** | nunca `error` |
+| 5 | Aparência | `fa-paintbrush` | **Opcional** | nunca `error` |
+| 6 | Configurações | `fa-gear` | **Opcional** | nunca `error` |
+| 7 | Revisar e publicar | `fa-clipboard-check` | — | — |
+
+**Selo "Opcional"**: `Badge neutral` sem ícone, texto "Opcional", `text-xs`.
+
+- Vertical (`lg`+): o rótulo vira `flex min-w-0 flex-col items-start gap-1`, com o selo **abaixo**
+  do nome (cabe nas colunas de 11 rem e 13 rem). Rótulos quebram linha, sem `truncate`.
+- Horizontal (< `lg`): selo à direita do nome, na mesma linha (`inline-flex gap-2`).
+- O selo é texto visível dentro da aba, então entra no nome acessível ("Login, Opcional"). Não usar
+  `aria-hidden` nele (diferente do selo de contagem, que já tem `sr-only` próprio).
+- Status `complete`/`error` continuam com `fa-check` / `fa-circle-exclamation` + `sr-only`
+  ("concluída", "com erros").
+- No topo de cada passo opcional, uma linha `text-sm text-muted-foreground` com `fa-circle-info`:
+  "Passo opcional. Se pular, valem os padrões." (Login: "…padrão: nome e e-mail obrigatórios, sem
+  verificação de e-mail.")
+- "Próximo" nunca é bloqueado por passos opcionais nem por erros (§1.5).
+
+**Revisar e publicar** (resumo de tarefas): `<ol class="mt-2 divide-y divide-border">` com cada
+tarefa em `flex flex-wrap items-center gap-2 py-2`: rótulo (`font-semibold`), "3 pontos"
+(`tabular-nums`) e os selos Diária/Obrigatória/"Libera com 5 pontos" (`Badge neutral fa-lock`).
+Pendência sem tarefa: link "Adicione pelo menos um método de pontuar" que leva ao passo 2.
+
+---
+
+## 6. Página pública (`CampaignPageView`, `/c/:slug`)
+
+Coluna única, centralizada, em **todas** as larguras.
+
+```
+<header class="mx-auto flex h-16 w-full max-w-xl items-center justify-between gap-4 px-4">   (PublicCampaignPage)
+<main id="main" tabindex="-1" class="mx-auto w-full max-w-xl px-4 pb-16">
+  <p class="sr-only" aria-live="polite">{anúncios}</p>
+  <div class="@container/page flex flex-col gap-8">  ← CampaignPageView
+     1. hero · 2. status/contador · 3. inscrição ou progresso · 4. Tarefas · 5. prêmios · 6. ranking · 7. termos
+  </div>
+</main>
+```
+
+| # | Seção | Especificação |
+|---|---|---|
+| 1 | Hero | `<section aria-labelledby="campaign-title">` como hoje (imagem, scrim `overlay`, `rounded-xl border-2 border-foreground shadow-pop`), `min-h-72 @sm/page:min-h-80`, `p-5 @sm/page:p-6`. `h1` `font-display text-3xl font-extrabold @sm/page:text-4xl` (sem `text-5xl`: a coluna tem 576 px). Descrição `text-base`, `max-w-prose` |
+| 2 | Status e contador | Card `rounded-lg border border-border bg-surface p-5 shadow-sm`: `CountdownTimer` (§18.1) + "N participantes" (`tabular-nums`). Encerrada: "Campanha encerrada" com `fa-flag-checkered` |
+| 3a | Inscrição (não inscrito) | Card `border-2 border-foreground shadow-pop p-5` com o formulário (§18.4), `id="join"`; o primeiro campo é o alvo do `onJoinFirst` |
+| 3b | Progresso (inscrito) | Card `border-2 border-foreground shadow-pop`: "Você tem" + **N pontos** (`font-display text-4xl font-extrabold tabular-nums`), dica "Cumpra mais tarefas para ganhar pontos.", e o bloco de indicação (como hoje). Título "Você está participando!" com `tabindex="-1"` |
+| 4 | **Tarefas** | `<section aria-labelledby="tasks-title">`: `h2` "Tarefas" (`font-display text-2xl font-bold`) + "Cumpra tarefas para ganhar pontos." (`text-sm text-muted-foreground`). Se houver obrigatória pendente: `Alert info` "Comece pelas tarefas obrigatórias." `<ul class="mt-4 flex flex-col gap-3">` de `EntryMethodCard`. Vazio: "Nenhuma tarefa por enquanto." |
+| 5 | Prêmios | `h2` "Prêmios"; `<ul class="flex flex-col gap-5">` de `PrizeCard` (uma coluna; o bilhete tem altura de imagem fixa, §18.2) |
+| 6 | Ranking | `h2` "Ranking" (só nos tipos com ranking); `<ol>` de linhas `flex min-h-11 items-center gap-3`, posição `tabular-nums`, participante atual com `bg-accent-subtle` + texto "(você)" |
+| 7 | Termos | `<section aria-labelledby="terms-title">` com `h2` `text-lg`; texto longo em `<details>` ("Ler regulamento"), `summary` com `min-h-11` |
+
+- Largura mínima: sem rolagem horizontal a 320 px. Nenhuma largura fixa maior que a coluna; URLs e
+  rótulos longos com `break-words`.
+- Todos os alvos ≥ 44 px (os botões de tarefa têm 48 px).
+- O vídeo do YouTube, se houver, fica dentro do hero ou logo após (decisão do dev: após o hero, antes
+  do status), `aspect-video`.
+- `WidgetPage` não muda de layout por esta spec (só herda o novo `EntryMethodCard`).
+
+### 6.1 Atalho do olho (lista de campanhas)
+
+Link (`<a>`, não botão) com Button `ghost size="icon"`, `fa-eye`, `target="_blank" rel="noopener
+noreferrer"`, `aria-label="Abrir página pública de {título} (abre em nova aba)"` e `title` igual.
+
+---
+
+## 7. Checklist de acessibilidade (WCAG 2.1 AA)
+
+| Requisito | Onde |
+|---|---|
+| Alvos ≥ 44 × 44 px (2.5.5 recomendado, 2.5.8 AA) | Todos os botões (`min-h-11`, `size-11`); botões de tarefa `min-h-12`; itens do catálogo `min-h-16` |
+| Foco visível (2.4.7) | Anel `ring` padrão; `ring-inverse` sobre a moldura `secondary` |
+| Ordem e retorno de foco (2.4.3) | §1.4 (mover/remover), §2.2 (escolher ação), §4.4 (modal preview) |
+| `aria-live` (4.1.3) | Passo: adicionada/movida/removida (§1.6). Página: "+N pontos! Você tem X pontos.", "Inscreva-se para ganhar pontos" |
+| `aria-describedby` | Hints e erros dos campos; aviso de desbloqueio; texto de apoio dos cartões; nota "Em breve" do catálogo; nota do preview |
+| `aria-disabled` | Itens "Em breve"; Subir/Descer nas pontas; botões de tarefa indisponíveis |
+| `aria-invalid` | Só erros (não no aviso de desbloqueio) |
+| Não depender só de cor (1.4.1) | Estados com texto + ícone de forma distinta; disponível vs. em breve com borda/sombra + selo; obrigatória com borda 2 px + selo + texto |
+| Contraste (1.4.3 / 1.4.11) | Pares usados já validados em tokens.md §4 (sem `opacity` em texto informativo) |
+| Rótulo no nome (2.5.3) | Botão de tarefa começa por "Visitar página" |
+| Nova aba avisada (3.2.5 boa prática) | `sr-only` "(abre em nova aba)" no botão de tarefa e no olho |
+| Movimento (2.3.3) | Só `motion-safe:` |
+| Reflow (1.4.10) | Página a 320 px sem rolagem horizontal; container queries no construtor |
+
+## 8. Decisões que precisam de aprovação
+
+1. **`zoom: 0.75` no preview entre 1280 e 1535 px** (§4.2), para caber 3 colunas com a sidebar.
+2. **`CampaignPageView` só com container queries** (§4.1). Sem isso, o preview não é fiel.
+3. **Nova variante `Modal size="full"`** (§4.4), reutilizada pelo catálogo no celular (§2.3).
+4. **Botões de tarefa indisponíveis com `aria-disabled`** (focáveis) em vez de `disabled` (§3.2).
+5. **Foco inicial do catálogo em "Visitar página"** (§2.2).
+6. Ocultar o aviso de desbloqueio inalcançável quando alguma outra tarefa for diária (§1.5) —
+   regra a confirmar com o produto.

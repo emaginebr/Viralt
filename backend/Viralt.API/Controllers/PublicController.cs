@@ -3,8 +3,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.Domain.Services;
 using Viralt.DTO.Client;
 using Viralt.DTO.Domain;
 using Viralt.Infra.Interfaces.Repository;
@@ -18,8 +20,7 @@ public class PublicController : ControllerBase
     private readonly IClientService _clientService;
     private readonly ICampaignService _campaignService;
     private readonly IReferralService _referralService;
-    private readonly IClientEntryRepository<ClientEntry> _clientEntryRepository;
-    private readonly ICampaignEntryRepository<CampaignEntry> _campaignEntryRepository;
+    private readonly IEntryCompletionService _entryCompletionService;
     private readonly ICampaignViewRepository<CampaignView> _campaignViewRepository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly ISubmissionService _submissionService;
@@ -28,8 +29,7 @@ public class PublicController : ControllerBase
         IClientService clientService,
         ICampaignService campaignService,
         IReferralService referralService,
-        IClientEntryRepository<ClientEntry> clientEntryRepository,
-        ICampaignEntryRepository<CampaignEntry> campaignEntryRepository,
+        IEntryCompletionService entryCompletionService,
         ICampaignViewRepository<CampaignView> campaignViewRepository,
         ICampaignRepository<Campaign> campaignRepository,
         ISubmissionService submissionService)
@@ -37,8 +37,7 @@ public class PublicController : ControllerBase
         _clientService = clientService;
         _campaignService = campaignService;
         _referralService = referralService;
-        _clientEntryRepository = clientEntryRepository;
-        _campaignEntryRepository = campaignEntryRepository;
+        _entryCompletionService = entryCompletionService;
         _campaignViewRepository = campaignViewRepository;
         _campaignRepository = campaignRepository;
         _submissionService = submissionService;
@@ -117,63 +116,20 @@ public class PublicController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Completes an entry method for the participant of the secret <c>token</c>. Refusals answer
+    /// 200 with <c>sucesso: false</c> and a <c>code</c> (contracts/entry-methods-api.md §4); the
+    /// rules live in <see cref="IEntryCompletionService"/>.
+    /// </summary>
     [HttpPost("complete-entry")]
-    public IActionResult CompleteEntry([FromBody] CompleteEntryRequest request)
+    public IActionResult CompleteEntry([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CompleteEntryRequest request)
     {
         try
         {
             if (request == null)
-                return Ok(new { sucesso = false, mensagem = "Request body is empty" });
+                return Ok(EntryCompletionService.InvalidRequest());
 
-            var client = _clientService.GetByToken(request.Token);
-            if (client == null)
-                return Ok(new { sucesso = false, mensagem = "Client not found" });
-
-            var campaignEntry = _campaignEntryRepository.GetById(request.EntryId);
-            if (campaignEntry == null)
-                return Ok(new { sucesso = false, mensagem = "Entry not found" });
-
-            // Check existing completions
-            var clientEntries = _clientEntryRepository.ListByClient(client.ClientId);
-            var existingEntry = clientEntries
-                .Where(ce => ce.EntryId == request.EntryId)
-                .OrderByDescending(ce => ce.CompletedAt)
-                .FirstOrDefault();
-
-            if (existingEntry != null)
-            {
-                if (!campaignEntry.Daily)
-                    return Ok(new { sucesso = false, mensagem = "Entry already completed" });
-
-                // Daily entry: check 24h cooldown
-                if (existingEntry.CompletedAt.HasValue &&
-                    existingEntry.CompletedAt.Value.AddHours(24) > DbClock.UtcNow())
-                    return Ok(new { sucesso = false, mensagem = "Daily entry can only be completed once every 24 hours" });
-            }
-
-            var newClientEntry = new ClientEntry
-            {
-                ClientId = client.ClientId,
-                EntryId = request.EntryId,
-                Status = 1,
-                EntryValue = request.EntryValue,
-                CompletedAt = DbClock.UtcNow(),
-                EntriesEarned = campaignEntry.Entries,
-                Verified = false
-            };
-
-            _clientEntryRepository.Insert(newClientEntry);
-
-            // Update client total entries
-            client.TotalEntries += campaignEntry.Entries;
-            _clientService.Update(client);
-
-            return Ok(new
-            {
-                sucesso = true,
-                entriesEarned = campaignEntry.Entries,
-                totalEntries = client.TotalEntries
-            });
+            return Ok(_entryCompletionService.Complete(request.Token, request.EntryId, request.EntryValue));
         }
         catch (Exception ex)
         {

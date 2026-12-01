@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/figtree';
-import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/fredoka';
 import '@fontsource-variable/jetbrains-mono';
 import 'react-loading-skeleton/dist/skeleton.css';
 import './styles/index.css';

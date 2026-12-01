@@ -1,5 +1,5 @@
-// Viralt design system base components ("Bilhete Premiado", docs/design/components.md).
-export { cn, focusRing, describedBy, textLinkClasses } from './cn';
+// Viralt design system base components (dark theme "Viralt", docs/design/components.md).
+export { cn, focusRing, describedBy, textLinkClasses, richContentClasses } from './cn';
 
 export { Button, buttonClasses } from './Button';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
@@ -26,7 +26,7 @@ export { FileInput } from './FileInput';
 export type { FileInputProps } from './FileInput';
 
 export { ColorInput, contrastRatio } from './ColorInput';
-export type { ColorInputProps } from './ColorInput';
+export type { ColorInputProps, ColorContrastFeedback, ColorContrastMode } from './ColorInput';
 
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './Card';
 export type { CardProps, CardVariant } from './Card';

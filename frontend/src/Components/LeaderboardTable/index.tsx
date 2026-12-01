@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCrown } from '@fortawesome/free-solid-svg-icons';
 import { Badge, Table, cn, type TableColumn } from '../ui';
 
 export interface LeaderboardRow {
@@ -34,10 +36,11 @@ const LeaderboardTable = ({ entries, currentUserPosition }: LeaderboardTableProp
       accessor: (row) => (
         <span
           className={cn(
-            'inline-grid size-7 place-items-center rounded-full font-display text-xs font-bold',
-            row.position === 1 ? 'border-2 border-foreground bg-accent text-accent-foreground' : 'bg-muted',
+            'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-full px-1.5 font-display text-xs font-bold',
+            row.position === 1 ? 'bg-accent text-accent-foreground' : 'bg-surface-2',
           )}
         >
+          {row.position === 1 && <FontAwesomeIcon icon={faCrown} aria-hidden="true" />}
           {row.position}
         </span>
       ),
@@ -49,7 +52,7 @@ const LeaderboardTable = ({ entries, currentUserPosition }: LeaderboardTableProp
       accessor: (row) => (
         <span className="inline-flex flex-wrap items-center gap-2">
           {truncateName(row.name)}
-          {currentUserPosition === row.position && <Badge variant="primary">{t('leaderboard.you')}</Badge>}
+          {currentUserPosition === row.position && <Badge variant="primarySolid">{t('leaderboard.you')}</Badge>}
         </span>
       ),
     },

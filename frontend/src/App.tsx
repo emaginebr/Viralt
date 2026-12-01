@@ -5,6 +5,7 @@ import { ImageProvider } from './Contexts/ImageContext';
 import { CampaignProvider } from './Contexts/CampaignContext';
 import { ClientProvider } from './Contexts/ClientContext';
 import { PrizeProvider } from './Contexts/PrizeContext';
+import { CampaignEntryProvider } from './Contexts/CampaignEntryContext';
 import { WinnerProvider } from './Contexts/WinnerContext';
 import { PublicCampaignProvider } from './Contexts/PublicCampaignContext';
 import RouteFallback from './Components/RouteFallback';
@@ -34,7 +35,7 @@ const PublicCampaignPage = lazy(() => import('./Pages/PublicCampaignPage'));
 
 /**
  * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Campaign →
- * Client → Prize → Winner → PublicCampaign.
+ * Client → Prize → CampaignEntry → Winner → PublicCampaign.
  */
 function App() {
   return (
@@ -43,48 +44,50 @@ function App() {
         <CampaignProvider>
           <ClientProvider>
             <PrizeProvider>
-              <WinnerProvider>
-                <PublicCampaignProvider>
-                  <ConfirmProvider>
-                    <Suspense fallback={<RouteFallback />}>
-                      <Routes>
-                        <Route path="/" element={<Layout />}>
-                          <Route index element={<HomePage />} />
-                          {/* Organizer panel: requires a session (RequireAuth → /account/login?returnUrl=) */}
-                          <Route element={<RequireAuth />}>
-                            <Route path="campaigns">
-                              <Route index element={<CampaignSearchPage />} />
-                              <Route path="new" element={<CampaignBuilderPage />} />
-                              <Route path=":campaignId" element={<CampaignDetailPage />} />
-                              <Route path=":campaignId/edit" element={<CampaignBuilderPage />} />
-                              <Route path=":campaignId/participants" element={<ParticipantListPage />} />
-                              <Route path=":campaignId/submissions" element={<SubmissionModerationPage />} />
-                              <Route path=":campaignId/winners" element={<WinnerSelectionPage />} />
+              <CampaignEntryProvider>
+                <WinnerProvider>
+                  <PublicCampaignProvider>
+                    <ConfirmProvider>
+                      <Suspense fallback={<RouteFallback />}>
+                        <Routes>
+                          <Route path="/" element={<Layout />}>
+                            <Route index element={<HomePage />} />
+                            {/* Organizer panel: requires a session (RequireAuth → /account/login?returnUrl=) */}
+                            <Route element={<RequireAuth />}>
+                              <Route path="campaigns">
+                                <Route index element={<CampaignSearchPage />} />
+                                <Route path="new" element={<CampaignBuilderPage />} />
+                                <Route path=":campaignId" element={<CampaignDetailPage />} />
+                                <Route path=":campaignId/edit" element={<CampaignBuilderPage />} />
+                                <Route path=":campaignId/participants" element={<ParticipantListPage />} />
+                                <Route path=":campaignId/submissions" element={<SubmissionModerationPage />} />
+                                <Route path=":campaignId/winners" element={<WinnerSelectionPage />} />
+                              </Route>
+                              <Route path="admin">
+                                <Route index element={<DashboardPage />} />
+                                <Route path="dashboard" element={<DashboardPage />} />
+                              </Route>
+                              <Route path="account/edit-account" element={<UserPage />} />
+                              <Route path="account/change-password" element={<PasswordPage />} />
                             </Route>
-                            <Route path="admin">
-                              <Route index element={<DashboardPage />} />
-                              <Route path="dashboard" element={<DashboardPage />} />
+                            <Route path="account">
+                              <Route index element={<LoginPage />} />
+                              <Route path="login" element={<LoginPage />} />
+                              <Route path="new-account" element={<UserPage />} />
+                              <Route path="recovery-password" element={<RecoveryPage />} />
+                              <Route path="reset-password" element={<ResetPasswordPage />} />
                             </Route>
-                            <Route path="account/edit-account" element={<UserPage />} />
-                            <Route path="account/change-password" element={<PasswordPage />} />
                           </Route>
-                          <Route path="account">
-                            <Route index element={<LoginPage />} />
-                            <Route path="login" element={<LoginPage />} />
-                            <Route path="new-account" element={<UserPage />} />
-                            <Route path="recovery-password" element={<RecoveryPage />} />
-                            <Route path="reset-password" element={<ResetPasswordPage />} />
-                          </Route>
-                        </Route>
-                        <Route path="c/:slug" element={<PublicCampaignPage />} />
-                        <Route path="widget/:slug" element={<WidgetPage />} />
-                        <Route path="*" element={<Error404Page />} />
-                      </Routes>
-                    </Suspense>
-                  </ConfirmProvider>
-                  <Toaster />
-                </PublicCampaignProvider>
-              </WinnerProvider>
+                          <Route path="c/:slug" element={<PublicCampaignPage />} />
+                          <Route path="widget/:slug" element={<WidgetPage />} />
+                          <Route path="*" element={<Error404Page />} />
+                        </Routes>
+                      </Suspense>
+                    </ConfirmProvider>
+                    <Toaster />
+                  </PublicCampaignProvider>
+                </WinnerProvider>
+              </CampaignEntryProvider>
             </PrizeProvider>
           </ClientProvider>
         </CampaignProvider>

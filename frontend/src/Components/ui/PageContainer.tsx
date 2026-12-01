@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from './cn';
 
-export type PageContainerVariant = 'default' | 'narrow' | 'public' | 'wide';
+export type PageContainerVariant = 'default' | 'narrow' | 'public' | 'wide' | 'builder';
 
 export interface PageContainerProps extends HTMLAttributes<HTMLDivElement> {
   variant?: PageContainerVariant;
@@ -12,6 +12,8 @@ const variantClasses: Record<PageContainerVariant, string> = {
   narrow: 'mx-auto w-full max-w-md px-4 py-10',
   public: 'mx-auto w-full max-w-5xl px-4 sm:px-6',
   wide: 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8',
+  /** Campaign builder: up to 96rem so the `wide` band (container ≥ 1280 px) can happen (builder-layout.md §2.4). */
+  builder: 'mx-auto w-full max-w-[96rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8',
 };
 
 /** Page width and spacing, replacing Container/Row/Col (docs/design/components.md §27.3). */

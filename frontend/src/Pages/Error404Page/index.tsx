@@ -1,26 +1,32 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft, faTicket } from "@fortawesome/free-solid-svg-icons";
-import { Button } from "../../Components/ui";
+import { faArrowLeft, faCompass } from "@fortawesome/free-solid-svg-icons";
+import BrandLogo from "../../Components/BrandLogo";
+import { Button, cn, focusRing } from "../../Components/ui";
 
+/** 404: Card `highlight` centered, with the brand logo above it (components.md §22). */
 const Error404Page = () => {
 
     const { t } = useTranslation();
+    const projectName = import.meta.env.VITE_PROJECT_NAME || 'Viralt';
 
     return (
-        <main id="main" className="grid min-h-dvh place-items-center px-4 py-10">
+        <main id="main" className="flex min-h-dvh flex-col items-center justify-center gap-8 px-4 py-10">
+            <Link to="/" aria-label={projectName} className={cn('rounded-md', focusRing)}>
+                <BrandLogo className="h-10" />
+            </Link>
             <section
                 aria-labelledby="error404-title"
-                className="ticket flex w-full max-w-md flex-col items-center gap-4 rounded-xl border-2 border-foreground bg-surface p-8 text-center shadow-pop"
+                className="brand-edge flex w-full max-w-md flex-col items-center gap-4 rounded-xl p-8 text-center shadow-pop"
             >
                 <span
                     aria-hidden="true"
-                    className="grid size-14 place-items-center rounded-full border-2 border-foreground bg-accent text-2xl text-accent-foreground shadow-pop-sm"
+                    className="grid size-14 place-items-center rounded-full bg-accent text-2xl text-accent-foreground shadow-pop-sm"
                 >
-                    <FontAwesomeIcon icon={faTicket} />
+                    <FontAwesomeIcon icon={faCompass} />
                 </span>
-                <h1 id="error404-title" className="font-display text-5xl font-extrabold tabular-nums">
+                <h1 id="error404-title" className="font-display text-5xl font-bold tabular-nums">
                     404
                 </h1>
                 <p className="text-lg text-muted-foreground">{t('error404_message')}</p>

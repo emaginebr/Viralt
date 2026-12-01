@@ -1,0 +1,478 @@
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  faArrowDown, faArrowUp, faAsterisk, faCircleExclamation, faLink, faListCheck, faLock, faPlus, faRotate,
+  faTrash, faTriangleExclamation,
+} from '@fortawesome/free-solid-svg-icons';
+import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, useConfirm } from '../../../Components/ui';
+import EntryActionPicker from '../../../Components/EntryActionPicker';
+import { DEFAULT_ENTRY_ACTION_ICON, getEntryAction } from '../../../Services/entryActionCatalog';
+import {
+  ENTRY_TITLE_MAX_LENGTH, maxEntryPoints, needsTargetUrl, unreachableUnlockTotal, validateEntryMethod,
+  type EntryMethodErrors, type EntryMethodField,
+} from '../../../Services/entryMethodValidation';
+import type { EntryMethodFormItem } from '../../../types/campaignEntry';
+
+export interface EntriesStepProps {
+  items: EntryMethodFormItem[];
+  onChange: (items: EntryMethodFormItem[]) => void;
+  /** Shows every error (after "Próximo" or on Review), not only those of fields already left. */
+  showAllErrors?: boolean;
+}
+
+let entryKeyCounter = 0;
+
+/** Local key for a new item (React key and element ids). */
+export const newEntryKey = (): string => `new-${++entryKeyCounter}`;
+
+const ADD_BUTTON_ID = 'entries-add-button';
+
+/** Element ids of an item's controls. */
+const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 'name' | 'up' | 'down'): string => {
+  const suffix: Record<string, string> = {
+    title: 'title', entries: 'points', targetUrl: 'url', unlockAfterPoints: 'unlock', entryType: 'name',
+    daily: 'daily', mandatory: 'mandatory', name: 'name', up: 'up', down: 'down',
+  };
+  return `entry-${key}-${suffix[field]}`;
+};
+
+/** Parses a number input: empty → NaN (reported as an error, never sent). */
+const parseNumber = (value: string): number => (value.trim() === '' ? Number.NaN : Number(value));
+
+const numberValue = (value: number): number | string => (Number.isFinite(value) ? value : '');
+
+/** "Métodos de pontuar" step of the campaign builder (docs/design/entry-methods.md §1). */
+const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProps) => {
+  const { t } = useTranslation();
+  const confirm = useConfirm();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
+  const [announcement, setAnnouncement] = useState('');
+  /** Element focused after the next render (move, remove, add). */
+  const pendingFocusRef = useRef<string | null>(null);
+  /** Element focused when the picker finishes closing (overrides Radix's return to the opener). */
+  const focusAfterPickerRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const id = pendingFocusRef.current;
+    if (!id) return;
+    pendingFocusRef.current = null;
+    document.getElementById(id)?.focus();
+  }, [items]);
+
+  const actionName = (entryType: number): string => {
+    const action = getEntryAction(entryType);
+    return action ? t(`entryActions.${action.key}.name`) : t('campaignBuilder.entries.unknownAction');
+  };
+
+  const itemLabel = (item: EntryMethodFormItem, index: number): string =>
+    item.title.trim() || t('campaignBuilder.entries.untitled', { number: index + 1 });
+
+  const markTouched = (key: string, field: EntryMethodField) => {
+    setTouched((prev) => {
+      const id = `${key}:${field}`;
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+
+  const visibleErrors = (item: EntryMethodFormItem): EntryMethodErrors => {
+    const all = validateEntryMethod(item);
+    if (showAllErrors) return all;
+    const shown: EntryMethodErrors = {};
+    (Object.keys(all) as EntryMethodField[]).forEach((field) => {
+      if (touched.has(`${item.key}:${field}`)) shown[field] = all[field];
+    });
+    return shown;
+  };
+
+  const errorText = (errors: EntryMethodErrors, field: EntryMethodField): string | undefined => {
+    const code = errors[field];
+    return code ? t(`campaignBuilder.entries.errors.${code}`) : undefined;
+  };
+
+  const update = (key: string, patch: Partial<EntryMethodFormItem>) => {
+    onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+  };
+
+  const handleSelect = (type: number) => {
+    const action = getEntryAction(type);
+    if (!action?.available) return;
+    const item: EntryMethodFormItem = {
+      key: newEntryKey(),
+      entryType: type,
+      title: t(`entryActions.${action.key}.defaultLabel`),
+      entries: 1,
+      daily: false,
+      mandatory: false,
+      unlockAfterPoints: 0,
+      targetUrl: '',
+    };
+    const titleId = fieldId(item.key, 'title');
+    pendingFocusRef.current = titleId;
+    focusAfterPickerRef.current = titleId;
+    onChange([...items, item]);
+    setAnnouncement(t('campaignBuilder.entries.announce.added', { label: item.title, position: items.length + 1 }));
+  };
+
+  const handlePickerCloseAutoFocus = (event: Event) => {
+    const id = focusAfterPickerRef.current;
+    if (!id) return;
+    focusAfterPickerRef.current = null;
+    const target = document.getElementById(id);
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
+  };
+
+  const move = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= items.length) return;
+    const next = [...items];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    pendingFocusRef.current = fieldId(item.key, delta < 0 ? 'up' : 'down');
+    onChange(next);
+    setAnnouncement(t('campaignBuilder.entries.announce.moved', {
+      label: itemLabel(item, index), position: target + 1, total: items.length,
+    }));
+  };
+
+  const remove = async (index: number) => {
+    const item = items[index];
+    const label = itemLabel(item, index);
+    if (item.entryId) {
+      const confirmed = await confirm({
+        title: t('campaignBuilder.entries.removeConfirmTitle'),
+        description: t('campaignBuilder.entries.removeConfirmDescription', { label }),
+        confirmLabel: t('campaignBuilder.entries.remove'),
+        cancelLabel: t('shared.cancel'),
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+    }
+    const neighbour = items[index + 1] ?? items[index - 1];
+    pendingFocusRef.current = neighbour ? fieldId(neighbour.key, 'name') : ADD_BUTTON_ID;
+    onChange(items.filter((other) => other.key !== item.key));
+    setAnnouncement(t('campaignBuilder.entries.announce.removed', { label }));
+  };
+
+  const addButton = (variant: 'primary' | 'outline') => (
+    <Button
+      id={ADD_BUTTON_ID}
+      variant={variant}
+      aria-haspopup="dialog"
+      className={variant === 'outline' ? 'self-start' : undefined}
+      leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
+      onClick={() => setPickerOpen(true)}
+    >
+      {t('campaignBuilder.entries.add')}
+    </Button>
+  );
+
+  // Fields with an error, for the "fix before publishing" alert (shown after "Próximo").
+  const errorLinks = showAllErrors
+    ? items.flatMap((item, index) => {
+      const errors = validateEntryMethod(item);
+      return (Object.keys(errors) as EntryMethodField[])
+        .filter((field) => field !== 'entryType')
+        .map((field) => ({
+          id: fieldId(item.key, field),
+          text: `${index + 1}. ${itemLabel(item, index)}: ${errorText(errors, field)}`,
+        }));
+    })
+    : [];
+
+  const totalPoints = maxEntryPoints(items);
+  const hasDaily = items.some((item) => item.daily);
+
+  return (
+    // Grids follow the step card (`@container/form` in CampaignBuilderPage), builder-layout.md §4.2.
+    <div className="flex min-w-0 flex-col gap-5">
+      <p className="sr-only" aria-live="polite">{announcement}</p>
+
+      {errorLinks.length > 0 && (
+        <Alert variant="warning" title={t('campaignBuilder.entries.stepAlert')}>
+          <ul className="flex flex-col">
+            {errorLinks.map((link) => (
+              <li key={link.id}>
+                <button
+                  type="button"
+                  className={cn('min-h-11 cursor-pointer rounded-sm text-left font-semibold underline underline-offset-2', focusRing)}
+                  onClick={() => document.getElementById(link.id)?.focus()}
+                >
+                  {link.text}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
+      {items.length === 0 ? (
+        <div className="flex flex-col items-center gap-4 rounded-md border-2 border-dashed border-input bg-background px-4 py-8 text-center">
+          <span
+            aria-hidden="true"
+            className="grid size-14 place-items-center rounded-full bg-accent text-2xl text-accent-foreground shadow-pop-sm"
+          >
+            <FontAwesomeIcon icon={faListCheck} />
+          </span>
+          <h3 className="font-display text-xl font-bold">{t('campaignBuilder.entries.emptyTitle')}</h3>
+          <ol className="grid w-full max-w-2xl gap-3 text-left text-sm @2xl/form:grid-cols-3">
+            {[1, 2, 3].map((n) => (
+              <li key={n} className="flex min-w-0 items-start gap-2">
+                <span
+                  aria-hidden="true"
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-secondary-foreground tabular-nums"
+                >
+                  {n}
+                </span>
+                <span>{t(`campaignBuilder.entries.emptyStep${n}`)}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="max-w-md text-sm text-muted-foreground">{t('campaignBuilder.entries.emptyHint')}</p>
+          {addButton('primary')}
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-display text-lg font-bold">
+              {t('campaignBuilder.entries.listTitle')}{' '}
+              <span className="text-muted-foreground tabular-nums">({items.length})</span>
+            </h3>
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {t('campaignBuilder.entries.maxPoints', { count: totalPoints })}
+              {hasDaily && ` ${t('campaignBuilder.entries.maxPointsDaily')}`}
+            </p>
+          </div>
+
+          <ol className="flex flex-col gap-4">
+            {items.map((item, index) => {
+              const label = itemLabel(item, index);
+              const errors = visibleErrors(item);
+              const hasErrors = Object.keys(errors).length > 0;
+              const unreachable = unreachableUnlockTotal(item, items);
+              const warningId = `entry-${item.key}-unlock-warning`;
+              const summaryId = `entry-${item.key}-summary`;
+              const nameId = fieldId(item.key, 'name');
+              const icon = getEntryAction(item.entryType)?.icon ?? DEFAULT_ENTRY_ACTION_ICON;
+              const isFirst = index === 0;
+              const isLast = index === items.length - 1;
+              const summary = [
+                item.title.trim() || null,
+                Number.isFinite(item.entries) ? t('campaignBuilder.entries.summaryPoints', { count: item.entries }) : null,
+                item.daily ? t('campaignBuilder.entries.fields.daily') : null,
+                item.mandatory ? t('campaignBuilder.entries.fields.mandatory') : null,
+              ].filter(Boolean).join(' · ');
+
+              return (
+                <li key={item.key} id={`entry-${item.key}`}>
+                  <fieldset
+                    aria-labelledby={nameId}
+                    aria-describedby={summaryId}
+                    className={cn(
+                      'min-w-0 rounded-lg border bg-surface shadow-sm',
+                      hasErrors ? 'border-danger' : 'border-border',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+                      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg">
+                        <FontAwesomeIcon icon={icon} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h4
+                          id={nameId}
+                          tabIndex={-1}
+                          className={cn('rounded-sm font-display text-base font-bold', focusRing)}
+                        >
+                          <span className="text-muted-foreground tabular-nums">{index + 1}.</span> {actionName(item.entryType)}
+                        </h4>
+                        <p id={summaryId} className="truncate text-sm text-muted-foreground">{summary}</p>
+                      </div>
+                      {hasErrors && (
+                        <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleExclamation} />}>
+                          {t('campaignBuilder.entries.hasErrors')}
+                        </Badge>
+                      )}
+                      <div
+                        // Below @md/form the actions take their own line, aligned to the right.
+                        className="ml-auto flex items-center gap-1 @max-md/form:basis-full @max-md/form:justify-end"
+                        role="group"
+                        aria-label={t('campaignBuilder.entries.actionsGroup', { number: index + 1 })}
+                      >
+                        <Button
+                          id={fieldId(item.key, 'up')}
+                          variant="ghost"
+                          size="icon"
+                          aria-disabled={isFirst || undefined}
+                          aria-label={t('campaignBuilder.entries.moveUp', { label })}
+                          className="aria-disabled:cursor-default"
+                          onClick={() => move(index, -1)}
+                        >
+                          <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          id={fieldId(item.key, 'down')}
+                          variant="ghost"
+                          size="icon"
+                          aria-disabled={isLast || undefined}
+                          aria-label={t('campaignBuilder.entries.moveDown', { label })}
+                          className="aria-disabled:cursor-default"
+                          onClick={() => move(index, 1)}
+                        >
+                          <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="ml-1 text-danger hover:bg-danger-subtle"
+                          aria-label={t('campaignBuilder.entries.removeNamed', { label })}
+                          leftIcon={<FontAwesomeIcon icon={faTrash} aria-hidden="true" />}
+                          onClick={() => { void remove(index); }}
+                        >
+                          {t('campaignBuilder.entries.remove')}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-5 p-4 @lg/form:p-5">
+                      {errors.entryType && (
+                        <Alert variant="danger">{errorText(errors, 'entryType')}</Alert>
+                      )}
+                      <div className="grid gap-5 @lg/form:grid-cols-[minmax(0,1fr)_9rem]">
+                        <Input
+                          id={fieldId(item.key, 'title')}
+                          label={t('campaignBuilder.entries.fields.title')}
+                          hint={t('campaignBuilder.entries.fields.titleHint')}
+                          required
+                          maxLength={ENTRY_TITLE_MAX_LENGTH}
+                          value={item.title}
+                          error={errorText(errors, 'title')}
+                          onChange={(e) => update(item.key, { title: e.target.value })}
+                          onBlur={() => markTouched(item.key, 'title')}
+                        />
+                        <Input
+                          id={fieldId(item.key, 'entries')}
+                          type="number"
+                          min={1}
+                          step={1}
+                          inputMode="numeric"
+                          className="tabular-nums"
+                          label={t('campaignBuilder.entries.fields.points')}
+                          hint={t('campaignBuilder.entries.fields.pointsHint')}
+                          required
+                          value={numberValue(item.entries)}
+                          error={errorText(errors, 'entries')}
+                          onChange={(e) => update(item.key, { entries: parseNumber(e.target.value) })}
+                          onBlur={() => markTouched(item.key, 'entries')}
+                        />
+                      </div>
+
+                      {needsTargetUrl(item.entryType) && (
+                        <Input
+                          id={fieldId(item.key, 'targetUrl')}
+                          type="url"
+                          inputMode="url"
+                          autoComplete="url"
+                          className="font-mono"
+                          label={t('campaignBuilder.entries.fields.targetUrl')}
+                          hint={t('campaignBuilder.entries.fields.targetUrlHint')}
+                          placeholder={t('campaignBuilder.entries.fields.targetUrlPlaceholder')}
+                          required
+                          leftAddon={<FontAwesomeIcon icon={faLink} aria-hidden="true" />}
+                          value={item.targetUrl}
+                          error={errorText(errors, 'targetUrl')}
+                          onChange={(e) => update(item.key, { targetUrl: e.target.value })}
+                          onBlur={() => markTouched(item.key, 'targetUrl')}
+                        />
+                      )}
+
+                      <div className="grid gap-3 @xl/form:grid-cols-2 [&>*]:min-w-0">
+                        <Checkbox
+                          id={fieldId(item.key, 'daily')}
+                          variant="card"
+                          label={(
+                            <span className="inline-flex items-center gap-2 font-semibold">
+                              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+                              {t('campaignBuilder.entries.fields.daily')}
+                            </span>
+                          )}
+                          description={t('campaignBuilder.entries.fields.dailyHint')}
+                          checked={item.daily}
+                          onChange={(e) => update(item.key, { daily: e.target.checked })}
+                        />
+                        <Checkbox
+                          id={fieldId(item.key, 'mandatory')}
+                          variant="card"
+                          label={(
+                            <span className="inline-flex items-center gap-2 font-semibold">
+                              <FontAwesomeIcon icon={faAsterisk} aria-hidden="true" />
+                              {t('campaignBuilder.entries.fields.mandatory')}
+                            </span>
+                          )}
+                          description={t('campaignBuilder.entries.fields.mandatoryHint')}
+                          checked={item.mandatory}
+                          // Checking or unchecking always resets the threshold to 0 (not the old value).
+                          onChange={(e) => update(item.key, { mandatory: e.target.checked, unlockAfterPoints: 0 })}
+                        />
+                      </div>
+
+                      <div className="flex min-w-0 flex-col gap-2 @md/form:max-w-60">
+                        <Input
+                          id={fieldId(item.key, 'unlockAfterPoints')}
+                          type="number"
+                          min={0}
+                          step={1}
+                          inputMode="numeric"
+                          className="tabular-nums"
+                          label={t('campaignBuilder.entries.fields.unlock')}
+                          hint={item.mandatory ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <FontAwesomeIcon icon={faLock} aria-hidden="true" />
+                              {t('campaignBuilder.entries.fields.unlockMandatoryHint')}
+                            </span>
+                          ) : t('campaignBuilder.entries.fields.unlockHint')}
+                          rightAddon={t('campaignBuilder.entries.fields.unlockSuffix')}
+                          disabled={item.mandatory}
+                          value={item.mandatory ? 0 : numberValue(item.unlockAfterPoints)}
+                          error={errorText(errors, 'unlockAfterPoints')}
+                          aria-describedby={unreachable !== null ? warningId : undefined}
+                          onChange={(e) => update(item.key, { unlockAfterPoints: parseNumber(e.target.value) })}
+                          onBlur={() => markTouched(item.key, 'unlockAfterPoints')}
+                        />
+                      </div>
+                      {unreachable !== null && (
+                        <p
+                          id={warningId}
+                          className="-mt-3 flex gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-foreground"
+                        >
+                          <FontAwesomeIcon icon={faTriangleExclamation} className="mt-0.5 text-warning" aria-hidden="true" />
+                          <span>{t('campaignBuilder.entries.warnings.unreachable', { count: unreachable })}</span>
+                        </p>
+                      )}
+                    </div>
+                  </fieldset>
+                </li>
+              );
+            })}
+          </ol>
+          {addButton('outline')}
+        </>
+      )}
+
+      <EntryActionPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={handleSelect}
+        onCloseAutoFocus={handlePickerCloseAutoFocus}
+      />
+    </div>
+  );
+};
+
+export default EntriesStep;

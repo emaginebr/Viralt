@@ -1,0 +1,132 @@
+// T036 (US2): participant's entry action card — states and the new tab opened in the click.
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { MockInstance } from 'vitest';
+import EntryMethodCard, { type EntryMethodCardProps } from '../Components/EntryMethodCard';
+import { ENTRY_ACTION_TYPE } from '../Services/entryActionCatalog';
+import type { EntryMethodData } from '../types/campaignEntry';
+
+// react-i18next: t() returns the key.
+vi.mock('react-i18next', () => {
+  const t = (key: string): string => key;
+  return {
+    useTranslation: () => ({ t, i18n: { language: 'pt', resolvedLanguage: 'pt' }, ready: true }),
+  };
+});
+
+const entry: EntryMethodData = {
+  entryMethodId: 45,
+  title: 'Visite nosso site',
+  description: null,
+  points: 3,
+  entryType: ENTRY_ACTION_TYPE.VISIT_PAGE,
+  icon: 'visit-page',
+  url: 'https://example.com',
+  daily: false,
+  mandatory: false,
+  unlockAfterPoints: 0,
+  sortOrder: 0,
+};
+
+const renderCard = (props: Partial<EntryMethodCardProps> = {}) =>
+  render(
+    <EntryMethodCard entry={entry} state="available" joined mode="live" {...props} />,
+  );
+
+const actionButton = (): HTMLElement => screen.getByRole('button', { name: /^entryActions\.visitPage\.name|^entryMethod\.state/ });
+
+describe('EntryMethodCard', () => {
+  let openSpy: MockInstance<typeof window.open>;
+
+  beforeEach(() => {
+    openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+  });
+
+  afterEach(() => {
+    openSpy.mockRestore();
+  });
+
+  it('available: opens the URL in the click itself, then credits', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    renderCard({ onComplete });
+
+    await user.click(actionButton());
+
+    expect(openSpy).toHaveBeenCalledWith('https://example.com', '_blank', 'noopener');
+    expect(onComplete).toHaveBeenCalledWith(45);
+    expect(openSpy.mock.invocationCallOrder[0]).toBeLessThan(onComplete.mock.invocationCallOrder[0]);
+    expect(actionButton()).not.toHaveAttribute('aria-disabled');
+    expect(actionButton()).toHaveAccessibleName(/shared\.opensNewTab/);
+  });
+
+  it('visitor not registered: asks to join first and does not open the URL', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    const onJoinFirst = vi.fn();
+    renderCard({ joined: false, onComplete, onJoinFirst });
+
+    expect(screen.getByText('entryMethod.joinFirst')).toBeInTheDocument();
+    await user.click(actionButton());
+
+    expect(onJoinFirst).toHaveBeenCalledTimes(1);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['done', 'entryMethod.state.done', null],
+    ['doneToday', 'entryMethod.state.doneToday', 'entryMethod.state.doneTodayHint'],
+    ['locked', 'entryActions.visitPage.name', 'entryMethod.state.locked'],
+    ['waitingMandatory', 'entryActions.visitPage.name', 'entryMethod.state.waitingMandatory'],
+    ['closed', 'entryActions.visitPage.name', 'entryMethod.state.closed'],
+  ] as const)('%s: aria-disabled, label and support text, no action', async (state, label, support) => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    renderCard({ state, pointsToUnlock: 2, onComplete });
+
+    const button = screen.getByRole('button');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveTextContent(label);
+    if (support) {
+      expect(screen.getByText(support)).toBeInTheDocument();
+      expect(button.getAttribute('aria-describedby')).toBe('em-45-status');
+    }
+
+    await user.click(button);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('mandatory and daily badges; a pending mandatory task asks to start with it', () => {
+    renderCard({ entry: { ...entry, mandatory: true, daily: true } });
+
+    expect(screen.getByText('entryMethod.state.mandatory')).toBeInTheDocument();
+    expect(screen.getByText('entryMethod.state.daily')).toBeInTheDocument();
+    expect(screen.getByText('entryMethod.state.startHere')).toBeInTheDocument();
+  });
+
+  it('loading: aria-busy, "registering" label and no second credit', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    renderCard({ loading: true, onComplete });
+
+    const button = screen.getByRole('button');
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveTextContent('entryMethod.state.registering');
+    await user.click(button);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('preview: same look, inert (no window.open, no calls)', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    renderCard({ mode: 'preview', onComplete });
+
+    const button = actionButton();
+    expect(button).not.toHaveAttribute('aria-disabled');
+    await user.click(button);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});

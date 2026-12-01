@@ -92,7 +92,7 @@ export const ConfirmModal = ({
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={handleOpenChange}>
       <AlertDialogPrimitive.Portal>
-        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay/60 motion-safe:data-[state=open]:animate-fade-in" />
+        <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay/70 motion-safe:data-[state=open]:animate-fade-in" />
         <AlertDialogPrimitive.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
@@ -109,7 +109,7 @@ export const ConfirmModal = ({
           }}
           className={cn(
             'fixed inset-x-4 top-1/2 z-50 mx-auto w-auto max-w-md -translate-y-1/2 max-h-[85dvh] overflow-y-auto',
-            'rounded-lg bg-surface p-6 text-surface-foreground shadow-lg',
+            'rounded-lg border border-border bg-surface p-6 text-surface-foreground shadow-lg',
             'motion-safe:data-[state=open]:animate-pop-in focus-visible:outline-none',
           )}
         >
@@ -124,7 +124,7 @@ export const ConfirmModal = ({
               <FontAwesomeIcon icon={isDanger ? faTrash : faCircleQuestion} />
             </span>
             <div className="min-w-0 flex-1">
-              <AlertDialogPrimitive.Title className="font-display text-xl font-bold">{title}</AlertDialogPrimitive.Title>
+              <AlertDialogPrimitive.Title className="font-display text-xl font-semibold">{title}</AlertDialogPrimitive.Title>
               {description && (
                 <AlertDialogPrimitive.Description className="mt-2 text-sm text-muted-foreground">
                   {description}

@@ -196,9 +196,10 @@ const WinnerSelectionPage = () => {
             <CardDescription>{t('winnerSelection.drawDescription')}</CardDescription>
           </div>
         </CardHeader>
-        <CardContent>
+        {/* Columns by the card width: 10rem + 16rem + button no longer overflow at 640–767 px. */}
+        <CardContent className="@container/page">
           <form
-            className="grid gap-4 sm:grid-cols-[10rem_16rem_auto] sm:items-end"
+            className="grid gap-4 @xl/page:grid-cols-[10rem_minmax(0,16rem)_auto] @xl/page:items-end [&>*]:min-w-0"
             onSubmit={(e) => { e.preventDefault(); void handleDraw(); }}
           >
             <Input

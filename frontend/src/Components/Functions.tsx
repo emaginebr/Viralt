@@ -20,13 +20,11 @@ const getSupportedLanguages = () => SUPPORTED_LANGUAGES.map((code) => getLangInf
 const flagUrl = (flag: string) => `${import.meta.env.BASE_URL}flags/${flag}`;
 
 interface MenuLanguageProps {
-    /** Trigger look: light top bar (default) or the dark sidebar/drawer. */
-    tone?: 'default' | 'inverse';
     className?: string;
 }
 
-/** Language switcher for the top bar: DropdownMenu with radio items (docs/design/components.md §19). */
-const MenuLanguage = ({ tone = 'default', className }: MenuLanguageProps) => {
+/** Language switcher for the top bar: DropdownMenu with radio items (docs/design/components.md §11). */
+const MenuLanguage = ({ className }: MenuLanguageProps) => {
     const { i18n, t } = useTranslation();
     const current = getLangInfo(i18n.resolvedLanguage || i18n.language);
     const currentName = LANGUAGE_AUTONYMS[current.code] ?? current.code;
@@ -39,12 +37,7 @@ const MenuLanguage = ({ tone = 'default', className }: MenuLanguageProps) => {
                 <Button
                     variant="ghost"
                     size="sm"
-                    className={cn(
-                        'group',
-                        tone === 'inverse' &&
-                            'text-secondary-foreground hover:bg-secondary-hover focus-visible:outline-ring-inverse',
-                        className,
-                    )}
+                    className={cn('group', className)}
                 >
                     <FontAwesomeIcon icon={faGlobe} aria-hidden="true" />
                     <span aria-hidden="true">{current.code.toUpperCase()}</span>

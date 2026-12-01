@@ -11,8 +11,9 @@ namespace Viralt.Domain.Services;
 
 /// <summary>
 /// Development seed (T040): demo organizer, a published campaign (slug <c>demo</c>) with 2 prizes
-/// and 3 entries, 3 participants, 1 pending submission and 1 winner. Each part is created only
-/// when missing, so the seed is idempotent. Only <c>Program --seed</c> calls it, and only in
+/// and 3 "Visitar página" entry methods (T1 mandatory, T2 daily, T3 unlocked after 4 points),
+/// 3 participants, 1 pending submission and 1 winner. Each part is created only when missing, so
+/// the seed is idempotent; entry methods of older seeds are replaced by the current ones. Only <c>Program --seed</c> calls it, and only in
 /// Development; the credentials below are fictitious and local-only.
 /// </summary>
 public class DevSeedService : IDevSeedService
@@ -28,11 +29,11 @@ public class DevSeedService : IDevSeedService
         ("Vale-presente de R$ 100", "Vale-presente para usar na loja parceira.", 3)
     };
 
-    private static readonly (string Title, int EntryType, int Entries, string Url)[] ENTRIES =
+    private static readonly (string Title, int Entries, bool Mandatory, bool Daily, int UnlockAfterPoints, string Url)[] ENTRIES =
     {
-        ("Visite nosso site", 1, 1, "https://example.com"),
-        ("Siga no Instagram", 2, 2, "https://instagram.com/example"),
-        ("Indique um amigo", 3, 3, null)
+        ("Visite nosso site", 2, true, false, 0, "https://example.com"),
+        ("Confira a novidade do dia", 1, false, true, 0, "https://example.com/novidades"),
+        ("Conheça nossa loja", 5, false, false, 4, "https://example.com/loja")
     };
 
     private static readonly (string Name, string Email, int TotalEntries)[] PARTICIPANTS =
@@ -94,18 +95,14 @@ public class DevSeedService : IDevSeedService
             }, userId);
         }
 
-        var entries = _campaignEntryRepository.ListEntries(campaignId).ToList();
-        foreach (var entry in ENTRIES.Skip(entries.Count))
+        EnsureEntries(campaignId, userId);
+
+        // Created as a draft: publishing requires at least one entry method.
+        if (!campaign.IsPublished)
         {
-            _campaignEntryService.Insert(new CampaignEntryDefinitionInfo
-            {
-                CampaignId = campaignId,
-                Title = entry.Title,
-                EntryType = entry.EntryType,
-                Entries = entry.Entries,
-                TargetUrl = entry.Url,
-                SortOrder = Array.IndexOf(ENTRIES, entry)
-            }, userId);
+            campaign = _campaignService.GetById(campaignId, userId);
+            campaign.IsPublished = true;
+            campaign = _campaignService.Update(campaign, userId);
         }
 
         foreach (var participant in PARTICIPANTS)
@@ -178,6 +175,43 @@ public class DevSeedService : IDevSeedService
         return result.User.UserId;
     }
 
+    /// <summary>
+    /// Leaves the demo campaign with exactly the <see cref="ENTRIES"/> (VisitPage). Entries of
+    /// older seeds (Instagram, referral...) are deleted; their completions are kept (entry_id NULL).
+    /// </summary>
+    private void EnsureEntries(long campaignId, long userId)
+    {
+        var existing = _campaignEntryRepository.ListEntries(campaignId).ToList();
+        var visitPage = (int)EntryActionType.VisitPage;
+
+        foreach (var stale in existing.Where(e => e.EntryType != visitPage || !ENTRIES.Any(d => d.Title == e.Title)))
+            _campaignEntryService.Delete(stale.EntryId, userId);
+
+        for (var i = 0; i < ENTRIES.Length; i++)
+        {
+            var definition = ENTRIES[i];
+            var current = existing.FirstOrDefault(e => e.EntryType == visitPage && e.Title == definition.Title);
+            var dto = new CampaignEntryDefinitionInfo
+            {
+                EntryId = current?.EntryId ?? 0,
+                CampaignId = campaignId,
+                EntryType = visitPage,
+                Title = definition.Title,
+                Entries = definition.Entries,
+                Mandatory = definition.Mandatory,
+                Daily = definition.Daily,
+                UnlockAfterPoints = definition.UnlockAfterPoints,
+                TargetUrl = definition.Url,
+                SortOrder = i
+            };
+
+            if (current == null)
+                _campaignEntryService.Insert(dto, userId);
+            else
+                _campaignEntryService.Update(dto, userId);
+        }
+    }
+
     private CampaignInfo EnsureCampaign(long userId)
     {
         var existing = _campaignService.GetBySlug(DEMO_SLUG);
@@ -196,7 +230,7 @@ public class DevSeedService : IDevSeedService
             Description = "Campanha de demonstração criada pelo seed de desenvolvimento.",
             Slug = DEMO_SLUG,
             Status = 2,
-            IsPublished = true,
+            IsPublished = false,
             StartTime = now.AddDays(-1),
             EndTime = now.AddDays(30),
             NameRequired = true,

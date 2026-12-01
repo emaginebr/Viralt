@@ -1,0 +1,188 @@
+import type {
+  EntryMethod, EntryMethodInsertInfo, EntryMethodUpdateInfo, EntryMethodReorderItem,
+  EntryMethodGetResult, EntryMethodStatusResult,
+} from '../types/campaignEntry';
+import { ApiError, getApiUrl, getHeaders, handleUnauthorized } from './apiHelpers';
+
+const API_BASE = `${getApiUrl()}/api/CampaignEntry`;
+
+interface CampaignEntryServiceConfig {
+  onUnauthorized?: () => void;
+}
+
+/**
+ * `CampaignEntryDefinitionInfo` as returned by REST insert/update. Fields the panel does not edit
+ * (`entryLabel`, `instructions`, `externalProvider`…) may come along and are ignored.
+ */
+interface EntryMethodDto {
+  entryId: number;
+  campaignId: number;
+  entryType: number;
+  title: string | null;
+  entries: number;
+  daily: boolean;
+  mandatory: boolean;
+  unlockAfterPoints?: number | null;
+  sortOrder: number;
+  targetUrl: string | null;
+  icon: string | null;
+}
+
+/** REST body (`CampaignEntryDefinitionInfo`, contracts/entry-methods-api.md §1). */
+interface EntryMethodRequestBody extends EntryMethodInsertInfo {
+  entryId: number;
+}
+
+/** `{ sucesso: false, mensagem, erros }` (StatusResult) or ASP.NET ProblemDetails (`title`, `errors`). */
+interface FailureBody {
+  sucesso?: boolean;
+  mensagem?: string | null;
+  erros?: string[] | null;
+  title?: string | null;
+  errors?: Record<string, string[] | string> | null;
+}
+
+/** Joins `mensagem` and `erros` into one readable message ("Método de pontuar inválido: a; b"). */
+export const describeFailure = (mensagem: string | null | undefined, erros: string[] | null | undefined): string => {
+  const details = (erros ?? []).filter((item) => !!item && item.trim().length > 0);
+  const head = mensagem?.trim() ?? '';
+  if (details.length === 0) return head;
+  const tail = details.join('; ');
+  return head ? `${head}: ${tail}` : tail;
+};
+
+/** Error of a non-2xx response with a useful message: `mensagem` + every item of `erros`. */
+const readEntryApiError = async (response: Response): Promise<ApiError> => {
+  let text = '';
+  try {
+    text = await response.text();
+  } catch {
+    /* no body */
+  }
+  const fallback = response.statusText || 'Request failed';
+  if (!text) return new ApiError(response.status, fallback);
+  try {
+    const body = JSON.parse(text) as FailureBody;
+    if (body && typeof body === 'object') {
+      if (body.mensagem || Array.isArray(body.erros)) {
+        const erros = Array.isArray(body.erros) ? body.erros : null;
+        return new ApiError(response.status, describeFailure(body.mensagem, erros) || fallback, erros);
+      }
+      if (body.errors && typeof body.errors === 'object') {
+        // Model binding 400 (ProblemDetails): `{ title, errors: { field: [messages] } }`.
+        const erros = Object.entries(body.errors).flatMap(([field, value]) =>
+          (Array.isArray(value) ? value : [value]).map((message) => (field ? `${field}: ${message}` : message)));
+        return new ApiError(response.status, describeFailure(body.title, erros) || fallback, erros);
+      }
+    }
+  } catch {
+    /* plain-text body */
+  }
+  return new ApiError(response.status, text);
+};
+
+const fromDto = (dto: EntryMethodDto): EntryMethod => ({
+  entryId: dto.entryId,
+  campaignId: dto.campaignId,
+  entryType: dto.entryType,
+  title: dto.title ?? '',
+  entries: dto.entries ?? 0,
+  daily: dto.daily ?? false,
+  mandatory: dto.mandatory ?? false,
+  unlockAfterPoints: dto.unlockAfterPoints ?? 0,
+  sortOrder: dto.sortOrder ?? 0,
+  targetUrl: dto.targetUrl ?? null,
+  icon: dto.icon ?? null,
+});
+
+const toRequestBody = (data: EntryMethodInsertInfo | EntryMethodUpdateInfo, entryId: number): EntryMethodRequestBody => ({
+  entryId,
+  campaignId: data.campaignId,
+  entryType: data.entryType,
+  title: data.title,
+  entries: data.entries,
+  daily: data.daily,
+  mandatory: data.mandatory,
+  // A mandatory action cannot have an unlock threshold (validated by the API as well).
+  unlockAfterPoints: data.mandatory ? 0 : Math.max(0, data.unlockAfterPoints ?? 0),
+  sortOrder: data.sortOrder,
+  targetUrl: data.targetUrl,
+  icon: data.icon,
+});
+
+/** CampaignEntry Service — organizer CRUD of a campaign's entry actions ("métodos de pontuar"). */
+class CampaignEntryService {
+  private config: CampaignEntryServiceConfig;
+
+  constructor(config: CampaignEntryServiceConfig = { onUnauthorized: handleUnauthorized }) {
+    this.config = config;
+  }
+
+  private async handleResponse<T>(response: Response): Promise<T> {
+    if (response.status === 401) {
+      this.config.onUnauthorized?.();
+      throw new Error('Unauthorized');
+    }
+    if (!response.ok) {
+      throw await readEntryApiError(response);
+    }
+    return response.json();
+  }
+
+  /** Insert/update return the DTO itself, or a StatusResult (`sucesso: false`) on failure. */
+  private toGetResult(body: EntryMethodDto | FailureBody | null): EntryMethodGetResult {
+    const failure = body as FailureBody | null;
+    if (!body || failure?.sucesso === false || !('entryId' in body)) {
+      const erros = failure?.erros ?? null;
+      return {
+        sucesso: false,
+        mensagem: describeFailure(failure?.mensagem, erros) || 'Request failed',
+        erros,
+        entryMethod: null,
+      };
+    }
+    return { sucesso: true, mensagem: null, erros: null, entryMethod: fromDto(body as EntryMethodDto) };
+  }
+
+  private toStatusResult(body: EntryMethodStatusResult | null): EntryMethodStatusResult {
+    if (!body) return { sucesso: false, mensagem: 'Request failed', erros: null };
+    if (body.sucesso) return body;
+    return { ...body, mensagem: describeFailure(body.mensagem, body.erros) || 'Request failed' };
+  }
+
+  /** Create an entry action (REST POST /api/CampaignEntry/insert). Validation errors throw an ApiError (400). */
+  async insert(data: EntryMethodInsertInfo): Promise<EntryMethodGetResult> {
+    const response = await fetch(`${API_BASE}/insert`, {
+      method: 'POST', headers: getHeaders(true), body: JSON.stringify(toRequestBody(data, 0)),
+    });
+    return this.toGetResult(await this.handleResponse<EntryMethodDto | FailureBody>(response));
+  }
+
+  /** Update an entry action (REST POST /api/CampaignEntry/update; unknown or foreign entry → 404). */
+  async update(data: EntryMethodUpdateInfo): Promise<EntryMethodGetResult> {
+    const response = await fetch(`${API_BASE}/update`, {
+      method: 'POST', headers: getHeaders(true), body: JSON.stringify(toRequestBody(data, data.entryId)),
+    });
+    return this.toGetResult(await this.handleResponse<EntryMethodDto | FailureBody>(response));
+  }
+
+  /** Persist the order of the entry actions (REST POST /api/CampaignEntry/reorder). */
+  async reorder(items: EntryMethodReorderItem[]): Promise<EntryMethodStatusResult> {
+    const body: EntryMethodReorderItem[] = items.map((item) => ({ entryId: item.entryId, sortOrder: item.sortOrder }));
+    const response = await fetch(`${API_BASE}/reorder`, {
+      method: 'POST', headers: getHeaders(true), body: JSON.stringify(body),
+    });
+    return this.toStatusResult(await this.handleResponse<EntryMethodStatusResult | null>(response));
+  }
+
+  /** Delete an entry action (REST DELETE /api/CampaignEntry/delete/{id}); completions are kept. */
+  async delete(id: number): Promise<EntryMethodStatusResult> {
+    const response = await fetch(`${API_BASE}/delete/${id}`, {
+      method: 'DELETE', headers: getHeaders(true),
+    });
+    return this.toStatusResult(await this.handleResponse<EntryMethodStatusResult | null>(response));
+  }
+}
+
+export const campaignEntryService = new CampaignEntryService();
+export default CampaignEntryService;

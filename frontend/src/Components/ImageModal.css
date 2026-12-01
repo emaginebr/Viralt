@@ -1,13 +1,13 @@
 /*
- * react-image-crop over the design-system tokens (docs/design/components.md §25.2).
+ * react-image-crop over the design-system tokens (docs/design/components.md §17, dark theme).
  * Loaded after 'react-image-crop/dist/ReactCrop.css' by ImageModal.tsx.
  * Fallbacks keep the look if a theme variable is pruned from the build.
  */
 .viralt-cropper {
-  --cropper-check: color-mix(in srgb, var(--color-overlay, #1a1423) 6%, transparent);
-  --cropper-dim: color-mix(in srgb, var(--color-overlay, #1a1423) 60%, transparent);
-  border-radius: var(--radius-md, 0.625rem);
-  background-color: var(--color-muted, #f4ece4);
+  --cropper-check: color-mix(in srgb, var(--color-foreground, #f5f0ff) 6%, transparent);
+  --cropper-dim: color-mix(in srgb, var(--color-overlay, #07040d) 70%, transparent);
+  border-radius: var(--radius-md, 0.75rem);
+  background-color: var(--color-surface-2, #271b40);
   background-image:
     linear-gradient(45deg, var(--cropper-check) 25%, transparent 25%),
     linear-gradient(-45deg, var(--cropper-check) 25%, transparent 25%),
@@ -30,20 +30,20 @@
 }
 
 .viralt-cropper .ReactCrop__crop-selection {
-  border: 2px solid var(--color-surface, #ffffff);
+  border: 2px solid var(--color-foreground, #f5f0ff);
   box-shadow: 0 0 0 9999em var(--cropper-dim);
 }
 
 .viralt-cropper .ReactCrop__crop-selection:focus-visible {
-  outline: 2px solid var(--color-ring-inverse, #ffc738);
+  outline: 2px solid var(--color-ring, #c4a1ff);
   outline-offset: 2px;
 }
 
 .viralt-cropper .ReactCrop__drag-handle {
   width: 12px;
   height: 12px;
-  background-color: var(--color-surface, #ffffff);
-  border: 1px solid var(--color-foreground, #1a1423);
+  background-color: var(--color-foreground, #f5f0ff);
+  border: 1px solid var(--color-background, #120b1f);
 }
 
 /* 44 px touch target around the 12 px visual handle. */

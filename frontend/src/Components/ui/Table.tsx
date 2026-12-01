@@ -82,7 +82,7 @@ export const Table = <T,>({
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
-      className={cn('overflow-x-auto rounded-lg border border-border bg-surface shadow-sm', focusRing, className)}
+      className={cn('relative overflow-x-auto rounded-lg border border-border bg-surface shadow-sm', focusRing, className)}
     >
       <table className="w-full border-collapse text-left text-sm" aria-busy={loading || undefined}>
         <caption
@@ -151,7 +151,7 @@ export const Table = <T,>({
             rows.map((row, rowIndex) => (
               <tr
                 key={rowKey ? rowKey(row, rowIndex) : rowIndex}
-                className="transition-colors duration-150 hover:bg-muted/60"
+                className="transition-colors duration-150 hover:bg-surface-2"
               >
                 {columns.map((column) => {
                   const content = column.accessor ? column.accessor(row, rowIndex) : readCell(row, column.key);

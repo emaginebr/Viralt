@@ -117,9 +117,9 @@ export const Pagination = ({
                 aria-current={item === page ? 'page' : undefined}
                 aria-label={item === page ? text.current(item) : text.page(item)}
                 className={cn(
-                  buttonClasses({ variant: 'ghost', size: 'icon' }),
+                  buttonClasses({ variant: item === page ? 'secondary' : 'ghost', size: 'icon' }),
                   'tabular-nums',
-                  item === page && 'bg-secondary font-bold text-secondary-foreground hover:bg-secondary-hover',
+                  item === page && 'font-bold',
                 )}
               >
                 {item}

@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowLeft, faEnvelope, faPaperPlane } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from "../../hooks/useAuth";
 import { EMAIL_PATTERN, authErrorMessage } from "../../Components/accountMessages";
+import BrandLogo from "../../Components/BrandLogo";
 import { Alert, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 
 /**
@@ -44,6 +45,7 @@ const RecoveryPage = () => {
 
     return (
         <PageContainer variant="narrow">
+            <BrandLogo className="mx-auto mb-8 h-10" />
             <Card as="section" aria-labelledby="recovery-title">
                 <CardContent className="flex flex-col gap-6">
                     <div className="text-center">
