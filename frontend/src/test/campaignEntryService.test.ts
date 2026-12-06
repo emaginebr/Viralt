@@ -51,9 +51,45 @@ describe('campaignEntryService', () => {
     const { url, init } = lastCall();
     expect(url).toMatch(/\/api\/CampaignEntry\/insert$/);
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toEqual({ ...insertData(), entryId: 0 });
+    // The answer fields of feature 008 always go in the body (`null` when the type does not use them).
+    expect(JSON.parse(init.body as string)).toEqual({
+      ...insertData(), entryId: 0,
+      entryLabel: null, entryValue: null, instructions: null, eventStartAt: null, eventEndAt: null,
+    });
     expect(result.sucesso).toBe(true);
     expect(result.entryMethod).toMatchObject({ entryId: 45, unlockAfterPoints: 5, icon: 'visit-page' });
+  });
+
+  it('insert sends the answer fields (secret code as typed, event dates)', async () => {
+    const data = insertData({
+      entryType: 8, targetUrl: null, entryValue: 'VIRALT2026', instructions: 'Dito na live',
+      eventStartAt: null, eventEndAt: null,
+    });
+    fetchMock.mockResolvedValue(response(200, { ...data, entryId: 50 }));
+
+    const result = await campaignEntryService.insert(data);
+
+    expect(JSON.parse(lastCall().init.body as string)).toMatchObject({
+      entryType: 8, entryValue: 'VIRALT2026', instructions: 'Dito na live', entryLabel: null,
+    });
+    expect(result.entryMethod).toMatchObject({ entryId: 50, entryValue: 'VIRALT2026', instructions: 'Dito na live' });
+  });
+
+  it('list reads GET /list/{campaignId} with the secret code, sorted by sortOrder', async () => {
+    fetchMock.mockResolvedValue(response(200, [
+      { ...insertData({ entryType: 49, sortOrder: 1 }), entryId: 9, eventStartAt: '2026-12-20T22:00:00', eventEndAt: null },
+      { ...insertData({ entryType: 8, sortOrder: 0 }), entryId: 8, entryValue: 'VIRALT2026' },
+    ]));
+
+    const result = await campaignEntryService.list(12);
+
+    const { url, init } = lastCall();
+    expect(url).toMatch(/\/api\/CampaignEntry\/list\/12$/);
+    expect(init.method ?? 'GET').toBe('GET');
+    expect(result.sucesso).toBe(true);
+    expect(result.entryMethods.map((entry) => entry.entryId)).toEqual([8, 9]);
+    expect(result.entryMethods[0].entryValue).toBe('VIRALT2026');
+    expect(result.entryMethods[1].eventStartAt).toBe('2026-12-20T22:00:00');
   });
 
   it('a mandatory action is sent with unlockAfterPoints 0', async () => {

@@ -2,6 +2,8 @@ using FluentValidation;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.Domain.Utils;
+using Viralt.Domain.Validators;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -29,8 +31,8 @@ public class CampaignEntryService : ICampaignEntryService
     public CampaignEntryDefinitionInfo Insert(CampaignEntryDefinitionInfo dto, long userId)
     {
         // Ownership first: a foreign campaign answers 404 before any validation detail leaks.
-        _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
-        Validate(dto);
+        var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        Validate(dto, campaign);
 
         var model = WithDefaultIcon(MapToModel(dto));
         model.EntryId = 0;
@@ -41,8 +43,8 @@ public class CampaignEntryService : ICampaignEntryService
     {
         GetOwnedEntry(dto.EntryId, userId);
         // The target campaign must be owned as well (an entry cannot be moved to another organizer).
-        _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
-        Validate(dto);
+        var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        Validate(dto, campaign);
         return MapToDto(_repository.Update(WithDefaultIcon(MapToModel(dto))));
     }
 
@@ -53,15 +55,41 @@ public class CampaignEntryService : ICampaignEntryService
         return model;
     }
 
-    /// <summary>Trims the free-text fields and applies <see cref="Validators.CampaignEntryValidator"/> (HTTP 400 on failure).</summary>
-    private void Validate(CampaignEntryDefinitionInfo dto)
+    /// <summary>
+    /// Trims the free-text fields and applies <see cref="CampaignEntryValidator"/> plus the rules
+    /// that need the campaign (AddToCalendar end). HTTP 400 on failure. <c>entryValue</c> is not
+    /// trimmed: a secret code with surrounding spaces is refused by the validator.
+    /// </summary>
+    private void Validate(CampaignEntryDefinitionInfo dto, Campaign campaign)
     {
         dto.Title = dto.Title?.Trim();
-        dto.TargetUrl = dto.TargetUrl?.Trim();
+        dto.TargetUrl = NullIfBlank(dto.TargetUrl);
+        dto.EntryLabel = NullIfBlank(dto.EntryLabel);
+        dto.Instructions = NullIfBlank(dto.Instructions);
 
-        var result = _validator.Validate(dto);
-        if (!result.IsValid)
-            throw new DomainValidationException(INVALID_ENTRY, result.Errors.Select(e => e.ErrorMessage).Distinct());
+        var errors = _validator.Validate(dto).Errors.Select(e => e.ErrorMessage).ToList();
+        if (!CampaignEntryValidator.HasCalendarEnd(dto.EntryType, dto.EventEndAt, campaign?.EndTime))
+            errors.Add(CampaignEntryValidator.EVENT_END_REQUIRED);
+
+        if (errors.Count > 0)
+            throw new DomainValidationException(INVALID_ENTRY, errors.Distinct());
+    }
+
+    private static string NullIfBlank(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Entry definitions of an owned campaign, ordered by <c>sortOrder</c>, with the private
+    /// <c>entryValue</c> (secret code) that the builder needs to edit and that GraphQL never exposes.
+    /// </summary>
+    public List<CampaignEntryDefinitionInfo> ListByCampaign(long campaignId, long userId)
+    {
+        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        return _repository.ListEntries(campaignId)
+            .OrderBy(e => e.SortOrder)
+            .ThenBy(e => e.EntryId)
+            .Select(MapToDto)
+            .ToList();
     }
 
     public void Reorder(IEnumerable<CampaignEntryReorderInfo> items, long userId)
@@ -113,7 +141,9 @@ public class CampaignEntryService : ICampaignEntryService
             RequireVerification = model.RequireVerification,
             TargetUrl = model.TargetUrl,
             ExternalProvider = model.ExternalProvider,
-            ExternalEntryId = model.ExternalEntryId
+            ExternalEntryId = model.ExternalEntryId,
+            EventStartAt = model.EventStartAt,
+            EventEndAt = model.EventEndAt
         };
     }
 
@@ -135,6 +165,8 @@ public class CampaignEntryService : ICampaignEntryService
         RequireVerification = dto.RequireVerification,
         TargetUrl = dto.TargetUrl,
         ExternalProvider = dto.ExternalProvider,
-        ExternalEntryId = dto.ExternalEntryId
+        ExternalEntryId = dto.ExternalEntryId,
+        EventStartAt = dto.EventStartAt.HasValue ? DbClock.ToDb(dto.EventStartAt.Value) : null,
+        EventEndAt = dto.EventEndAt.HasValue ? DbClock.ToDb(dto.EventEndAt.Value) : null
     };
 }

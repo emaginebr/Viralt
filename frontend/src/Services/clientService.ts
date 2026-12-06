@@ -1,5 +1,5 @@
 import type {
-  ClientInfo, ClientListResult, ClientGetResult, StatusResult,
+  ClientInfo, ClientListResult, ClientGetResult, StatusResult, EntryAnswerInfo, EntryAnswerListResult,
 } from '../types/client';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
@@ -73,6 +73,24 @@ class ClientService {
     const response = await fetch(`${API_BASE}/export/${campaignId}?format=json`, { headers: getHeaders(true) });
     const clients = await this.handleResponse<ClientInfo[] | null>(response);
     return { sucesso: true, mensagem: null, erros: null, clients: Array.isArray(clients) ? clients : [] };
+  }
+
+  /**
+   * Answers kept by the participants of a campaign (REST GET /api/Client/answers/{campaignId}):
+   * question (7), secret code (8) and wallet (22) tasks only. Another owner's campaign → 404 (ApiError).
+   */
+  async getAnswers(campaignId: number): Promise<EntryAnswerListResult> {
+    const response = await fetch(`${API_BASE}/answers/${campaignId}`, { headers: getHeaders(true) });
+    const body = await this.handleResponse<EntryAnswerInfo[] | null>(response);
+    const answers = (Array.isArray(body) ? body : []).map((item) => ({
+      clientId: item.clientId,
+      entryId: item.entryId,
+      entryType: item.entryType,
+      entryTitle: item.entryTitle ?? '',
+      value: item.value ?? '',
+      completedAt: item.completedAt ?? null,
+    }));
+    return { sucesso: true, mensagem: null, erros: null, answers };
   }
 
   /** Get a client by ID (GraphQL `clientById` is a list: first item or null; email/phone hidden) */

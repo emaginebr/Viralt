@@ -916,6 +916,492 @@ Fonte para o `react-developer` traduzir em `en` e `es`. Chaves sugeridas entre p
 
 ---
 
+## 27. Cartão público das ações com resposta (feature 008, D2)
+
+> Feature `specs/008-simple-entry-methods` (T004). Fonte: `spec.md` US2 e FR-003 a FR-008,
+> `contracts/frontend-ui.md`, `contracts/api.md` e `data-model.md` §3–§4. CTAs, ícones e cores:
+> [`entry-methods.md` §9](./entry-methods.md#9-ações-de-link-feature-008-d1). Mockup:
+> [`mockups/entry-answer-cards.html`](./mockups/entry-answer-cards.html) (tons claro e escuro).
+> Alvo: `Components/EntryMethodCard` (um `kind` por variante de corpo). **Status: aguardando o gate
+> T007.**
+
+Vale tudo do `EntryMethodCard` (entry-methods.md §3 e §21 aqui): cabeçalho com tile, título
+(`title`), selos Obrigatória/Diária e selo de pontos; os 6 estados; `aria-disabled` em vez de
+`disabled`; anúncio de sucesso pela região `aria-live` da página. O que muda é o **corpo** do cartão
+quando a tarefa está `available` e o participante está inscrito:
+
+| `kind` | Tipo | Corpo `available` + inscrito |
+|---|---|---|
+| `question` | 7 | Formulário: campo de texto (a pergunta é o rótulo) + Enviar |
+| `secretCode` | 8 | Formulário: campo de código (+ dica opcional) + Enviar |
+| `wallet` | 22 | Formulário: campo de endereço (rede no rótulo) + Enviar |
+| `custom` | 6 | Bloco "Como fazer" com a instrução + botão "Fiz" |
+| `calendar` | 49 | Bloco do evento + botão com menu de agenda |
+
+Em **todos os outros casos** (não inscrito, `locked`, `waitingMandatory`, `closed`, `done`,
+`doneToday`) o corpo é o botão único do §3.2 de entry-methods.md, com o CTA da ação (entry-methods.md
+§9.2: "Responder", "Enviar código", "Informar carteira", "Fiz", "Adicionar à agenda"). Assim, o
+formulário só aparece quando enviar é possível.
+
+### 27.1 Regras comuns aos formulários (pergunta, código, carteira)
+
+- `<form novalidate>` dentro do `<article>`; o envio é por **Enter** no campo ou pelo botão.
+- **O botão Enviar nunca fica desabilitado por campo vazio.** Enviar vazio mostra o erro local
+  ("Digite o código antes de enviar.") sem chamar a API. Botão desabilitado por estado do campo é
+  invisível para quem usa leitor de tela e não explica o motivo.
+- Botão: Button `accent`, `min-h-12 text-base font-semibold`, ícone `fa-paper-plane` à direita.
+  Nome acessível: `Enviar<span class="sr-only">: {título da tarefa}</span>` (vários cartões na
+  página, cada "Enviar" distinguível na lista de botões).
+- Campo: Input/Textarea do §2 com `min-h-12` (alinha com o botão). `bg-background` dentro do card
+  `surface` (campo recuado). `aria-describedby="{id}-hint {id}-msg"`.
+- **Mensagem do campo** (`{id}-msg`): um `<p>` **sempre presente** (vazio quando não há mensagem),
+  com `aria-live="assertive" aria-atomic="true"`. Ao enviar, o `react-developer` **esvazia** a
+  região antes da chamada e preenche depois: assim, o mesmo erro repetido ("Código incorreto") é
+  anunciado de novo a cada tentativa.
+- Layout por container (`@container/page`): pergunta sempre empilhada (textarea em cima, botão
+  embaixo, largura total). Código e carteira: empilhados abaixo de `@sm/page` (24 rem); a partir
+  dele, campo e botão na mesma linha (`@sm/page:flex-row`, botão `shrink-0 @sm/page:w-auto
+  @sm/page:min-w-32`).
+- Limites: `maxLength` nativo no campo (300 pergunta, 100 código, 128 carteira), então
+  "longo demais" não acontece pelo teclado; o servidor continua validando.
+- Valor enviado: o texto como digitado; o servidor apara (`Trim`). O cliente só apara para decidir
+  se está vazio.
+
+```html
+<form novalidate class="flex flex-col gap-2" aria-label="Responder: {título}">
+  <label for="em-45-input" class="text-sm font-semibold text-foreground">{rótulo do campo}</label>
+  <div class="flex flex-col gap-2 @sm/page:flex-row">
+    <input id="em-45-input" … class="block min-h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base
+           text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2
+           focus-visible:outline-ring aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger"
+           aria-describedby="em-45-hint em-45-msg">
+    <button type="submit" class="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-md bg-accent px-5
+            text-base font-semibold text-accent-foreground shadow-pop-sm hover:bg-accent-hover @sm/page:w-auto @sm/page:min-w-32
+            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      Enviar<span class="sr-only">: {título}</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+    </button>
+  </div>
+  <p id="em-45-hint" class="text-sm text-muted-foreground">{dica}</p>
+  <p id="em-45-msg" aria-live="assertive" aria-atomic="true" class="empty:hidden …">{erro, ver 27.2}</p>
+</form>
+```
+
+### 27.2 Estados do formulário
+
+| Estado | Campo | Botão | Mensagem (`{id}-msg`) | Foco |
+|---|---|---|---|---|
+| **Vazio** (inicial) | editável, placeholder discreto | "Enviar", ativo | vazia (oculta) | — |
+| **Vazio enviado** (local) | `aria-invalid="true"`, borda `danger` | ativo | erro local (ver §30.3: `answerEmpty`, `codeEmpty`, `walletEmpty`) | fica/volta no campo |
+| **Enviando** | `readOnly` (mantém o valor e o foco), `aria-busy` no form | `aria-disabled="true"`, `aria-busy="true"`, Spinner `sm` + "Enviando…", largura mantida, `cursor-progress` | vazia | fica onde estava |
+| **`WRONG_CODE`** | `aria-invalid="true"`, borda `danger`; o valor fica (o participante corrige) e é **selecionado** | ativo | `fa-circle-exclamation` + "Código incorreto. Confira e tente de novo." | volta ao campo, texto selecionado |
+| **`TOO_MANY_ATTEMPTS`** | `readOnly`, **sem** `aria-invalid` (o campo não está errado; está em espera) | `aria-disabled="true"` com `fa-hourglass-half` no lugar do avião | bloco de espera (abaixo) | fica no campo |
+| **`INVALID_ANSWER`** | `aria-invalid="true"` | ativo | "Escreva uma resposta de 1 a 300 caracteres." | volta ao campo |
+| **`INVALID_WALLET`** | `aria-invalid="true"` | ativo | "Endereço inválido. Use de 26 a 128 caracteres: letras, números, “:”, “_” ou “-”." | volta ao campo |
+| **Outro `code`** (`mandatory_pending`, `already_completed`, `campaign_closed`…) | volta ao estado anterior | — | como hoje: toast `error` com `entryMethod.errors.<code>`; o cartão recalcula o estado | — |
+| **Falha de rede / 429** | mantém o valor | ativo | "Não foi possível enviar. Verifique a conexão e tente de novo." | volta ao campo |
+| **Sucesso** | o formulário sai | vira o botão "Concluída" (`aria-disabled`, §3.2) | — (a região da página anuncia "+N pontos! …") | vai para o botão "Concluída" |
+
+**Erro** (`WRONG_CODE`, `INVALID_*`, vazio, rede): `<p>` com
+`flex items-start gap-1.5 text-sm font-medium text-danger` e `fa-circle-exclamation mt-0.5`
+(`aria-hidden`). Contraste `danger`/`surface`: 6,57:1 (claro), 6,38:1 (escuro). O erro é **texto +
+ícone + borda**, não só cor.
+
+**Espera (`TOO_MANY_ATTEMPTS`)**: dentro da mesma região `{id}-msg`:
+
+```html
+<p id="em-45-msg" aria-live="assertive" aria-atomic="true"
+   class="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2 text-sm text-foreground">
+  <i class="fa-solid fa-hourglass-half mt-0.5 text-warning" aria-hidden="true"></i>
+  Muitas tentativas erradas. Tente de novo em 10 minutos, às 15:42.
+</p>
+```
+
+- Minutos = `Math.ceil(retryAfterSeconds / 60)` (plural i18n: "1 minuto" / "N minutos"); hora =
+  agora + `retryAfterSeconds`, formatada `HH:mm` no idioma ativo.
+- **Texto estático**, sem contagem regressiva: uma contagem dentro de `aria-live` seria lida a cada
+  minuto. A hora absoluta dá a mesma informação sem ruído.
+- Quando o tempo passa (um `setTimeout`), o bloco some, o campo e o botão voltam ao normal e a
+  região anuncia uma vez, em `polite`: "Você já pode tentar de novo." (o `react-developer` pode
+  usar a região da página para este aviso, para não trocar a politeness da região do campo).
+- Contraste: `foreground`/`warning-subtle` 16,06:1 (claro) e 13,61:1 (escuro); ícone `warning`
+  5,52:1 e 9,64:1.
+
+**Sucesso**: o card troca para `done`/`doneToday` (fundo `success-subtle`, tile `fa-circle-check`).
+Abaixo do botão "Concluída", uma linha de recapitulação, em texto puro:
+
+| `kind` | Recapitulação (pt) | Classes |
+|---|---|---|
+| `question` | "Sua resposta: {valor}" | `text-sm text-foreground break-words`; "Sua resposta:" em `font-semibold` |
+| `secretCode` | "Código aceito." (o código **não** é repetido) | `text-sm text-foreground` + `fa-key text-success` |
+| `wallet` | "Carteira registrada: {endereço}" | endereço em `font-mono break-all` |
+
+A recapitulação só aparece se o valor estiver disponível no cliente (acabou de enviar, ou veio da
+leitura do participante). Sem valor: só "Concluída".
+
+### 27.3 Pergunta bônus (`question`, tipo 7)
+
+| Parte | Especificação |
+|---|---|
+| Rótulo do campo | **a própria pergunta** (`entryLabel`), `text-base font-semibold text-foreground break-words`. É o `<label for>` do campo: o leitor de tela lê a pergunta ao focar |
+| Campo | `Textarea` `rows={2}` `maxLength={300}` `min-h-12 resize-y`, `autocomplete="off"`, `enterKeyHint="send"`. **Enter** quebra linha (textarea); envia pelo botão ou `Ctrl/⌘+Enter` |
+| Dica | "Até 300 caracteres." + contador `{n}/300` à direita (`tabular-nums text-muted-foreground`, `aria-hidden`: a dica já diz o limite). Acima de 270, o contador fica `text-foreground font-semibold` |
+| Placeholder | "Sua resposta" |
+| Botão | "Enviar" (sempre empilhado, largura total) |
+
+### 27.4 Código secreto (`secretCode`, tipo 8)
+
+| Parte | Especificação |
+|---|---|
+| Dica do organizador (`instructions`, opcional) | Acima do rótulo: `flex items-start gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm text-foreground` com `fa-lightbulb text-muted-foreground` (`aria-hidden`; 7,37:1 sobre `surface-2`). **Não** usar `text-accent` no ícone: o âmbar como cor de primeiro plano não fecha 3:1 no claro. Texto `break-words whitespace-pre-line`. Ligada ao campo por `aria-describedby` (`{id}-tip`) |
+| Rótulo | "Código secreto" |
+| Campo | `type="text"` (o participante precisa ver o que digita), `font-mono`, `autocomplete="off"`, `autocapitalize="characters"`, `autocorrect="off"`, `spellcheck={false}`, `maxLength={100}`, `enterKeyHint="send"`. Placeholder "Digite o código" |
+| Dica fixa | "Maiúsculas e minúsculas não fazem diferença." |
+| Botão | "Enviar" (na linha do campo a partir de `@sm/page`) |
+| Segurança | o código certo **nunca** vem ao cliente; não existe validação local além de "vazio" |
+
+### 27.5 Carteira de criptomoedas (`wallet`, tipo 22)
+
+| Parte | Especificação |
+|---|---|
+| Rótulo | "Endereço da carteira" ou, com rede (`entryLabel`), "Endereço da carteira ({rede})" |
+| Campo | `type="text"`, `font-mono`, `autocomplete="off"`, `autocapitalize="off"`, `autocorrect="off"`, `spellcheck={false}`, `maxLength={128}`, `inputMode="text"`, `enterKeyHint="send"`. Placeholder "0x…" só quando a rede for Ethereum/EVM; senão, sem placeholder |
+| Dica fixa | "Confira antes de enviar: o endereço não pode ser trocado depois." |
+| Validação local | só "vazio". O formato (26–128, `[A-Za-z0-9:_-]`) é do servidor (`INVALID_WALLET`); o cliente **pode** antecipar a mesma regra no envio, com a mesma mensagem |
+| Botão | "Enviar" (na linha do campo a partir de `@sm/page`) |
+
+### 27.6 Ação personalizada (`custom`, tipo 6)
+
+```html
+<div class="flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2.5">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Como fazer</p>
+  <p class="whitespace-pre-line break-words text-sm text-foreground">{instructions}</p>
+</div>
+<button … class="(Button accent) min-h-12 w-full …" aria-describedby="em-46-status">
+  <i class="fa-solid fa-check" aria-hidden="true"></i>Fiz<span class="sr-only">: {título}, +N pontos{ (abre {host} em nova aba)}</span>
+  [<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>]   ← só com link
+</button>
+[<p id="em-46-status" class="flex items-center gap-2 text-sm text-muted-foreground">
+   <i class="fa-solid fa-link" aria-hidden="true"></i>Abre {host} em nova aba.</p>]   ← só com link
+```
+
+- **Sem link**: "Fiz" credita na hora (honra), com o "Registrando…" e o sucesso do §3.2.
+- **Com link** (`targetUrl`): "Fiz" abre o link em nova aba **no próprio clique** (antes de qualquer
+  `await`, como Visitar página) e credita. O texto de apoio "Abre {host} em nova aba." avisa antes
+  do clique. `host` = `new URL(targetUrl).hostname` sem `www.`.
+- A instrução é **texto puro** (`whitespace-pre-line` preserva as quebras do organizador); URLs na
+  instrução **não** viram links (evita link não confiável dentro do card).
+- Nos estados bloqueados/não inscrito, o bloco "Como fazer" **continua visível** (o participante
+  sabe o que vai precisar fazer) e o botão segue o §3.2 com o CTA "Fiz".
+
+### 27.7 Adicionar à agenda (`calendar`, tipo 49)
+
+```html
+<div class="flex items-center gap-3 rounded-md bg-surface-2 p-3">
+  <span aria-hidden="true" class="flex w-12 shrink-0 flex-col items-center rounded-md bg-surface py-1 shadow-sm">
+    <span class="text-xs font-semibold uppercase text-muted-foreground">dez</span>
+    <span class="font-display text-xl font-bold tabular-nums leading-none text-foreground">20</span>
+  </span>
+  <div class="min-w-0">
+    <p class="break-words font-semibold text-foreground">{título do evento}</p>
+    <p class="text-sm text-muted-foreground"><time datetime="2026-12-20T19:00">sáb., 20 de dez. de 2026, 19:00</time>–<time datetime="2026-12-20T21:00">21:00</time></p>
+  </div>
+</div>
+<DropdownMenu>
+  <Trigger asChild><button … (Button accent) min-h-12 w-full aria-haspopup="menu" aria-expanded="…">
+    <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Adicionar à agenda<span class="sr-only">: {título}, +N pontos</span>
+    <i class="fa-solid fa-chevron-down text-sm" aria-hidden="true"></i></button></Trigger>
+  <Content align="start" class="(§11) w-(--radix-dropdown-menu-trigger-width)">
+    <Item> fa-file-arrow-down · "Baixar arquivo (.ics)" / sub "Apple Calendário, Outlook e outros"</Item>
+    <Item> fa-brands fa-google · "Google Agenda" / sub "Abre em nova aba"</Item>
+  </Content>
+</DropdownMenu>
+```
+
+- **Evento**: título = `entryLabel` ou, sem ele, o título da campanha. Início/fim = `eventStartAt` /
+  `eventEndAt`; sem eles, o término da campanha (evento de 1 hora terminando no `endTime`, a regra
+  do `.ics` é do `react-developer`). Datas no fuso da campanha, formatadas com `Intl.DateTimeFormat`
+  no idioma ativo. Sem fim: só o início.
+- **Menu** (Radix DropdownMenu, §11): itens `min-h-14` com duas linhas (título `font-semibold`,
+  sub `text-xs text-muted-foreground`), ícone `size-5` `text-muted-foreground`. O conteúdo tem a
+  largura do botão. Setas/Enter/Esc do Radix; o foco volta ao botão ao fechar.
+- **Escolher um item** gera o `.ics` (download) ou abre o Google Agenda (`action=TEMPLATE`, nova aba,
+  no próprio gesto) e **credita os pontos** (honra). O menu fecha; o botão vira "Concluída" e recebe
+  o foco.
+- Contraste do item realçado: `foreground`/`muted` 15,22:1 (claro), 13,04:1 (escuro); sub
+  `muted-foreground`/`muted` 6,85:1 e 6,72:1.
+
+### 27.8 Preview e widget
+
+- **Preview** (`mode="preview"`, contêiner `inert`): o corpo do estado `available` + inscrito é
+  mostrado **como se o participante estivesse inscrito**, com os campos vazios (placeholder) e o
+  menu fechado, para o organizador ver a pergunta, a dica e o evento. Nada é enviado.
+- Campos novos refletem o formulário na hora: pergunta, rede, instrução, dica, título e datas do
+  evento. O código secreto **nunca** aparece no preview (o campo do participante fica vazio).
+- **Widget**: mesmo cartão; nenhuma regra extra.
+
+### 27.9 Checklist de acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Rótulo (1.3.1, 3.3.2) | Todo campo com `<label for>` visível; pergunta = rótulo; placeholder nunca substitui |
+| Erro identificado (3.3.1) e sugestão (3.3.3) | Texto + ícone + borda; a mensagem diz como corrigir |
+| Anúncio (4.1.3) | `{id}-msg` `aria-live="assertive"` esvaziada a cada envio; espera e sucesso em `polite` |
+| Foco (2.4.3, 2.4.7) | Erro: volta ao campo; sucesso: botão "Concluída"; menu: volta ao gatilho; anel `outline-ring` (claro 8,88:1 sobre `surface`; escuro 8,34:1) |
+| Alvos (2.5.8) | Campos e botões `min-h-12`; itens do menu `min-h-14` |
+| Rótulo no nome (2.5.3) | "Enviar…", "Fiz…", "Adicionar à agenda…" começam pelo texto visível |
+| Não só cor (1.4.1) | Erro e espera com ícone e texto; concluída com ícone e texto |
+| Contraste (1.4.3/1.4.11) | Pares do §27.2 e §27.7; borda `input`/`background` 3,64:1 (claro), 5,59:1 (escuro) |
+| Movimento | Só `motion-safe:` (selo de pontos `animate-pop-in`, como hoje) |
+
+---
+
+## 28. Construtor: campos das ações com resposta (feature 008, D3)
+
+Passo "Como pontuar" (`steps/EntriesStep.tsx`), item de tarefa do entry-methods.md §1.3. As linhas
+**Rótulo | Pontos** e **Diária | Obrigatória | Liberar após** não mudam. A linha de **URL** é
+trocada pelos campos do `kind`. Componentes `Field` + `Input`/`Textarea` do §2; erros e hints com o
+padrão do entry-methods.md §1.5 (`aria-invalid` + `aria-describedby`). Mockup: quadros C e D de
+[`mockups/entry-answer-cards.html`](./mockups/entry-answer-cards.html).
+
+### 28.1 Campos por tipo
+
+| Tipo | Campo (`prop`) | Componente | Rótulo (pt) | Hint (pt) | Regras / erro (pt) |
+|---|---|---|---|---|---|
+| 6 | Instrução (`instructions`) | `Textarea rows={3} maxLength={500}` + contador `{n}/500` | Instrução | "Diga o que o participante precisa fazer. Ele confirma com o botão “Fiz”." | Obrigatória: "Descreva o que o participante precisa fazer." Placeholder: "Ex.: Marque dois amigos no nosso último post." |
+| 6 | Link (`targetUrl`) | `Input type="url"` `font-mono`, `leftAddon fa-link` | Link (opcional) | "Abre em nova aba quando o participante tocar em “Fiz”." | Se preenchido: os erros de URL do §1.5 |
+| 7 | Pergunta (`entryLabel`) | `Textarea rows={2} maxLength={300}` + contador | Pergunta | "O participante responde em até 300 caracteres. As respostas aparecem na lista de participantes." | Obrigatória: "Escreva a pergunta." Placeholder: "Ex.: Qual é o seu sabor favorito?" |
+| 8 | Código (`entryValue`) | `Input type="password"` + botão Mostrar/Ocultar (§28.2) | Código secreto | "Divulgue o código onde quiser (live, embalagem, e-mail). Maiúsculas e minúsculas não fazem diferença. Ele nunca aparece na página pública." | Obrigatório: "Defina o código secreto." Espaços nas pontas: aparados no `blur` (sem erro). Até 100 |
+| 8 | Dica (`instructions`) | `Textarea rows={2} maxLength={500}` | Dica para o participante (opcional) | "Aparece acima do campo do código. Ex.: “O código foi dito na live de sexta.”" | — |
+| 22 | Rede (`entryLabel`) | `Input maxLength={60}` | Rede (opcional) | "Aparece no rótulo do campo, como “Endereço da carteira (Ethereum)”. Não validamos a rede." | Placeholder: "Ex.: Ethereum, Bitcoin, Solana" |
+| 49 | Título do evento (`entryLabel`) | `Input maxLength={300}` | Título do evento (opcional) | "Sem título, usamos o nome da campanha." | Placeholder = título atual da campanha |
+| 49 | Início (`eventStartAt`) | `Input type="datetime-local"` | Início (opcional) | "No fuso da campanha ({fuso})." | — |
+| 49 | Fim (`eventEndAt`) | `Input type="datetime-local"` | Fim (opcional) | "Sem datas, o evento é o término da campanha ({data})." / sem término: "Defina as datas ou o término da campanha." | Fim < início: "O fim precisa ser depois do início." (no campo Fim). Sem `eventEndAt` e sem `endTime` da campanha: "Defina as datas do evento ou a data de término da campanha." (no campo Fim; bloqueia publicar) |
+
+Layout: campos de texto em linha inteira; no 49, Início e Fim em
+`grid gap-5 @md/step:grid-cols-2`. Ordem dos campos = ordem da tabela.
+
+### 28.2 Campo do código com Mostrar/Ocultar
+
+```html
+<label for="code-k1" class="text-sm font-semibold">Código secreto <span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
+<div class="flex">
+  <input id="code-k1" type="password" required maxlength="100"
+         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+         data-1p-ignore data-lpignore="true" data-form-type="other"
+         aria-describedby="code-k1-hint [code-k1-error]"
+         class="(Input §2) min-w-0 flex-1 rounded-r-none font-mono tracking-wide focus-visible:z-10">
+  <button type="button" aria-controls="code-k1"
+          class="(Button outline) -ml-px min-h-11 min-w-28 shrink-0 rounded-l-none focus-visible:z-10">
+    <i class="fa-solid fa-eye" aria-hidden="true"></i>Mostrar<span class="sr-only"> código</span>
+  </button>
+</div>
+<p id="code-k1-hint" class="text-sm text-muted-foreground">…</p>
+```
+
+- O botão alterna `type="password"` ↔ `type="text"` e troca **o próprio texto**: "Mostrar código" ↔
+  "Ocultar código" (ícone `fa-eye` ↔ `fa-eye-slash`). Como o nome muda, **não** usar
+  `aria-pressed` junto. O foco fica no botão.
+- Começa **oculto** sempre (inclusive ao editar uma tarefa salva: o DTO do organizador traz o
+  `entryValue`, o campo vem preenchido e mascarado).
+- `autocomplete="off"` + atributos de gerenciadores (`data-1p-ignore`, `data-lpignore`) evitam o
+  "Salvar senha?" do navegador. Não usar `autocomplete="new-password"` (dispara sugestão de senha).
+- Botão com texto visível (não só ícone) porque o alvo fica ≥ 44 px e o significado não depende do
+  ícone de olho.
+
+### 28.3 Resumo da tarefa recolhida
+
+O resumo (`entry-{key}-summary`, uma linha `truncate`) segue "{rótulo} · {N pontos} · {extra}":
+
+| Tipo | Extra (pt) | Sem o dado obrigatório |
+|---|---|---|
+| link (35 + 1) | o link (host + caminho) | "Link não informado" + `fa-circle-exclamation text-danger` |
+| 6 | a instrução (primeiros caracteres; o `truncate` corta) | "Instrução não informada" (erro) |
+| 7 | "Pergunta: {pergunta}" | "Pergunta não informada" (erro) |
+| 8 | `fa-key` + **"Código definido"** (o código nunca aparece no resumo, no preview nem no passo Revisar) | "Código não definido" (erro) |
+| 22 | "Rede: {rede}" ou "Qualquer rede" | — |
+| 49 | "Evento: {data e hora de início}" ou "Término da campanha" | "Sem data do evento" (erro, quando nem a campanha tem término) |
+
+O passo **Revisar e publicar** usa o mesmo extra ao lado dos selos.
+
+---
+
+## 29. Modal "Respostas" da lista de participantes (feature 008, D4)
+
+> T005. Fonte: `spec.md` US3, FR-010, `contracts/frontend-ui.md` §"Lista de participantes" e
+> `data-model.md` §5. Alvo: `Pages/ParticipantListPage` + `Modal` (§10). Mockup:
+> [`mockups/participant-answers-modal.html`](./mockups/participant-answers-modal.html).
+
+### 29.1 Coluna "Respostas" na tabela
+
+- Só aparece se a campanha tem pelo menos uma tarefa de resposta (tipos 7, 8 ou 22). Fica entre
+  "Inscrições" e "Status".
+- As respostas vêm numa chamada só (`getAnswers(campaignId)`), agrupadas no cliente por
+  `clientId`.
+
+| Situação | Célula |
+|---|---|
+| Carregando | `Skeleton` `h-5 w-20` |
+| Com respostas | Button `ghost size="sm"` com `fa-comment-dots` + "Ver (2)" (`tabular-nums`); `aria-label="Ver respostas de {nome} (2)"`, `aria-haspopup="dialog"` |
+| Sem respostas | texto `text-sm text-muted-foreground` "Nenhuma" (sem botão: não há o que abrir) |
+| Falha ao carregar | célula "—" (`aria-hidden`) + `sr-only` "Respostas indisponíveis"; acima da tabela, `Alert warning` "Não foi possível carregar as respostas." com Button `outline sm` "Tentar de novo" |
+
+A contagem = número de tarefas de resposta **respondidas** pelo participante (uma pergunta diária
+respondida 3 vezes conta 1; o modal mostra as 3).
+
+### 29.2 Modal
+
+| Parte | Especificação |
+|---|---|
+| `Modal` | `size="md"` (`max-w-lg`); abaixo de `sm`, `size="full"` (§10), como o seletor de ações |
+| Título | "Respostas de {nome}" (`font-display text-xl font-semibold`, `break-words`) |
+| Descrição | "{e-mail} · {N} de {T} tarefas respondidas" (`text-sm text-muted-foreground`, e-mail `break-all`) |
+| Corpo | `flex max-h-[min(70dvh,36rem)] flex-col gap-4 overflow-y-auto` (no `full`, `flex-1`). Uma `<section aria-labelledby>` por **tarefa de resposta da campanha**, na ordem das tarefas |
+| Footer | só "Fechar" (Button `outline`). Foco inicial no **título** (`tabIndex=-1`) para o leitor começar pelo nome; ao fechar, volta ao botão "Ver" da linha (Radix) |
+
+**Grupo por tarefa:**
+
+```html
+<section aria-labelledby="ans-45-title" class="flex flex-col gap-2 rounded-lg border border-border bg-surface-2 p-4">
+  <div class="flex items-start gap-3">
+    <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-md ring-1 ring-inset ring-foreground/10"
+          style="background: var(--color-accent); color: var(--color-accent-foreground)"><i class="fa-solid fa-list-check"></i></span>
+    <div class="min-w-0">
+      <h3 id="ans-45-title" class="break-words font-sans text-base font-semibold">{título da tarefa}</h3>
+      <p class="text-xs text-muted-foreground">{nome da ação: Pergunta bônus | Código secreto | Carteira de criptomoedas}</p>
+    </div>
+  </div>
+  <!-- uma ou mais respostas -->
+  <figure class="flex flex-col gap-1 rounded-md bg-surface px-3 py-2">
+    <blockquote class="whitespace-pre-wrap break-words text-sm text-foreground [overflow-wrap:anywhere]">{valor, texto puro}</blockquote>
+    <figcaption class="text-xs text-muted-foreground"><time datetime="…">6 de dez. de 2026, 15:00</time></figcaption>
+  </figure>
+</section>
+```
+
+| Caso | Exibição |
+|---|---|
+| Pergunta (7) | o texto da resposta (`whitespace-pre-wrap`); diária com várias respostas: uma `<figure>` por resposta, mais recente primeiro |
+| Código (8) | "Código aceito:" + o código acertado em `font-mono` (só o que acertou; as tentativas erradas não são guardadas) |
+| Carteira (22) | endereço em `font-mono break-all` + Button `ghost size="icon"` `fa-copy` com `aria-label="Copiar endereço"` (toast "Endereço copiado.") |
+| **Sem resposta** | no lugar da `<figure>`: `<p class="flex items-center gap-2 text-sm text-muted-foreground"><i class="fa-solid fa-minus" aria-hidden="true"></i>Sem resposta</p>` |
+
+- **Texto puro, sempre**: o valor entra como **nó de texto** (`{value}` no JSX), nunca
+  `dangerouslySetInnerHTML`, Markdown ou autolink. Uma resposta `<script>alert(1)</script>` aparece
+  literalmente, como no mockup. `[overflow-wrap:anywhere]` impede que um texto sem espaços estoure o
+  modal.
+- Tile do grupo: mesmo par de cor do catálogo (entry-methods.md §9.2), `size-9`, decorativo.
+- Contraste: `foreground`/`surface-2` 16,38:1 (claro), 14,27:1 (escuro); data e "Sem resposta"
+  `muted-foreground`/`surface-2` 7,37:1 e 7,36:1; `muted-foreground`/`surface` 8,15:1 e 8,17:1.
+- O painel do organizador é **claro** (padrão); o mockup mostra também o modal dentro de
+  `data-tone="dark"` para provar que os mesmos tokens fecham AA.
+
+---
+
+## 30. Textos (pt) da feature 008
+
+Chaves sugeridas; o `react-developer` traduz `en` e `es` (os CTAs em en/es já estão em
+entry-methods.md §9.2).
+
+### 30.1 Cartão público
+
+| Chave | Texto |
+|---|---|
+| `entryActions.<key>.cta` | entry-methods.md §9.2 |
+| `entryMethod.answer.submit` | Enviar |
+| `entryMethod.answer.submitting` | Enviando… |
+| `entryMethod.answer.formLabel` | Responder: {{title}} |
+| `entryMethod.answer.questionPlaceholder` | Sua resposta |
+| `entryMethod.answer.questionHint` | Até 300 caracteres. |
+| `entryMethod.answer.counter` | {{count}}/{{max}} |
+| `entryMethod.answer.codeLabel` | Código secreto |
+| `entryMethod.answer.codePlaceholder` | Digite o código |
+| `entryMethod.answer.codeHint` | Maiúsculas e minúsculas não fazem diferença. |
+| `entryMethod.answer.walletLabel` | Endereço da carteira |
+| `entryMethod.answer.walletLabelNetwork` | Endereço da carteira ({{network}}) |
+| `entryMethod.answer.walletHint` | Confira antes de enviar: o endereço não pode ser trocado depois. |
+| `entryMethod.answer.sentAnswer` | Sua resposta: {{value}} |
+| `entryMethod.answer.codeAccepted` | Código aceito. |
+| `entryMethod.answer.walletSaved` | Carteira registrada: {{value}} |
+| `entryMethod.answer.retryReady` | Você já pode tentar de novo. |
+| `entryMethod.custom.howTo` | Como fazer |
+| `entryMethod.custom.opensHost` | Abre {{host}} em nova aba. |
+| `entryMethod.calendar.ics` | Baixar arquivo (.ics) |
+| `entryMethod.calendar.icsHint` | Apple Calendário, Outlook e outros |
+| `entryMethod.calendar.google` | Google Agenda |
+| `entryMethod.calendar.googleHint` | Abre em nova aba |
+| `entryMethod.newTab` | (abre em nova aba) |
+
+### 30.2 Erros do envio (`entryMethod.errors.<code>`)
+
+| Chave | Texto |
+|---|---|
+| `WRONG_CODE` | Código incorreto. Confira e tente de novo. |
+| `TOO_MANY_ATTEMPTS_one` | Muitas tentativas erradas. Tente de novo em {{count}} minuto, às {{time}}. |
+| `TOO_MANY_ATTEMPTS_other` | Muitas tentativas erradas. Tente de novo em {{count}} minutos, às {{time}}. |
+| `INVALID_ANSWER` | Escreva uma resposta de 1 a 300 caracteres. |
+| `INVALID_WALLET` | Endereço inválido. Use de 26 a 128 caracteres: letras, números, “:”, “_” ou “-”. |
+| `network` | Não foi possível enviar. Verifique a conexão e tente de novo. |
+
+### 30.3 Validação local do cartão
+
+| Chave | Texto |
+|---|---|
+| `entryMethod.answer.answerEmpty` | Escreva sua resposta antes de enviar. |
+| `entryMethod.answer.codeEmpty` | Digite o código antes de enviar. |
+| `entryMethod.answer.walletEmpty` | Informe o endereço antes de enviar. |
+
+### 30.4 Construtor (`campaignBuilder.entries.*`)
+
+| Chave | Texto |
+|---|---|
+| `fields.link` | Link |
+| `fields.linkHint` | Abre em nova aba quando o participante tocar em “{{cta}}”. |
+| `fields.instructions` / `instructionsHint` | Instrução / Diga o que o participante precisa fazer. Ele confirma com o botão “Fiz”. |
+| `fields.instructionsPlaceholder` | Ex.: Marque dois amigos no nosso último post. |
+| `fields.optionalLink` / `optionalLinkHint` | Link (opcional) / Abre em nova aba quando o participante tocar em “Fiz”. |
+| `fields.question` / `questionHint` | Pergunta / O participante responde em até 300 caracteres. As respostas aparecem na lista de participantes. |
+| `fields.questionPlaceholder` | Ex.: Qual é o seu sabor favorito? |
+| `fields.code` / `codeHint` | Código secreto / Divulgue o código onde quiser (live, embalagem, e-mail). Maiúsculas e minúsculas não fazem diferença. Ele nunca aparece na página pública. |
+| `fields.codeShow` / `codeHide` | Mostrar código / Ocultar código (visível: "Mostrar" / "Ocultar") |
+| `fields.codeTip` / `codeTipHint` | Dica para o participante (opcional) / Aparece acima do campo do código. Ex.: “O código foi dito na live de sexta.” |
+| `fields.network` / `networkHint` | Rede (opcional) / Aparece no rótulo do campo, como “Endereço da carteira (Ethereum)”. Não validamos a rede. |
+| `fields.networkPlaceholder` | Ex.: Ethereum, Bitcoin, Solana |
+| `fields.eventTitle` / `eventTitleHint` | Título do evento (opcional) / Sem título, usamos o nome da campanha. |
+| `fields.eventStart` / `eventStartHint` | Início (opcional) / No fuso da campanha ({{timezone}}). |
+| `fields.eventEnd` / `eventEndHint` | Fim (opcional) / Sem datas, o evento é o término da campanha ({{date}}). |
+| `errors.linkRequired` | Informe o link. |
+| `errors.instructionsRequired` | Descreva o que o participante precisa fazer. |
+| `errors.questionRequired` | Escreva a pergunta. |
+| `errors.codeRequired` | Defina o código secreto. |
+| `errors.eventEndBeforeStart` | O fim precisa ser depois do início. |
+| `errors.eventDateRequired` | Defina as datas do evento ou a data de término da campanha. |
+| `summaryNoLink` | Link não informado |
+| `summaryQuestion` | Pergunta: {{question}} |
+| `summaryCodeSet` / `summaryCodeMissing` | Código definido / Código não definido |
+| `summaryNetwork` / `summaryAnyNetwork` | Rede: {{network}} / Qualquer rede |
+| `summaryEvent` / `summaryEventCampaignEnd` / `summaryEventMissing` | Evento: {{date}} / Término da campanha / Sem data do evento |
+| `picker.description` | Escolha o que o participante vai fazer para ganhar pontos. As ações marcadas com “Em breve” ainda não estão disponíveis. |
+
+### 30.5 Lista de participantes (`participantList.*`)
+
+| Chave | Texto |
+|---|---|
+| `columns.answers` | Respostas |
+| `answers.view_one` / `view_other` | Ver ({{count}}) |
+| `answers.viewNamed` | Ver respostas de {{name}} ({{count}}) |
+| `answers.none` | Nenhuma |
+| `answers.unavailable` | Respostas indisponíveis |
+| `answers.loadFailed` | Não foi possível carregar as respostas. |
+| `answers.retry` | Tentar de novo |
+| `answers.title` | Respostas de {{name}} |
+| `answers.summary` | {{email}} · {{answered}} de {{total}} tarefas respondidas |
+| `answers.noAnswer` | Sem resposta |
+| `answers.codeAccepted` | Código aceito: |
+| `answers.copyWallet` / `walletCopied` | Copiar endereço / Endereço copiado. |
+| `answers.close` | Fechar |
+
+---
+
 ## Apêndice A: migração de classes
 
 Busca feita em `frontend/src` (sem testes). Trocar conforme a tabela; o resto do código não precisa

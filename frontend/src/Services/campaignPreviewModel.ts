@@ -5,6 +5,8 @@ import type { CampaignBuilderFormState } from '../types/campaignBuilder';
 import type { EntryMethodStateResult } from './entryMethodState';
 import type { LeaderboardEntry } from './publicService';
 import { needsTargetUrl } from './entryMethodValidation';
+import { hasExtraField } from './entryActionCatalog';
+import { wallTimeToUtcIso } from './calendarLinks';
 import { resolveImageSrc } from './imageUrl';
 import type { ImageValue } from '../types/image';
 
@@ -115,6 +117,12 @@ export const buildPreviewModel = (
       mandatory: item.mandatory,
       unlockAfterPoints,
       sortOrder: index,
+      // Answer actions (feature 008): the form fields are reflected at once. The secret code
+      // (`entryValue`) never goes to the preview (§27.8).
+      entryLabel: hasExtraField(item.entryType, 'entryLabel') ? orNull((item.entryLabel ?? '').trim()) : null,
+      instructions: hasExtraField(item.entryType, 'instructions') ? orNull((item.instructions ?? '').trim()) : null,
+      eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, basic.timezone) : null,
+      eventEndAt: hasExtraField(item.entryType, 'eventEndAt') ? wallTimeToUtcIso(item.eventEndAt, basic.timezone) : null,
     };
   });
 

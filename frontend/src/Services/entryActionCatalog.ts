@@ -58,6 +58,7 @@ import type {
   EntryActionCategoryGroup,
   EntryActionDefinition,
   EntryActionExtraField,
+  EntryActionKind,
 } from '../types/entryAction';
 
 /** `EntryActionType` values (mirror of `Viralt.DTO/Campaign/EntryActionType.cs`). */
@@ -116,21 +117,64 @@ export const ENTRY_ACTION_TYPE = {
 /** Display order of the categories in the picker (docs/design/entry-methods.md §2.1). */
 export const ENTRY_ACTION_CATEGORIES: EntryActionCategory[] = ['social', 'engagement', 'purchase', 'other'];
 
-/** Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`). */
-const ENABLED_TYPES: ReadonlySet<number> = new Set<number>([ENTRY_ACTION_TYPE.VISIT_PAGE]);
+/**
+ * Level 1 "link" actions (mirror of backend `EntryActionTypes.LinkTypes`, 36 types): the participant
+ * opens the organizer link and earns the points (honor system, same mechanism as VisitPage).
+ */
+export const LINK_TYPES: ReadonlySet<number> = new Set<number>([
+  1, 2, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21,
+  23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
+  48,
+]);
 
-const EXTRA_FIELDS: Partial<Record<number, EntryActionExtraField[]>> = {
-  [ENTRY_ACTION_TYPE.VISIT_PAGE]: ['targetUrl'],
+/** Level 2 "answer" actions and their completion mechanism (data-model §1). */
+const ANSWER_KINDS: ReadonlyMap<number, EntryActionKind> = new Map<number, EntryActionKind>([
+  [ENTRY_ACTION_TYPE.CREATE_YOUR_OWN, 'custom'],
+  [ENTRY_ACTION_TYPE.BONUS_FORM_FIELD, 'question'],
+  [ENTRY_ACTION_TYPE.SECRET_CODE, 'secretCode'],
+  [ENTRY_ACTION_TYPE.CRYPTO_WALLET, 'wallet'],
+  [ENTRY_ACTION_TYPE.ADD_TO_CALENDAR, 'calendar'],
+]);
+
+/** Types whose completion keeps the participant's answer (mirror of backend `EntryActionTypes.AnswerTypes`). */
+export const ANSWER_TYPES: ReadonlySet<number> = new Set<number>([
+  ENTRY_ACTION_TYPE.BONUS_FORM_FIELD,
+  ENTRY_ACTION_TYPE.SECRET_CODE,
+  ENTRY_ACTION_TYPE.CRYPTO_WALLET,
+]);
+
+/** Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 41 types). */
+export const ENABLED_TYPES: ReadonlySet<number> = new Set<number>([...LINK_TYPES, ...ANSWER_KINDS.keys()]);
+
+/** Own fields of each kind in the builder (contracts/frontend-ui.md §Catálogo). */
+const KIND_FIELDS: Record<EntryActionKind, EntryActionExtraField[]> = {
+  link: ['targetUrl'],
+  custom: ['instructions', 'targetUrl'],
+  question: ['entryLabel'],
+  secretCode: ['entryValue', 'instructions'],
+  wallet: ['entryLabel'],
+  calendar: ['entryLabel', 'eventStartAt', 'eventEndAt'],
 };
 
-const define = (type: number, key: string, category: EntryActionCategory, icon: IconDefinition): EntryActionDefinition => ({
-  type,
-  key,
-  category,
-  icon,
-  available: ENABLED_TYPES.has(type),
-  extraFields: EXTRA_FIELDS[type] ?? [],
-});
+const kindOf = (type: number): EntryActionKind | null => {
+  if (!ENABLED_TYPES.has(type)) return null;
+  if (LINK_TYPES.has(type)) return 'link';
+  return ANSWER_KINDS.get(type) ?? null;
+};
+
+const define = (type: number, key: string, category: EntryActionCategory, icon: IconDefinition): EntryActionDefinition => {
+  const kind = kindOf(type);
+  return {
+    type,
+    key,
+    category,
+    icon,
+    available: kind !== null,
+    kind,
+    ctaKey: kind ? `entryActions.${key}.cta` : null,
+    extraFields: kind ? KIND_FIELDS[kind] : [],
+  };
+};
 
 const T = ENTRY_ACTION_TYPE;
 
@@ -196,6 +240,46 @@ export const getEntryAction = (type: number): EntryActionDefinition | undefined 
 
 /** Whether the type can be created/edited in this release. */
 export const isEntryActionAvailable = (type: number): boolean => getEntryAction(type)?.available ?? false;
+
+/** Completion mechanism of the type (`null` for unknown or not yet available types). */
+export const getEntryActionKind = (type: number): EntryActionKind | null => getEntryAction(type)?.kind ?? null;
+
+/** Whether the type has the builder field (`targetUrl`, `entryLabel`…). */
+export const hasExtraField = (type: number, field: EntryActionExtraField): boolean =>
+  getEntryAction(type)?.extraFields.includes(field) ?? false;
+
+/**
+ * Brand-color tile per platform (docs/design/entry-picker-redesign.md §4.1, entry-methods.md §9.2).
+ * Maps the action `key` to the `--color-platform-<token>` CSS variable name (the hex lives in
+ * theme.css; see tokens.md §2.5).
+ */
+const PLATFORM_TOKEN: Readonly<Record<string, string>> = {
+  instagramFollow: 'instagram', facebook: 'facebook', youtube: 'youtube', tiktok: 'tiktok', x: 'x',
+  pinterest: 'pinterest', threads: 'threads', twitch: 'twitch', linkedin: 'linkedin', telegram: 'telegram',
+  discord: 'discord', bluesky: 'bluesky', kick: 'kick', reddit: 'reddit', spotify: 'spotify',
+  soundcloud: 'soundcloud', tumblr: 'tumblr', medium: 'medium', patreon: 'patreon', steam: 'steam',
+  snapchat: 'snapchat', podcast: 'podcast', bandcamp: 'bandcamp', substack: 'substack', vimeo: 'vimeo',
+  goodreads: 'goodreads', shopifyPurchase: 'shopify', wooCommercePurchase: 'woocommerce', etsy: 'etsy',
+  ebay: 'ebay', eventbrite: 'eventbrite', productHunt: 'producthunt', rss: 'rss',
+};
+
+/** Tile color for non-brand actions: a semantic token per category (docs/design/entry-picker-redesign.md §4.2). */
+const SEMANTIC_TILE: Readonly<Record<EntryActionCategory, { bg: string; ink: string }>> = {
+  engagement: { bg: '--color-accent', ink: '--color-accent-foreground' },
+  other: { bg: '--color-secondary', ink: '--color-secondary-foreground' },
+  purchase: { bg: '--color-success', ink: '--color-success-foreground' },
+  social: { bg: '--color-muted', ink: '--color-muted-foreground' },
+};
+
+/** Inline CSS vars of an action's icon tile (brand color, or the category token for non-brand actions). */
+export const entryActionTileStyle = (action: EntryActionDefinition): { background: string; color: string } => {
+  const platform = PLATFORM_TOKEN[action.key];
+  if (platform) {
+    return { background: `var(--color-platform-${platform})`, color: `var(--color-platform-${platform}-ink)` };
+  }
+  const sem = SEMANTIC_TILE[action.category] ?? { bg: '--color-muted', ink: '--color-muted-foreground' };
+  return { background: `var(${sem.bg})`, color: `var(${sem.ink})` };
+};
 
 /** Catalog grouped by category (in `ENTRY_ACTION_CATEGORIES` order); within a group, available actions first. */
 export const groupByCategory = (actions: EntryActionDefinition[] = ENTRY_ACTION_CATALOG): EntryActionCategoryGroup[] =>

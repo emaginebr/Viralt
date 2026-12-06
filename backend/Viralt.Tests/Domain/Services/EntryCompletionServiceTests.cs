@@ -84,7 +84,9 @@ public class EntryCompletionServiceTests : IDisposable
         bool daily = false,
         bool mandatory = false,
         int unlockAfterPoints = 0,
-        EntryActionType type = EntryActionType.VisitPage)
+        EntryActionType type = EntryActionType.VisitPage,
+        string targetUrl = "https://exemplo.com",
+        string entryValue = null)
     {
         var entry = new CampaignEntry
         {
@@ -95,7 +97,8 @@ public class EntryCompletionServiceTests : IDisposable
             Daily = daily,
             Mandatory = mandatory,
             UnlockAfterPoints = unlockAfterPoints,
-            TargetUrl = "https://exemplo.com"
+            TargetUrl = targetUrl,
+            EntryValue = entryValue
         };
         _context.CampaignEntries.Add(entry);
         _context.SaveChanges();
@@ -252,7 +255,7 @@ public class EntryCompletionServiceTests : IDisposable
     [Fact]
     public void Complete_ShouldReturnEntryTypeUnavailable_WhenTypeIsNotEnabled()
     {
-        var entry = AddEntry(type: EntryActionType.InstagramFollow);
+        var entry = AddEntry(type: EntryActionType.ReferAFriend);
 
         AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ENTRY_TYPE_UNAVAILABLE);
     }
@@ -288,7 +291,7 @@ public class EntryCompletionServiceTests : IDisposable
     [Fact]
     public void Complete_ShouldNotBlock_WhenPendingMandatoryEntryHasDisabledType()
     {
-        AddEntry(mandatory: true, type: EntryActionType.InstagramFollow);
+        AddEntry(mandatory: true, type: EntryActionType.ReferAFriend);
         var optional = AddEntry();
 
         Assert.True(_sut.Complete(TokenA, optional.EntryId, null).Sucesso);
@@ -363,7 +366,8 @@ public class EntryCompletionServiceTests : IDisposable
         Assert.Equal(_clientA.ClientId, completion.ClientId);
         Assert.Equal(entry.EntryId, completion.EntryId);
         Assert.Equal(3, completion.EntriesEarned);
-        Assert.Equal("valor", completion.EntryValue);
+        // Link actions (honor system) ignore entryValue (feature 008): only types 7, 8 and 22 store it.
+        Assert.Null(completion.EntryValue);
         Assert.Equal(_clock.NowUnspecified, completion.CompletedAt);
         Assert.Equal(DateTimeKind.Unspecified, completion.CompletedAt.Kind);
 
@@ -456,6 +460,400 @@ public class EntryCompletionServiceTests : IDisposable
         SetLocalNow(2026, 12, 2, 0, 1);
 
         AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ALREADY_COMPLETED_TODAY);
+    }
+
+    // =====================================================================
+    // Feature 008 — T010: level 1 link actions (honor system)
+    // =====================================================================
+
+    private ClientEntry SingleCompletionOf(Client client) =>
+        Assert.Single(_context.ClientEntries.Where(c => c.ClientId == client.ClientId));
+
+    [Fact]
+    public void Complete_ShouldCredit_WhenLinkTypeIsInstagramFollow()
+    {
+        var entry = AddEntry(type: EntryActionType.InstagramFollow, entries: 4, targetUrl: "https://instagram.com/viralt");
+
+        var result = _sut.Complete(TokenA, entry.EntryId, "ignorado");
+
+        Assert.True(result.Sucesso);
+        Assert.Equal(4, result.EntriesEarned);
+        Assert.Equal(4, result.TotalEntries);
+        Assert.Null(SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    [Theory]
+    [InlineData(EntryActionType.YouTube)]
+    [InlineData(EntryActionType.TikTok)]
+    [InlineData(EntryActionType.Discord)]
+    [InlineData(EntryActionType.Goodreads)]
+    public void Complete_ShouldCredit_WhenEntryIsAnyLinkType(EntryActionType type)
+    {
+        var entry = AddEntry(type: type, entries: 2);
+
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, null).Sucesso);
+        Assert.Equal(1, CompletionsOf(_clientA));
+    }
+
+    [Fact]
+    public void Complete_ShouldReturnMandatoryPending_WhenMandatoryInstagramFollowIsPending()
+    {
+        var mandatory = AddEntry(type: EntryActionType.InstagramFollow, mandatory: true);
+        var optional = AddEntry();
+
+        AssertRefused(_sut.Complete(TokenA, optional.EntryId, null), EntryCompletionCodes.MANDATORY_PENDING);
+
+        Assert.True(_sut.Complete(TokenA, mandatory.EntryId, null).Sucesso);
+        Assert.True(_sut.Complete(TokenA, optional.EntryId, null).Sucesso);
+    }
+
+    [Fact]
+    public void Complete_ShouldReturnLocked_WhenInstagramFollowNeedsMorePoints()
+    {
+        SetTotal(_clientA, 2);
+        var entry = AddEntry(type: EntryActionType.InstagramFollow, unlockAfterPoints: 5);
+
+        var result = _sut.Complete(TokenA, entry.EntryId, null);
+
+        Assert.Equal(EntryCompletionCodes.LOCKED, result.Code);
+        Assert.Equal(3, result.PointsMissing);
+        Assert.Empty(_context.ClientEntries);
+    }
+
+    [Fact]
+    public void Complete_ShouldApplyDailyRule_WhenInstagramFollowIsDaily()
+    {
+        var entry = AddEntry(type: EntryActionType.InstagramFollow, daily: true, entries: 1);
+
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, null).Sucesso);
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ALREADY_COMPLETED_TODAY);
+
+        SetLocalNow(2026, 12, 2, 9, 0);
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, null).Sucesso);
+        Assert.Equal(2, CompletionsOf(_clientA));
+    }
+
+    [Fact]
+    public void Complete_ShouldReturnAlreadyCompleted_WhenNonDailyInstagramFollowWasCompleted()
+    {
+        var entry = AddEntry(type: EntryActionType.InstagramFollow);
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, null).Sucesso);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ALREADY_COMPLETED);
+    }
+
+    [Theory]
+    [InlineData(EntryActionType.ReferAFriend)]    // level 3
+    [InlineData(EntryActionType.ShopifyPurchase)] // level 4
+    public void Complete_ShouldReturnEntryTypeUnavailable_WhenTypeIsLevel3Or4(EntryActionType type)
+    {
+        var entry = AddEntry(type: type);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ENTRY_TYPE_UNAVAILABLE);
+        Assert.Empty(_context.ClientEntries);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Complete_ShouldReturnEntryTypeUnavailable_WhenLinkEntryHasNoTargetUrl(string url)
+    {
+        var entry = AddEntry(type: EntryActionType.InstagramFollow, targetUrl: url);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ENTRY_TYPE_UNAVAILABLE);
+        Assert.Empty(_context.ClientEntries);
+    }
+
+    [Fact]
+    public void Complete_ShouldNotBlock_WhenPendingMandatoryLinkHasNoTargetUrl()
+    {
+        AddEntry(type: EntryActionType.VisitPage, mandatory: true, targetUrl: null);
+        var optional = AddEntry(type: EntryActionType.InstagramFollow);
+
+        Assert.True(_sut.Complete(TokenA, optional.EntryId, null).Sucesso);
+    }
+
+    [Fact]
+    public void IsCompletable_ShouldRequireEnabledTypeAndLinkUrl()
+    {
+        Assert.True(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.Twitch, TargetUrl = "https://twitch.tv/x" }));
+        Assert.False(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.Twitch, TargetUrl = null }));
+        // Non-link enabled types do not need a link.
+        Assert.True(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.SecretCode }));
+        Assert.True(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.AddToCalendar }));
+        Assert.False(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.ReferAFriend, TargetUrl = "https://x.com" }));
+        Assert.False(EntryCompletionService.IsCompletable(null));
+    }
+
+    // =====================================================================
+    // Feature 008 — T022: level 2 answer actions
+    // =====================================================================
+
+    private const string SecretCode = "VIRALT2026";
+    private const string ValidWallet = "0x52908400098527886E0F7030069857D2E4169EE7";
+
+    private CampaignEntry AddSecretCode(bool daily = false) =>
+        AddEntry(type: EntryActionType.SecretCode, targetUrl: null, entryValue: SecretCode, daily: daily, entries: 5);
+
+    private void FailSecretCode(CampaignEntry entry, int times, string token = TokenA)
+    {
+        for (var i = 0; i < times; i++)
+            AssertRefused(_sut.Complete(token, entry.EntryId, "ERRADO"), EntryCompletionCodes.WRONG_CODE);
+    }
+
+    // ---------- 8 secret code ----------
+
+    [Fact]
+    public void Complete_ShouldCreditAndStoreCode_WhenSecretCodeIsRight()
+    {
+        var entry = AddSecretCode();
+
+        var result = _sut.Complete(TokenA, entry.EntryId, SecretCode);
+
+        Assert.True(result.Sucesso);
+        Assert.Equal(5, result.TotalEntries);
+        Assert.Equal(SecretCode, SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    [Theory]
+    [InlineData("viralt2026")]
+    [InlineData("  Viralt2026  ")]
+    [InlineData("viralt2026 ")]
+    public void Complete_ShouldCredit_WhenSecretCodeDiffersOnlyInCaseOrSurroundingSpaces(string answer)
+    {
+        var entry = AddSecretCode();
+
+        var result = _sut.Complete(TokenA, entry.EntryId, answer);
+
+        Assert.True(result.Sucesso);
+        Assert.Equal(answer.Trim(), SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    [Theory]
+    [InlineData("VIRALT2025")]
+    [InlineData("VIRALT 2026")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Complete_ShouldReturnWrongCode_WhenSecretCodeDoesNotMatch(string answer)
+    {
+        var entry = AddSecretCode();
+
+        var result = _sut.Complete(TokenA, entry.EntryId, answer);
+
+        AssertRefused(result, EntryCompletionCodes.WRONG_CODE);
+        Assert.Null(result.RetryAfterSeconds);
+        Assert.Empty(_context.ClientEntries);
+        _context.Entry(_clientA).Reload();
+        Assert.Equal(0, _clientA.TotalEntries);
+    }
+
+    [Fact]
+    public void Complete_ShouldBlockWithRetryAfter_WhenFifthWrongCodeInARow()
+    {
+        var entry = AddSecretCode();
+        FailSecretCode(entry, EntryCompletionService.SECRET_CODE_MAX_FAILURES - 1);
+
+        var fifth = _sut.Complete(TokenA, entry.EntryId, "ERRADO");
+
+        AssertRefused(fifth, EntryCompletionCodes.TOO_MANY_ATTEMPTS);
+        Assert.Equal(600, fifth.RetryAfterSeconds);
+    }
+
+    [Fact]
+    public void Complete_ShouldRefuseRightCode_WhileBlocked()
+    {
+        var entry = AddSecretCode();
+        FailSecretCode(entry, 4);
+        _sut.Complete(TokenA, entry.EntryId, "ERRADO");
+
+        _clock.Advance(TimeSpan.FromMinutes(9));
+        var blocked = _sut.Complete(TokenA, entry.EntryId, SecretCode);
+
+        AssertRefused(blocked, EntryCompletionCodes.TOO_MANY_ATTEMPTS);
+        Assert.Equal(60, blocked.RetryAfterSeconds);
+        Assert.Empty(_context.ClientEntries);
+    }
+
+    [Fact]
+    public void Complete_ShouldAcceptRightCode_WhenBlockExpiresAfter10Minutes()
+    {
+        var entry = AddSecretCode();
+        FailSecretCode(entry, 4);
+        _sut.Complete(TokenA, entry.EntryId, "ERRADO");
+
+        _clock.Advance(EntryCompletionService.SECRET_CODE_BLOCK_DURATION);
+        var result = _sut.Complete(TokenA, entry.EntryId, SecretCode);
+
+        Assert.True(result.Sucesso);
+        Assert.Equal(SecretCode, SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    [Fact]
+    public void Complete_ShouldStartNewStreak_WhenBlockExpires()
+    {
+        var entry = AddSecretCode();
+        FailSecretCode(entry, 4);
+        _sut.Complete(TokenA, entry.EntryId, "ERRADO");
+        _clock.Advance(TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(1)));
+
+        // Four new wrong codes are plain WRONG_CODE again; the fifth blocks again.
+        FailSecretCode(entry, 4);
+        var fifth = _sut.Complete(TokenA, entry.EntryId, "ERRADO");
+
+        Assert.Equal(EntryCompletionCodes.TOO_MANY_ATTEMPTS, fifth.Code);
+        Assert.Equal(600, fifth.RetryAfterSeconds);
+    }
+
+    [Fact]
+    public void Complete_ShouldResetCounter_WhenRightCodeIsSent()
+    {
+        var entry = AddSecretCode(daily: true);
+        FailSecretCode(entry, 4);
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, SecretCode).Sucesso);
+
+        // Next local day: the streak started from zero, so 4 more errors do not block.
+        SetLocalNow(2026, 12, 2, 9, 0);
+        FailSecretCode(entry, 4);
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, SecretCode).Sucesso);
+        Assert.Equal(2, CompletionsOf(_clientA));
+    }
+
+    [Fact]
+    public void Complete_ShouldCountFailuresPerParticipant_WhenAnotherParticipantIsBlocked()
+    {
+        var entry = AddSecretCode();
+        FailSecretCode(entry, 4);
+        Assert.Equal(EntryCompletionCodes.TOO_MANY_ATTEMPTS, _sut.Complete(TokenA, entry.EntryId, "ERRADO").Code);
+
+        Assert.True(_sut.Complete(TokenB, entry.EntryId, SecretCode).Sucesso);
+    }
+
+    [Theory]
+    [InlineData("VIRALT2026", "VIRALT2026", true)]
+    [InlineData(" viralt2026 ", "VIRALT2026", true)]
+    [InlineData("VIRALT2026", "viralt2026", true)]
+    [InlineData("VIRALT202", "VIRALT2026", false)]
+    [InlineData("", "VIRALT2026", false)]
+    [InlineData(null, "VIRALT2026", false)]
+    [InlineData("", "", false)]
+    [InlineData("x", null, false)]
+    public void SecretCodeMatches_ShouldCompareTrimmedIgnoringCase(string answer, string code, bool expected)
+    {
+        Assert.Equal(expected, EntryCompletionService.SecretCodeMatches(answer, code));
+    }
+
+    [Fact]
+    public void AttemptsKey_ShouldBeScopedToParticipantAndEntry()
+    {
+        Assert.NotEqual(EntryCompletionService.AttemptsKey(1, 2), EntryCompletionService.AttemptsKey(2, 1));
+        Assert.Equal(EntryCompletionService.AttemptsKey(7, 45), EntryCompletionService.AttemptsKey(7, 45));
+    }
+
+    // ---------- 7 bonus question ----------
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("    ")]
+    public void Complete_ShouldReturnInvalidAnswer_WhenBonusAnswerIsBlank(string answer)
+    {
+        var entry = AddEntry(type: EntryActionType.BonusFormField, targetUrl: null);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, answer), EntryCompletionCodes.INVALID_ANSWER);
+        Assert.Empty(_context.ClientEntries);
+    }
+
+    [Fact]
+    public void Complete_ShouldReturnInvalidAnswer_WhenBonusAnswerHas301Characters()
+    {
+        var entry = AddEntry(type: EntryActionType.BonusFormField, targetUrl: null);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, new string('a', 301)), EntryCompletionCodes.INVALID_ANSWER);
+    }
+
+    [Fact]
+    public void Complete_ShouldStoreTrimmedAnswer_WhenBonusAnswerHas300Characters()
+    {
+        var entry = AddEntry(type: EntryActionType.BonusFormField, targetUrl: null);
+        var answer = new string('a', 300);
+
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, "  " + answer + "  ").Sucesso);
+        Assert.Equal(answer, SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    // ---------- 22 crypto wallet ----------
+
+    [Theory]
+    [InlineData("0x1234567890123456789012")]                     // 24 characters
+    [InlineData("0x52908400098527886E0F7030069857D2E4169EE!")]   // invalid character
+    [InlineData("0x5290840009852788 6E0F7030069857D2E4169EE7")]  // inner space
+    [InlineData("<script>alert(1)</script>aaaaaaaaaaaaa")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Complete_ShouldReturnInvalidWallet_WhenAddressIsInvalid(string address)
+    {
+        var entry = AddEntry(type: EntryActionType.CryptoWallet, targetUrl: null);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, address), EntryCompletionCodes.INVALID_WALLET);
+        Assert.Empty(_context.ClientEntries);
+    }
+
+    [Fact]
+    public void Complete_ShouldReturnInvalidWallet_WhenAddressHas129Characters()
+    {
+        var entry = AddEntry(type: EntryActionType.CryptoWallet, targetUrl: null);
+
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, new string('a', 129)), EntryCompletionCodes.INVALID_WALLET);
+    }
+
+    [Fact]
+    public void Complete_ShouldStoreTrimmedWallet_WhenAddressIsValid()
+    {
+        var entry = AddEntry(type: EntryActionType.CryptoWallet, targetUrl: null);
+
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, " " + ValidWallet + " ").Sucesso);
+        Assert.Equal(ValidWallet, SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    [Theory]
+    [InlineData("0x52908400098527886E0F7030069857D2E4169EE7", true)]
+    [InlineData("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", true)]
+    [InlineData("cosmos:abc_def-0123456789012345", true)]
+    [InlineData("abcdefghijklmnopqrstuvwxy", false)] // 25
+    [InlineData("abcdefghijklmnopqrstuvwxyz", true)] // 26
+    [InlineData("0x5290840009852788.6E0F7030069857D2E4169EE7", false)]
+    [InlineData(null, false)]
+    public void IsValidWallet_ShouldAccept26To128AllowedCharacters(string address, bool expected)
+    {
+        Assert.Equal(expected, EntryCompletionService.IsValidWallet(address));
+    }
+
+    // ---------- entry_value stored only for 7, 8 and 22 ----------
+
+    [Theory]
+    [InlineData(EntryActionType.VisitPage)]
+    [InlineData(EntryActionType.InstagramFollow)]
+    [InlineData(EntryActionType.CreateYourOwn)]
+    [InlineData(EntryActionType.AddToCalendar)]
+    public void Complete_ShouldNotStoreEntryValue_WhenTypeIsNotAnAnswerType(EntryActionType type)
+    {
+        var entry = AddEntry(type: type);
+
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, "valor qualquer").Sucesso);
+        Assert.Null(SingleCompletionOf(_clientA).EntryValue);
+    }
+
+    [Theory]
+    [InlineData(EntryActionType.BonusFormField, " Morango ", "Morango")]
+    [InlineData(EntryActionType.SecretCode, " viralt2026 ", "viralt2026")]
+    [InlineData(EntryActionType.CryptoWallet, ValidWallet, ValidWallet)]
+    public void Complete_ShouldStoreTrimmedEntryValue_WhenTypeIsAnAnswerType(EntryActionType type, string sent, string stored)
+    {
+        var entry = AddEntry(type: type, targetUrl: null, entryValue: type == EntryActionType.SecretCode ? SecretCode : null);
+
+        Assert.True(_sut.Complete(TokenA, entry.EntryId, sent).Sucesso);
+        Assert.Equal(stored, SingleCompletionOf(_clientA).EntryValue);
     }
 }
 

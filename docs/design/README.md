@@ -75,3 +75,19 @@ Nota: `builder.html` e `public-campaign.html` foram sincronizados com o `theme.c
 Os outros mockups (`home`, `auth`, `admin-list`, `widget`) ainda têm a cópia antiga (escura) do
 tema; rodar `node docs/design/mockups/sync-theme.cjs` os atualiza, mas o chrome deles precisa
 receber `data-tone="dark"` antes (fora do escopo da 007).
+
+## Feature 008: ações de link e ações com resposta
+
+Entregas do `ux-designer` para `specs/008-simple-entry-methods` (T003–T005, contrato
+`contracts/frontend-ui.md` §Design D1–D4). Sem token novo: usa o `theme.css` atual e as
+`--color-platform-*` do seletor. **Status: aguardando o gate T007.**
+
+| # | Artefato | Propósito |
+|---|---|---|
+| D1 | [`entry-methods.md` §9](./entry-methods.md#9-ações-de-link-feature-008-d1) | CTA (pt, en, es), ícone e par de cor das 40 ações liberadas (+ Visitar página); regras do CTA; cartão de link com tile na cor da plataforma (botão continua `accent`); campo Link do construtor com placeholder por plataforma |
+| D2 | [`components.md` §27](./components.md#27-cartão-público-das-ações-com-resposta-feature-008-d2) | Cartão público de pergunta, código secreto e carteira (vazio, enviando, `WRONG_CODE`, `TOO_MANY_ATTEMPTS`, `INVALID_ANSWER`, `INVALID_WALLET`, sucesso, `aria-live`), ação personalizada ("Fiz") e agenda (menu .ics / Google Agenda) |
+| D3 | [`components.md` §28](./components.md#28-construtor-campos-das-ações-com-resposta-feature-008-d3) | Campos do passo "Como pontuar" para os tipos 6, 7, 8, 22 e 49, código com Mostrar/Ocultar, resumos recolhidos ("Código definido") |
+| D4 | [`components.md` §29](./components.md#29-modal-respostas-da-lista-de-participantes-feature-008-d4) | Coluna e modal "Respostas" (agrupado por tarefa, "Sem resposta", texto puro) |
+| — | [`components.md` §30](./components.md#30-textos-pt-da-feature-008) | Textos pt com chaves i18n sugeridas |
+| — | [`mockups/entry-answer-cards.html`](./mockups/entry-answer-cards.html) | Cartões públicos (tons claro e escuro, 375 e 560 px) e campos do construtor (claro e escuro) |
+| — | [`mockups/participant-answers-modal.html`](./mockups/participant-answers-modal.html) | Tabela com a coluna Respostas e o modal (claro, escuro e tela cheia a 375 px) |

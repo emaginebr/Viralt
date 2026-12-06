@@ -209,7 +209,7 @@ describe('CampaignPreview', () => {
 
     // A click on a task (inert in the browser) still does nothing in preview mode.
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
-    await userEvent.click(within(content).getAllByRole('button', { name: /entryActions\.visitPage\.name/, hidden: true })[0]);
+    await userEvent.click(within(content).getAllByRole('button', { name: /entryActions\.visitPage\.cta/, hidden: true })[0]);
     expect(openSpy).not.toHaveBeenCalled();
 
     await new Promise((resolve) => setTimeout(resolve, 0));

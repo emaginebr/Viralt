@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { publicService, toLocalClientEntry } from '../Services/publicService';
 import {
-  buildReferralLink, clearParticipantToken, loadParticipantReferralCode, loadParticipantToken,
+  ApiError, buildReferralLink, clearParticipantToken, loadParticipantReferralCode, loadParticipantToken,
   saveParticipantToken,
 } from '../Services/apiHelpers';
 import CampaignJoinForm from '../Components/CampaignJoinForm';
@@ -153,6 +153,35 @@ describe('publicService.getCampaign', () => {
       mandatory: false,
       unlockAfterPoints: 0,
       sortOrder: 1,
+      entryLabel: null,
+      instructions: 'Follow us',
+      eventStartAt: null,
+      eventEndAt: null,
+    });
+  });
+
+  it('reads the answer-action fields (feature 008) and never asks the secret code', async () => {
+    const base = campaignNode(7, 'first');
+    const calendarEntry = {
+      entryId: 40, campaignId: 7, title: 'Agenda', entries: 2, sortOrder: 10, entryType: 49, icon: null as string | null,
+      instructions: null as string | null, entryLabel: 'Live de lançamento', targetUrl: null as string | null,
+      eventStartAt: '2026-12-20T22:00:00', eventEndAt: '2026-12-21T00:00:00',
+    };
+    const node = { ...base, campaignEntries: [...base.campaignEntries, calendarEntry] };
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaign: [node] } }));
+
+    const details = await publicService.getCampaignDetails('first');
+
+    const entriesBlock = /campaignEntries\s*\{([^}]*)\}/.exec(lastBody().query)?.[1] ?? '';
+    for (const field of ['entryLabel', 'instructions', 'eventStartAt', 'eventEndAt']) {
+      expect(entriesBlock).toMatch(new RegExp(`\\b${field}\\b`));
+    }
+    expect(entriesBlock).not.toMatch(/\bentryValue\b/);
+    expect(details?.entryMethods.find((e) => e.entryMethodId === 40)).toMatchObject({
+      entryType: 49,
+      entryLabel: 'Live de lançamento',
+      eventStartAt: '2026-12-20T22:00:00',
+      eventEndAt: '2026-12-21T00:00:00',
     });
   });
 });
@@ -253,6 +282,23 @@ describe('publicService REST (PublicController)', () => {
     expect(result.sucesso).toBe(false);
     expect(result.code).toBe('locked');
     expect(result.pointsMissing).toBe(2);
+  });
+
+  it('completeEntry throws an ApiError with status 429 on the rate limit `entry`', async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: new Headers(),
+      json: async () => ({}),
+      text: async () => '',
+    } as unknown as Response);
+
+    const error = await publicService.completeEntry({ token: 'tok-123', entryId: 45, entryValue: null })
+      .catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(429);
   });
 
   it('getMyEntries keeps every completion row (several per daily action) with completedAt', async () => {

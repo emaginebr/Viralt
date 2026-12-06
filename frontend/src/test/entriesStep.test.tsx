@@ -55,10 +55,11 @@ describe('EntriesStep', () => {
     await user.click(screen.getByRole('button', { name: 'campaignBuilder.entries.add' }));
     const dialog = await screen.findByRole('dialog');
 
-    // An unavailable action stays focusable (aria-disabled) and does not close the picker.
-    const instagram = within(dialog).getByRole('button', { name: /entryActions\.instagramFollow\.name/ });
-    expect(instagram).toHaveAttribute('aria-disabled', 'true');
-    await user.click(instagram);
+    // An unavailable action (level 3: "Indicar amigos") stays focusable (aria-disabled) and does not
+    // close the picker.
+    const referral = within(dialog).getByRole('button', { name: /entryActions\.referAFriend\.name/ });
+    expect(referral).toHaveAttribute('aria-disabled', 'true');
+    await user.click(referral);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(latest).toHaveLength(0);
 

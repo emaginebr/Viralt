@@ -1,13 +1,17 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faBan, faCircleCheck, faClock, faCode, faFileCsv, faTrash, faTrophy, faUsers,
+  faBan, faCircleCheck, faClock, faCode, faCommentDots, faFileCsv, faTrash, faTrophy, faUsers,
 } from '@fortawesome/free-solid-svg-icons';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useClient } from '../../hooks/useClient';
-import type { ClientInfo } from '../../types/client';
+import { useCampaignEntry } from '../../hooks/useCampaignEntry';
+import type { ClientInfo, EntryAnswerInfo } from '../../types/client';
+import { ANSWER_TYPES } from '../../Services/entryActionCatalog';
+import { Skeleton } from '../../Components/ui/Skeleton';
+import AnswersModal, { type AnswerTask } from './AnswersModal';
 import { getApiUrl, getHeaders, handleUnauthorized } from '../../Services/apiHelpers';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Button } from '../../Components/ui/Button';
@@ -29,7 +33,9 @@ const ParticipantListPage = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
   const campaignIdNum = parseInt(campaignId || '0', 10);
 
-  const { clients, loading, error, loadClients, disqualifyClient, deleteClient, clearError } = useClient();
+  const {
+    clients, loading, error, loadClients, disqualifyClient, deleteClient, clearError, getAnswers,
+  } = useClient();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,6 +46,62 @@ const ParticipantListPage = () => {
       loadClients(campaignIdNum).catch(() => { /* handled by context */ });
     }
   }, [campaignIdNum, loadClients]);
+
+  // --- Answers (feature 008, components.md §29): one call for the whole campaign, grouped here. ---
+  const { listEntryMethods } = useCampaignEntry();
+  /** Answer tasks of the campaign (null = not known yet) */
+  const [answerTasks, setAnswerTasks] = useState<AnswerTask[] | null>(null);
+  const [answers, setAnswers] = useState<EntryAnswerInfo[]>([]);
+  const [answersStatus, setAnswersStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [answersClient, setAnswersClient] = useState<ClientInfo | null>(null);
+
+  const loadAnswers = useCallback(async () => {
+    if (campaignIdNum <= 0) return;
+    setAnswersStatus('loading');
+    let tasks: AnswerTask[] = [];
+    try {
+      const listed = await listEntryMethods(campaignIdNum);
+      if (listed.sucesso) {
+        tasks = listed.entryMethods
+          .filter((entry) => ANSWER_TYPES.has(entry.entryType))
+          .map((entry) => ({ entryId: entry.entryId, entryType: entry.entryType, title: entry.title }));
+      }
+    } catch { /* the tasks are also derived from the answers below */ }
+    setAnswerTasks(tasks);
+    try {
+      const result = await getAnswers(campaignIdNum);
+      // Tasks deleted after being answered still show their answers (with the saved title).
+      const known = new Set(tasks.map((task) => task.entryId));
+      const extra: AnswerTask[] = [];
+      result.answers.forEach((answer) => {
+        if (known.has(answer.entryId)) return;
+        known.add(answer.entryId);
+        extra.push({ entryId: answer.entryId, entryType: answer.entryType, title: answer.entryTitle });
+      });
+      setAnswers(result.answers);
+      setAnswerTasks([...tasks, ...extra]);
+      setAnswersStatus('ready');
+    } catch {
+      setAnswersStatus('failed');
+    }
+  }, [campaignIdNum, getAnswers, listEntryMethods]);
+
+  useEffect(() => {
+    void loadAnswers();
+  }, [loadAnswers]);
+
+  /** Answers grouped by participant (`clientId` → answers). */
+  const answersByClient = useMemo(() => {
+    const map = new Map<number, EntryAnswerInfo[]>();
+    answers.forEach((answer) => {
+      const list = map.get(answer.clientId) ?? [];
+      list.push(answer);
+      map.set(answer.clientId, list);
+    });
+    return map;
+  }, [answers]);
+
+  const showAnswersColumn = !!answerTasks && answerTasks.length > 0;
 
   // Client-side filter
   const filteredClients = useMemo(() => {
@@ -135,6 +197,37 @@ const ParticipantListPage = () => {
     return <Badge variant="neutral" icon={<FontAwesomeIcon icon={faClock} />}>{t('participantList.status.pending')}</Badge>;
   };
 
+  /** "Respostas" cell: count of answered tasks + "Ver" button (components.md §29.1). */
+  const answersCell = (client: ClientInfo) => {
+    if (answersStatus === 'loading') return <Skeleton className="h-5 w-20" />;
+    if (answersStatus === 'failed') {
+      return (
+        <>
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">{t('participantList.answers.unavailable')}</span>
+        </>
+      );
+    }
+    const own = answersByClient.get(client.clientId) ?? [];
+    // A daily question answered 3 times counts once (the modal shows the 3).
+    const count = new Set(own.map((answer) => answer.entryId)).size;
+    if (count === 0) return <span className="text-sm text-muted-foreground">{t('participantList.answers.none')}</span>;
+    const who = client.name || client.email || '—';
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="tabular-nums"
+        aria-haspopup="dialog"
+        aria-label={t('participantList.answers.viewNamed', { name: who, count })}
+        leftIcon={<FontAwesomeIcon icon={faCommentDots} aria-hidden="true" />}
+        onClick={() => setAnswersClient(client)}
+      >
+        {t('participantList.answers.view', { count })}
+      </Button>
+    );
+  };
+
   const columns: TableColumn<ClientInfo>[] = [
     {
       key: 'name',
@@ -154,6 +247,11 @@ const ParticipantListPage = () => {
       numeric: true,
       accessor: (client) => (client.totalEntries ?? 0).toLocaleString(i18n.language),
     },
+    ...(showAnswersColumn ? [{
+      key: 'answers',
+      header: t('participantList.columns.answers'),
+      accessor: answersCell,
+    } satisfies TableColumn<ClientInfo>] : []),
     {
       key: 'status',
       header: t('participantList.columns.status'),
@@ -250,6 +348,17 @@ const ParticipantListPage = () => {
         </Alert>
       )}
 
+      {showAnswersColumn && answersStatus === 'failed' && (
+        <Alert variant="warning" className="mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t('participantList.answers.loadFailed')}</span>
+            <Button variant="outline" size="sm" onClick={() => { void loadAnswers(); }}>
+              {t('participantList.answers.retry')}
+            </Button>
+          </div>
+        </Alert>
+      )}
+
       <form
         role="search"
         aria-label={t('participantList.searchLabel')}
@@ -296,6 +405,14 @@ const ParticipantListPage = () => {
           labels={paginationLabels}
         />
       )}
+
+      <AnswersModal
+        open={answersClient !== null}
+        onOpenChange={(open) => { if (!open) setAnswersClient(null); }}
+        participant={answersClient ? { name: answersClient.name, email: answersClient.email } : null}
+        tasks={answerTasks ?? []}
+        answers={answersClient ? answersByClient.get(answersClient.clientId) ?? [] : []}
+      />
     </PageContainer>
   );
 };

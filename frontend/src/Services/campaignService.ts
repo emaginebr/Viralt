@@ -81,6 +81,10 @@ const CAMPAIGN_ENTRY_FIELDS = `
   sortOrder
   targetUrl
   icon
+  entryLabel
+  instructions
+  eventStartAt
+  eventEndAt
 `;
 
 /** Fields of CampaignInfo that the GraphQL schema hides. */
@@ -101,6 +105,10 @@ interface CampaignEntryNode {
   sortOrder: number | null;
   targetUrl: string | null;
   icon: string | null;
+  entryLabel?: string | null;
+  instructions?: string | null;
+  eventStartAt?: string | null;
+  eventEndAt?: string | null;
 }
 
 /** `campaignById` item: the campaign plus its entry actions. */
@@ -120,6 +128,12 @@ const toEntryMethod = (node: CampaignEntryNode, campaignId: number): EntryMethod
   sortOrder: node.sortOrder ?? 0,
   targetUrl: node.targetUrl ?? null,
   icon: node.icon ?? null,
+  // Feature 008 fields; the secret code (`entryValue`) never comes through GraphQL (read it with
+  // `campaignEntryService.list`). Absent values stay `undefined`.
+  entryLabel: node.entryLabel ?? undefined,
+  instructions: node.instructions ?? undefined,
+  eventStartAt: node.eventStartAt ?? undefined,
+  eventEndAt: node.eventEndAt ?? undefined,
 });
 
 /** Entry actions of a `campaignById` node, sorted by `sortOrder` (ties keep the entryId order). */

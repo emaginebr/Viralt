@@ -31,8 +31,8 @@ public class CampaignEntryValidatorTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData((int)EntryActionType.InstagramFollow)]
-    [InlineData((int)EntryActionType.AddToCalendar)]
+    [InlineData((int)EntryActionType.ReferAFriend)]
+    [InlineData((int)EntryActionType.ShopifyPurchase)]
     [InlineData(999)]
     [InlineData(-1)]
     public void Validate_ShouldFail_WhenEntryTypeIsNotEnabled(int entryType)
@@ -204,7 +204,7 @@ public class CampaignEntryValidatorTests
     public void Validate_ShouldNotRequireTargetUrl_WhenTypeIsNotVisitPage()
     {
         var dto = Valid();
-        dto.EntryType = (int)EntryActionType.InstagramFollow;
+        dto.EntryType = (int)EntryActionType.ReferAFriend;
         dto.TargetUrl = null;
 
         Assert.Equal(new[] { CampaignEntryValidator.ENTRY_TYPE_UNAVAILABLE }, Errors(dto));
@@ -238,5 +238,316 @@ public class CampaignEntryValidatorTests
     public void IsAbsoluteHttpUrl_ShouldMatchHttpAndHttpsOnly(string url, bool expected)
     {
         Assert.Equal(expected, CampaignEntryValidator.IsAbsoluteHttpUrl(url));
+    }
+
+    // ---------- feature 008: level 1 (link actions) ----------
+
+    private static CampaignEntryDefinitionInfo OfType(EntryActionType type, Action<CampaignEntryDefinitionInfo> change = null)
+    {
+        var dto = new CampaignEntryDefinitionInfo
+        {
+            CampaignId = 12,
+            EntryType = (int)type,
+            Title = "Tarefa",
+            Entries = 2,
+            UnlockAfterPoints = 0
+        };
+        change?.Invoke(dto);
+        return dto;
+    }
+
+    public static IEnumerable<object[]> LinkTypes() =>
+        EntryActionTypes.LinkTypes.Select(t => new object[] { (int)t });
+
+    [Fact]
+    public void LinkTypes_ShouldHave36TypesAndEnabledShouldHave41()
+    {
+        Assert.Equal(36, EntryActionTypes.LinkTypes.Count);
+        Assert.Equal(41, EntryActionTypes.Enabled.Count);
+        Assert.Equal(
+            new[] { EntryActionType.BonusFormField, EntryActionType.SecretCode, EntryActionType.CryptoWallet },
+            EntryActionTypes.AnswerTypes.OrderBy(t => t));
+        Assert.All(EntryActionTypes.LinkTypes, t => Assert.Contains(t, EntryActionTypes.Enabled));
+    }
+
+    [Theory]
+    [MemberData(nameof(LinkTypes))]
+    public void Validate_ShouldPass_WhenLinkTypeHasAbsoluteHttpUrl(int entryType)
+    {
+        var dto = OfType((EntryActionType)entryType, d => d.TargetUrl = "https://instagram.com/viralt");
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Theory]
+    [MemberData(nameof(LinkTypes))]
+    public void Validate_ShouldFail_WhenLinkTypeHasNoTargetUrl(int entryType)
+    {
+        var dto = OfType((EntryActionType)entryType);
+
+        Assert.Equal(new[] { CampaignEntryValidator.TARGET_URL_REQUIRED }, Errors(dto));
+    }
+
+    [Theory]
+    [InlineData(EntryActionType.InstagramFollow, "/perfil")]
+    [InlineData(EntryActionType.YouTube, "youtube.com/@viralt")]
+    [InlineData(EntryActionType.Discord, "ftp://discord.gg/abc")]
+    [InlineData(EntryActionType.Spotify, "javascript:alert(1)")]
+    public void Validate_ShouldFail_WhenLinkTypeHasRelativeOrNonHttpUrl(EntryActionType type, string url)
+    {
+        var dto = OfType(type, d => d.TargetUrl = url);
+
+        Assert.Equal(new[] { CampaignEntryValidator.TARGET_URL_INVALID }, Errors(dto));
+    }
+
+    [Theory]
+    [InlineData(EntryActionType.InstagramFollow)]
+    [InlineData(EntryActionType.Goodreads)]
+    public void Validate_ShouldFail_WhenLinkTypeUrlHas501Characters(EntryActionType type)
+    {
+        const string prefix = "https://exemplo.com/";
+        var dto = OfType(type, d => d.TargetUrl = prefix + new string('a', CampaignEntryValidator.TARGET_URL_MAX_LENGTH + 1 - prefix.Length));
+
+        Assert.Equal(new[] { CampaignEntryValidator.TARGET_URL_TOO_LONG }, Errors(dto));
+    }
+
+    [Theory]
+    [InlineData((int)EntryActionType.ReferAFriend)]      // level 3
+    [InlineData((int)EntryActionType.ShopifyPurchase)]   // level 4
+    [InlineData((int)EntryActionType.NewsletterSubscription)]
+    [InlineData((int)EntryActionType.UploadFile)]
+    [InlineData((int)EntryActionType.Survey)]
+    [InlineData((int)EntryActionType.LoyaltyBonus)]
+    public void Validate_ShouldRefuseType_WhenLevel3Or4(int entryType)
+    {
+        var dto = OfType((EntryActionType)entryType, d => d.TargetUrl = "https://exemplo.com");
+
+        Assert.Contains(CampaignEntryValidator.ENTRY_TYPE_UNAVAILABLE, Errors(dto));
+    }
+
+    // ---------- feature 008: 6 custom action ----------
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://exemplo.com/regras")]
+    public void Validate_ShouldPass_WhenCustomActionHasInstructions(string url)
+    {
+        var dto = OfType(EntryActionType.CreateYourOwn, d =>
+        {
+            d.Instructions = "Marque dois amigos no post";
+            d.TargetUrl = url;
+        });
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_ShouldFail_WhenCustomActionHasNoInstructions(string instructions)
+    {
+        var dto = OfType(EntryActionType.CreateYourOwn, d => d.Instructions = instructions);
+
+        Assert.Equal(new[] { CampaignEntryValidator.INSTRUCTIONS_REQUIRED }, Errors(dto));
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenCustomActionInstructionsHas501Characters()
+    {
+        var dto = OfType(EntryActionType.CreateYourOwn,
+            d => d.Instructions = new string('a', CampaignEntryValidator.INSTRUCTIONS_MAX_LENGTH + 1));
+
+        Assert.Equal(new[] { CampaignEntryValidator.INSTRUCTIONS_TOO_LONG }, Errors(dto));
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenCustomActionHasInvalidOptionalUrl()
+    {
+        var dto = OfType(EntryActionType.CreateYourOwn, d =>
+        {
+            d.Instructions = "Faça algo";
+            d.TargetUrl = "ftp://exemplo.com";
+        });
+
+        Assert.Equal(new[] { CampaignEntryValidator.TARGET_URL_INVALID }, Errors(dto));
+    }
+
+    // ---------- feature 008: 7 bonus question ----------
+
+    [Fact]
+    public void Validate_ShouldPass_WhenBonusQuestionHas300Characters()
+    {
+        var dto = OfType(EntryActionType.BonusFormField,
+            d => d.EntryLabel = new string('q', CampaignEntryValidator.QUESTION_MAX_LENGTH));
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Validate_ShouldFail_WhenBonusQuestionIsBlank(string question)
+    {
+        var dto = OfType(EntryActionType.BonusFormField, d => d.EntryLabel = question);
+
+        Assert.Equal(new[] { CampaignEntryValidator.QUESTION_REQUIRED }, Errors(dto));
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenBonusQuestionHas301Characters()
+    {
+        var dto = OfType(EntryActionType.BonusFormField,
+            d => d.EntryLabel = new string('q', CampaignEntryValidator.QUESTION_MAX_LENGTH + 1));
+
+        Assert.Equal(new[] { CampaignEntryValidator.QUESTION_TOO_LONG }, Errors(dto));
+    }
+
+    // ---------- feature 008: 8 secret code ----------
+
+    [Fact]
+    public void Validate_ShouldPass_WhenSecretCodeIsSetWithHint()
+    {
+        var dto = OfType(EntryActionType.SecretCode, d =>
+        {
+            d.EntryValue = "VIRALT2026";
+            d.Instructions = "O código está no fim do vídeo";
+        });
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_ShouldFail_WhenSecretCodeIsBlank(string code)
+    {
+        var dto = OfType(EntryActionType.SecretCode, d => d.EntryValue = code);
+
+        Assert.Equal(new[] { CampaignEntryValidator.SECRET_CODE_REQUIRED }, Errors(dto));
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenSecretCodeHas101Characters()
+    {
+        var dto = OfType(EntryActionType.SecretCode,
+            d => d.EntryValue = new string('C', CampaignEntryValidator.SECRET_CODE_MAX_LENGTH + 1));
+
+        Assert.Equal(new[] { CampaignEntryValidator.SECRET_CODE_TOO_LONG }, Errors(dto));
+    }
+
+    [Theory]
+    [InlineData(" VIRALT")]
+    [InlineData("VIRALT ")]
+    public void Validate_ShouldFail_WhenSecretCodeHasSurroundingSpaces(string code)
+    {
+        var dto = OfType(EntryActionType.SecretCode, d => d.EntryValue = code);
+
+        Assert.Equal(new[] { CampaignEntryValidator.SECRET_CODE_SPACES }, Errors(dto));
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenSecretCodeHintHas501Characters()
+    {
+        var dto = OfType(EntryActionType.SecretCode, d =>
+        {
+            d.EntryValue = "VIRALT";
+            d.Instructions = new string('i', CampaignEntryValidator.INSTRUCTIONS_MAX_LENGTH + 1);
+        });
+
+        Assert.Equal(new[] { CampaignEntryValidator.INSTRUCTIONS_TOO_LONG }, Errors(dto));
+    }
+
+    // ---------- feature 008: 22 crypto wallet ----------
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Ethereum")]
+    public void Validate_ShouldPass_WhenWalletNetworkIsOptionalOrShort(string network)
+    {
+        var dto = OfType(EntryActionType.CryptoWallet, d => d.EntryLabel = network);
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenWalletNetworkHas61Characters()
+    {
+        var dto = OfType(EntryActionType.CryptoWallet,
+            d => d.EntryLabel = new string('n', CampaignEntryValidator.WALLET_NETWORK_MAX_LENGTH + 1));
+
+        Assert.Equal(new[] { CampaignEntryValidator.WALLET_NETWORK_TOO_LONG }, Errors(dto));
+    }
+
+    // ---------- feature 008: 49 add to calendar ----------
+
+    [Fact]
+    public void Validate_ShouldPass_WhenCalendarHasTitleAndDates()
+    {
+        var dto = OfType(EntryActionType.AddToCalendar, d =>
+        {
+            d.EntryLabel = "Live de lançamento";
+            d.EventStartAt = new DateTime(2026, 12, 20, 20, 0, 0);
+            d.EventEndAt = new DateTime(2026, 12, 20, 22, 0, 0);
+        });
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Fact]
+    public void Validate_ShouldPass_WhenCalendarEndEqualsStart()
+    {
+        var at = new DateTime(2026, 12, 20, 20, 0, 0);
+        var dto = OfType(EntryActionType.AddToCalendar, d =>
+        {
+            d.EventStartAt = at;
+            d.EventEndAt = at;
+        });
+
+        Assert.True(_sut.Validate(dto).IsValid);
+    }
+
+    [Fact]
+    public void Validate_ShouldPass_WhenCalendarHasNoDates()
+    {
+        // The campaign end rule needs the campaign: CampaignEntryService applies it.
+        Assert.True(_sut.Validate(OfType(EntryActionType.AddToCalendar)).IsValid);
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenCalendarEndIsBeforeStart()
+    {
+        var dto = OfType(EntryActionType.AddToCalendar, d =>
+        {
+            d.EventStartAt = new DateTime(2026, 12, 20, 20, 0, 0);
+            d.EventEndAt = new DateTime(2026, 12, 20, 19, 59, 0);
+        });
+
+        Assert.Equal(new[] { CampaignEntryValidator.EVENT_END_BEFORE_START }, Errors(dto));
+    }
+
+    [Fact]
+    public void Validate_ShouldFail_WhenCalendarTitleHas301Characters()
+    {
+        var dto = OfType(EntryActionType.AddToCalendar,
+            d => d.EntryLabel = new string('t', CampaignEntryValidator.EVENT_TITLE_MAX_LENGTH + 1));
+
+        Assert.Equal(new[] { CampaignEntryValidator.EVENT_TITLE_TOO_LONG }, Errors(dto));
+    }
+
+    [Theory]
+    [InlineData((int)EntryActionType.AddToCalendar, false, false, false)]
+    [InlineData((int)EntryActionType.AddToCalendar, true, false, true)]
+    [InlineData((int)EntryActionType.AddToCalendar, false, true, true)]
+    [InlineData((int)EntryActionType.VisitPage, false, false, true)]
+    [InlineData((int)EntryActionType.SecretCode, false, false, true)]
+    public void HasCalendarEnd_ShouldRequireAnEndOnlyForCalendar(int entryType, bool hasEventEnd, bool hasCampaignEnd, bool expected)
+    {
+        DateTime? eventEnd = hasEventEnd ? new DateTime(2026, 12, 20) : null;
+        DateTime? campaignEnd = hasCampaignEnd ? new DateTime(2026, 12, 31) : null;
+
+        Assert.Equal(expected, CampaignEntryValidator.HasCalendarEnd(entryType, eventEnd, campaignEnd));
     }
 }

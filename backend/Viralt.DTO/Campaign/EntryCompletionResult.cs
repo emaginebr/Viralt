@@ -39,6 +39,11 @@ public class EntryCompletionResult
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? PointsMissing { get; set; }
 
+    /// <summary>Only with <see cref="EntryCompletionCodes.TOO_MANY_ATTEMPTS"/>: seconds until a new secret code attempt is accepted.</summary>
+    [JsonPropertyName("retryAfterSeconds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RetryAfterSeconds { get; set; }
+
     public static EntryCompletionResult Success(int entriesEarned, int totalEntries, DateTime completedAt) => new()
     {
         Sucesso = true,
@@ -47,12 +52,14 @@ public class EntryCompletionResult
         CompletedAt = completedAt
     };
 
-    public static EntryCompletionResult Refuse(string code, string mensagem, int? pointsMissing = null) => new()
+    public static EntryCompletionResult Refuse(string code, string mensagem, int? pointsMissing = null,
+        int? retryAfterSeconds = null) => new()
     {
         Sucesso = false,
         Code = code,
         Mensagem = mensagem,
-        PointsMissing = pointsMissing
+        PointsMissing = pointsMissing,
+        RetryAfterSeconds = retryAfterSeconds
     };
 }
 
@@ -68,4 +75,14 @@ public static class EntryCompletionCodes
     public const string LOCKED = "locked";
     public const string ALREADY_COMPLETED = "already_completed";
     public const string ALREADY_COMPLETED_TODAY = "already_completed_today";
+
+    // Per-type answer checks (feature 008, contracts/api.md), evaluated after the rules above.
+    /// <summary>Secret code: too many wrong attempts in a row; see <c>retryAfterSeconds</c>.</summary>
+    public const string TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS";
+    /// <summary>Secret code: the value does not match the organizer's code.</summary>
+    public const string WRONG_CODE = "WRONG_CODE";
+    /// <summary>Bonus question: blank answer or longer than 300 characters.</summary>
+    public const string INVALID_ANSWER = "INVALID_ANSWER";
+    /// <summary>Crypto wallet: not 26–128 characters of <c>[A-Za-z0-9:_-]</c>.</summary>
+    public const string INVALID_WALLET = "INVALID_WALLET";
 }

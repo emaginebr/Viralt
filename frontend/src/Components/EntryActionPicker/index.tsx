@@ -6,7 +6,7 @@ import {
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
-import { ENTRY_ACTION_CATALOG, groupByCategory } from '../../Services/entryActionCatalog';
+import { ENTRY_ACTION_CATALOG, entryActionTileStyle, groupByCategory } from '../../Services/entryActionCatalog';
 import type { EntryActionCategory, EntryActionDefinition } from '../../types/entryAction';
 
 const CATEGORY_ICONS: Record<EntryActionCategory, IconDefinition> = {
@@ -14,38 +14,6 @@ const CATEGORY_ICONS: Record<EntryActionCategory, IconDefinition> = {
   engagement: faHandPointer,
   purchase: faCartShopping,
   other: faShapes,
-};
-
-/**
- * Brand-color tile per platform (docs/design/entry-picker-redesign.md §4.1). Maps the action `key`
- * to the `--color-platform-<token>` CSS variable name (the hex lives in theme.css; see tokens.md §2.5).
- */
-const PLATFORM_TOKEN: Record<string, string> = {
-  instagramFollow: 'instagram', facebook: 'facebook', youtube: 'youtube', tiktok: 'tiktok', x: 'x',
-  pinterest: 'pinterest', threads: 'threads', twitch: 'twitch', linkedin: 'linkedin', telegram: 'telegram',
-  discord: 'discord', bluesky: 'bluesky', kick: 'kick', reddit: 'reddit', spotify: 'spotify',
-  soundcloud: 'soundcloud', tumblr: 'tumblr', medium: 'medium', patreon: 'patreon', steam: 'steam',
-  snapchat: 'snapchat', podcast: 'podcast', bandcamp: 'bandcamp', substack: 'substack', vimeo: 'vimeo',
-  goodreads: 'goodreads', shopifyPurchase: 'shopify', wooCommercePurchase: 'woocommerce', etsy: 'etsy',
-  ebay: 'ebay', eventbrite: 'eventbrite', productHunt: 'producthunt', rss: 'rss',
-};
-
-/** Tile color for non-brand actions: a semantic token per category (docs/design/entry-picker-redesign.md §4.2). */
-const SEMANTIC_TILE: Record<EntryActionCategory, { bg: string; ink: string }> = {
-  engagement: { bg: '--color-accent', ink: '--color-accent-foreground' },
-  other: { bg: '--color-secondary', ink: '--color-secondary-foreground' },
-  purchase: { bg: '--color-success', ink: '--color-success-foreground' },
-  social: { bg: '--color-muted', ink: '--color-muted-foreground' },
-};
-
-/** Inline CSS vars for an action's icon tile (brand color, or the category token for non-brand actions). */
-const tileStyle = (action: EntryActionDefinition): { background: string; color: string } => {
-  const platform = PLATFORM_TOKEN[action.key];
-  if (platform) {
-    return { background: `var(--color-platform-${platform})`, color: `var(--color-platform-${platform}-ink)` };
-  }
-  const sem = SEMANTIC_TILE[action.category] ?? { bg: '--color-muted', ink: '--color-muted-foreground' };
-  return { background: `var(${sem.bg})`, color: `var(${sem.ink})` };
 };
 
 /** Case- and accent-insensitive normalization, for the search filter. */
@@ -91,7 +59,7 @@ const ActionTile = ({ action, available }: { action: EntryActionDefinition; avai
       'relative grid size-12 shrink-0 place-items-center rounded-md text-xl ring-1 ring-inset ring-foreground/10',
       !available && 'bg-muted text-muted-foreground',
     )}
-    style={available ? tileStyle(action) : undefined}
+    style={available ? entryActionTileStyle(action) : undefined}
   >
     <FontAwesomeIcon icon={action.icon} />
     {!available && (

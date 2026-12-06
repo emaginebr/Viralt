@@ -138,4 +138,56 @@ public class CampaignPublishTests
 
         Assert.Throws<NotFoundException>(() => _sut.Update(Dto(isPublished: true), OtherOwner));
     }
+
+    // ---------- feature 008: AddToCalendar needs an end (T022) ----------
+
+    private void GivenCalendarEntry(DateTime? eventEndAt) =>
+        _entryRepo.Setup(r => r.ListEntries(CampaignId))
+            .Returns(new List<CampaignEntry>
+            {
+                new() { EntryId = 1, CampaignId = CampaignId, EntryType = (int)EntryActionType.VisitPage, TargetUrl = "https://exemplo.com" },
+                new() { EntryId = 2, CampaignId = CampaignId, EntryType = (int)EntryActionType.AddToCalendar, EventEndAt = eventEndAt }
+            });
+
+    [Fact]
+    public void Update_ShouldThrowValidation_WhenPublishingCalendarWithoutEventEndAndCampaignEnd()
+    {
+        GivenStoredCampaign(isPublished: false);
+        GivenCalendarEntry(eventEndAt: null);
+
+        var ex = Assert.Throws<DomainValidationException>(() => _sut.Update(Dto(isPublished: true), Owner));
+
+        Assert.Equal(CampaignService.PUBLISH_CALENDAR_WITHOUT_END, ex.Message);
+        Assert.Contains(CampaignEntryValidator.EVENT_END_REQUIRED, ex.Errors);
+        _campaignRepo.Verify(r => r.Update(It.IsAny<Campaign>()), Times.Never);
+    }
+
+    [Fact]
+    public void Update_ShouldPublish_WhenCalendarHasNoEventEndButCampaignHasEndTime()
+    {
+        GivenStoredCampaign(isPublished: false);
+        GivenCalendarEntry(eventEndAt: null);
+        var dto = Dto(isPublished: true);
+        dto.EndTime = new DateTime(2026, 12, 31, 23, 0, 0);
+
+        Assert.True(_sut.Update(dto, Owner).IsPublished);
+    }
+
+    [Fact]
+    public void Update_ShouldPublish_WhenCalendarHasEventEnd()
+    {
+        GivenStoredCampaign(isPublished: false);
+        GivenCalendarEntry(eventEndAt: new DateTime(2026, 12, 20, 22, 0, 0));
+
+        Assert.True(_sut.Update(Dto(isPublished: true), Owner).IsPublished);
+    }
+
+    [Fact]
+    public void Update_ShouldSaveDraft_WhenUnpublishedCalendarHasNoEnd()
+    {
+        GivenStoredCampaign(isPublished: false);
+        GivenCalendarEntry(eventEndAt: null);
+
+        Assert.False(_sut.Update(Dto(isPublished: false), Owner).IsPublished);
+    }
 }

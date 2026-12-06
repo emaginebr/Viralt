@@ -1,7 +1,7 @@
 import { graphqlQuery, GRAPHQL_PUBLIC } from './graphqlClient';
-import { getApiUrl } from './apiHelpers';
+import { getApiUrl, readApiError } from './apiHelpers';
 import type { CampaignInfo } from '../types/campaign';
-import type { EntryMethodData } from '../types/campaignEntry';
+import type { EntryCompletionCode, EntryMethodData } from '../types/campaignEntry';
 import type { PrizeInfo } from '../types/prize';
 import type { SubmissionInfo } from '../types/submission';
 
@@ -77,7 +77,10 @@ const PRIZE_FIELDS = `
   minEntriesRequired
 `;
 
-/** CampaignEntry (entry action) fields. */
+/**
+ * CampaignEntry (entry action) fields. `entryValue` (the secret code of type 8) is private: the
+ * schema ignores it and it is never asked (feature 008, research R5).
+ */
 const CAMPAIGN_ENTRY_FIELDS = `
   entryId
   campaignId
@@ -92,6 +95,8 @@ const CAMPAIGN_ENTRY_FIELDS = `
   icon
   instructions
   targetUrl
+  eventStartAt
+  eventEndAt
 `;
 
 /** Leaderboard entry */
@@ -125,17 +130,11 @@ export interface ClientEntry {
   status: number;
 }
 
-/** Refusal codes of `complete-entry` (contracts/entry-methods-api.md §4), evaluated in this order. */
-export type CompleteEntryCode =
-  | 'invalid_request'
-  | 'client_not_found'
-  | 'entry_not_found'
-  | 'campaign_closed'
-  | 'entry_type_unavailable'
-  | 'mandatory_pending'
-  | 'locked'
-  | 'already_completed'
-  | 'already_completed_today';
+/**
+ * Refusal codes of `complete-entry` (contracts/entry-methods-api.md §4), evaluated in this order;
+ * feature 008 adds `WRONG_CODE`, `TOO_MANY_ATTEMPTS`, `INVALID_ANSWER` and `INVALID_WALLET`.
+ */
+export type CompleteEntryCode = EntryCompletionCode;
 
 /** Winner info */
 export interface WinnerInfo {
@@ -190,6 +189,10 @@ export interface CompleteEntryData {
   token: string;
   /** CampaignEntry.entryId */
   entryId: number;
+  /**
+   * Participant's answer: the question answer (7), the secret code (8) or the wallet address (22),
+   * as typed (the server trims it). `null` for the other actions.
+   */
   entryValue: string | null;
 }
 
@@ -209,6 +212,8 @@ export interface CompleteEntryResult {
   completedAt?: string | null;
   /** Points still missing to unlock the action (`code: 'locked'` only) */
   pointsMissing?: number | null;
+  /** Seconds until a new secret-code attempt is accepted (`code: 'TOO_MANY_ATTEMPTS'` only) */
+  retryAfterSeconds?: number | null;
 }
 
 /** POST /api/Public/track-view body (TrackViewRequest) */
@@ -270,6 +275,8 @@ interface CampaignEntryNode {
   icon: string | null;
   instructions: string | null;
   targetUrl: string | null;
+  eventStartAt?: string | null;
+  eventEndAt?: string | null;
 }
 
 /** Fields of CampaignInfo that the public schema hides. */
@@ -323,6 +330,10 @@ const toEntryMethod = (node: CampaignEntryNode): EntryMethodData => ({
   mandatory: node.mandatory ?? false,
   unlockAfterPoints: node.unlockAfterPoints ?? 0,
   sortOrder: node.sortOrder ?? 0,
+  entryLabel: node.entryLabel ?? null,
+  instructions: node.instructions ?? null,
+  eventStartAt: node.eventStartAt ?? null,
+  eventEndAt: node.eventEndAt ?? null,
 });
 
 const toCampaignInfo = (node: CampaignNode): CampaignInfo => {
@@ -352,6 +363,7 @@ export const toLocalClientEntry = (
   entryId: number,
   entriesEarned: number,
   completedAt: string | null = null,
+  value: string | null = null,
 ): ClientEntry => {
   const at = completedAt || utcNowWithoutZone();
   return {
@@ -359,7 +371,8 @@ export const toLocalClientEntry = (
     clientId: 0,
     campaignId: 0,
     entryMethodId: entryId,
-    value: null,
+    // The answer just accepted (the server keeps it trimmed), for the "Sua resposta" recap.
+    value: value === null ? null : value.trim(),
     points: entriesEarned,
     completedAt: at,
     createdAt: at,
@@ -370,10 +383,10 @@ export const toLocalClientEntry = (
 /** Public Service — Unauthenticated API operations for campaign participants */
 class PublicService {
 
+  /** Non-2xx responses throw an `ApiError` with the HTTP status (e.g. 429 of the rate limit `entry`). */
   private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(error || 'Request failed');
+      throw await readApiError(response);
     }
     return response.json();
   }
@@ -530,7 +543,10 @@ class PublicService {
     return this.post<RegisterResult>('/register', body);
   }
 
-  /** Complete an entry action (REST, no auth) */
+  /**
+   * Complete an entry action (REST, no auth). Refusals come as HTTP 200 `sucesso: false`; the rate
+   * limit `entry` (30/min per IP) throws an `ApiError` with status 429; a network failure throws a TypeError.
+   */
   async completeEntry(data: CompleteEntryData): Promise<CompleteEntryResult> {
     const body: CompleteEntryData = { token: data.token, entryId: data.entryId, entryValue: data.entryValue };
     return this.post<CompleteEntryResult>('/complete-entry', body);

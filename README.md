@@ -36,10 +36,10 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 ## 🚀 Funcionalidades
 
 - 🎯 **Construtor de campanhas em 7 passos** - Informações básicas → Métodos de pontuar → Prêmios → Login (opcional) → Aparência (opcional) → Configurações (opcional) → Revisar e publicar, com preview da página pública ao lado do formulário (ou em tela cheia no celular)
-- ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Catálogo com 49 ações, das quais "Visitar página" já está disponível. Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
+- ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Das 49 ações do catálogo, 41 estão disponíveis: 36 de link (Visitar página, Instagram, YouTube, TikTok, Discord, Spotify e outras redes e plataformas, por sistema de honra) e 5 com resposta (código secreto conferido no servidor, pergunta bônus, ação personalizada, carteira de criptomoedas e adicionar à agenda). Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
 - 🖼️ **Upload de imagens** - logo, capa (também usada como `og:image`), imagem de fundo e imagem de cada prêmio são enviadas como arquivo (JPG, PNG, GIF ou WEBP, até 5 MB, tipo detectado pelo conteúdo), sem campo de link. O fundo tem modo (Cobrir, Repetir em mosaico, Fixa ao rolar) e camada (Nenhuma, Leve, Média, Forte), com o conteúdo sempre sobre superfícies sólidas. Arquivos trocados ou removidos são apagados do S3 ao salvar. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
 - 📱 **Página pública mobile-first** - `/c/:slug` em coluna única, com cartões de tarefa e o estado de cada uma (disponível, concluída, bloqueada, aguardando obrigatória). O ícone de olho no painel abre a página
-- 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante
+- 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante. Na lista de participantes, o organizador vê as respostas de cada um (pergunta bônus, código secreto e carteira)
 - 🛡️ **Moderação** - aprovação dos envios dos participantes
 - 🏆 **Sorteio de ganhadores** - seleção e notificação por e-mail (MailerSend)
 - 📊 **Painel** - dashboard com métricas das campanhas
@@ -161,7 +161,7 @@ O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/gr
 |---|---|
 | [`frontend/README.md`](frontend/README.md) | Detalhes do frontend: scripts, variáveis, estrutura e build |
 | [`docs/design/README.md`](docs/design/README.md) | Design system "Viralt — noite em ascensão" (tema escuro, paleta da logo, Fredoka + Figtree) |
-| [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, regras de cumprimento, catálogo de ações e fluxo de criação em 7 passos |
+| [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, ações de link e com resposta, regras de cumprimento, mapa de complexidade do catálogo, respostas para o organizador e fluxo de criação em 7 passos |
 | [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md) | Upload de imagens da campanha: formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, modo e camada do fundo |
 | [`docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md`](docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md) | Especificação funcional da plataforma |
 | [`deploy/k8s/README.md`](deploy/k8s/README.md) | Deploy e operação no cluster Kubernetes |
@@ -331,7 +331,8 @@ O link de indicação é `/c/{slug}?ref={código}`, em que o código é o **cód
 
 - **Senhas** com hash PBKDF2.
 - **Bloqueio de conta**: 5 falhas de login seguidas bloqueiam a conta por 15 minutos.
-- **Rate limit**: 10 requisições por minuto por IP nas rotas anônimas de autenticação (register, login, forgot-password e reset-password). Acima disso, a resposta é `429`.
+- **Rate limit**: 10 requisições por minuto por IP nas rotas anônimas de autenticação (register, login, forgot-password e reset-password) e 30 por minuto por IP no cumprimento de tarefas (`POST /api/Public/complete-entry`). Acima disso, a resposta é `429`.
+- **Código secreto** das tarefas: conferido só no servidor e nunca enviado à página pública nem ao GraphQL. Após 5 erros seguidos, o participante espera 10 minutos.
 - **Mensagens genéricas** no login e na recuperação de senha, sem revelar se o e-mail existe.
 - **Isolamento por organizador** em todas as rotas autenticadas.
 

@@ -4,13 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { publicService, toLocalClientEntry } from '../../Services/publicService';
 import {
-  buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
+  ApiError, buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
 } from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
 import type { LeaderboardEntry, ClientEntry } from '../../Services/publicService';
-import type { EntryMethodData } from '../../types/campaignEntry';
-import { getEntryMethodState, hasPendingMandatory, isCampaignOpen } from '../../Services/entryMethodState';
+import type { EntryCompletionOutcome, EntryMethodData } from '../../types/campaignEntry';
+import {
+  getEntryMethodState, hasPendingMandatory, isAnswerRefusal, isCampaignOpen, isEntryShownToParticipant,
+  latestCompletionValues, toCompletionOutcome,
+} from '../../Services/entryMethodState';
 import { resolveImageSrc } from '../../Services/imageUrl';
 import CampaignPageView from '../../Components/CampaignPageView';
 import LanguageSelect from '../../Components/LanguageSelect';
@@ -75,7 +78,8 @@ const PublicCampaignPage = () => {
         const campaignData = details ? details.campaign : null;
         setCampaign(campaignData);
         setPrizes(details ? details.prizes : []);
-        setEntryMethods(details ? details.entryMethods : []);
+        // A link task without URL (legacy seed) is refused by the server: not offered (research R9).
+        setEntryMethods(details ? details.entryMethods.filter(isEntryShownToParticipant) : []);
 
         // Load leaderboard
         try {
@@ -141,9 +145,14 @@ const PublicCampaignPage = () => {
   }, [registered]);
 
   // Handle entry completion (entryMethodId = CampaignEntry.entryId)
-  // The card already opened the target URL in the click; this only credits the action.
-  const handleCompleteEntry = useCallback(async (entryMethodId: number) => {
-    if (!myToken) return;
+  // The card already opened the target URL in the click; this only credits the action. The answer
+  // actions (question, code, wallet) pass `entryValue` and show their refusals inline (§27.2).
+  const handleCompleteEntry = useCallback(async (
+    entryMethodId: number,
+    entryValue: string | null = null,
+  ): Promise<EntryCompletionOutcome> => {
+    if (!myToken) return { ok: false, code: 'client_not_found' };
+    const isAnswer = entryValue !== null;
     const reloadEntries = () => {
       publicService.getMyEntries(myToken).then(setMyEntries).catch(() => { /* keeps the local rows */ });
     };
@@ -152,29 +161,40 @@ const PublicCampaignPage = () => {
       const result = await publicService.completeEntry({
         token: myToken,
         entryId: entryMethodId,
-        entryValue: null,
+        entryValue,
       });
+      const outcome = toCompletionOutcome(result);
       if (!result.sucesso) {
-        // The API message is not localized: the text always comes from the code.
-        toast.error(t(`entryMethod.errors.${result.code ?? 'unknown'}`, {
-          count: result.pointsMissing ?? 0,
-          defaultValue: t('entryMethod.errors.unknown'),
-        }));
-        // The server state may differ from the local one (e.g. completed in another tab).
-        reloadEntries();
-        return;
+        if (!isAnswerRefusal(result.code)) {
+          // The API message is not localized: the text always comes from the code.
+          toast.error(t(`entryMethod.errors.${result.code ?? 'unknown'}`, {
+            count: result.pointsMissing ?? 0,
+            defaultValue: t('entryMethod.errors.unknown'),
+          }));
+          // The server state may differ from the local one (e.g. completed in another tab).
+          reloadEntries();
+        }
+        return outcome;
       }
       const earned = result.entriesEarned ?? 0;
       if (typeof result.totalEntries === 'number') setServerTotal(result.totalEntries);
-      setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned, result.completedAt ?? null)]);
+      setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned, result.completedAt ?? null, entryValue)]);
       if (typeof result.totalEntries === 'number') {
         announce(t('entryMethod.earned', { count: earned, total: result.totalEntries }));
       } else {
         announce(t('entryMethod.points', { count: earned }));
       }
       reloadEntries();
-    } catch {
-      toast.error(t('entryMethod.errors.unknown'));
+      return outcome;
+    } catch (err) {
+      // HTTP 429 (rate limit `entry`) has its own text; network/5xx keep the generic one.
+      // The answer form shows it inline, the other cards a toast.
+      if (err instanceof ApiError && err.status === 429) {
+        if (!isAnswer) toast.error(t('entryMethod.errors.rateLimited'));
+        return { ok: false, rateLimited: true };
+      }
+      if (!isAnswer) toast.error(t('entryMethod.errors.unknown'));
+      return { ok: false, network: true };
     } finally {
       setCompletingId(null);
     }
@@ -239,6 +259,8 @@ const PublicCampaignPage = () => {
   const referralLink = myReferralCode && campaign.slug
     ? buildReferralLink(window.location.origin, campaign.slug, myReferralCode)
     : null;
+  // Public link of this page, without the query (it goes in the "Adicionar à agenda" event).
+  const campaignUrl = `${window.location.origin}${window.location.pathname}`;
 
   // Entry states (data-model §6), in the campaign timezone; a visitor has no completions yet.
   const completions = registered ? myEntries : [];
@@ -318,6 +340,8 @@ const PublicCampaignPage = () => {
           refToken={refToken}
           joinSectionRef={joinSectionRef}
           successTitleRef={successTitleRef}
+          completionValues={latestCompletionValues(completions)}
+          campaignUrl={campaignUrl}
           onRegistered={handleRegistered}
           onCompleteEntry={handleCompleteEntry}
           onJoinFirst={handleJoinFirst}

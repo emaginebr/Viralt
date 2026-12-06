@@ -14,6 +14,7 @@ public class CampaignService : ICampaignService
     public const string BRAND_NOT_FOUND = "Marca não encontrada";
     public const string PUBLISH_WITHOUT_ENTRIES = "A campanha precisa de ao menos um método de pontuar para ser publicada.";
     public const string INVALID_CAMPAIGN = "Campanha inválida";
+    public const string PUBLISH_CALENDAR_WITHOUT_END = "A ação \"Adicionar à agenda\" precisa do fim do evento ou da data de término da campanha.";
 
     private readonly ICampaignRepository<Campaign> _repository;
     private readonly IBrandRepository<Brand> _brandRepository;
@@ -80,6 +81,11 @@ public class CampaignService : ICampaignService
         // published (including legacy ones without entries) stay editable.
         if (dto.IsPublished && !existing.IsPublished && !_entryRepository.ListEntries(dto.CampaignId).Any())
             throw new DomainValidationException(PUBLISH_WITHOUT_ENTRIES);
+        // AddToCalendar (feature 008) without its own end uses the campaign end, which must exist.
+        if (dto.IsPublished && !dto.EndTime.HasValue && _entryRepository.ListEntries(dto.CampaignId)
+                .Any(e => !Validators.CampaignEntryValidator.HasCalendarEnd(e.EntryType, e.EventEndAt, null)))
+            throw new DomainValidationException(PUBLISH_CALENDAR_WITHOUT_END,
+                new[] { Validators.CampaignEntryValidator.EVENT_END_REQUIRED });
 
         var model = MapToModel(dto);
         // Ownership cannot be transferred through the body.

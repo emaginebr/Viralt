@@ -43,6 +43,11 @@ export interface DropdownMenuProps {
   align?: 'start' | 'center' | 'end';
   side?: 'top' | 'right' | 'bottom' | 'left';
   className?: string;
+  /**
+   * Radix modal mode (default true): hides the rest of the page (aria-hidden) and blocks outside
+   * interaction. Use false when the page around stays focusable (axe `aria-hidden-focus`).
+   */
+  modal?: boolean;
 }
 
 const itemClasses = cn(
@@ -51,8 +56,10 @@ const itemClasses = cn(
 );
 
 /** Action menu over Radix DropdownMenu (docs/design/components.md §19). Not for filters: use Select. */
-export const DropdownMenu = ({ trigger, items, align = 'end', side = 'bottom', className }: DropdownMenuProps) => (
-  <DropdownPrimitive.Root>
+export const DropdownMenu = ({
+  trigger, items, align = 'end', side = 'bottom', className, modal = true,
+}: DropdownMenuProps) => (
+  <DropdownPrimitive.Root modal={modal}>
     <DropdownPrimitive.Trigger asChild>{trigger}</DropdownPrimitive.Trigger>
     <DropdownPrimitive.Portal>
       <DropdownPrimitive.Content

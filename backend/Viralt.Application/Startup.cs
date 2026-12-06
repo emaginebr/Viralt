@@ -40,6 +40,11 @@ public static class Startup
     public const int AUTH_RATE_LIMIT_PERMITS = 10;
     public static readonly TimeSpan AUTH_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
 
+    /// <summary>Rate limit policy of <c>POST api/Public/complete-entry</c> (feature 008, research R3): 30/min per IP.</summary>
+    public const string ENTRY_RATE_LIMIT_POLICY = "entry";
+    public const int ENTRY_RATE_LIMIT_PERMITS = 30;
+    public static readonly TimeSpan ENTRY_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
+
     public static IServiceCollection ConfigureServices(
         this IServiceCollection services,
         string connectionString,
@@ -77,6 +82,8 @@ public static class Startup
 
         services.Configure<FrontendSetting>(configuration.GetSection(FrontendSetting.SECTION));
         services.AddSingleton(TimeProvider.System);
+        // Singleton IMemoryCache: wrong secret code streaks of EntryCompletionService (feature 008).
+        services.AddMemoryCache();
 
         #region Infra
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -115,6 +122,7 @@ public static class Startup
         services.AddScoped<ICampaignService, CampaignService>();
         services.AddScoped<ICampaignEntryService, CampaignEntryService>();
         services.AddScoped<IEntryCompletionService, EntryCompletionService>();
+        services.AddScoped<IEntryAnswerService, EntryAnswerService>();
         services.AddScoped<ICampaignFieldService, CampaignFieldService>();
         services.AddScoped<IClientService, ClientService>();
         services.AddScoped<IPrizeService, PrizeService>();
@@ -141,7 +149,7 @@ public static class Startup
 
     /// <summary>
     /// Organizer authentication (skill dotnet-auth): JWT Bearer HS256, token issuing, AuthService
-    /// and the <see cref="AUTH_RATE_LIMIT_POLICY"/> rate limit policy. Only the HTTP API calls it,
+    /// and the <see cref="AUTH_RATE_LIMIT_POLICY"/> / <see cref="ENTRY_RATE_LIMIT_POLICY"/> rate limit policies. Only the HTTP API calls it,
     /// so the background worker does not need <c>Jwt:Secret</c>.
     /// Fails fast (throws at startup) when <c>Jwt:Secret</c> is missing or shorter than 32 bytes.
     /// </summary>
@@ -187,6 +195,16 @@ public static class Startup
                     {
                         PermitLimit = AUTH_RATE_LIMIT_PERMITS,
                         Window = AUTH_RATE_LIMIT_WINDOW,
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+            options.AddPolicy(ENTRY_RATE_LIMIT_POLICY, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = ENTRY_RATE_LIMIT_PERMITS,
+                        Window = ENTRY_RATE_LIMIT_WINDOW,
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));
