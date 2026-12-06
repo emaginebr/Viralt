@@ -95,7 +95,7 @@ describe('campaignThemeStyle: organizer background', () => {
     expect(checkBackgroundColor('#777777')).toMatchObject({ accepted: false });
     expect(campaignTone('#777777')).toBeNull();
     expect(campaignThemeStyle(null, '#777777')).toBeUndefined();
-    expect(brandLogoToneFor('#777777')).toBe('dark-bg');
+    expect(brandLogoToneFor('#777777')).toBe('light-bg');
   });
 
   it('the brand default (null, empty, legacy white) applies nothing', () => {

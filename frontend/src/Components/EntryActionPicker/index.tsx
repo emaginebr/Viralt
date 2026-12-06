@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faCartShopping, faClock, faHandPointer, faShapes, faShareNodes, type IconDefinition,
+  faCartShopping, faHandPointer, faLock, faMagnifyingGlass, faShapes, faShareNodes,
+  type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
-import { Badge, Button, Modal, ModalClose, cn, focusRing } from '../ui';
-import { groupByCategory } from '../../Services/entryActionCatalog';
+import { Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
+import { ENTRY_ACTION_CATALOG, groupByCategory } from '../../Services/entryActionCatalog';
 import type { EntryActionCategory, EntryActionDefinition } from '../../types/entryAction';
 
 const CATEGORY_ICONS: Record<EntryActionCategory, IconDefinition> = {
@@ -14,6 +15,42 @@ const CATEGORY_ICONS: Record<EntryActionCategory, IconDefinition> = {
   purchase: faCartShopping,
   other: faShapes,
 };
+
+/**
+ * Brand-color tile per platform (docs/design/entry-picker-redesign.md §4.1). Maps the action `key`
+ * to the `--color-platform-<token>` CSS variable name (the hex lives in theme.css; see tokens.md §2.5).
+ */
+const PLATFORM_TOKEN: Record<string, string> = {
+  instagramFollow: 'instagram', facebook: 'facebook', youtube: 'youtube', tiktok: 'tiktok', x: 'x',
+  pinterest: 'pinterest', threads: 'threads', twitch: 'twitch', linkedin: 'linkedin', telegram: 'telegram',
+  discord: 'discord', bluesky: 'bluesky', kick: 'kick', reddit: 'reddit', spotify: 'spotify',
+  soundcloud: 'soundcloud', tumblr: 'tumblr', medium: 'medium', patreon: 'patreon', steam: 'steam',
+  snapchat: 'snapchat', podcast: 'podcast', bandcamp: 'bandcamp', substack: 'substack', vimeo: 'vimeo',
+  goodreads: 'goodreads', shopifyPurchase: 'shopify', wooCommercePurchase: 'woocommerce', etsy: 'etsy',
+  ebay: 'ebay', eventbrite: 'eventbrite', productHunt: 'producthunt', rss: 'rss',
+};
+
+/** Tile color for non-brand actions: a semantic token per category (docs/design/entry-picker-redesign.md §4.2). */
+const SEMANTIC_TILE: Record<EntryActionCategory, { bg: string; ink: string }> = {
+  engagement: { bg: '--color-accent', ink: '--color-accent-foreground' },
+  other: { bg: '--color-secondary', ink: '--color-secondary-foreground' },
+  purchase: { bg: '--color-success', ink: '--color-success-foreground' },
+  social: { bg: '--color-muted', ink: '--color-muted-foreground' },
+};
+
+/** Inline CSS vars for an action's icon tile (brand color, or the category token for non-brand actions). */
+const tileStyle = (action: EntryActionDefinition): { background: string; color: string } => {
+  const platform = PLATFORM_TOKEN[action.key];
+  if (platform) {
+    return { background: `var(--color-platform-${platform})`, color: `var(--color-platform-${platform}-ink)` };
+  }
+  const sem = SEMANTIC_TILE[action.category] ?? { bg: '--color-muted', ink: '--color-muted-foreground' };
+  return { background: `var(${sem.bg})`, color: `var(${sem.ink})` };
+};
+
+/** Case- and accent-insensitive normalization, for the search filter. */
+const normalize = (value: string): string =>
+  value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 const MOBILE_QUERY = '(max-width: 639.98px)';
 
@@ -41,30 +78,62 @@ export interface EntryActionPickerProps {
 }
 
 const SOON_NOTE_ID = 'picker-soon-note';
+const RESULTS_ID = 'picker-results';
 
-/** "Escolher ação" modal: the entry action catalog grouped by category (docs/design/entry-methods.md §2). */
+/**
+ * Icon tile. Available actions get the brand/category color; "coming soon" actions are neutral
+ * (gray) with a gray padlock — only active actions are colored (docs/design/entry-picker-redesign.md).
+ */
+const ActionTile = ({ action, available }: { action: EntryActionDefinition; available: boolean }) => (
+  <span
+    aria-hidden="true"
+    className={cn(
+      'relative grid size-12 shrink-0 place-items-center rounded-md text-xl ring-1 ring-inset ring-foreground/10',
+      !available && 'bg-muted text-muted-foreground',
+    )}
+    style={available ? tileStyle(action) : undefined}
+  >
+    <FontAwesomeIcon icon={action.icon} />
+    {!available && (
+      <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border border-border bg-surface text-[0.625rem] text-muted-foreground shadow-sm">
+        <FontAwesomeIcon icon={faLock} />
+      </span>
+    )}
+  </span>
+);
+
+/** "Escolher ação" modal: the entry action catalog, colored by brand (docs/design/entry-picker-redesign.md). */
 const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: EntryActionPickerProps) => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const firstAvailableRef = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState('');
 
   const actionName = (action: EntryActionDefinition): string => t(`entryActions.${action.key}.name`);
 
-  // Within a category: available first, then alphabetical by translated name.
-  const groups = useMemo(
-    () => groupByCategory().map((group) => ({
+  const term = normalize(query.trim());
+
+  // Filter by translated name (accent-insensitive), then group by category; within a group:
+  // available first, then alphabetical by translated name.
+  const groups = useMemo(() => {
+    const matching = term === ''
+      ? ENTRY_ACTION_CATALOG
+      : ENTRY_ACTION_CATALOG.filter((action) => normalize(t(`entryActions.${action.key}.name`)).includes(term));
+    return groupByCategory(matching).map((group) => ({
       ...group,
       actions: [...group.actions].sort((a, b) =>
         Number(b.available) - Number(a.available)
         || t(`entryActions.${a.key}.name`).localeCompare(t(`entryActions.${b.key}.name`))),
-    })),
-    [t],
-  );
+    }));
+  }, [t, term]);
+
+  const totalResults = groups.reduce((sum, group) => sum + group.actions.length, 0);
   const firstAvailableType = groups.flatMap((group) => group.actions).find((action) => action.available)?.type;
 
-  // Initial focus is on the available action; center it so mobile users do not scroll 30 items.
+  // Reset the search each time the picker opens; focus starts on the available action (not the search).
   useEffect(() => {
     if (!open) return undefined;
+    setQuery('');
     const frame = window.requestAnimationFrame(() => {
       firstAvailableRef.current?.scrollIntoView?.({ block: 'center' });
     });
@@ -81,7 +150,7 @@ const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: E
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      size={isMobile ? 'full' : 'lg'}
+      size={isMobile ? 'full' : 'xl'}
       title={t('campaignBuilder.entries.picker.title')}
       description={t('campaignBuilder.entries.picker.description')}
       closeLabel={t('shared.close')}
@@ -93,67 +162,88 @@ const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: E
         </ModalClose>
       )}
     >
-      <div className="flex flex-col gap-6">
-        {groups.map((group) => (
-          <section key={group.category} aria-labelledby={`cat-${group.category}`}>
-            <h3
-              id={`cat-${group.category}`}
-              className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold uppercase tracking-wide text-muted-foreground"
-            >
-              <FontAwesomeIcon icon={CATEGORY_ICONS[group.category]} aria-hidden="true" />
-              <span>
-                {t(`entryActions.categories.${group.category}`)}
-                <span className="tabular-nums"> · {group.actions.length}</span>
-              </span>
-            </h3>
-            <ul role="list" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {group.actions.map((action) => (
-                <li key={action.type}>
-                  {action.available ? (
-                    <button
-                      type="button"
-                      ref={action.type === firstAvailableType ? firstAvailableRef : undefined}
-                      onClick={() => choose(action)}
-                      className={cn(
-                        'flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left',
-                        'transition-colors duration-150 hover:border-primary hover:bg-primary-subtle',
-                        focusRing,
-                      )}
-                    >
-                      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-lg text-accent-foreground">
-                        <FontAwesomeIcon icon={action.icon} />
-                      </span>
-                      <span className="min-w-0 break-words text-sm font-semibold">{actionName(action)}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-disabled="true"
-                      aria-describedby={SOON_NOTE_ID}
-                      onClick={() => choose(action)}
-                      className={cn(
-                        'flex min-h-16 w-full cursor-default items-center gap-3 rounded-md border border-border bg-surface-2 p-3 text-left',
-                        focusRing,
-                      )}
-                    >
-                      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-background text-lg text-muted-foreground">
-                        <FontAwesomeIcon icon={action.icon} />
-                      </span>
-                      <span className="flex min-w-0 flex-col gap-1">
-                        <span className="break-words text-sm font-semibold text-muted-foreground">{actionName(action)}</span>
-                        <Badge variant="neutral" icon={<FontAwesomeIcon icon={faClock} />} className="self-start">
-                          {t('campaignBuilder.entries.picker.soon')}
-                        </Badge>
-                      </span>
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <p id={SOON_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.soonNote')}</p>
+      <div className="sticky top-0 z-10 -mx-1 mb-2 bg-surface px-1 pb-3 pt-1">
+        <Input
+          id="picker-search"
+          variant="search"
+          label={t('campaignBuilder.entries.picker.searchLabel')}
+          placeholder={t('campaignBuilder.entries.picker.searchPlaceholder')}
+          autoComplete="off"
+          aria-controls={RESULTS_ID}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
       </div>
+
+      <p className="sr-only" aria-live="polite">
+        {term !== '' && t('campaignBuilder.entries.picker.resultsCount', { count: totalResults })}
+      </p>
+
+      <div id={RESULTS_ID}>
+        {totalResults === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
+            <FontAwesomeIcon icon={faMagnifyingGlass} className="text-2xl" aria-hidden="true" />
+            <p className="text-sm">{t('campaignBuilder.entries.picker.noResults', { term: query.trim() })}</p>
+            <Button variant="ghost" size="sm" onClick={() => setQuery('')}>
+              {t('campaignBuilder.entries.picker.clearSearch')}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6">
+            {groups.map((group) => (
+              <section key={group.category} aria-labelledby={`cat-${group.category}`}>
+                <h3
+                  id={`cat-${group.category}`}
+                  className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold uppercase tracking-wide text-muted-foreground"
+                >
+                  <FontAwesomeIcon icon={CATEGORY_ICONS[group.category]} aria-hidden="true" />
+                  <span>
+                    {t(`entryActions.categories.${group.category}`)}
+                    <span className="tabular-nums"> · {group.actions.length}</span>
+                  </span>
+                </h3>
+                <ul role="list" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {group.actions.map((action) => (
+                    <li key={action.type}>
+                      {action.available ? (
+                        <button
+                          type="button"
+                          ref={action.type === firstAvailableType ? firstAvailableRef : undefined}
+                          onClick={() => choose(action)}
+                          className={cn(
+                            'flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border-2 border-foreground bg-surface p-3 text-left shadow-pop-sm',
+                            'transition-colors duration-150 motion-safe:hover:bg-primary-subtle',
+                            focusRing,
+                          )}
+                        >
+                          <ActionTile action={action} available />
+                          <span className="min-w-0 break-words text-sm font-semibold text-foreground">{actionName(action)}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-disabled="true"
+                          aria-describedby={SOON_NOTE_ID}
+                          title={t('campaignBuilder.entries.picker.soon')}
+                          onClick={() => choose(action)}
+                          className={cn(
+                            'flex min-h-16 w-full cursor-default items-center gap-3 rounded-md border border-border bg-surface p-3 text-left',
+                            focusRing,
+                          )}
+                        >
+                          <ActionTile action={action} available={false} />
+                          <span className="min-w-0 break-words text-sm font-semibold text-muted-foreground">{actionName(action)}</span>
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+      <p id={SOON_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.soonNote')}</p>
     </Modal>
   );
 };

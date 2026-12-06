@@ -207,6 +207,14 @@ publicar; avisos aparecem assim que a condição existe.
 
 ## 2. Modal "Escolher ação" (`EntryActionPicker`)
 
+> **Redesenho colorido (substitui esta §2).** O picker foi redesenhado para usar a **cor de marca**
+> de cada plataforma no bloco do ícone, com **busca** no topo e o estado "Em breve" marcado por um
+> **cadeado** discreto. A especificação visual atual, a decisão "só o bloco do ícone colorido" e o
+> mapa `key`→token de cor estão em [`entry-picker-redesign.md`](./entry-picker-redesign.md); os
+> tokens `--color-platform-*` em [`theme.css`](./theme.css) e a exceção de hex em
+> [`tokens.md`](./tokens.md) §2.5. O texto abaixo é a versão anterior (comportamento, estados e
+> acessibilidade continuam valendo; muda a estética).
+
 Arquivo alvo: `Components/EntryActionPicker/index.tsx`, sobre o `Modal` (Radix Dialog). Catálogo:
 `entryActionCatalog.ts` (data-model §4).
 

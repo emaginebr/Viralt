@@ -127,33 +127,35 @@ describe('EntriesStep', () => {
     expect(ups[0]).toHaveAttribute('aria-disabled', 'true');
     expect(downs[1]).toHaveAttribute('aria-disabled', 'true');
 
-    // Up on the first item is ignored.
+    // Up on the first item is ignored. (Accordion: order is read from the committed items,
+    // since only one task's form is open at a time.)
     await user.click(ups[0]);
-    expect(titleInputs().map((input) => input.value)).toEqual(['A', 'B']);
+    expect(latest.map((entry) => entry.key)).toEqual(['a', 'b']);
 
     await user.click(downs[0]);
-    expect(titleInputs().map((input) => input.value)).toEqual(['B', 'A']);
     expect(latest.map((entry) => entry.key)).toEqual(['b', 'a']);
     // Focus follows the moved item.
     await waitFor(() => expect(document.getElementById('entry-a-down')).toHaveFocus());
 
     await user.click(screen.getAllByRole('button', { name: 'campaignBuilder.entries.moveUp' })[1]);
-    expect(titleInputs().map((input) => input.value)).toEqual(['A', 'B']);
+    expect(latest.map((entry) => entry.key)).toEqual(['a', 'b']);
   });
 
-  it('removes an unsaved task at once and asks before removing a saved one', async () => {
+  it('asks for confirmation before removing a task (saved or not)', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[item({ key: 'a', title: 'A' }), item({ key: 'b', title: 'B', entryId: 7 })]} />);
 
-    const removeButtons = screen.getAllByRole('button', { name: 'campaignBuilder.entries.removeNamed' });
-    await user.click(removeButtons[0]);
-    expect(latest.map((entry) => entry.key)).toEqual(['b']);
+    // Cancelling keeps the task.
+    await user.click(screen.getAllByRole('button', { name: 'campaignBuilder.entries.removeNamed' })[0]);
+    const cancelDialog = await screen.findByRole('alertdialog');
+    await user.click(within(cancelDialog).getByRole('button', { name: 'shared.cancel' }));
+    expect(latest.map((entry) => entry.key)).toEqual(['a', 'b']);
 
-    await user.click(screen.getByRole('button', { name: 'campaignBuilder.entries.removeNamed' }));
+    // Confirming removes it — even for an unsaved task.
+    await user.click(screen.getAllByRole('button', { name: 'campaignBuilder.entries.removeNamed' })[0]);
     const confirmDialog = await screen.findByRole('alertdialog');
     await user.click(within(confirmDialog).getByRole('button', { name: 'campaignBuilder.entries.remove' }));
-    await waitFor(() => expect(latest).toHaveLength(0));
-    expect(screen.getByRole('button', { name: 'campaignBuilder.entries.add' })).toBeInTheDocument();
+    await waitFor(() => expect(latest.map((entry) => entry.key)).toEqual(['b']));
   });
 
   it('warns (without blocking) when the unlock threshold can never be reached', () => {

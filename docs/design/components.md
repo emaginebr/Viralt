@@ -1,4 +1,14 @@
-# Viralt Design System: componentes no tema escuro (feature 006, D4)
+# Viralt Design System: componentes (padrão claro, chrome escuro) (feature 006, D4)
+
+> **Atualização — padrão CLARO.** O design system foi invertido: o padrão do site é **claro** e o
+> **escuro** fica só no chrome (menu do topo + sidebar do admin, via `data-tone="dark"`) e no hero
+> da campanha. Ver [`tokens.md`](./tokens.md) (nota de topo) e
+> [`light-theme-implementation.md`](./light-theme-implementation.md). As **classes** dos componentes
+> abaixo **não mudam** (leem só tokens): `bg-surface`, `bg-background` (campo recuado),
+> `bg-*-subtle`, `text-foreground`, `shadow-*` etc. passam a resolver para valores claros no padrão e
+> para valores escuros dentro de `data-tone="dark"`. Onde o texto abaixo diz "no escuro", leia como a
+> descrição do conjunto `data-tone="dark"` (chrome/hero); o comportamento no claro é o espelho
+> validado em tokens.md §5.7.
 
 > Tokens em [`tokens.md`](./tokens.md) e [`theme.css`](./theme.css). Layout do construtor em
 > [`builder-layout.md`](./builder-layout.md). Logo em [`brand/`](./brand/README.md).

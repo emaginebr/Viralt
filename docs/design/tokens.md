@@ -7,18 +7,31 @@
 > [`builder-layout.md`](./builder-layout.md), logo em [`brand/`](./brand/README.md) e mockups em
 > [`mockups/`](./mockups/).
 
-## 1. Direção visual: "Viralt — noite em ascensão"
+> **Atualização — padrão CLARO (inversão do tema).** O design system foi invertido: o **padrão de
+> todo o site é claro** (`@theme` + `:root` em `theme.css`), e o **escuro** fica só no **chrome de
+> navegação** — a sidebar/top bar do admin e o menu do topo público — aplicado via
+> `data-tone="dark"`, além do **hero** da página de campanha (texto sobre foto/scrim). As páginas de
+> campanha sem cor do organizador herdam o claro padrão; com cor, o `campaignTheme` escolhe
+> `data-tone` claro/escuro pela tinta de maior contraste (§8). O conjunto escuro completo (inclusive
+> `--color-background` e sombras) vive em `[data-tone="dark"]`. Os **nomes** dos tokens não mudaram;
+> mudaram os **valores padrão** (agora claros) e o papel de cada conjunto. Passo React em
+> [`light-theme-implementation.md`](./light-theme-implementation.md). As seções abaixo foram
+> ajustadas; onde um hex escuro aparece, leia-o como o valor do conjunto `data-tone="dark"`
+> (chrome/hero), não mais como o padrão do site.
+
+## 1. Direção visual: "Viralt — dia em ascensão, chrome de noite"
 
 **Ideia central.** A logo é uma seta que sobe saindo de um "V" com botão de play: crescimento,
-alcance, algo que pega. O site vira o **palco escuro** onde essa seta brilha. O fundo é uma noite
-violeta (não preto puro), as superfícies sobem em degraus, e a cor aparece onde há **ação ou
-conquista**: o CTA magenta, os pontos em âmbar e o gradiente da marca só nos momentos de destaque.
+alcance, algo que pega. O site é um **palco claro** onde essa seta brilha, com a navegação em
+**faixas de noite violeta** (menu do topo e sidebar do admin) emoldurando o conteúdo. O fundo é uma
+lavanda clara, as superfícies sobem em branco, e a cor aparece onde há **ação ou conquista**: o CTA
+magenta, os pontos em âmbar e o gradiente da marca só nos momentos de destaque.
 
 | Eixo | Decisão | Por quê |
 |---|---|---|
-| Tema | **Escuro em todo o site**, sem alternância (FR-011) | A escrita da logo é branca e foi desenhada para fundo escuro. O gradiente ganha luz no escuro |
+| Tema | **Claro em todo o site**, com o **chrome escuro** (menu do topo + sidebar do admin) via `data-tone="dark"` | O claro dá leveza e foco ao conteúdo; o chrome escuro ancora a navegação e deixa a escrita branca da logo brilhar. Sem alternância clara/escura no conteúdo |
 | Personalidade | Enérgica e confiante, "festa com regras claras" | Sorteio precisa de confiança (legível, sóbrio no painel) e de vontade de participar (cor nos momentos certos) |
-| Fundo | Noite violeta `#120B1F` e superfícies `#1C1330` → `#271B40` → `#2E2249` | O violeta-escuro vem do miolo do "V". Degraus de luminância dão hierarquia sem depender de sombra |
+| Fundo | Lavanda clara `#F4F0FA` e superfícies `#FFFFFF` → `#F6F2FB` → `#EFE9F7`; chrome em noite violeta `#120B1F`/`#1C1330` (conjunto `data-tone="dark"`) | Degraus de luminância dão hierarquia; no claro a sombra sutil (tinta violeta) reforça. O violeta-escuro do miolo do "V" fica no chrome |
 | Cor de ação | **Magenta** `#FF4F9A` (primary) com texto em **tinta** | É o magenta da logo clareado para passar AA como texto no escuro (6,25:1) e como preenchimento com tinta (6,25:1). Branco sobre ele daria 3,07:1 |
 | Contraponto | **Violeta** `#7B2CF0` (secondary) com texto branco (6,07:1) | Fim do gradiente da logo. Botão secundário, página atual, número de etapa |
 | Destaque | **Âmbar** `#FDB022` (accent) | Começo do gradiente e dos 3 brilhos. Pontos, item ativo, "conquista" |
@@ -31,8 +44,9 @@ genérico de SaaS em áreas grandes, preto puro `#000`, texto cinza com contrast
 único portador de informação e emojis como ícones.
 
 **Lado público × painel.** A página da campanha e a home usam a assinatura (borda em gradiente,
-`shadow-pop`, título em gradiente). O painel e o construtor usam o mesmo sistema num registro
-sóbrio: superfícies, bordas `border`, sombras discretas e o gradiente só no logo e na barra ativa.
+`shadow-pop`, título em gradiente) sobre o fundo claro. O painel e o construtor usam o mesmo sistema
+num registro sóbrio e claro: superfícies brancas, bordas `border`, sombras discretas e o gradiente só
+no logo e na barra ativa. Em ambos, a navegação (menu do topo / sidebar) é escura (`data-tone="dark"`).
 
 ## 2. Paleta
 
@@ -67,59 +81,89 @@ O gradiente não anima. Em `forced-colors`, `text-gradient-brand` cai para `Canv
 Mesmos nomes da direção anterior (research R1). **Novos**: `surface-2`, `link`, `link-hover`,
 `on-gradient` e `brand-*`.
 
-| Token | Hex | Utilitários | Uso |
+Valores **padrão (tema claro)** abaixo. O equivalente do conjunto escuro (`data-tone="dark"`),
+usado no chrome e no hero, está lado a lado em §8.2 e em `theme.css`.
+
+| Token | Hex (padrão claro) | Utilitários | Uso |
 |---|---|---|---|
-| `background` | `#120B1F` | `bg-background` | Fundo da página |
-| `foreground` | `#F5F0FF` | `text-foreground` | Texto principal |
-| `surface` | `#1C1330` | `bg-surface` | Cards, inputs, modais, tabelas, sidebar, header |
-| `surface-foreground` | `#F5F0FF` | `text-surface-foreground` | Texto sobre surface |
-| `surface-2` **(novo)** | `#271B40` | `bg-surface-2` | Card dentro de card, item ativo da sidebar, moldura do preview, hover de linha |
-| `muted` | `#2E2249` | `bg-muted` | Cabeçalho de tabela, badge neutro, skeleton, hover de item de menu |
-| `muted-foreground` | `#B8AACF` | `text-muted-foreground` | Texto secundário, placeholder, ajuda |
-| `border` | `#3B2D5A` | `border-border` | Divisores e contorno de cards (decorativo) |
-| `input` | `#9581B8` | `border-input` | Contorno de **controles**: ≥ 3:1 em todos os fundos |
-| `overlay` | `#07040D` | `bg-overlay/70`, `bg-overlay/80` | Scrim de modal e de hero |
-| `primary` | `#FF4F9A` | `bg-primary`, `text-primary`, `border-primary` | CTA, aba ativa, seleção, texto de ação |
-| `primary-hover` | `#FF6EAC` | `hover:bg-primary-hover` | Hover do CTA (clareia: no escuro, "acender" é o feedback natural) |
-| `primary-foreground` | `#120B1F` | `text-primary-foreground` | Texto sobre primary (tinta) |
-| `primary-subtle` | `#3A1231` | `bg-primary-subtle` | Item selecionado, realce suave |
+| `background` | `#F4F0FA` | `bg-background` | Fundo da página (lavanda clara) |
+| `foreground` | `#1A1030` | `text-foreground` | Texto principal (tinta violeta) |
+| `surface` | `#FFFFFF` | `bg-surface` | Cards, inputs, modais, tabelas |
+| `surface-foreground` | `#1A1030` | `text-surface-foreground` | Texto sobre surface |
+| `surface-2` **(novo)** | `#F6F2FB` | `bg-surface-2` | Card dentro de card, item ativo, moldura do preview, hover de linha |
+| `muted` | `#EFE9F7` | `bg-muted` | Cabeçalho de tabela, badge neutro, skeleton, hover de item de menu |
+| `muted-foreground` | `#554A6B` | `text-muted-foreground` | Texto secundário, placeholder, ajuda |
+| `border` | `#DCD2EA` | `border-border` | Divisores e contorno de cards (decorativo) |
+| `input` | `#85779E` | `border-input` | Contorno de **controles**: ≥ 3:1 em todos os fundos |
+| `overlay` | `#1A1030` | `bg-overlay/70`, `bg-overlay/80` | Scrim de modal e de hero (tinta escura sobre página clara) |
+| `primary` | `#C70F5E` | `bg-primary`, `text-primary`, `border-primary` | CTA, aba ativa, seleção, texto de ação |
+| `primary-hover` | `#A60C4E` | `hover:bg-primary-hover` | Hover do CTA (escurece, para manter o branco ≥ 4,5) |
+| `primary-foreground` | `#FFFFFF` | `text-primary-foreground` | Texto sobre primary (branco) |
+| `primary-subtle` | `#FCE4EF` | `bg-primary-subtle` | Item selecionado, realce suave |
 | `secondary` | `#7B2CF0` | `bg-secondary` | Botão secundário, página atual, número da etapa, avatar |
 | `secondary-hover` | `#6A1BDB` | `hover:bg-secondary-hover` | Hover (escurece, para manter o branco ≥ 4,5) |
 | `secondary-foreground` | `#FFFFFF` | `text-secondary-foreground` | Texto sobre secondary |
 | `secondary-muted-foreground` | `#EDE4FF` | `text-secondary-muted-foreground` | Texto secundário **sobre secondary** (só lá) |
-| `accent` | `#FDB022` | `bg-accent`, `text-accent` | Selo de pontos, barra do item ativo, destaque. Como texto, só para números e rótulos curtos |
+| `accent` | `#FDB022` | `bg-accent` (e `text-accent` **só** em ilha escura) | Selo de pontos, barra do item ativo, destaque. No claro é **só preenchimento** (ink text); como texto só no conjunto escuro |
 | `accent-hover` | `#FFC34D` | `hover:bg-accent-hover` | — |
-| `accent-foreground` | `#120B1F` | `text-accent-foreground` | Texto sobre accent |
-| `accent-subtle` | `#33240A` | `bg-accent-subtle` | Linha "você" no ranking, aviso festivo |
-| `link` **(novo)** | `#FF85BD` | `text-link` | Links de texto corrido (sempre sublinhados) |
-| `link-hover` **(novo)** | `#FFB0D5` | `hover:text-link-hover` | — |
+| `accent-foreground` | `#120B1F` | `text-accent-foreground` | Texto (tinta) sobre accent |
+| `accent-subtle` | `#FFF1C7` | `bg-accent-subtle` | Linha "você" no ranking, aviso festivo |
+| `link` **(novo)** | `#B30D5E` | `text-link` | Links de texto corrido (sempre sublinhados) |
+| `link-hover` **(novo)** | `#8C0A49` | `hover:text-link-hover` | — |
 | `on-gradient` **(novo)** | `#120B1F` | `text-on-gradient` | Texto sobre `--gradient-brand-warm` |
-| `success` | `#3DDC97` | `text-success`, `bg-success` | Ícone e texto de sucesso, botão "Concluído" |
-| `success-hover` | `#6BE6B0` | — | — |
-| `success-foreground` | `#120B1F` | — | Texto sobre success |
-| `success-subtle` | `#0E2B21` | `bg-success-subtle` | Fundo de Alert e Badge de sucesso, tarefa concluída |
-| `warning` | `#F9C74F` | `text-warning`, `bg-warning` | Atenção |
-| `warning-foreground` | `#120B1F` | — | — |
-| `warning-subtle` | `#2F2410` | `bg-warning-subtle` | — |
-| `danger` | `#FF6B6B` | `text-danger`, `bg-danger`, `border-danger` | Erro de campo, ação destrutiva |
-| `danger-hover` | `#FF8C8C` | `hover:bg-danger-hover` | — |
-| `danger-foreground` | `#120B1F` | — | Texto sobre danger |
-| `danger-subtle` | `#3A1218` | `bg-danger-subtle` | — |
-| `info` | `#5CB8FF` | `text-info`, `bg-info` | Informativo |
-| `info-foreground` | `#120B1F` | — | — |
-| `info-subtle` | `#0F2236` | `bg-info-subtle` | — |
-| `ring` | `#C4A1FF` | `outline-ring` | Anel de foco em **todos** os fundos escuros |
-| `ring-inverse` | `#5B12C8` | `outline-ring-inverse` | Anel de foco sobre fundo claro: dentro de um botão/selo âmbar, no conjunto claro da campanha |
+| `success` | `#13703A` | `text-success`, `bg-success` | Ícone e texto de sucesso, botão "Concluído" |
+| `success-hover` | `#0F5E30` | `hover:bg-success-hover` | — |
+| `success-foreground` | `#FFFFFF` | — | Texto sobre success (branco) |
+| `success-subtle` | `#E3F3E8` | `bg-success-subtle` | Fundo de Alert e Badge de sucesso, tarefa concluída |
+| `warning` | `#8F5200` | `text-warning`, `bg-warning` | Atenção |
+| `warning-foreground` | `#FFFFFF` | — | — |
+| `warning-subtle` | `#FFF0D1` | `bg-warning-subtle` | — |
+| `danger` | `#B42318` | `text-danger`, `bg-danger`, `border-danger` | Erro de campo, ação destrutiva |
+| `danger-hover` | `#8F1C10` | `hover:bg-danger-hover` | — |
+| `danger-foreground` | `#FFFFFF` | — | Texto sobre danger (branco) |
+| `danger-subtle` | `#FDE7E4` | `bg-danger-subtle` | — |
+| `info` | `#1F57C3` | `text-info`, `bg-info` | Informativo |
+| `info-foreground` | `#FFFFFF` | — | — |
+| `info-subtle` | `#E3ECFC` | `bg-info-subtle` | — |
+| `ring` | `#5B12C8` | `outline-ring` | Anel de foco em **todos** os fundos claros |
+| `ring-inverse` | `#C4A1FF` | `outline-ring-inverse` | Anel de foco sobre fundo escuro: dentro de uma ilha escura (chrome, hero) |
 
-> **Regra do preenchimento claro.** No escuro, todo preenchimento vivo (primary, accent, success,
-> warning, danger, info) leva **tinta** `#120B1F` por cima. A exceção é o `secondary` violeta, que
-> leva branco. Isso mantém todos os botões ≥ 4,5:1 sem escurecer as cores da marca.
+> **Regra do preenchimento no claro.** No padrão claro, os preenchimentos vivos de estado e ação
+> (primary, secondary, success, warning, danger, info) são **escurecidos** e levam **branco**
+> (`*-foreground` = `#FFFFFF`) por cima. A exceção é o `accent` âmbar, que continua claro e leva
+> **tinta** `#120B1F`. Isso mantém todos os botões ≥ 4,5:1. **No conjunto escuro** (`data-tone="dark"`,
+> chrome e hero) vale o inverso: preenchimentos claros com tinta por cima, exceto `secondary` (branco).
 
 ### 2.4 Magenta × danger
 
-`primary` (`#FF4F9A`, rosa) e `danger` (`#FF6B6B`, coral) são próximos em matiz. Erro **nunca** é
-comunicado só pela cor: sempre ícone `fa-circle-exclamation`, texto explícito e `aria-invalid`. O
-botão destrutivo (`danger`) só aparece dentro do ConfirmModal, com o verbo ("Excluir").
+`primary` (claro `#C70F5E` magenta; escuro `#FF4F9A` rosa) e `danger` (claro `#B42318`; escuro
+`#FF6B6B` coral) são próximos em matiz. Erro **nunca** é comunicado só pela cor: sempre ícone
+`fa-circle-exclamation`, texto explícito e `aria-invalid`. O botão destrutivo (`danger`) só aparece
+dentro do ConfirmModal, com o verbo ("Excluir").
+
+### 2.5 Cores de marca de plataforma (`--color-platform-*`) — exceção sancionada à regra de hex
+
+O seletor de ações de pontuar (`EntryActionPicker`, [`entry-picker-redesign.md`](./entry-picker-redesign.md))
+pinta o bloco do ícone de cada rede/loja com a **cor oficial da marca** (Instagram, YouTube, TikTok…).
+Essas cores entram no design system como custom properties `--color-platform-<k>` + a tinta do ícone
+`--color-platform-<k>-ink`, definidas em [`theme.css`](./theme.css) (bloco próprio em `:root`).
+
+São uma **exceção sancionada** à regra da feature 006 de que só `campaignTheme.ts` e `ColorInput.tsx`
+podem conter hex — no mesmo nível daqueles dois arquivos, pelos mesmos motivos: são cores de
+**terceiros**, não tokens semânticos da Viralt, e não há como derivá-las da paleta da marca. Diferenças
+em relação aos tokens semânticos (§2.3):
+
+- **Fora do `@theme`**: não geram utilitário de cor do Tailwind (`bg-platform-*` não existe). O React
+  lê a var pelo nome, via `style`/mapa key→token, sem hex em `.tsx`.
+- **Tone-independente**: **não** mudam com `data-tone` (o vermelho do YouTube é vermelho em qualquer
+  tom). Uso exclusivo: bloco do ícone do picker, sobre o fundo **claro** do modal.
+- **Contraste**: o `-ink` de cada plataforma dá **≥ 3:1** com a cor (SC 1.4.11; o ícone é decorativo,
+  `aria-hidden`, e o nome vem sempre em texto sobre `surface`, ≥ 16:1). Tabela completa de razões em
+  [`entry-picker-redesign.md`](./entry-picker-redesign.md) §4.
+
+Ações **sem marca** (engajamento/outros/compra genérica) **não** ganham hex novo: reutilizam os tokens
+semânticos por categoria (`accent` para engajamento, `secondary` para outros, `success` para compra
+genérica). O mapa key→token está no doc do picker.
 
 ## 3. Tipografia
 
@@ -169,13 +213,16 @@ mais pesado: corpo em 400, nunca 300.
 | `rounded-xl` | 28 px | Hero, widget, moldura do preview |
 | `rounded-full` | pílula | Badge, avatar, selo de pontos, número da etapa |
 
-| Sombra | Valor | Uso |
-|---|---|---|
-| `shadow-sm` | preta 40% | Card em repouso (o degrau de superfície faz o resto) |
-| `shadow-md` | preta 55% | Dropdown, toast, card em hover |
-| `shadow-lg` | preta 70% | Modal, drawer, moldura do preview |
-| `shadow-pop` | brilho magenta curto (`0 14px 32px -14px` a 60%) | CTA público e card de destaque. **Uma por tela** |
-| `shadow-pop-sm` | brilho âmbar curto | Selo de pontos e ícone de conquista |
+Valores **padrão (claro)**: sombra sutil em tinta violeta `#1A1030`. O conjunto `data-tone="dark"`
+redefine todas para **preto forte** (o degrau de superfície escuro faz o resto).
+
+| Sombra | Valor (claro) | Valor (`data-tone="dark"`) | Uso |
+|---|---|---|---|
+| `shadow-sm` | tinta 8% | preta 40% | Card em repouso |
+| `shadow-md` | tinta 14% + 8% | preta 55% | Dropdown, toast, card em hover |
+| `shadow-lg` | tinta 22% + 12% | preta 70% | Modal, drawer, moldura do preview |
+| `shadow-pop` | brilho magenta `#C70F5E` 45% (escuro: `#FF4F9A` 60%) | — | CTA público e card de destaque. **Uma por tela** |
+| `shadow-pop-sm` | brilho âmbar curto 50% | 55% | Selo de pontos e ícone de conquista |
 
 **Utilitários** (em `theme.css`):
 
@@ -190,11 +237,16 @@ mais pesado: corpo em 400, nunca 300.
 
 ## 5. Tabela de contraste (WCAG 2.1)
 
-Calculada com a fórmula de luminância relativa da WCAG 2.1 (script Node, 135 pares, **0 falhas**).
+Calculada com a fórmula de luminância relativa da WCAG 2.1 (script Node, **0 falhas**).
 **Mínimos**: texto normal ≥ 4,5:1; texto grande, ícones e bordas de controle ≥ 3:1 (SC 1.4.11).
 "AAA" indica ≥ 7:1.
 
-### 5.1 Texto sobre fundos neutros
+> **Leitura após a inversão.** A **§5.7 valida o conjunto PADRÃO (claro)** do site inteiro. As
+> **§5.1–§5.6 validam o conjunto `data-tone="dark"`** (hoje restrito ao chrome de navegação e ao
+> hero da campanha); seus hexes escuros continuam corretos **nesse escopo**. Nenhum par falha em
+> nenhum dos dois conjuntos.
+
+### 5.1 Texto sobre fundos neutros (conjunto `data-tone="dark"`: chrome e hero)
 
 | Texto / elemento | Fundo | Razão | Mín. | Resultado |
 |---|---|---|---|---|
@@ -329,10 +381,20 @@ Calculada com a fórmula de luminância relativa da WCAG 2.1 (script Node, 135 p
 | `accent` #FDB022 | `surface` #1C1330 | 9,63:1 | 3 | OK · barra do item ativo |
 | `secondary` #7B2CF0 | `background` #120B1F | 3,17:1 | 3 | OK · número da etapa |
 
-### 5.7 Conjunto neutro CLARO da campanha (sobre as superfícies fixas)
+### 5.7 Conjunto neutro CLARO — **padrão do site** (e campanha de fundo claro)
+
+Este é o conjunto do `:root`/`@theme` e do `[data-tone="light"]`. As linhas de `background`
+`#F4F0FA` (fundo padrão da página, novo) foram acrescentadas; as demais já valiam para o conjunto
+claro da campanha sobre as superfícies fixas.
 
 | Texto / elemento | Fundo | Razão | Mín. | Resultado |
 |---|---|---|---|---|
+| `foreground` #1A1030 | `background` #F4F0FA | 16,10:1 | 4,5 | AAA |
+| `muted-foreground` #554A6B | `background` #F4F0FA | 7,25:1 | 4,5 | AAA |
+| `primary` #C70F5E | `background` #F4F0FA | 5,11:1 | 4,5 | AA |
+| `link` #B30D5E | `background` #F4F0FA | 5,96:1 | 4,5 | AA |
+| `input` #85779E | `background` #F4F0FA | 3,64:1 | 3 | OK |
+| `ring` #5B12C8 | `background` #F4F0FA | 7,90:1 | 3 | OK |
 | `foreground` #1A1030 | `surface` #FFFFFF | 18,09:1 | 4,5 | AAA |
 | `foreground` #1A1030 | `surface-2` #F6F2FB | 16,38:1 | 4,5 | AAA |
 | `foreground` #1A1030 | `muted` #EFE9F7 | 15,22:1 | 4,5 | AAA |
@@ -363,19 +425,32 @@ Calculada com a fórmula de luminância relativa da WCAG 2.1 (script Node, 135 p
 | `white` #FFFFFF | `success` #13703A | 6,16:1 | 4,5 | AA |
 | `white` #FFFFFF | `danger` #B42318 | 6,57:1 | 4,5 | AA |
 | `foreground` #1A1030 | `accent-subtle` #FFF1C7 | 16,08:1 | 4,5 | AAA |
+| `white` #FFFFFF | `success-hover` #0F5E30 | 7,88:1 | 4,5 | AAA |
+| `white` #FFFFFF | `danger-hover` #8F1C10 | 8,97:1 | 4,5 | AAA |
+| `white` #FFFFFF | `secondary` #7B2CF0 | 6,07:1 | 4,5 | AA |
+| `white` #FFFFFF | `secondary-hover` #6A1BDB | 7,52:1 | 4,5 | AAA |
+| `accent-foreground` #120B1F | `accent` #FDB022 | 10,44:1 | 4,5 | AAA |
+
+> `--gradient-brand-text` claro (`#A85400 → #C2410C → #B30D5E → #5B12C8`) como texto: pior ponto
+> 4,61:1 sobre `background` #F4F0FA e 4,69:1 sobre `surface-2` #F6F2FB; 5,34:1 sobre `surface`
+> #FFFFFF. Todas ≥ 4,5. O preenchimento `secondary` #7B2CF0 contra `background` dá 5,40:1 e contra
+> `surface` branco 3,20:1 (número de etapa / selo, ≥ 3). O `accent` âmbar contra o fundo claro tem
+> baixo contraste de **borda** (1,64:1 sobre `background`): por isso no claro ele é só preenchimento
+> com tinta e com rótulo/forma próprios — nunca texto nem o único limite de um controle (mesmo papel
+> que o `border` decorativo).
 
 **Notas**
 
-- O anel de foco usa `outline-offset: 2px`, então ele encosta no fundo **em volta** do controle. A
-  razão relevante é a do anel contra `background`, `surface`, `surface-2`, `muted` ou
-  `primary-subtle` (todas ≥ 6:1).
-- Dentro de um preenchimento claro (selo âmbar, conjunto claro da campanha) o foco usa
-  `ring-inverse` `#5B12C8` (7,6:1 sobre `#EDE4FF`; 8,9:1 sobre branco).
-- `border` `#3B2D5A` (1,56:1) é **decorativo**: separa cards e linhas que também mudam de fundo.
-  Nunca é o único limite de um controle; esse papel é do `input` (≥ 3,16:1 em todos os fundos).
-- O preenchimento `secondary` contra `surface` dá 2,92:1. Não é exigido (o botão é identificado pelo
-  texto, SC 1.4.11 não pede limite de botão com rótulo), mas o número de etapa sobre `background`
-  passa 3,17:1.
+- O anel de foco usa `outline-offset: 2px`, então ele encosta no fundo **em volta** do controle. No
+  claro padrão, o `ring` `#5B12C8` contra `background`/`surface`/`surface-2`/`muted`/`primary-subtle`
+  fica ≥ 7:1; no conjunto escuro o `ring` `#C4A1FF` fica ≥ 6:1 (§5.6).
+- Dentro de uma **ilha escura** (chrome, hero) o foco usa `ring-inverse`; cada `[data-tone]` já troca
+  `--color-ring`, então os componentes não precisam saber onde estão.
+- `border` (`#DCD2EA` no claro; `#3B2D5A` no escuro) é **decorativo**: separa cards e linhas que
+  também mudam de fundo. Nunca é o único limite de um controle; esse papel é do `input`
+  (≥ 3,44:1 no claro, ≥ 3,16:1 no escuro).
+- O preenchimento `secondary` contra `surface` branco dá 3,20:1 (≥ 3) e contra `background` 5,40:1. O
+  botão com rótulo não exige limite (SC 1.4.11), mas o número de etapa já passa.
 - Desabilitado: `opacity-50` e o atributo `disabled` (isento pela 1.4.3).
 - Texto sobre imagem (hero da campanha): scrim `from-overlay/10 via-overlay/70 to-overlay/90`; o
   título fica no terço inferior, sobre ≥ 70% de `overlay`. Pior caso (foto branca): fundo efetivo
@@ -387,18 +462,22 @@ Calculada com a fórmula de luminância relativa da WCAG 2.1 (script Node, 135 p
 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring
 ```
 
-- 2 px sólido, offset 2 px, cor `ring` `#C4A1FF` (lavanda clara). É diferente de todas as cores de
-  estado e de seleção: foco nunca é confundido com "selecionado" (magenta) nem com "ativo" (âmbar).
-- `outline-ring-inverse` só sobre fundo claro (selo âmbar focável, conjunto claro da campanha). No
-  conjunto claro, o próprio `--color-ring` já é trocado para `#5B12C8`, então os componentes não
-  precisam saber onde estão.
+- 2 px sólido, offset 2 px. No claro padrão a cor é `ring` `#5B12C8` (violeta); no conjunto escuro
+  (chrome, hero) o mesmo token vira `#C4A1FF` (lavanda clara). É diferente das cores de estado e de
+  seleção: foco nunca é confundido com "selecionado" (magenta) nem com "ativo" (âmbar).
+- `outline-ring-inverse` só dentro de uma **ilha** de tom oposto (selo âmbar focável; componente num
+  conjunto `data-tone` diferente do ambiente). Cada `[data-tone]` troca `--color-ring`, então os
+  componentes não precisam saber onde estão.
 - `outline`, não `box-shadow` (continua visível em `forced-colors`). `outline-none` sem substituto é
   proibido.
-- **Migração**: os 9 usos de `focus-visible:outline-ring-inverse` em Footer, Header, HomePage,
-  CampaignPreview e Functions eram para o fundo uva. Com as superfícies escuras eles passam a
-  `focus-visible:outline-ring` (ver components.md §0).
 
 ## 7. Migração de classes no frontend
+
+> **Histórico.** Esta seção documenta a migração **original** da feature 006 (do "Bilhete Premiado"
+> claro para o tema escuro) e já foi aplicada no código. A **inversão atual** (escuro → claro
+> padrão) é feita só pela troca de valores em `theme.css` + os ajustes de `data-tone`/logo da
+> [`light-theme-implementation.md`](./light-theme-implementation.md); os componentes não precisam de
+> novas trocas de classe, pois leem só tokens. Mantida como referência das decisões de classe.
 
 A troca de valores pinta o site inteiro. Estes padrões, porém, foram desenhados para o fundo claro e
 precisam de ajuste de classe (lista completa por arquivo no fim de [`components.md`](./components.md#apêndice-a-migração-de-classes)):
@@ -422,7 +501,7 @@ no contêiner da campanha (página pública, widget e preview), igual nos três.
 ### 8.1 Fundo do organizador
 
 1. **Normalização**: `null`, `''` e `#ffffff`/`#FFFFFF` (padrão legado) = "padrão da marca": nada é
-   aplicado e valem os tokens do `:root` (escuro). O construtor passa a ter padrão `''` e a opção
+   aplicado e valem os tokens do `:root` (**claro**). O construtor passa a ter padrão `''` e a opção
    "Padrão da marca".
 2. Com uma cor real, calcula-se o contraste dela com as duas tintas: `#F5F0FF` (claro) e `#1A1030`
    (escuro). Vence a de **maior** contraste.
@@ -440,26 +519,36 @@ no contêiner da campanha (página pública, widget e preview), igual nos três.
 ### 8.2 Conjuntos neutros
 
 As superfícies **não** derivam da cor do organizador: são fixas por conjunto, então todo texto
-sobre card continua validado. Só o `background` vem do organizador.
+sobre card continua validado. Só o `background` vem do organizador. O **padrão da marca** (sem cor
+do organizador, sem `data-tone`) herda o `:root` **claro** — igual ao conjunto CLARO.
 
-| Token | Conjunto ESCURO (`data-tone="dark"`) | Conjunto CLARO (`data-tone="light"`) |
+| Token | Conjunto CLARO (`:root` / `data-tone="light"`) | Conjunto ESCURO (`data-tone="dark"`) |
 |---|---|---|
-| `background` | cor do organizador | cor do organizador |
-| `foreground` | `#F5F0FF` | `#1A1030` |
-| `surface` / `surface-foreground` | `#1C1330` / `#F5F0FF` | `#FFFFFF` / `#1A1030` |
-| `surface-2` | `#271B40` | `#F6F2FB` |
-| `muted` | `#2E2249` | `#EFE9F7` |
-| `muted-foreground` | `#B8AACF` | `#554A6B` |
-| `border` | `#3B2D5A` | `#DCD2EA` |
-| `input` | `#9581B8` | `#85779E` |
-| `ring` | `#C4A1FF` | `#5B12C8` |
-| `link` / `link-hover` | `#FF85BD` / `#FFB0D5` | `#B30D5E` / `#8C0A49` |
-| `primary` / hover / foreground / subtle | os do `:root` | `#C70F5E` / `#A60C4E` / `#FFFFFF` / `#FCE4EF` |
-| estados (`success`, `warning`, `danger`, `info` e `*-subtle`) | os do `:root` | os da direção anterior (validados sobre branco, §5.7) |
-| `--gradient-brand-text` | o do `:root` | `#A85400 → #C2410C → #B30D5E → #5B12C8` (pior ponto 4,69:1 sobre `surface-2`; 5,18:1 sobre branco) |
-| logo do "feito com" | `viralt-logo` (`tone="dark-bg"`) | `viralt-logo-light` (`tone="light-bg"`) |
+| `background` | cor do organizador (padrão `#F4F0FA`) | cor do organizador (padrão `#120B1F`) |
+| `foreground` | `#1A1030` | `#F5F0FF` |
+| `surface` / `surface-foreground` | `#FFFFFF` / `#1A1030` | `#1C1330` / `#F5F0FF` |
+| `surface-2` | `#F6F2FB` | `#271B40` |
+| `muted` | `#EFE9F7` | `#2E2249` |
+| `muted-foreground` | `#554A6B` | `#B8AACF` |
+| `border` | `#DCD2EA` | `#3B2D5A` |
+| `input` | `#85779E` | `#9581B8` |
+| `ring` / `ring-inverse` | `#5B12C8` / `#C4A1FF` | `#C4A1FF` / `#5B12C8` |
+| `link` / `link-hover` | `#B30D5E` / `#8C0A49` | `#FF85BD` / `#FFB0D5` |
+| `primary` / hover / foreground / subtle | `#C70F5E` / `#A60C4E` / `#FFFFFF` / `#FCE4EF` | `#FF4F9A` / `#FF6EAC` / `#120B1F` / `#3A1231` |
+| estados (`success`, `warning`, `danger`, `info` e `*-subtle`) | escuros com texto branco (§5.7) | claros com texto tinta (§5.2–§5.4) |
+| `--gradient-brand-text` | `#A85400 → #C2410C → #B30D5E → #5B12C8` (pior ponto 4,61:1 sobre `background`; 4,69:1 sobre `surface-2`) | `#FDAA0D → #FD6C1F → #FF4F9A → #A66BFF` |
+| sombras | sutis, tinta violeta (`:root`) | preto forte (`data-tone="dark"`) |
+| logo do "feito com" | `viralt-logo-light` (`tone="light-bg"`, escrita escura) | `viralt-logo` (`tone="dark-bg"`, escrita branca) |
 
-**Escopo aninhado.** `[data-tone="dark"]` redefine o conjunto escuro inteiro, então funciona também dentro de um conjunto claro: o hero com foto e scrim usa `data-tone="dark"` para manter o texto claro sobre a foto mesmo numa campanha de fundo claro.
+**Padrão da marca → logo claro.** Com o padrão agora claro, a campanha sem cor do organizador usa o
+logo `light-bg` (escrita escura). `brandLogoToneFor` devolve `dark-bg` **só** quando o conjunto é
+`dark`; default e `light` → `light-bg` (ver light-theme-implementation.md §2).
+
+**Escopo aninhado.** Cada `[data-tone]` redefine o conjunto inteiro (inclusive `--color-background` e
+sombras), então funciona aninhado: o **chrome** (sidebar/header) usa `data-tone="dark"` sobre a
+página clara, e o **hero** com foto e scrim usa `data-tone="dark"` para manter o texto claro sobre a
+foto mesmo numa campanha de fundo claro. Da mesma forma, um `data-tone="light"` cria uma ilha clara
+dentro de uma área escura.
 
 **Texto direto sobre o fundo do organizador** (título da campanha no topo, "feito com"): usa
 `foreground` (≥ 4,5 garantido pelo passo 3). O `muted-foreground` do conjunto só vale sobre o fundo
@@ -500,11 +589,15 @@ escuro, com L ≤ 0,058.)
 Sem gradiente animado, sem brilho pulsando, sem parallax. A rede de segurança de
 `prefers-reduced-motion` continua no `theme.css`.
 
-## 10. Decisões para aprovação
+## 10. Decisões aprovadas
 
-1. **Primary magenta claro `#FF4F9A` com texto em tinta** (em vez de magenta escuro com branco). Mantém
-   `text-primary` válido como texto em todos os fundos (17 usos no código) sem renomear nada.
-2. **Sidebar, header e footer em `surface`** (saem do `bg-secondary`). O violeta fica para ações.
+0. **Padrão CLARO em todo o site, com chrome escuro** (menu do topo + sidebar do admin) via
+   `data-tone="dark"`. Inversão feita só pela troca de valores em `theme.css` + ajustes de
+   `data-tone`/logo (light-theme-implementation.md). Os componentes leem só tokens e não mudam.
+1. **Primary padrão (claro) `#C70F5E` com texto branco** (5,74:1); no chrome/hero escuro vira
+   `#FF4F9A` com tinta. `text-primary` segue válido como texto nos dois conjuntos.
+2. **Sidebar, header e footer em `surface`** (saem do `bg-secondary`); o chrome usa o `surface`
+   escuro do conjunto `data-tone="dark"`. O violeta fica para ações.
 3. **Fredoka** como display (`@fontsource-variable/fredoka`), Figtree mantida.
 4. **`ticket` removido**; `perforation` mantido; `brand-edge` como nova assinatura.
 5. **Regra do fundo do organizador por maior contraste** (corrige o limiar 0,4 do data-model).

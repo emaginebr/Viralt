@@ -5,6 +5,8 @@
     "mobileNav": "Main (mobile menu)",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
+    "collapseSidebar": "Collapse menu",
+    "expandSidebar": "Expand menu",
     "menuTitle": "Menu",
     "myAccount": "My account",
     "accountOf": "{{name}}'s account",
@@ -202,6 +204,10 @@
       "moveDown": "Move “{{label}}” down",
       "remove": "Remove",
       "removeNamed": "Remove “{{label}}”",
+      "edit": "Edit",
+      "editNamed": "Edit “{{label}}”",
+      "collapse": "Collapse",
+      "collapseNamed": "Collapse “{{label}}”",
       "removeConfirmTitle": "Remove task?",
       "removeConfirmDescription": "“{{label}}” leaves the campaign page. Points participants already earned with it still count.",
       "stepAlert": "Some tasks have problems. Fix them before publishing.",
@@ -246,7 +252,13 @@
         "title": "Choose an action",
         "description": "Choose what the participant does to earn points. For now only “Visit page” is available; the other actions are coming soon.",
         "soon": "Coming soon",
-        "soonNote": "This action is not available yet."
+        "soonNote": "This action is not available yet.",
+        "searchLabel": "Search action",
+        "searchPlaceholder": "Search action (e.g. Instagram, newsletter…)",
+        "noResults": "No action found for “{{term}}”.",
+        "clearSearch": "Clear search",
+        "resultsCount_one": "{{count}} action found",
+        "resultsCount_other": "{{count}} actions found"
       }
     },
     "basic": {

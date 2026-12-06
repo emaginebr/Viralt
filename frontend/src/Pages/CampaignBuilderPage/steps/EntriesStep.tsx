@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowDown, faArrowUp, faAsterisk, faCircleExclamation, faLink, faListCheck, faLock, faPlus, faRotate,
-  faTrash, faTriangleExclamation,
+  faArrowDown, faArrowUp, faAsterisk, faChevronUp, faCircleExclamation, faLink, faListCheck, faLock, faPen,
+  faPlus, faRotate, faTrash, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
 import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, useConfirm } from '../../../Components/ui';
 import EntryActionPicker from '../../../Components/EntryActionPicker';
@@ -29,10 +29,10 @@ export const newEntryKey = (): string => `new-${++entryKeyCounter}`;
 const ADD_BUTTON_ID = 'entries-add-button';
 
 /** Element ids of an item's controls. */
-const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 'name' | 'up' | 'down'): string => {
+const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 'name' | 'up' | 'down' | 'edit'): string => {
   const suffix: Record<string, string> = {
     title: 'title', entries: 'points', targetUrl: 'url', unlockAfterPoints: 'unlock', entryType: 'name',
-    daily: 'daily', mandatory: 'mandatory', name: 'name', up: 'up', down: 'down',
+    daily: 'daily', mandatory: 'mandatory', name: 'name', up: 'up', down: 'down', edit: 'edit',
   };
   return `entry-${key}-${suffix[field]}`;
 };
@@ -49,7 +49,12 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
   const [pickerOpen, setPickerOpen] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const [announcement, setAnnouncement] = useState('');
-  /** Element focused after the next render (move, remove, add). */
+  /** Accordion: at most one task shows the full form. Saved tasks start collapsed; a new one opens
+   *  (and closes the previous one). `null` means every task is collapsed. */
+  const [expandedKey, setExpandedKey] = useState<string | null>(
+    () => items.find((item) => !item.entryId)?.key ?? null,
+  );
+  /** Element focused after the next render (move, remove, add, expand/collapse). */
   const pendingFocusRef = useRef<string | null>(null);
   /** Element focused when the picker finishes closing (overrides Radix's return to the opener). */
   const focusAfterPickerRef = useRef<string | null>(null);
@@ -59,7 +64,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
     if (!id) return;
     pendingFocusRef.current = null;
     document.getElementById(id)?.focus();
-  }, [items]);
+  }, [items, expandedKey]);
 
   const actionName = (entryType: number): string => {
     const action = getEntryAction(entryType);
@@ -98,6 +103,13 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
     onChange(items.map((item) => (item.key === key ? { ...item, ...patch } : item)));
   };
 
+  /** Opens one task's full form (closing any other); focuses the first field when opening, the toggle when closing. */
+  const toggleExpanded = (key: string) => {
+    const willOpen = expandedKey !== key;
+    setExpandedKey(willOpen ? key : null);
+    pendingFocusRef.current = willOpen ? fieldId(key, 'title') : fieldId(key, 'edit');
+  };
+
   const handleSelect = (type: number) => {
     const action = getEntryAction(type);
     if (!action?.available) return;
@@ -114,6 +126,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
     const titleId = fieldId(item.key, 'title');
     pendingFocusRef.current = titleId;
     focusAfterPickerRef.current = titleId;
+    setExpandedKey(item.key);
     onChange([...items, item]);
     setAnnouncement(t('campaignBuilder.entries.announce.added', { label: item.title, position: items.length + 1 }));
   };
@@ -145,16 +158,14 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
   const remove = async (index: number) => {
     const item = items[index];
     const label = itemLabel(item, index);
-    if (item.entryId) {
-      const confirmed = await confirm({
-        title: t('campaignBuilder.entries.removeConfirmTitle'),
-        description: t('campaignBuilder.entries.removeConfirmDescription', { label }),
-        confirmLabel: t('campaignBuilder.entries.remove'),
-        cancelLabel: t('shared.cancel'),
-        tone: 'danger',
-      });
-      if (!confirmed) return;
-    }
+    const confirmed = await confirm({
+      title: t('campaignBuilder.entries.removeConfirmTitle'),
+      description: t('campaignBuilder.entries.removeConfirmDescription', { label }),
+      confirmLabel: t('campaignBuilder.entries.remove'),
+      cancelLabel: t('shared.cancel'),
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     const neighbour = items[index + 1] ?? items[index - 1];
     pendingFocusRef.current = neighbour ? fieldId(neighbour.key, 'name') : ADD_BUTTON_ID;
     onChange(items.filter((other) => other.key !== item.key));
@@ -263,6 +274,9 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
               const icon = getEntryAction(item.entryType)?.icon ?? DEFAULT_ENTRY_ACTION_ICON;
               const isFirst = index === 0;
               const isLast = index === items.length - 1;
+              // Accordion: only the task in `expandedKey` shows the full form ("Editar" opens it,
+              // closing any other). Validation errors (after "Próximo") force the form open.
+              const open = expandedKey === item.key || (showAllErrors && hasErrors);
               const summary = [
                 item.title.trim() || null,
                 Number.isFinite(item.entries) ? t('campaignBuilder.entries.summaryPoints', { count: item.entries }) : null,
@@ -280,7 +294,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
                       hasErrors ? 'border-danger' : 'border-border',
                     )}
                   >
-                    <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+                    <div className={cn('flex flex-wrap items-center gap-3 px-4 py-3', open && 'border-b border-border')}>
                       <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg">
                         <FontAwesomeIcon icon={icon} />
                       </span>
@@ -328,9 +342,24 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
                           <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" />
                         </Button>
                         <Button
+                          id={fieldId(item.key, 'edit')}
                           variant="ghost"
                           size="sm"
-                          className="ml-1 text-danger hover:bg-danger-subtle"
+                          className="ml-1"
+                          aria-expanded={open}
+                          aria-controls={`entry-${item.key}-form`}
+                          aria-label={open
+                            ? t('campaignBuilder.entries.collapseNamed', { label })
+                            : t('campaignBuilder.entries.editNamed', { label })}
+                          leftIcon={<FontAwesomeIcon icon={open ? faChevronUp : faPen} aria-hidden="true" />}
+                          onClick={() => toggleExpanded(item.key)}
+                        >
+                          {open ? t('campaignBuilder.entries.collapse') : t('campaignBuilder.entries.edit')}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-danger hover:bg-danger-subtle"
                           aria-label={t('campaignBuilder.entries.removeNamed', { label })}
                           leftIcon={<FontAwesomeIcon icon={faTrash} aria-hidden="true" />}
                           onClick={() => { void remove(index); }}
@@ -340,7 +369,8 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-5 p-4 @lg/form:p-5">
+                    {open && (
+                    <div id={`entry-${item.key}-form`} className="flex flex-col gap-5 p-4 @lg/form:p-5">
                       {errors.entryType && (
                         <Alert variant="danger">{errorText(errors, 'entryType')}</Alert>
                       )}
@@ -456,6 +486,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
                         </p>
                       )}
                     </div>
+                    )}
                   </fieldset>
                 </li>
               );
