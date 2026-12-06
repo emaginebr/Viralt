@@ -4,12 +4,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.RateLimiting;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.DTO.Client;
 using Viralt.DTO.Domain;
 using Viralt.Infra.Interfaces.Repository;
+using AppStartup = Viralt.Application.Startup;
 
 namespace Viralt.API.Controllers;
 
@@ -119,9 +121,11 @@ public class PublicController : ControllerBase
     /// <summary>
     /// Completes an entry method for the participant of the secret <c>token</c>. Refusals answer
     /// 200 with <c>sucesso: false</c> and a <c>code</c> (contracts/entry-methods-api.md §4); the
-    /// rules live in <see cref="IEntryCompletionService"/>.
+    /// rules live in <see cref="IEntryCompletionService"/>. A secret code refused for too many
+    /// attempts also carries <c>retryAfterSeconds</c>; above 30 requests/min per IP the answer is 429.
     /// </summary>
     [HttpPost("complete-entry")]
+    [EnableRateLimiting(AppStartup.ENTRY_RATE_LIMIT_POLICY)]
     public IActionResult CompleteEntry([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CompleteEntryRequest request)
     {
         try

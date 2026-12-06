@@ -1,5 +1,6 @@
 import { parseUtcDate } from './apiHelpers';
-import { isEntryActionAvailable } from './entryActionCatalog';
+import { getEntryActionKind, isEntryActionAvailable } from './entryActionCatalog';
+import type { EntryCompletionOutcome } from '../types/campaignEntry';
 
 /**
  * Participant-side state of an entry action (data-model §6). The server applies the same rules
@@ -161,6 +162,76 @@ export const getEntryMethodState = ({
   }
 
   return { state: own.length > 0 ? 'done' : 'available', pointsMissing: 0 };
+};
+
+// ---------------------------------------------------------------------------------------------
+// Feature 008: link actions without URL and the answer actions
+// ---------------------------------------------------------------------------------------------
+
+/** Entry fields read by `isEntryShownToParticipant` (`EntryMethodData` satisfies it). */
+export interface EntryVisibilityInput {
+  entryType: number;
+  /** `targetUrl` */
+  url: string | null;
+}
+
+/**
+ * Whether the task is offered on the public page and the widget (research R9): a link action
+ * without URL (legacy seed rows, e.g. Instagram created before feature 008) is refused by the
+ * server, so its card is hidden until the organizer sets the link. The builder preview shows it.
+ */
+export const isEntryShownToParticipant = (entry: EntryVisibilityInput): boolean =>
+  getEntryActionKind(entry.entryType) !== 'link' || !!entry.url?.trim();
+
+/**
+ * Refusals answered inside the card (inline message in `aria-live`), not with a toast
+ * (components.md §27.2): the participant fixes the value or waits.
+ */
+export const ANSWER_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'WRONG_CODE',
+  'TOO_MANY_ATTEMPTS',
+  'INVALID_ANSWER',
+  'INVALID_WALLET',
+]);
+
+export const isAnswerRefusal = (code: string | null | undefined): boolean => !!code && ANSWER_REFUSAL_CODES.has(code);
+
+/** Wait used when `TOO_MANY_ATTEMPTS` comes without `retryAfterSeconds` (10 minutes, FR-005). */
+export const DEFAULT_RETRY_AFTER_SECONDS = 600;
+
+/** `complete-entry` result → what the card needs (`ok`, `code`, `retryAfterSeconds`). */
+export const toCompletionOutcome = (result: {
+  sucesso: boolean;
+  code?: string | null;
+  retryAfterSeconds?: number | null;
+}): EntryCompletionOutcome => {
+  if (result.sucesso) return { ok: true };
+  const retry = result.code === 'TOO_MANY_ATTEMPTS'
+    ? (typeof result.retryAfterSeconds === 'number' && result.retryAfterSeconds > 0 ? result.retryAfterSeconds : DEFAULT_RETRY_AFTER_SECONDS)
+    : null;
+  return { ok: false, code: result.code ?? null, retryAfterSeconds: retry };
+};
+
+/** One completion with the answer kept by the server (`ClientEntry` satisfies it). */
+export interface CompletionValueInput extends EntryCompletionInput {
+  value: string | null;
+}
+
+/**
+ * Latest answer of each task (`entryMethodId` → value), for the "Sua resposta" recap of a done
+ * card. Completions without value (link, custom, calendar) are skipped.
+ */
+export const latestCompletionValues = (completions: readonly CompletionValueInput[]): Map<number, string> => {
+  const latest = new Map<number, { value: string; at: number }>();
+  completions.forEach((completion, index) => {
+    if (completion.entryMethodId === null || !completion.value) return;
+    const parsed = parseUtcDate(completion.completedAt);
+    // Rows without date keep their list order (later rows win).
+    const at = Number.isNaN(parsed) ? index : parsed;
+    const current = latest.get(completion.entryMethodId);
+    if (!current || at >= current.at) latest.set(completion.entryMethodId, { value: completion.value, at });
+  });
+  return new Map([...latest].map(([id, item]): [number, string] => [id, item.value]));
 };
 
 export default getEntryMethodState;

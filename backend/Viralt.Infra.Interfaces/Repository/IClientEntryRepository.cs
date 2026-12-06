@@ -14,6 +14,12 @@ public interface IClientEntryRepository<TModel> where TModel : class
     /// <c>clients.total_entries</c> in a single <c>SaveChanges</c> (both or neither are persisted).
     /// </summary>
     TModel InsertAndCredit(TModel model, int pointsToAdd);
+    /// <summary>
+    /// Completions with a non-empty <c>entry_value</c> of the entries of <paramref name="campaignId"/>
+    /// whose <c>entry_type</c> is in <paramref name="entryTypes"/>, with the entry loaded, ordered by
+    /// participant and completion date.
+    /// </summary>
+    Task<IReadOnlyList<TModel>> ListAnswersByCampaignAsync(long campaignId, IReadOnlyCollection<int> entryTypes);
     TModel Update(TModel model);
     void Delete(long clientEntryId);
 }

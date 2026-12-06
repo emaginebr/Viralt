@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Viralt.Domain.Models;
 using Viralt.Infra.Context;
 using Viralt.Infra.Interfaces.Repository;
@@ -47,6 +48,22 @@ public class ClientEntryRepository : IClientEntryRepository<ClientEntry>
         _context.ClientEntries.Add(model);
         _context.SaveChanges();
         return model;
+    }
+
+    public async Task<IReadOnlyList<ClientEntry>> ListAnswersByCampaignAsync(long campaignId, IReadOnlyCollection<int> entryTypes)
+    {
+        var types = entryTypes?.ToList() ?? new List<int>();
+        return await _context.ClientEntries
+            .Include(x => x.Entry)
+            .Where(x => x.Entry != null
+                        && x.Entry.CampaignId == campaignId
+                        && types.Contains(x.Entry.EntryType)
+                        && x.EntryValue != null
+                        && x.EntryValue != "")
+            .OrderBy(x => x.ClientId)
+            .ThenBy(x => x.CompletedAt)
+            .ThenBy(x => x.ClientEntryId)
+            .ToListAsync();
     }
 
     public ClientEntry Update(ClientEntry model)

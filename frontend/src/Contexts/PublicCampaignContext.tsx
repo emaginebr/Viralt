@@ -1,5 +1,6 @@
 import { createContext, useState, useCallback, PropsWithChildren } from 'react';
 import { publicService, toLocalClientEntry } from '../Services/publicService';
+import { isEntryShownToParticipant } from '../Services/entryMethodState';
 import { loadParticipantReferralCode, loadParticipantToken, saveParticipantToken } from '../Services/apiHelpers';
 import type { CampaignInfo } from '../types/campaign';
 import type { EntryMethodData } from '../types/campaignEntry';
@@ -29,7 +30,10 @@ interface PublicCampaignContextType {
   // Methods
   loadCampaign: (slug: string) => Promise<void>;
   register: (data: RegisterData) => Promise<RegisterResult>;
-  /** entryMethodId = CampaignEntry.entryId */
+  /**
+   * entryMethodId = CampaignEntry.entryId; `value` = the participant's answer (question, secret
+   * code, wallet) as typed, or null. Refusals (`WRONG_CODE`, `TOO_MANY_ATTEMPTS`…) come in the result.
+   */
   completeEntry: (entryMethodId: number, value: string | null) => Promise<CompleteEntryResult>;
   loadLeaderboard: (slug: string, top?: number) => Promise<void>;
   loadMyEntries: (token: string) => Promise<void>;
@@ -64,7 +68,8 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
       const result = await publicService.getCampaignDetails(slug);
       setCampaign(result ? result.campaign : null);
       setPrizes(result ? result.prizes : []);
-      setEntryMethods(result ? result.entryMethods : []);
+      // A link task without URL (legacy seed) is refused by the server: not offered (research R9).
+      setEntryMethods(result ? result.entryMethods.filter(isEntryShownToParticipant) : []);
       // Returning participant: reuse the token saved at registration
       setMyToken(result ? loadParticipantToken(slug) : null);
       setMyReferralCode(result ? loadParticipantReferralCode(slug) : null);
@@ -106,7 +111,8 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
       });
       if (result.sucesso) {
         const earned = result.entriesEarned ?? 0;
-        setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned, result.completedAt ?? null)]);
+        // The answer (question, code, wallet) is kept with the completion for the card recap.
+        setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned, result.completedAt ?? null, value)]);
         setTotalEntries((prev) => (typeof result.totalEntries === 'number' ? result.totalEntries : prev + earned));
       }
       return result;

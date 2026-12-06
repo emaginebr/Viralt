@@ -1,7 +1,7 @@
 import { createContext, useState, useCallback, PropsWithChildren } from 'react';
 import { clientService } from '../Services/clientService';
 import type {
-  ClientInfo, ClientListResult, ClientGetResult, StatusResult,
+  ClientInfo, ClientListResult, ClientGetResult, StatusResult, EntryAnswerListResult,
 } from '../types/client';
 
 interface ClientContextType {
@@ -13,6 +13,8 @@ interface ClientContextType {
   // API Methods (the backend has no client insert/update endpoint)
   listByCampaign: (campaignId: number) => Promise<ClientListResult>;
   getClientById: (id: number) => Promise<ClientGetResult>;
+  /** Answers of the participants (question, code, wallet); errors are thrown to the caller. */
+  getAnswers: (campaignId: number) => Promise<EntryAnswerListResult>;
   disqualifyClient: (id: number) => Promise<StatusResult>;
   deleteClient: (id: number) => Promise<StatusResult>;
   // State Management
@@ -46,6 +48,12 @@ export const ClientProvider = ({ children }: PropsWithChildren) => {
     try { setError(null); return await clientService.getById(id); }
     catch (err) { return handleError(err); }
   }, []);
+
+  // The page shows its own "answers unavailable" warning: the shared `error` is not touched.
+  const getAnswers = useCallback(
+    (campaignId: number): Promise<EntryAnswerListResult> => clientService.getAnswers(campaignId),
+    [],
+  );
 
   const disqualifyClient = useCallback(async (id: number): Promise<StatusResult> => {
     try {
@@ -90,7 +98,7 @@ export const ClientProvider = ({ children }: PropsWithChildren) => {
 
   const value: ClientContextType = {
     clients, selectedClient, loading, error,
-    listByCampaign, getClientById, disqualifyClient, deleteClient,
+    listByCampaign, getClientById, getAnswers, disqualifyClient, deleteClient,
     loadClients, setSelectedClient, clearError,
   };
 

@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: lista de participantes com a coluna e o modal “Respostas” | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: expandem as classes de components.md §8, §10 e §29. */
+@layer components {
+  .m-focus { @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-ghost-sm { @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-transparent px-3 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-icon-btn { @apply inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-md bg-transparent text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-transparent px-4 text-base font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-th { @apply px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-td { @apply px-4 py-2 align-middle; }
+  .m-group { @apply flex flex-col gap-2 rounded-lg border border-border bg-surface-2 p-4; }
+  .m-tile { @apply grid size-9 shrink-0 place-items-center rounded-md ring-1 ring-inset ring-foreground/10; }
+  .m-answer { @apply flex flex-col gap-1 rounded-md bg-surface px-3 py-2; }
+  .m-state { @apply mb-3 text-sm font-semibold text-muted-foreground; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-10 pt-10 pb-6">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 008 · D4 (T005)</p>
+  <h1 class="font-display text-3xl font-bold">Modal “Respostas” da lista de participantes</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Especificação em <a class="text-link underline" href="../components.md">components.md §29</a>. Quadro A: a tabela com a coluna <b class="text-foreground">Respostas</b> (contagem + “Ver”, “Nenhuma”, carregando). Quadros B e C: o modal aberto, tom claro (padrão do painel) e tom escuro (prova de contraste). Quadro D: o modal a 375 px, que vira tela cheia (<code class="font-mono text-sm">size="full"</code>). As respostas são <b class="text-foreground">texto puro</b>: o mockup insere os valores com <code class="font-mono text-sm">textContent</code>, inclusive uma resposta com <code class="font-mono text-sm">&lt;script&gt;</code>, que aparece literalmente.</p>
+</header>
+
+<main class="flex flex-wrap items-start gap-12 px-10 pb-16">
+  <section><h2 class="m-state">A · tabela de participantes · tom claro · 1024 px</h2>
+    <div data-frame data-tpl="tpl-table" data-tone="light" class="rounded-lg bg-background p-6 ring-1 ring-border" style="width:1024px"></div></section>
+  <section><h2 class="m-state">B · modal aberto · tom claro · 720 px</h2>
+    <div data-frame data-tpl="tpl-modal" data-tone="light" data-size="md" class="relative overflow-hidden rounded-lg ring-1 ring-border" style="width:720px"></div></section>
+  <section><h2 class="m-state">C · modal aberto · tom escuro · 720 px</h2>
+    <div data-frame data-tpl="tpl-modal" data-tone="dark" data-size="md" class="relative overflow-hidden rounded-lg ring-1 ring-border" style="width:720px"></div></section>
+  <section><h2 class="m-state">D · modal tela cheia · tom claro · 375 px</h2>
+    <div data-frame data-tpl="tpl-modal" data-tone="light" data-size="full" class="relative overflow-hidden rounded-lg ring-1 ring-border" style="width:375px"></div></section>
+</main>
+
+<!-- ================================================================
+     A · Tabela com a coluna Respostas
+     ================================================================ -->
+<template id="tpl-table">
+  <div>
+    <h1 class="font-display text-2xl font-bold">Participantes</h1>
+    <p class="mt-1 text-sm text-muted-foreground">Busque, desclassifique ou exporte os participantes.</p>
+    <div role="region" tabindex="0" aria-labelledby="{F}-cap" class="m-focus relative mt-5 overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+      <table class="w-full border-collapse text-left text-sm">
+        <caption id="{F}-cap" class="sr-only">Participantes, página 1 de 3</caption>
+        <thead class="bg-muted"><tr>
+          <th scope="col" class="m-th">Nome</th><th scope="col" class="m-th">E-mail</th><th scope="col" class="m-th">Inscrições</th>
+          <th scope="col" class="m-th">Respostas</th><th scope="col" class="m-th">Status</th><th scope="col" class="m-th">Criado em</th><th scope="col" class="m-th text-right">Ações</th>
+        </tr></thead>
+        <tbody class="divide-y divide-border">
+          <tr class="transition-colors duration-150 hover:bg-surface-2">
+            <td class="m-td font-semibold">Ana Souza</td><td class="m-td break-all">ana.souza@exemplo.com</td><td class="m-td tabular-nums">18</td>
+            <td class="m-td"><button type="button" aria-haspopup="dialog" aria-label="Ver respostas de Ana Souza (3)" class="m-ghost-sm"><i class="fa-solid fa-comment-dots text-muted-foreground" aria-hidden="true"></i><span class="tabular-nums">Ver (3)</span></button></td>
+            <td class="m-td"><span class="inline-flex items-center gap-1.5 rounded-full bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Verificado</span></td>
+            <td class="m-td tabular-nums">06/12/2026</td>
+            <td class="m-td text-right"><button type="button" class="m-icon-btn text-danger hover:bg-danger-subtle" aria-label="Excluir Ana Souza"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></td>
+          </tr>
+          <tr class="transition-colors duration-150 hover:bg-surface-2">
+            <td class="m-td font-semibold">Bruno Lima</td><td class="m-td break-all">bruno@exemplo.com</td><td class="m-td tabular-nums">7</td>
+            <td class="m-td"><button type="button" aria-haspopup="dialog" aria-label="Ver respostas de Bruno Lima (1)" class="m-ghost-sm"><i class="fa-solid fa-comment-dots text-muted-foreground" aria-hidden="true"></i><span class="tabular-nums">Ver (1)</span></button></td>
+            <td class="m-td"><span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground"><i class="fa-solid fa-clock" aria-hidden="true"></i>Pendente</span></td>
+            <td class="m-td tabular-nums">05/12/2026</td>
+            <td class="m-td text-right"><button type="button" class="m-icon-btn text-danger hover:bg-danger-subtle" aria-label="Excluir Bruno Lima"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></td>
+          </tr>
+          <tr class="transition-colors duration-150 hover:bg-surface-2">
+            <td class="m-td font-semibold">Carla Mendes</td><td class="m-td break-all">carla.m@exemplo.com</td><td class="m-td tabular-nums">2</td>
+            <td class="m-td text-sm text-muted-foreground">Nenhuma</td>
+            <td class="m-td"><span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground"><i class="fa-solid fa-clock" aria-hidden="true"></i>Pendente</span></td>
+            <td class="m-td tabular-nums">05/12/2026</td>
+            <td class="m-td text-right"><button type="button" class="m-icon-btn text-danger hover:bg-danger-subtle" aria-label="Excluir Carla Mendes"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></td>
+          </tr>
+          <tr>
+            <td class="m-td font-semibold">Diego Rocha</td><td class="m-td break-all">diego@exemplo.com</td><td class="m-td tabular-nums">4</td>
+            <td class="m-td"><span class="block h-5 w-20 rounded-md bg-muted motion-safe:animate-pulse" aria-hidden="true"></span><span class="sr-only">Carregando respostas</span></td>
+            <td class="m-td"><span class="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground"><i class="fa-solid fa-clock" aria-hidden="true"></i>Pendente</span></td>
+            <td class="m-td tabular-nums">04/12/2026</td>
+            <td class="m-td text-right"><button type="button" class="m-icon-btn text-danger hover:bg-danger-subtle" aria-label="Excluir Diego Rocha"><i class="fa-solid fa-trash" aria-hidden="true"></i></button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-xs text-muted-foreground">Linha “Diego Rocha”: estado <b class="text-foreground">carregando</b> (Skeleton). Linha “Carla Mendes”: <b class="text-foreground">sem respostas</b> (sem botão).</p>
+  </div>
+</template>
+
+<!-- ================================================================
+     B/C/D · Modal aberto (os valores entram por textContent, ver script)
+     ================================================================ -->
+<template id="tpl-modal">
+  <div class="relative isolate min-h-[46rem] bg-background">
+    <!-- Página por trás (borrada pelo scrim) -->
+    <div class="p-6" aria-hidden="true">
+      <div class="h-7 w-48 rounded-md bg-muted"></div>
+      <div class="mt-5 h-64 rounded-lg border border-border bg-surface"></div>
+    </div>
+    <div class="absolute inset-0 bg-overlay/70" aria-hidden="true"></div>
+
+    <div role="dialog" aria-modal="true" aria-labelledby="{F}-title" aria-describedby="{F}-desc" data-dialog
+         class="absolute flex flex-col border border-border bg-surface text-surface-foreground shadow-lg">
+      <div data-dialog-head class="flex items-start gap-3">
+        <div class="min-w-0 flex-1">
+          <h2 id="{F}-title" tabindex="-1" class="m-focus break-words rounded-sm font-display text-xl font-semibold">Respostas de Ana Souza</h2>
+          <p id="{F}-desc" class="mt-1 text-sm text-muted-foreground"><span class="break-all">ana.souza@exemplo.com</span> · 3 de 4 tarefas respondidas</p>
+        </div>
+        <button type="button" class="m-icon-btn -mt-1 -mr-2" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+
+      <div data-dialog-body class="flex flex-col gap-4 overflow-y-auto">
+        <!-- Pergunta bônus: resposta com HTML (texto puro) -->
+        <section aria-labelledby="{F}-g1" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-list-check"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g1" class="break-words font-sans text-base font-semibold">Qual é o seu sabor de sorvete favorito?</h3><p class="text-xs text-muted-foreground">Pergunta bônus</p></div>
+          </div>
+          <figure class="m-answer">
+            <blockquote data-text="a1" class="whitespace-pre-wrap break-words text-sm text-foreground [overflow-wrap:anywhere]"></blockquote>
+            <figcaption class="text-xs text-muted-foreground"><time datetime="2026-12-06T15:00">6 de dez. de 2026, 15:00</time></figcaption>
+          </figure>
+        </section>
+
+        <!-- Pergunta diária: várias respostas, mais recente primeiro -->
+        <section aria-labelledby="{F}-g2" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-list-check"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g2" class="break-words font-sans text-base font-semibold">Pergunta do dia</h3><p class="text-xs text-muted-foreground">Pergunta bônus · diária · 2 respostas</p></div>
+          </div>
+          <figure class="m-answer">
+            <blockquote data-text="a2" class="whitespace-pre-wrap break-words text-sm text-foreground [overflow-wrap:anywhere]"></blockquote>
+            <figcaption class="text-xs text-muted-foreground"><time datetime="2026-12-06T09:12">6 de dez. de 2026, 09:12</time></figcaption>
+          </figure>
+          <figure class="m-answer">
+            <blockquote data-text="a3" class="whitespace-pre-wrap break-words text-sm text-foreground [overflow-wrap:anywhere]"></blockquote>
+            <figcaption class="text-xs text-muted-foreground"><time datetime="2026-12-05T20:40">5 de dez. de 2026, 20:40</time></figcaption>
+          </figure>
+        </section>
+
+        <!-- Código secreto -->
+        <section aria-labelledby="{F}-g3" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-key"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g3" class="break-words font-sans text-base font-semibold">Digite o código secreto</h3><p class="text-xs text-muted-foreground">Código secreto</p></div>
+          </div>
+          <figure class="m-answer">
+            <p class="text-sm text-foreground">Código aceito: <span data-text="a4" class="break-all font-mono font-semibold"></span></p>
+            <figcaption class="text-xs text-muted-foreground"><time datetime="2026-12-06T15:03">6 de dez. de 2026, 15:03</time></figcaption>
+          </figure>
+        </section>
+
+        <!-- Carteira: sem resposta -->
+        <section aria-labelledby="{F}-g4" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-secondary);color:var(--color-secondary-foreground)"><i class="fa-solid fa-wallet"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g4" class="break-words font-sans text-base font-semibold">Informe sua carteira de criptomoedas</h3><p class="text-xs text-muted-foreground">Carteira de criptomoedas · Ethereum</p></div>
+          </div>
+          <p class="flex items-center gap-2 text-sm text-muted-foreground"><i class="fa-solid fa-minus" aria-hidden="true"></i>Sem resposta</p>
+        </section>
+
+        <!-- Exemplo de carteira respondida (outro participante), para mostrar o Copiar -->
+        <section aria-labelledby="{F}-g5" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-secondary);color:var(--color-secondary-foreground)"><i class="fa-solid fa-wallet"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g5" class="break-words font-sans text-base font-semibold">Carteira (exemplo com resposta)</h3><p class="text-xs text-muted-foreground">Carteira de criptomoedas · Ethereum</p></div>
+          </div>
+          <figure class="m-answer">
+            <div class="flex items-start gap-2">
+              <p data-text="a5" class="min-w-0 flex-1 break-all py-2 font-mono text-sm text-foreground"></p>
+              <button type="button" class="m-icon-btn" aria-label="Copiar endereço"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+            </div>
+            <figcaption class="text-xs text-muted-foreground"><time datetime="2026-12-04T11:20">4 de dez. de 2026, 11:20</time></figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <div data-dialog-foot class="flex justify-end border-t border-border">
+        <button type="button" class="m-outline">Fechar</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+  // Valores como chegam da API (não confiáveis). Entram SEMPRE por textContent: nunca innerHTML.
+  const ANSWERS = {
+    a1: '<script>alert("oi")<\/script> <b>Morango</b> com chocolate',
+    a2: 'Praia.\nDe preferência com sombra e água fresca.',
+    a3: 'Montanha',
+    a4: 'VIRALT2026',
+    a5: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
+  };
+  document.querySelectorAll('[data-frame]').forEach((frame, i) => {
+    const tpl = document.getElementById(frame.dataset.tpl);
+    frame.insertAdjacentHTML('beforeend', tpl.innerHTML.replaceAll('{F}', 'f' + i));
+    frame.querySelectorAll('[data-text]').forEach((el) => { el.textContent = ANSWERS[el.dataset.text]; });
+    const dialog = frame.querySelector('[data-dialog]');
+    if (!dialog) return;
+    const head = dialog.querySelector('[data-dialog-head]');
+    const body = dialog.querySelector('[data-dialog-body]');
+    const foot = dialog.querySelector('[data-dialog-foot]');
+    if (frame.dataset.size === 'full') {
+      // size="full" (components.md §10): tela cheia, cabeçalho e rodapé fixos, corpo rola.
+      dialog.classList.add('inset-0', 'rounded-none', 'bg-background', 'border-0');
+      head.classList.add('border-b', 'border-border', 'bg-surface', 'px-4', 'py-3');
+      body.classList.add('flex-1', 'px-4', 'py-4');
+      foot.classList.add('bg-surface', 'px-4', 'py-3');
+    } else {
+      // size="md" (max-w-lg), centralizado.
+      dialog.classList.add('left-1/2', 'top-10', 'w-[calc(100%-2rem)]', 'max-w-lg', '-translate-x-1/2', 'rounded-lg', 'max-h-[42rem]');
+      head.classList.add('px-6', 'pt-6', 'pb-4');
+      body.classList.add('max-h-[min(70dvh,36rem)]', 'px-6', 'pb-4');
+      foot.classList.add('px-6', 'py-4');
+    }
+  });
+</script>
+</body>
+</html>

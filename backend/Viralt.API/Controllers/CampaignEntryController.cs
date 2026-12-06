@@ -20,6 +20,23 @@ public class CampaignEntryController : ViraltControllerBase
         _campaignEntryService = campaignEntryService;
     }
 
+    /// <summary>
+    /// Entry definitions of an owned campaign (404 otherwise), including the private
+    /// <c>entryValue</c> (secret code) that the admin GraphQL never exposes. Used by the builder.
+    /// </summary>
+    [HttpGet("list/{campaignId}")]
+    public IActionResult List(long campaignId)
+    {
+        try
+        {
+            return Ok(_campaignEntryService.ListByCampaign(campaignId, CurrentUserId));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
     [HttpPost("insert")]
     public IActionResult Insert([FromBody] CampaignEntryDefinitionInfo dto)
     {

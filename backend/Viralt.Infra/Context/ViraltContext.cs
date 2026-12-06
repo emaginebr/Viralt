@@ -136,6 +136,8 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.TargetUrl).HasMaxLength(500).HasColumnName("target_url");
             entity.Property(e => e.ExternalProvider).HasMaxLength(50).HasColumnName("external_provider");
             entity.Property(e => e.ExternalEntryId).HasMaxLength(200).HasColumnName("external_entry_id");
+            entity.Property(e => e.EventStartAt).HasColumnType("timestamp without time zone").HasColumnName("event_start_at");
+            entity.Property(e => e.EventEndAt).HasColumnType("timestamp without time zone").HasColumnName("event_end_at");
 
             entity.HasOne(d => d.Campaign).WithMany(p => p.CampaignEntries)
                 .HasForeignKey(d => d.CampaignId)

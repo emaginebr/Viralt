@@ -95,7 +95,7 @@ export const getReviewPendings = (
   const pendings: ReviewPending[] = [];
   if (!form.basic.title.trim()) pendings.push({ key: 'title', step: 'basic' });
   if (form.entryItems.length === 0) pendings.push({ key: 'entriesMissing', step: 'entries' });
-  else if (hasEntryMethodErrors(form.entryItems)) pendings.push({ key: 'entriesInvalid', step: 'entries' });
+  else if (hasEntryMethodErrors(form.entryItems, { campaignEndTime: form.basic.endTime })) pendings.push({ key: 'entriesInvalid', step: 'entries' });
   if (form.basic.entryType === ENTRY_TYPE_DRAW && form.prizeItems.length === 0) {
     pendings.push({ key: 'prizesMissing', step: 'prizes' });
   }

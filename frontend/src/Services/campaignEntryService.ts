@@ -1,6 +1,6 @@
 import type {
   EntryMethod, EntryMethodInsertInfo, EntryMethodUpdateInfo, EntryMethodReorderItem,
-  EntryMethodGetResult, EntryMethodStatusResult,
+  EntryMethodGetResult, EntryMethodStatusResult, EntryMethodListResult,
 } from '../types/campaignEntry';
 import { ApiError, getApiUrl, getHeaders, handleUnauthorized } from './apiHelpers';
 
@@ -11,8 +11,9 @@ interface CampaignEntryServiceConfig {
 }
 
 /**
- * `CampaignEntryDefinitionInfo` as returned by REST insert/update. Fields the panel does not edit
- * (`entryLabel`, `instructions`, `externalProvider`…) may come along and are ignored.
+ * `CampaignEntryDefinitionInfo` as returned by REST insert/update/list (organizer only: it carries
+ * the secret code in `entryValue`). Fields the panel does not edit (`externalProvider`…) may come
+ * along and are ignored.
  */
 interface EntryMethodDto {
   entryId: number;
@@ -26,6 +27,11 @@ interface EntryMethodDto {
   sortOrder: number;
   targetUrl: string | null;
   icon: string | null;
+  entryLabel?: string | null;
+  entryValue?: string | null;
+  instructions?: string | null;
+  eventStartAt?: string | null;
+  eventEndAt?: string | null;
 }
 
 /** REST body (`CampaignEntryDefinitionInfo`, contracts/entry-methods-api.md §1). */
@@ -93,7 +99,14 @@ const fromDto = (dto: EntryMethodDto): EntryMethod => ({
   sortOrder: dto.sortOrder ?? 0,
   targetUrl: dto.targetUrl ?? null,
   icon: dto.icon ?? null,
+  entryLabel: dto.entryLabel ?? null,
+  entryValue: dto.entryValue ?? null,
+  instructions: dto.instructions ?? null,
+  eventStartAt: dto.eventStartAt ?? null,
+  eventEndAt: dto.eventEndAt ?? null,
 });
+
+const bySortOrder = (a: EntryMethod, b: EntryMethod): number => a.sortOrder - b.sortOrder || a.entryId - b.entryId;
 
 const toRequestBody = (data: EntryMethodInsertInfo | EntryMethodUpdateInfo, entryId: number): EntryMethodRequestBody => ({
   entryId,
@@ -108,6 +121,12 @@ const toRequestBody = (data: EntryMethodInsertInfo | EntryMethodUpdateInfo, entr
   sortOrder: data.sortOrder,
   targetUrl: data.targetUrl,
   icon: data.icon,
+  // Answer actions (feature 008): `null` when the type does not use the field.
+  entryLabel: data.entryLabel ?? null,
+  entryValue: data.entryValue ?? null,
+  instructions: data.instructions ?? null,
+  eventStartAt: data.eventStartAt ?? null,
+  eventEndAt: data.eventEndAt ?? null,
 });
 
 /** CampaignEntry Service — organizer CRUD of a campaign's entry actions ("métodos de pontuar"). */
@@ -148,6 +167,26 @@ class CampaignEntryService {
     if (!body) return { sucesso: false, mensagem: 'Request failed', erros: null };
     if (body.sucesso) return body;
     return { ...body, mensagem: describeFailure(body.mensagem, body.erros) || 'Request failed' };
+  }
+
+  /**
+   * Entry actions of a campaign as the organizer edits them, with the secret code (REST GET
+   * /api/CampaignEntry/list/{campaignId}; another owner's campaign → 404 ApiError). The GraphQL
+   * schemas never expose `entryValue`, so the builder reads the tasks here.
+   */
+  async list(campaignId: number): Promise<EntryMethodListResult> {
+    const response = await fetch(`${API_BASE}/list/${campaignId}`, { headers: getHeaders(true) });
+    const body = await this.handleResponse<EntryMethodDto[] | FailureBody | null>(response);
+    if (!Array.isArray(body)) {
+      const failure = body as FailureBody | null;
+      return {
+        sucesso: false,
+        mensagem: describeFailure(failure?.mensagem, failure?.erros) || 'Request failed',
+        erros: failure?.erros ?? null,
+        entryMethods: [],
+      };
+    }
+    return { sucesso: true, mensagem: null, erros: null, entryMethods: body.map(fromDto).sort(bySortOrder) };
   }
 
   /** Create an entry action (REST POST /api/CampaignEntry/insert). Validation errors throw an ApiError (400). */

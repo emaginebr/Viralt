@@ -12,7 +12,7 @@ import type { LeaderboardEntry } from '../../Services/publicService';
 import type { EntryMethodStateResult } from '../../Services/entryMethodState';
 import { resolveImageSrc } from '../../Services/imageUrl';
 import { BG_PANEL_CLASSES, campaignBackgroundSrc } from '../CampaignBackground';
-import EntryMethodCard from '../EntryMethodCard';
+import EntryMethodCard, { type EntryMethodCardProps } from '../EntryMethodCard';
 import PrizeCard from '../PrizeCard';
 import CountdownTimer from '../CountdownTimer';
 import LeaderboardTable from '../LeaderboardTable';
@@ -58,8 +58,13 @@ export interface CampaignPageViewProps {
   idPrefix?: string;
   joinSectionRef?: Ref<HTMLElement>;
   successTitleRef?: Ref<HTMLHeadingElement>;
+  /** Latest answer kept by the server per task (recap of a done question/code/wallet card). */
+  completionValues?: ReadonlyMap<number, string>;
+  /** Public page link of the campaign (goes in the "Adicionar à agenda" event). */
+  campaignUrl?: string | null;
   onRegistered?: (token: string, referralCode: string | null) => void;
-  onCompleteEntry?: (entryMethodId: number) => void | Promise<void>;
+  /** Credits a task; the answer actions pass `entryValue` and read the outcome (inline errors). */
+  onCompleteEntry?: EntryMethodCardProps['onComplete'];
   onJoinFirst?: () => void;
   onCopyLink?: (link: string) => void;
 }
@@ -91,6 +96,8 @@ const CampaignPageView = ({
   idPrefix = '',
   joinSectionRef,
   successTitleRef,
+  completionValues,
+  campaignUrl = null,
   onRegistered = noop,
   onCompleteEntry,
   onJoinFirst,
@@ -110,6 +117,12 @@ const CampaignPageView = ({
   const shareText = referralLink ? t('public.share_message', { link: referralLink }) : '';
   const showActions = isPreview || registered || entryMethods.length > 0;
   const showStatus = !!campaign.endTime;
+  const cardCampaign = {
+    title: campaign.title,
+    endTime: campaign.endTime,
+    timezone: campaign.timezone,
+    url: campaignUrl,
+  };
 
   return (
     <div className="@container/page flex flex-col gap-8">
@@ -308,6 +321,8 @@ const CampaignPageView = ({
                       pointsToUnlock={entryState?.pointsMissing ?? 0}
                       joined={registered}
                       loading={completingId === entry.entryMethodId}
+                      campaign={cardCampaign}
+                      completionValue={completionValues?.get(entry.entryMethodId) ?? null}
                       onComplete={isPreview ? undefined : onCompleteEntry}
                       onJoinFirst={isPreview ? undefined : onJoinFirst}
                     />

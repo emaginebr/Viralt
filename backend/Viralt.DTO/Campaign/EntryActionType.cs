@@ -66,10 +66,78 @@ public static class EntryActionTypes
     /// <summary>Default icon of <see cref="EntryActionType.VisitPage"/> when none is informed.</summary>
     public const string VISIT_PAGE_ICON = "visit-page";
 
-    public static readonly IReadOnlySet<EntryActionType> Enabled = new HashSet<EntryActionType>
+    /// <summary>
+    /// Level 1 (feature 008, research R1): link actions completed on the honor system, exactly
+    /// like <see cref="EntryActionType.VisitPage"/>. <c>targetUrl</c> is required and the
+    /// participant's <c>entryValue</c> is ignored. 36 types (VisitPage included).
+    /// </summary>
+    public static readonly IReadOnlySet<EntryActionType> LinkTypes = new HashSet<EntryActionType>
     {
-        EntryActionType.VisitPage
+        EntryActionType.VisitPage,
+        EntryActionType.InstagramFollow,
+        EntryActionType.Facebook,
+        EntryActionType.YouTube,
+        EntryActionType.TikTok,
+        EntryActionType.X,
+        EntryActionType.Pinterest,
+        EntryActionType.Threads,
+        EntryActionType.Twitch,
+        EntryActionType.LinkedIn,
+        EntryActionType.Telegram,
+        EntryActionType.BlogComment,
+        EntryActionType.Discord,
+        EntryActionType.DownloadApp,
+        EntryActionType.LeaveReview,
+        EntryActionType.Bluesky,
+        EntryActionType.Kick,
+        EntryActionType.Reddit,
+        EntryActionType.Spotify,
+        EntryActionType.SoundCloud,
+        EntryActionType.Tumblr,
+        EntryActionType.Medium,
+        EntryActionType.Etsy,
+        EntryActionType.Eventbrite,
+        EntryActionType.Rss,
+        EntryActionType.Patreon,
+        EntryActionType.Steam,
+        EntryActionType.Snapchat,
+        EntryActionType.Ebay,
+        EntryActionType.Podcast,
+        EntryActionType.Bandcamp,
+        EntryActionType.Substack,
+        EntryActionType.Crowdfunding,
+        EntryActionType.ProductHunt,
+        EntryActionType.Vimeo,
+        EntryActionType.Goodreads
+    };
+
+    /// <summary>
+    /// Level 2 actions whose participant answer is stored in <c>client_entries.entry_value</c>
+    /// (feature 008, research R2): bonus question (7), secret code (8) and crypto wallet (22).
+    /// </summary>
+    public static readonly IReadOnlySet<EntryActionType> AnswerTypes = new HashSet<EntryActionType>
+    {
+        EntryActionType.BonusFormField,
+        EntryActionType.SecretCode,
+        EntryActionType.CryptoWallet
+    };
+
+    /// <summary>
+    /// <see cref="LinkTypes"/> plus the level 2 actions (6, 7, 8, 22, 49): 41 types. Levels 3 and 4
+    /// stay unavailable (refused by the validator and by <c>complete-entry</c>).
+    /// </summary>
+    public static readonly IReadOnlySet<EntryActionType> Enabled = new HashSet<EntryActionType>(LinkTypes)
+    {
+        EntryActionType.CreateYourOwn,
+        EntryActionType.BonusFormField,
+        EntryActionType.SecretCode,
+        EntryActionType.CryptoWallet,
+        EntryActionType.AddToCalendar
     };
 
     public static bool IsEnabled(int entryType) => Enabled.Contains((EntryActionType)entryType);
+
+    public static bool IsLink(int entryType) => LinkTypes.Contains((EntryActionType)entryType);
+
+    public static bool IsAnswer(int entryType) => AnswerTypes.Contains((EntryActionType)entryType);
 }

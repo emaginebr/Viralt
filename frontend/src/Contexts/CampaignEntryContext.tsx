@@ -1,7 +1,7 @@
 import { createContext, useState, useCallback, PropsWithChildren } from 'react';
 import { campaignEntryService } from '../Services/campaignEntryService';
 import type {
-  EntryMethod, EntryMethodGetResult, EntryMethodStatusResult,
+  EntryMethod, EntryMethodGetResult, EntryMethodStatusResult, EntryMethodListResult,
   EntryMethodInsertInfo, EntryMethodUpdateInfo, EntryMethodReorderItem,
 } from '../types/campaignEntry';
 
@@ -13,6 +13,8 @@ interface CampaignEntryContextType {
   loading: boolean;
   error: string | null;
   // API Methods (return API results for the caller to check `sucesso`)
+  /** Loads the organizer's tasks of a campaign, with the secret code (REST `list/{campaignId}`). */
+  listEntryMethods: (campaignId: number) => Promise<EntryMethodListResult>;
   insertEntryMethod: (data: EntryMethodInsertInfo) => Promise<EntryMethodGetResult>;
   updateEntryMethod: (data: EntryMethodUpdateInfo) => Promise<EntryMethodGetResult>;
   reorderEntryMethods: (items: EntryMethodReorderItem[]) => Promise<EntryMethodStatusResult>;
@@ -41,6 +43,18 @@ export const CampaignEntryProvider = ({ children }: PropsWithChildren) => {
   };
 
   // --- API Methods ---
+
+  const listEntryMethods = useCallback(async (campaignId: number): Promise<EntryMethodListResult> => {
+    try {
+      setLoading(true);
+      setError(null);
+      const result = await campaignEntryService.list(campaignId);
+      if (result.sucesso) setEntryMethodsState(result.entryMethods);
+      else setError(result.mensagem);
+      return result;
+    } catch (err) { return handleError(err); }
+    finally { setLoading(false); }
+  }, []);
 
   const insertEntryMethod = useCallback(async (data: EntryMethodInsertInfo): Promise<EntryMethodGetResult> => {
     try {
@@ -120,7 +134,7 @@ export const CampaignEntryProvider = ({ children }: PropsWithChildren) => {
 
   const value: CampaignEntryContextType = {
     entryMethods, selectedEntryMethod, loading, error,
-    insertEntryMethod, updateEntryMethod, reorderEntryMethods, deleteEntryMethod,
+    listEntryMethods, insertEntryMethod, updateEntryMethod, reorderEntryMethods, deleteEntryMethod,
     setEntryMethods, setSelectedEntryMethod, clearError,
   };
 

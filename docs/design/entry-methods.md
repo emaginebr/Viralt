@@ -591,3 +591,176 @@ noreferrer"`, `aria-label="Abrir página pública de {título} (abre em nova aba
 5. **Foco inicial do catálogo em "Visitar página"** (§2.2).
 6. Ocultar o aviso de desbloqueio inalcançável quando alguma outra tarefa for diária (§1.5) —
    regra a confirmar com o produto.
+
+---
+
+## 9. Ações de link (feature 008, D1)
+
+> Feature `specs/008-simple-entry-methods` (T003). Fonte funcional: `spec.md` (mapa de
+> complexidade, FR-002, FR-008, FR-011), `contracts/frontend-ui.md` e `data-model.md` §1. Cores e
+> ícones: [`entry-picker-redesign.md`](./entry-picker-redesign.md) §4 e o catálogo
+> `frontend/src/Services/entryActionCatalog.ts` (fonte dos ícones; a tabela antiga do §2.4 fica só
+> como histórico). Cartões de resposta (tipos 6, 7, 8, 22 e 49): [`components.md` §27–§28](./components.md#27-cartão-público-das-ações-com-resposta-feature-008-d2).
+> **Status: aguardando o gate T007.**
+
+Esta feature libera **40 ações** além de Visitar página: as **35 de link** (nível 1, sistema de
+honra, mesmo mecanismo de Visitar página) e as **5 de resposta** (nível 2). Para cada uma, o
+`react-developer` precisa de três coisas novas: o **texto do botão** (`ctaKey`), o **ícone** e o
+**par de cor do bloco do ícone**. Este capítulo é a fonte das três.
+
+### 9.1 Regras do texto do botão (CTA)
+
+- **Chave i18n**: `entryActions.<key>.cta`, nos três idiomas (pt, en, es). `ctaKey` no catálogo =
+  `entryActions.<key>.cta`.
+- **Verbo de ação no infinitivo** (padrão de botão no pt e no es; no en, a forma base), curto:
+  até **30 caracteres** em todos os idiomas. Nada de "Clique aqui", nada de ponto final.
+- **Nome da plataforma no texto** quando o verbo sozinho é genérico ("Seguir no Instagram",
+  "Seguir no Spotify"). Pode faltar quando o verbo já é próprio da plataforma ("Inscrever-se no
+  canal", "Entrar na comunidade"): o nome da plataforma continua no ícone **e** no nome acessível
+  (ver §9.4).
+- O CTA é o **texto visível do botão** do cartão no estado `available` e também nos estados
+  bloqueados (`locked`, `waitingMandatory`, `closed`) e no "inscreva-se primeiro". Nos estados
+  `done`/`doneToday` o botão continua "Concluída"/"Concluída hoje" (§3.2). Ele substitui o nome da
+  ação, que era o texto do botão até a feature 007.
+- O **rótulo da tarefa** (`title`, escrito pelo organizador, padrão `defaultLabel`) continua sendo o
+  título do cartão. CTA e rótulo não se repetem: o rótulo diz o que é ("Siga-nos no Instagram"),
+  o CTA diz o que o botão faz ("Seguir no Instagram").
+- O botão tem `whitespace-nowrap` (Button base). Com 30 caracteres em `text-base font-semibold`,
+  o maior CTA ("Añadir a la lista de deseados", 29) ocupa ≈ 245 px; o botão do cartão a 320 px de
+  viewport tem ≈ 256 px. Por segurança, o botão do cartão usa `whitespace-normal text-balance`
+  (quebra em 2 linhas em vez de estourar), mantendo `min-h-12`.
+
+### 9.2 Tabela das 41 ações disponíveis (Visitar página + 40 novas)
+
+Ícone = o do catálogo (`fa-brands` para marcas, `fa-solid` para o resto). Tile = par de cor do
+bloco do ícone, aplicado via `style` (`background: var(<cor>)`, `color: var(<ink>)`), igual ao
+seletor. Abreviações: `P:<k>` = `--color-platform-<k>` / `--color-platform-<k>-ink`;
+`accent` = `--color-accent` / `--color-accent-foreground`; `secondary` = `--color-secondary` /
+`--color-secondary-foreground`.
+
+**Nível 1: link (35 novas + Visitar página)**
+
+| Tipo | `key` | CTA pt | CTA en | CTA es | Ícone | Tile | Placeholder do link |
+|---|---|---|---|---|---|---|---|
+| 1 | `visitPage` (já existia) | Visitar página | Visit page | Visitar página | `faArrowUpRightFromSquare` | `accent` | `https://seusite.com.br` |
+| 2 | `instagramFollow` | Seguir no Instagram | Follow on Instagram | Seguir en Instagram | `faInstagram` | `P:instagram` | `https://instagram.com/seuperfil` |
+| 9 | `facebook` | Curtir no Facebook | Like on Facebook | Dar me gusta en Facebook | `faFacebook` | `P:facebook` | `https://facebook.com/suapagina` |
+| 10 | `youtube` | Inscrever-se no canal | Subscribe to the channel | Suscribirse al canal | `faYoutube` | `P:youtube` | `https://youtube.com/@seucanal` |
+| 11 | `tiktok` | Seguir no TikTok | Follow on TikTok | Seguir en TikTok | `faTiktok` | `P:tiktok` | `https://tiktok.com/@seuperfil` |
+| 12 | `x` | Seguir no X | Follow on X | Seguir en X | `faXTwitter` | `P:x` | `https://x.com/seuperfil` |
+| 13 | `pinterest` | Seguir no Pinterest | Follow on Pinterest | Seguir en Pinterest | `faPinterest` | `P:pinterest` | `https://pinterest.com/seuperfil` |
+| 17 | `threads` | Seguir no Threads | Follow on Threads | Seguir en Threads | `faThreads` | `P:threads` | `https://threads.net/@seuperfil` |
+| 18 | `twitch` | Seguir na Twitch | Follow on Twitch | Seguir en Twitch | `faTwitch` | `P:twitch` | `https://twitch.tv/seucanal` |
+| 19 | `linkedin` | Seguir no LinkedIn | Follow on LinkedIn | Seguir en LinkedIn | `faLinkedin` | `P:linkedin` | `https://linkedin.com/company/suaempresa` |
+| 20 | `telegram` | Entrar no Telegram | Join on Telegram | Unirse en Telegram | `faTelegram` | `P:telegram` | `https://t.me/seucanal` |
+| 21 | `blogComment` | Comentar no blog | Comment on the blog | Comentar en el blog | `faCommentDots` | `accent` | `https://seublog.com.br/post` |
+| 23 | `discord` | Entrar no Discord | Join on Discord | Unirse en Discord | `faDiscord` | `P:discord` | `https://discord.gg/convite` |
+| 24 | `downloadApp` | Baixar o app | Download the app | Descargar la app | `faMobileScreenButton` | `accent` | `https://apps.apple.com/…` |
+| 25 | `leaveReview` | Avaliar | Leave a review | Dejar una reseña | `faStar` | `accent` | `https://g.page/r/…/review` |
+| 26 | `bluesky` | Seguir no Bluesky | Follow on Bluesky | Seguir en Bluesky | `faBluesky` | `P:bluesky` | `https://bsky.app/profile/seuperfil` |
+| 27 | `kick` | Seguir na Kick | Follow on Kick | Seguir en Kick | `faVideo` | `P:kick` | `https://kick.com/seucanal` |
+| 28 | `reddit` | Entrar na comunidade | Join the community | Unirse a la comunidad | `faReddit` | `P:reddit` | `https://reddit.com/r/suacomunidade` |
+| 29 | `spotify` | Seguir no Spotify | Follow on Spotify | Seguir en Spotify | `faSpotify` | `P:spotify` | `https://open.spotify.com/artist/…` |
+| 30 | `soundcloud` | Seguir no SoundCloud | Follow on SoundCloud | Seguir en SoundCloud | `faSoundcloud` | `P:soundcloud` | `https://soundcloud.com/seuperfil` |
+| 31 | `tumblr` | Seguir no Tumblr | Follow on Tumblr | Seguir en Tumblr | `faTumblr` | `P:tumblr` | `https://seublog.tumblr.com` |
+| 32 | `medium` | Seguir no Medium | Follow on Medium | Seguir en Medium | `faMedium` | `P:medium` | `https://medium.com/@seuperfil` |
+| 33 | `etsy` | Visitar a loja | Visit the shop | Visitar la tienda | `faEtsy` | `P:etsy` | `https://etsy.com/shop/sualoja` |
+| 34 | `eventbrite` | Inscrever-se no evento | Register for the event | Inscribirse en el evento | `faTicket` | `P:eventbrite` | `https://eventbrite.com/e/…` |
+| 35 | `rss` | Assinar o feed | Subscribe to the feed | Suscribirse al feed | `faRss` | `P:rss` | `https://seusite.com.br/feed` |
+| 36 | `patreon` | Apoiar no Patreon | Support on Patreon | Apoyar en Patreon | `faPatreon` | `P:patreon` | `https://patreon.com/seuperfil` |
+| 37 | `steam` | Adicionar à lista de desejos | Add to wishlist | Añadir a la lista de deseados | `faSteam` | `P:steam` | `https://store.steampowered.com/app/…` |
+| 38 | `snapchat` | Seguir no Snapchat | Follow on Snapchat | Seguir en Snapchat | `faSnapchat` | `P:snapchat` | `https://snapchat.com/add/seuperfil` |
+| 39 | `ebay` | Visitar a loja | Visit the store | Visitar la tienda | `faEbay` | `P:ebay` | `https://ebay.com/str/sualoja` |
+| 40 | `podcast` | Ouvir o podcast | Listen to the podcast | Escuchar el podcast | `faPodcast` | `P:podcast` | `https://seupodcast.com.br` |
+| 41 | `bandcamp` | Seguir no Bandcamp | Follow on Bandcamp | Seguir en Bandcamp | `faBandcamp` | `P:bandcamp` | `https://seuperfil.bandcamp.com` |
+| 42 | `substack` | Assinar no Substack | Subscribe on Substack | Suscribirse en Substack | `faNewspaper` | `P:substack` | `https://seuperfil.substack.com` |
+| 43 | `crowdfunding` | Apoiar o projeto | Back the project | Apoyar el proyecto | `faHandHoldingDollar` | `secondary` | `https://catarse.me/seuprojeto` |
+| 44 | `productHunt` | Votar no Product Hunt | Upvote on Product Hunt | Votar en Product Hunt | `faProductHunt` | `P:producthunt` | `https://producthunt.com/posts/…` |
+| 45 | `vimeo` | Seguir no Vimeo | Follow on Vimeo | Seguir en Vimeo | `faVimeoV` | `P:vimeo` | `https://vimeo.com/seuperfil` |
+| 48 | `goodreads` | Seguir no Goodreads | Follow on Goodreads | Seguir en Goodreads | `faGoodreads` | `P:goodreads` | `https://goodreads.com/author/show/…` |
+
+**Nível 2: resposta do participante (5 novas)**
+
+O CTA destas é o texto do botão **fora do formulário** (participante não inscrito, tarefa bloqueada
+ou encerrada). Com a tarefa `available` e o participante inscrito, o cartão mostra o formulário e o
+botão de envio próprio (coluna "Botão no formulário"), especificado em
+[`components.md` §27](./components.md#27-cartão-público-das-ações-com-resposta-feature-008-d2).
+
+| Tipo | `key` | `kind` | CTA pt | CTA en | CTA es | Botão no formulário (pt / en / es) | Ícone | Tile |
+|---|---|---|---|---|---|---|---|---|
+| 6 | `createYourOwn` | `custom` | Fiz | I did it | Lo hice | (é o próprio CTA: "Fiz") | `faWandMagicSparkles` | `secondary` |
+| 7 | `bonusFormField` | `question` | Responder | Answer | Responder | Enviar / Send / Enviar | `faListCheck` | `accent` |
+| 8 | `secretCode` | `secretCode` | Enviar código | Submit code | Enviar código | Enviar / Send / Enviar | `faKey` | `accent` |
+| 22 | `cryptoWallet` | `wallet` | Informar carteira | Add wallet | Agregar billetera | Enviar / Send / Enviar | `faWallet` | `secondary` |
+| 49 | `addToCalendar` | `calendar` | Adicionar à agenda | Add to calendar | Agregar al calendario | (abre o menu de agenda) | `faCalendarPlus` | `accent` |
+
+Contagem: 35 (link) + 5 (resposta) = **40 novas**; com Visitar página, **41 disponíveis**
+(`ENABLED_TYPES`). Os níveis 3 e 4 (tipos 3, 4, 5, 14, 15, 16, 46, 47) continuam "Em breve" e **não**
+ganham CTA nesta feature.
+
+> **Observação sobre `kick`.** O catálogo usa `faVideo` (o FA 6 não tem a marca Kick), com a cor
+> `--color-platform-kick`. O §2.4 antigo sugeria `fa-tv`: vale o catálogo.
+
+### 9.3 Cartão público das ações de link
+
+Mesma anatomia e os mesmos 6 estados do §3 (com as classes do tema em
+[`components.md` §21](./components.md#21-padrões-públicos-página-da-campanha-widget-preview)).
+Mudam três coisas:
+
+1. **Bloco do ícone na cor da plataforma.** O tile do cartão (`size-11 rounded-md text-xl`) passa de
+   `bg-surface-2 text-accent` para o par da tabela §9.2, aplicado via `style`, com o aro hairline do
+   seletor: `ring-1 ring-inset ring-foreground/10`. Decorativo (`aria-hidden`).
+   - **No tom escuro** (`data-tone="dark"`), as marcas quase pretas (TikTok, X, Threads, Medium,
+     Steam) ficam com ≈ 1:1 contra `surface` `#1c1330`. Isso é aceitável porque o tile é
+     decorativo (o glifo branco continua ≥ 17:1 sobre a cor dele, e o nome da tarefa está em texto),
+     e o aro `ring-foreground/10` vira um contorno claro que desenha a borda do tile. Nos tons
+     claros, o mesmo aro desenha a borda de Snapchat e Kick (≈ 1,1–1,4:1 contra o branco).
+   - Estados `done`/`doneToday`: o tile volta a `bg-surface text-success` com `fa-circle-check`
+     (como hoje). A cor de marca não aparece no cartão concluído; o sinal de "feito" é o verde + o
+     ícone + o texto "Concluída".
+2. **Botão com o CTA** (§9.1). As classes do botão **não mudam**: continua `accent`
+   (`bg-accent text-accent-foreground`, 10,44:1 nos dois tons). **A cor da plataforma nunca vai no
+   botão**: branco sobre várias marcas não fecha 4,5:1 (Bluesky 3,62, Reddit 3,44, SoundCloud 3,21,
+   Etsy 3,13) e o texto do botão precisa de AA.
+3. **Nome acessível** do botão ativo: CTA visível + `sr-only` com a plataforma quando o CTA não a
+   cita, o rótulo, os pontos e o aviso de nova aba. Começa pelo texto visível (WCAG 2.5.3):
+
+   ```html
+   <button …>Inscrever-se no canal<span class="sr-only"> (YouTube): Inscreva-se no nosso canal do YouTube, +3 pontos (abre em nova aba)</span>
+     <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></button>
+   ```
+
+   A plataforma entre parênteses só entra quando o CTA não tem o nome dela (`youtube`, `reddit`,
+   `etsy`, `ebay`, `eventbrite`, `rss`, `podcast`, `crowdfunding`, `blogComment`, `downloadApp`,
+   `leaveReview`); usa `entryActions.<key>.name`.
+
+**Tarefa de link sem URL** (seed antigo, ex.: Instagram criado antes desta feature): não aparece na
+página pública nem no widget. No preview do construtor aparece com o cartão normal (o erro está no
+formulário ao lado).
+
+### 9.4 Construtor: campo de link das ações de nível 1
+
+Igual ao campo URL de Visitar página (§1.3), com duas trocas:
+
+| Item | Visitar página | Demais ações de link |
+|---|---|---|
+| Rótulo | URL da página | **Link** |
+| Hint | Abre em nova aba quando o participante tocar na tarefa. | Abre em nova aba quando o participante tocar em “{{cta}}”. |
+| Placeholder | `https://seusite.com.br` | coluna "Placeholder do link" da §9.2 (chave `entryActions.<key>.urlPlaceholder`; o mesmo texto nos 3 idiomas, só muda "seuperfil"/"yourprofile"/"tuperfil") |
+| Erros | `urlRequired`, `urlInvalid`, `urlTooLong` | os mesmos; `urlRequired` vira "Informe o link." (chave nova `linkRequired`) |
+
+O resumo da tarefa recolhida mostra o link (host + caminho, `truncate`), como Visitar página hoje.
+Sem link: "Link não informado" (`summaryNoLink`) com `fa-circle-exclamation text-danger`.
+
+### 9.5 Modal "Escolher ação"
+
+O seletor colorido já está pronto ([`entry-picker-redesign.md`](./entry-picker-redesign.md)). Com
+41 ações disponíveis, mudam só:
+
+- **Descrição do modal**: "Escolha o que o participante vai fazer para ganhar pontos. As ações
+  marcadas com “Em breve” ainda não estão disponíveis."
+- **Foco inicial**: o primeiro item disponível da primeira categoria (Redes sociais → Instagram),
+  não mais Visitar página. A busca continua opcional.
+- O mosaico fica quase todo com cards elevados (disponíveis); os 8 "Em breve" mantêm cadeado,
+  card sem elevação e selo.
+

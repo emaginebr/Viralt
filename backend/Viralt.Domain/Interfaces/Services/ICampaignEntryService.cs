@@ -9,4 +9,6 @@ public interface ICampaignEntryService
     CampaignEntryDefinitionInfo Update(CampaignEntryDefinitionInfo dto, long userId);
     void Reorder(IEnumerable<CampaignEntryReorderInfo> items, long userId);
     void Delete(long entryId, long userId);
+    /// <summary>Definitions of an owned campaign, including the private <c>entryValue</c> (404 otherwise).</summary>
+    List<CampaignEntryDefinitionInfo> ListByCampaign(long campaignId, long userId);
 }

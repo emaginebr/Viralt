@@ -17,6 +17,8 @@ import type {
 } from '../../types/campaignBuilder';
 import { getSessionUserId } from '../../Services/apiHelpers';
 import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
+import { hasExtraField } from '../../Services/entryActionCatalog';
+import { utcIsoToWallTime, wallTimeToUtcIso } from '../../Services/calendarLinks';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
 import type { PrizeInsertInfo } from '../../types/prize';
 import type { ImageValue } from '../../types/image';
@@ -52,8 +54,11 @@ const UPLOADS_PENDING_HINT_ID = 'builder-uploads-pending';
 
 let prizeKeyCounter = 0;
 
-/** Saved entry action → builder item (edit mode). */
-const toEntryFormItem = (entry: EntryMethod): EntryMethodFormItem => ({
+/**
+ * Saved entry action → builder item (edit mode). The event dates (UTC) become wall time of the
+ * campaign timezone; the secret code comes as saved (masked by the field).
+ */
+const toEntryFormItem = (entry: EntryMethod, timezone: string | null): EntryMethodFormItem => ({
   key: `saved-${entry.entryId}`,
   entryId: entry.entryId,
   entryType: entry.entryType,
@@ -63,10 +68,29 @@ const toEntryFormItem = (entry: EntryMethod): EntryMethodFormItem => ({
   mandatory: entry.mandatory,
   unlockAfterPoints: entry.mandatory ? 0 : entry.unlockAfterPoints,
   targetUrl: entry.targetUrl ?? '',
+  entryLabel: entry.entryLabel ?? '',
+  entryValue: entry.entryValue ?? '',
+  instructions: entry.instructions ?? '',
+  eventStartAt: utcIsoToWallTime(entry.eventStartAt, timezone),
+  eventEndAt: utcIsoToWallTime(entry.eventEndAt, timezone),
 });
 
-/** Builder item → REST body (`sortOrder` = position in the list). */
-const toEntryPayload = (item: EntryMethodFormItem, campaignId: number, sortOrder: number): EntryMethodInsertInfo => ({
+const trimmedOrNull = (value: string | undefined): string | null => {
+  const trimmed = (value ?? '').trim();
+  return trimmed ? trimmed : null;
+};
+
+/**
+ * Builder item → REST body (`sortOrder` = position in the list). Each type sends only its own
+ * fields (the others go as `null`); the secret code goes as typed (validated without spaces at the
+ * ends) and the event dates as UTC.
+ */
+const toEntryPayload = (
+  item: EntryMethodFormItem,
+  campaignId: number,
+  sortOrder: number,
+  timezone: string,
+): EntryMethodInsertInfo => ({
   campaignId,
   entryType: item.entryType,
   title: item.title.trim(),
@@ -75,9 +99,14 @@ const toEntryPayload = (item: EntryMethodFormItem, campaignId: number, sortOrder
   mandatory: item.mandatory,
   unlockAfterPoints: item.mandatory ? 0 : item.unlockAfterPoints,
   sortOrder,
-  targetUrl: needsTargetUrl(item.entryType) ? item.targetUrl.trim() : null,
+  targetUrl: needsTargetUrl(item.entryType) ? trimmedOrNull(item.targetUrl) : null,
   // Empty: the API fills the icon of the type (`visit-page`).
   icon: null,
+  entryLabel: hasExtraField(item.entryType, 'entryLabel') ? trimmedOrNull(item.entryLabel) : null,
+  entryValue: hasExtraField(item.entryType, 'entryValue') && item.entryValue ? item.entryValue : null,
+  instructions: hasExtraField(item.entryType, 'instructions') ? trimmedOrNull(item.instructions) : null,
+  eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, timezone) : null,
+  eventEndAt: hasExtraField(item.entryType, 'eventEndAt') ? wallTimeToUtcIso(item.eventEndAt, timezone) : null,
 });
 
 const CampaignBuilderPage = () => {
@@ -94,7 +123,9 @@ const CampaignBuilderPage = () => {
 
   const { getCampaignById, insertCampaign, updateCampaign } = useCampaign();
   const { loadPrizesByCampaign, prizes: existingPrizes, insertPrize, updatePrize, deletePrize } = usePrize();
-  const { insertEntryMethod, updateEntryMethod, reorderEntryMethods, deleteEntryMethod } = useCampaignEntry();
+  const {
+    listEntryMethods, insertEntryMethod, updateEntryMethod, reorderEntryMethods, deleteEntryMethod,
+  } = useCampaignEntry();
 
   const [activeTab, setActiveTab] = useState<string>('basic');
   /** The review was reached once: missing required data is shown as an error from then on. */
@@ -146,7 +177,17 @@ const CampaignBuilderPage = () => {
   useEffect(() => {
     if (isEditing) {
       const id = parseInt(campaignId!, 10);
-      getCampaignById(id).then((result) => {
+      // The tasks come from the organizer REST list, which carries the secret code (GraphQL never
+      // does); if it fails, the GraphQL tasks are used (a secret code then has to be typed again).
+      const loadEntries = async (fallback: EntryMethod[]): Promise<EntryMethod[]> => {
+        try {
+          const listed = await listEntryMethods(id);
+          return listed.sucesso ? listed.entryMethods : fallback;
+        } catch {
+          return fallback;
+        }
+      };
+      getCampaignById(id).then(async (result) => {
         if (result.sucesso && result.campaign) {
           const c = result.campaign;
           setLoadedCampaign(c);
@@ -195,15 +236,15 @@ const CampaignBuilderPage = () => {
             tiktokPixelId: c.tiktokPixelId || '',
             gtmId: c.gtmId || '',
           });
-          const entries = result.entryMethods ?? [];
+          const entries = await loadEntries(result.entryMethods ?? []);
           persistedEntryIdsRef.current = new Set(entries.map((entry) => entry.entryId));
-          setEntryItems(entries.map(toEntryFormItem));
+          setEntryItems(entries.map((entry) => toEntryFormItem(entry, c.timezone)));
         }
       }).catch(() => setError(t('campaignBuilder.loadFailed')));
 
       loadPrizesByCampaign(id).catch(() => { /* ignore */ });
     }
-  }, [campaignId, isEditing, getCampaignById, loadPrizesByCampaign, t]);
+  }, [campaignId, isEditing, getCampaignById, listEntryMethods, loadPrizesByCampaign, t]);
 
   // Sync existing prizes into form
   useEffect(() => {
@@ -277,7 +318,7 @@ const CampaignBuilderPage = () => {
   const formState: CampaignBuilderFormState = { basic, login, appearance, settings, entryItems, prizeItems };
   const pendings = getReviewPendings(formState);
   const canPublish = pendings.length === 0;
-  const entriesInvalid = hasEntryMethodErrors(entryItems);
+  const entriesInvalid = hasEntryMethodErrors(entryItems, { campaignEndTime: basic.endTime });
   const missingEntries = entryItems.length === 0;
   const missingPrizes = basic.entryType === ENTRY_TYPE_DRAW && prizeItems.length === 0;
 
@@ -292,7 +333,7 @@ const CampaignBuilderPage = () => {
     const savedIds: number[] = [];
     const savedKeys = new Map<string, number>();
     for (const [index, item] of entryItems.entries()) {
-      const payload = toEntryPayload(item, targetCampaignId, index);
+      const payload = toEntryPayload(item, targetCampaignId, index, basic.timezone);
       const result = item.entryId
         ? await updateEntryMethod({ ...payload, entryId: item.entryId })
         : await insertEntryMethod(payload);
@@ -581,7 +622,12 @@ const CampaignBuilderPage = () => {
       <BasicStep values={basic} onChange={setBasicField} showTitleError={reviewReached} />
     )),
     entries: renderStep('entries', t('campaignBuilder.entries.description'), (
-      <EntriesStep items={entryItems} onChange={setEntryItems} showAllErrors={entriesValidated} />
+      <EntriesStep
+        items={entryItems}
+        onChange={setEntryItems}
+        showAllErrors={entriesValidated}
+        campaign={{ title: basic.title, endTime: basic.endTime, timezone: basic.timezone }}
+      />
     )),
     prizes: renderStep(
       'prizes',

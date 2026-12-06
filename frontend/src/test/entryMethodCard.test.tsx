@@ -33,7 +33,7 @@ const renderCard = (props: Partial<EntryMethodCardProps> = {}) =>
     <EntryMethodCard entry={entry} state="available" joined mode="live" {...props} />,
   );
 
-const actionButton = (): HTMLElement => screen.getByRole('button', { name: /^entryActions\.visitPage\.name|^entryMethod\.state/ });
+const actionButton = (): HTMLElement => screen.getByRole('button', { name: /^entryActions\.visitPage\.cta|^entryMethod\.state/ });
 
 describe('EntryMethodCard', () => {
   let openSpy: MockInstance<typeof window.open>;
@@ -77,9 +77,9 @@ describe('EntryMethodCard', () => {
   it.each([
     ['done', 'entryMethod.state.done', null],
     ['doneToday', 'entryMethod.state.doneToday', 'entryMethod.state.doneTodayHint'],
-    ['locked', 'entryActions.visitPage.name', 'entryMethod.state.locked'],
-    ['waitingMandatory', 'entryActions.visitPage.name', 'entryMethod.state.waitingMandatory'],
-    ['closed', 'entryActions.visitPage.name', 'entryMethod.state.closed'],
+    ['locked', 'entryActions.visitPage.cta', 'entryMethod.state.locked'],
+    ['waitingMandatory', 'entryActions.visitPage.cta', 'entryMethod.state.waitingMandatory'],
+    ['closed', 'entryActions.visitPage.cta', 'entryMethod.state.closed'],
   ] as const)('%s: aria-disabled, label and support text, no action', async (state, label, support) => {
     const user = userEvent.setup();
     const onComplete = vi.fn();
@@ -116,6 +116,37 @@ describe('EntryMethodCard', () => {
     expect(button).toHaveTextContent('entryMethod.state.registering');
     await user.click(button);
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  // T017 (feature 008): link actions use the platform CTA, icon and color.
+  it('link action: platform CTA as the button text, platform tile color, opens the link', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    const instagram: EntryMethodData = {
+      ...entry, entryMethodId: 46, entryType: ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW, title: 'Siga-nos', url: 'https://instagram.com/viralt',
+    };
+    const { container } = renderCard({ entry: instagram, onComplete });
+
+    const button = screen.getByRole('button', { name: /^entryActions\.instagramFollow\.cta/ });
+    expect(button).toHaveTextContent('entryActions.instagramFollow.cta');
+    expect(button).not.toHaveTextContent('entryActions.instagramFollow.name');
+    // The CTA already names the platform: no "(Instagram)" in the accessible name.
+    expect(button).not.toHaveAccessibleName(/\(entryActions\.instagramFollow\.name\)/);
+    // Platform tile (inline brand color + hairline ring) instead of the neutral `bg-surface-2` one.
+    const tile = container.querySelector('article span[aria-hidden="true"]') as HTMLElement;
+    expect(tile).toHaveClass('ring-1');
+    expect(tile).not.toHaveClass('bg-surface-2');
+
+    await user.click(button);
+    expect(openSpy).toHaveBeenCalledWith('https://instagram.com/viralt', '_blank', 'noopener');
+    expect(onComplete).toHaveBeenCalledWith(46);
+  });
+
+  it('link action whose CTA does not name the platform adds it to the accessible name', () => {
+    renderCard({ entry: { ...entry, entryType: ENTRY_ACTION_TYPE.YOUTUBE, url: 'https://youtube.com/@viralt' } });
+
+    expect(screen.getByRole('button', { name: /^entryActions\.youtube\.cta \(entryActions\.youtube\.name\)/ }))
+      .toBeInTheDocument();
   });
 
   it('preview: same look, inert (no window.open, no calls)', async () => {

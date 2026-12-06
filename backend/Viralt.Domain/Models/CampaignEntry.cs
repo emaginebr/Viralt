@@ -20,6 +20,10 @@ public class CampaignEntry
     public string TargetUrl { get; set; }
     public string ExternalProvider { get; set; }
     public string ExternalEntryId { get; set; }
+    /// <summary>Event start of AddToCalendar (49), UTC wall clock; null = campaign start.</summary>
+    public DateTime? EventStartAt { get; set; }
+    /// <summary>Event end of AddToCalendar (49), UTC wall clock; null = campaign end.</summary>
+    public DateTime? EventEndAt { get; set; }
 
     public virtual Campaign Campaign { get; set; }
     public virtual ICollection<CampaignEntryOption> CampaignEntryOptions { get; set; } = new List<CampaignEntryOption>();

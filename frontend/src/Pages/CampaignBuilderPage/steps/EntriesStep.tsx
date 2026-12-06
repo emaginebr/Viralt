@@ -2,23 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowDown, faArrowUp, faAsterisk, faChevronUp, faCircleExclamation, faLink, faListCheck, faLock, faPen,
+  faArrowDown, faArrowUp, faAsterisk, faChevronUp, faCircleExclamation, faListCheck, faLock, faPen,
   faPlus, faRotate, faTrash, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
 import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, useConfirm } from '../../../Components/ui';
 import EntryActionPicker from '../../../Components/EntryActionPicker';
-import { DEFAULT_ENTRY_ACTION_ICON, getEntryAction } from '../../../Services/entryActionCatalog';
+import { DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction } from '../../../Services/entryActionCatalog';
 import {
-  ENTRY_TITLE_MAX_LENGTH, maxEntryPoints, needsTargetUrl, unreachableUnlockTotal, validateEntryMethod,
-  type EntryMethodErrors, type EntryMethodField,
+  ENTRY_TITLE_MAX_LENGTH, maxEntryPoints, unreachableUnlockTotal, validateEntryMethod,
+  type EntryMethodErrors, type EntryMethodField, type EntryValidationContext,
 } from '../../../Services/entryMethodValidation';
+import { formatInstant } from '../../../Services/calendarLinks';
+import { parseUtcDate } from '../../../Services/apiHelpers';
 import type { EntryMethodFormItem } from '../../../types/campaignEntry';
+import EntryKindFields, { type EntryStepCampaign } from './EntryKindFields';
+
+export type { EntryStepCampaign } from './EntryKindFields';
 
 export interface EntriesStepProps {
   items: EntryMethodFormItem[];
   onChange: (items: EntryMethodFormItem[]) => void;
   /** Shows every error (after "Próximo" or on Review), not only those of fields already left. */
   showAllErrors?: boolean;
+  /**
+   * Campaign being built ("Adicionar à agenda": title placeholder, timezone and the campaign end
+   * used when the event has no dates). Without it, the "no date at all" rule is not checked here.
+   */
+  campaign?: EntryStepCampaign;
 }
 
 let entryKeyCounter = 0;
@@ -32,6 +42,8 @@ const ADD_BUTTON_ID = 'entries-add-button';
 const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 'name' | 'up' | 'down' | 'edit'): string => {
   const suffix: Record<string, string> = {
     title: 'title', entries: 'points', targetUrl: 'url', unlockAfterPoints: 'unlock', entryType: 'name',
+    instructions: 'instructions', entryLabel: 'label', entryValue: 'code', eventStartAt: 'event-start',
+    eventEndAt: 'event-end',
     daily: 'daily', mandatory: 'mandatory', name: 'name', up: 'up', down: 'down', edit: 'edit',
   };
   return `entry-${key}-${suffix[field]}`;
@@ -43,8 +55,9 @@ const parseNumber = (value: string): number => (value.trim() === '' ? Number.NaN
 const numberValue = (value: number): number | string => (Number.isFinite(value) ? value : '');
 
 /** "Métodos de pontuar" step of the campaign builder (docs/design/entry-methods.md §1). */
-const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProps) => {
-  const { t } = useTranslation();
+const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: EntriesStepProps) => {
+  const { t, i18n } = useTranslation();
+  const context: EntryValidationContext = campaign ? { campaignEndTime: campaign.endTime } : {};
   const confirm = useConfirm();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
@@ -72,6 +85,49 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
   const itemLabel = (item: EntryMethodFormItem, index: number): string =>
     item.title.trim() || t('campaignBuilder.entries.untitled', { number: index + 1 });
 
+  /** `datetime-local` value shown with its own digits (it is wall time of the campaign). */
+  const formatWallTime = (wall: string): string => {
+    const instant = parseUtcDate(wall);
+    return Number.isNaN(instant) ? wall : formatInstant(instant, 'UTC', i18n.language);
+  };
+
+  /**
+   * Collapsed summary (components.md §28.3): link actions start with the link; the others with the
+   * label, plus the own data of the kind at the end. The secret code never appears ("Código definido").
+   */
+  const summaryParts = (item: EntryMethodFormItem): { headline: string | null; extra: string | null } => {
+    const p = 'campaignBuilder.entries';
+    const title = item.title.trim() || null;
+    const label = (item.entryLabel ?? '').trim();
+    switch (getEntryAction(item.entryType)?.kind ?? null) {
+      case 'link': {
+        // Second line: the target URL (or a "no URL yet" note) instead of the label.
+        const url = item.targetUrl.trim();
+        if (url) return { headline: url, extra: null };
+        return {
+          headline: t(item.entryType === ENTRY_ACTION_TYPE.VISIT_PAGE ? `${p}.summaryNoUrl` : `${p}.summaryNoLink`),
+          extra: null,
+        };
+      }
+      case 'custom':
+        return { headline: title, extra: (item.instructions ?? '').trim() || t(`${p}.summaryInstructionsMissing`) };
+      case 'question':
+        return { headline: title, extra: label ? t(`${p}.summaryQuestion`, { question: label }) : t(`${p}.summaryQuestionMissing`) };
+      case 'secretCode':
+        return { headline: title, extra: (item.entryValue ?? '').trim() ? t(`${p}.summaryCodeSet`) : t(`${p}.summaryCodeMissing`) };
+      case 'wallet':
+        return { headline: title, extra: label ? t(`${p}.summaryNetwork`, { network: label }) : t(`${p}.summaryAnyNetwork`) };
+      case 'calendar': {
+        const when = (item.eventStartAt ?? '').trim() || (item.eventEndAt ?? '').trim();
+        if (when) return { headline: title, extra: t(`${p}.summaryEvent`, { date: formatWallTime(when) }) };
+        const noCampaignEnd = !!campaign && !campaign.endTime.trim();
+        return { headline: title, extra: t(noCampaignEnd ? `${p}.summaryEventMissing` : `${p}.summaryEventCampaignEnd`) };
+      }
+      default:
+        return { headline: title, extra: null };
+    }
+  };
+
   const markTouched = (key: string, field: EntryMethodField) => {
     setTouched((prev) => {
       const id = `${key}:${field}`;
@@ -83,7 +139,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
   };
 
   const visibleErrors = (item: EntryMethodFormItem): EntryMethodErrors => {
-    const all = validateEntryMethod(item);
+    const all = validateEntryMethod(item, context);
     if (showAllErrors) return all;
     const shown: EntryMethodErrors = {};
     (Object.keys(all) as EntryMethodField[]).forEach((field) => {
@@ -120,6 +176,11 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
       mandatory: false,
       unlockAfterPoints: 0,
       targetUrl: '',
+      entryLabel: '',
+      entryValue: '',
+      instructions: '',
+      eventStartAt: '',
+      eventEndAt: '',
     };
     // The new task comes in collapsed; focus lands on its heading (the "Editar" button is next to it).
     const nameId = fieldId(item.key, 'name');
@@ -187,7 +248,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
   // Fields with an error, for the "fix before publishing" alert (shown after "Próximo").
   const errorLinks = showAllErrors
     ? items.flatMap((item, index) => {
-      const errors = validateEntryMethod(item);
+      const errors = validateEntryMethod(item, context);
       return (Object.keys(errors) as EntryMethodField[])
         .filter((field) => field !== 'entryType')
         .map((field) => ({
@@ -276,15 +337,13 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
               // Accordion: only the task in `expandedKey` shows the full form ("Editar" opens it,
               // closing any other). Validation errors (after "Próximo") force the form open.
               const open = expandedKey === item.key || (showAllErrors && hasErrors);
-              // Second line: the target URL for URL-based actions (or a "no URL yet" note), else the label.
-              const headline = needsTargetUrl(item.entryType)
-                ? item.targetUrl.trim() || t('campaignBuilder.entries.summaryNoUrl')
-                : item.title.trim() || null;
+              const { headline, extra } = summaryParts(item);
               const summary = [
                 headline,
                 Number.isFinite(item.entries) ? t('campaignBuilder.entries.summaryPoints', { count: item.entries }) : null,
                 item.daily ? t('campaignBuilder.entries.fields.daily') : null,
                 item.mandatory ? t('campaignBuilder.entries.fields.mandatory') : null,
+                extra,
               ].filter(Boolean).join(' · ');
 
               return (
@@ -406,24 +465,14 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
                         />
                       </div>
 
-                      {needsTargetUrl(item.entryType) && (
-                        <Input
-                          id={fieldId(item.key, 'targetUrl')}
-                          type="url"
-                          inputMode="url"
-                          autoComplete="url"
-                          className="font-mono"
-                          label={t('campaignBuilder.entries.fields.targetUrl')}
-                          hint={t('campaignBuilder.entries.fields.targetUrlHint')}
-                          placeholder={t('campaignBuilder.entries.fields.targetUrlPlaceholder')}
-                          required
-                          leftAddon={<FontAwesomeIcon icon={faLink} aria-hidden="true" />}
-                          value={item.targetUrl}
-                          error={errorText(errors, 'targetUrl')}
-                          onChange={(e) => update(item.key, { targetUrl: e.target.value })}
-                          onBlur={() => markTouched(item.key, 'targetUrl')}
-                        />
-                      )}
+                      <EntryKindFields
+                        item={item}
+                        campaign={campaign}
+                        fieldId={(field) => fieldId(item.key, field)}
+                        errorText={(field) => errorText(errors, field)}
+                        update={(patch) => update(item.key, patch)}
+                        markTouched={(field) => markTouched(item.key, field)}
+                      />
 
                       <div className="grid gap-3 @xl/form:grid-cols-2 [&>*]:min-w-0">
                         <Checkbox

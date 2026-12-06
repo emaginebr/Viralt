@@ -368,6 +368,14 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("entry_value");
 
+                    b.Property<DateTime?>("EventEndAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("event_end_at");
+
+                    b.Property<DateTime?>("EventStartAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("event_start_at");
+
                     b.Property<string>("ExternalEntryId")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")

@@ -59,6 +59,32 @@ export interface ClientGetResult {
   erros: string[] | null;
 }
 
+/**
+ * One answer kept by a participant (`GET api/Client/answers/{campaignId}`, feature 008): the
+ * question answer (7), the secret code accepted (8) or the wallet address (22). Plain text: always
+ * rendered as a text node, never as HTML.
+ */
+export interface EntryAnswerInfo {
+  clientId: number;
+  /** `CampaignEntry.entryId` */
+  entryId: number;
+  /** `EntryActionType` (7, 8 or 22) */
+  entryType: number;
+  /** Task label (`CampaignEntry.title`) */
+  entryTitle: string;
+  value: string;
+  /** UTC `timestamp without time zone` (no `Z`) */
+  completedAt: string | null;
+}
+
+/** Answers API result */
+export interface EntryAnswerListResult {
+  answers: EntryAnswerInfo[];
+  sucesso: boolean;
+  mensagem: string | null;
+  erros: string[] | null;
+}
+
 /** Status-only result */
 export interface StatusResult {
   sucesso: boolean;
