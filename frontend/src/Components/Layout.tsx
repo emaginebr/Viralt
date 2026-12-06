@@ -2,6 +2,8 @@ import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header, { type HeaderVariant } from './Header';
 import RouteFallback from './RouteFallback';
+import { cn } from './ui/cn';
+import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
 /** Organizer routes get the panel shell (sidebar); the rest gets the public header. */
 const PANEL_PREFIXES = ['/campaigns', '/admin'];
@@ -38,10 +40,19 @@ const RouteFocus = ({ pathname }: { pathname: string }): null => {
 const Layout = () => {
   const { pathname } = useLocation();
   const variant = getLayoutVariant(pathname);
+  const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useSidebarCollapsed();
+
+  // Panel: left padding = sidebar width (SIDEBAR_WIDTH_CLASSES in Header.tsx), lg+ only.
+  const shellClasses = variant === 'panel'
+    ? cn(
+      'min-h-dvh transition-[padding] duration-200 ease-snappy motion-reduce:transition-none',
+      sidebarCollapsed ? 'lg:pl-18' : 'lg:pl-64',
+    )
+    : 'flex min-h-dvh flex-col';
 
   return (
-    <div className={variant === 'panel' ? 'min-h-dvh lg:pl-64' : 'flex min-h-dvh flex-col'}>
-      <Header variant={variant} />
+    <div className={shellClasses}>
+      <Header variant={variant} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar} />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         <Suspense fallback={<RouteFallback inline />}>
           <Outlet />

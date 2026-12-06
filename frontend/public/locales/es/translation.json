@@ -5,6 +5,8 @@
     "mobileNav": "Principal (menú móvil)",
     "openMenu": "Abrir menú",
     "closeMenu": "Cerrar menú",
+    "collapseSidebar": "Contraer menú",
+    "expandSidebar": "Expandir menú",
     "menuTitle": "Menú",
     "myAccount": "Mi cuenta",
     "accountOf": "Cuenta de {{name}}",
@@ -202,6 +204,10 @@
       "moveDown": "Mover “{{label}}” hacia abajo",
       "remove": "Quitar",
       "removeNamed": "Quitar “{{label}}”",
+      "edit": "Editar",
+      "editNamed": "Editar “{{label}}”",
+      "collapse": "Cerrar",
+      "collapseNamed": "Cerrar “{{label}}”",
       "removeConfirmTitle": "¿Quitar la tarea?",
       "removeConfirmDescription": "“{{label}}” sale de la página de la campaña. Los puntos que los participantes ya ganaron con ella siguen valiendo.",
       "stepAlert": "Hay tareas con problemas. Corrígelas antes de publicar.",
@@ -246,7 +252,13 @@
         "title": "Elegir acción",
         "description": "Elige qué hará el participante para ganar puntos. Por ahora solo “Visitar página” está disponible; las demás acciones llegarán pronto.",
         "soon": "Próximamente",
-        "soonNote": "Esta acción aún no está disponible."
+        "soonNote": "Esta acción aún no está disponible.",
+        "searchLabel": "Buscar acción",
+        "searchPlaceholder": "Buscar acción (p. ej. Instagram, newsletter…)",
+        "noResults": "No se encontró ninguna acción para “{{term}}”.",
+        "clearSearch": "Limpiar búsqueda",
+        "resultsCount_one": "{{count}} acción encontrada",
+        "resultsCount_other": "{{count}} acciones encontradas"
       }
     },
     "basic": {

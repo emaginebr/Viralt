@@ -1,6 +1,12 @@
 /*
- * Viralt Design System — direção "Viralt" (tema escuro, feature 006)
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
  * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
  *
  * Destino: cópia literal em frontend/src/styles/theme.css.
  * Uso em frontend/src/styles/index.css:
@@ -27,36 +33,36 @@
    * ------------------------------------------------------------------ */
   --color-*: initial;
 
-  /* Base: noite violeta em degraus */
-  --color-background: #120b1f;          /* fundo da página */
-  --color-foreground: #f5f0ff;          /* texto principal */
-  --color-surface: #1c1330;             /* cards, inputs, modais, tabelas */
-  --color-surface-foreground: #f5f0ff;
-  --color-surface-2: #271b40;           /* card dentro de card, hover de linha, sidebar ativa */
-  --color-muted: #2e2249;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
-  --color-muted-foreground: #b8aacf;    /* texto secundário, placeholder, metadados */
-  --color-border: #3b2d5a;              /* divisores decorativos (não delimita controles) */
-  --color-input: #9581b8;               /* borda de controles de formulário (>= 3:1) */
-  --color-overlay: #07040d;             /* scrim de modal e de hero: usar /70 ou /80 */
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
 
   /* Marca */
-  --color-primary: #ff4f9a;             /* magenta: CTA, seleção, texto de ação */
-  --color-primary-hover: #ff6eac;
-  --color-primary-foreground: #120b1f;  /* tinta: 6,25:1 (o branco daria 3,07:1) */
-  --color-primary-subtle: #3a1231;      /* fundo de item selecionado */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
 
   --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
   --color-secondary-hover: #6a1bdb;
   --color-secondary-foreground: #ffffff;
   --color-secondary-muted-foreground: #ede4ff;
 
-  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo */
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
   --color-accent-hover: #ffc34d;
   --color-accent-foreground: #120b1f;
-  --color-accent-subtle: #33240a;
+  --color-accent-subtle: #fff1c7;
 
-  --color-link: #ff85bd;                /* links de texto (sempre sublinhados) */
-  --color-link-hover: #ffb0d5;
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
   --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
 
   /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
@@ -65,28 +71,28 @@
   --color-brand-magenta: #ec1680;
   --color-brand-violet: #7502e8;
 
-  /* Estados (claros, para ler no escuro; preenchimentos levam tinta por cima) */
-  --color-success: #3ddc97;
-  --color-success-hover: #6be6b0;
-  --color-success-foreground: #120b1f;
-  --color-success-subtle: #0e2b21;
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
 
-  --color-warning: #f9c74f;
-  --color-warning-foreground: #120b1f;
-  --color-warning-subtle: #2f2410;
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
 
-  --color-danger: #ff6b6b;
-  --color-danger-hover: #ff8c8c;
-  --color-danger-foreground: #120b1f;
-  --color-danger-subtle: #3a1218;
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
 
-  --color-info: #5cb8ff;
-  --color-info-foreground: #120b1f;
-  --color-info-subtle: #0f2236;
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
 
   /* Foco */
-  --color-ring: #c4a1ff;                /* anel de foco em todos os fundos escuros */
-  --color-ring-inverse: #5b12c8;        /* anel de foco sobre fundos claros (âmbar, conjunto claro) */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
 
   /* ------------------------------------------------------------------
    * Tipografia
@@ -123,15 +129,16 @@
   --radius-full: 9999px;
 
   /* ------------------------------------------------------------------
-   * Sombras. No escuro a sombra preta quase some: a elevação vem do
-   * degrau de superfície + borda; a sombra só reforça.
-   * "pop" vira um brilho magenta curto e baixo (CTA e destaque público).
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
    * ------------------------------------------------------------------ */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
-  --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
-  --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
-  --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
-  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
 
   /* ------------------------------------------------------------------
    * Movimento
@@ -169,14 +176,72 @@
  * Variáveis fora do @theme (não geram utilitário próprio).
  * -------------------------------------------------------------------- */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
   --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
   /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
   --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
-  /* Versão para texto em gradiente sobre background/surface/surface-2 (pior ponto 4,68:1). */
-  --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
 }
 
 /* --------------------------------------------------------------------
@@ -284,7 +349,7 @@
     opacity: 1;
   }
 
-  /* Autofill do Chrome/Safari: sem fundo amarelo/branco no tema escuro. */
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
@@ -299,13 +364,23 @@
   button, [role="button"], a, label[for], summary { touch-action: manipulation; }
 
   /* ------------------------------------------------------------------
-   * Conjuntos neutros da área da campanha (tokens.md §8, data-model §3).
-   * O campaignTheme põe data-tone no contêiner da campanha e
-   * --color-background com a cor do organizador (inline). Sem fundo do
-   * organizador, nada disso é aplicado e valem os tokens do :root.
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
    * ------------------------------------------------------------------ */
   [data-tone="light"] {
     color-scheme: light;
+    --color-background: #f4f0fa;
     --color-foreground: #1a1030;
     --color-surface: #ffffff;
     --color-surface-foreground: #1a1030;
@@ -324,26 +399,35 @@
     --color-ring: #5b12c8;
     --color-ring-inverse: #c4a1ff;
     --color-success: #13703a;
+    --color-success-hover: #0f5e30;
     --color-success-foreground: #ffffff;
     --color-success-subtle: #e3f3e8;
     --color-warning: #8f5200;
     --color-warning-foreground: #ffffff;
     --color-warning-subtle: #fff0d1;
     --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
     --color-danger-foreground: #ffffff;
     --color-danger-subtle: #fde7e4;
     --color-info: #1f57c3;
     --color-info-foreground: #ffffff;
     --color-info-subtle: #e3ecfc;
     --color-accent-subtle: #fff1c7;
-    /* Texto em gradiente legível no claro (pior ponto 4,69:1 sobre surface-2). */
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
     --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
     color: var(--color-foreground);
   }
-  /* Conjunto ESCURO explícito: vale também aninhado dentro de um conjunto claro
-   * (ex.: hero com foto e scrim numa campanha de fundo claro precisa de texto claro). */
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
   [data-tone="dark"] {
     color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
     --color-foreground: #f5f0ff;
     --color-surface: #1c1330;
     --color-surface-foreground: #f5f0ff;
@@ -362,18 +446,26 @@
     --color-ring: #c4a1ff;
     --color-ring-inverse: #5b12c8;
     --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
     --color-success-foreground: #120b1f;
     --color-success-subtle: #0e2b21;
     --color-warning: #f9c74f;
     --color-warning-foreground: #120b1f;
     --color-warning-subtle: #2f2410;
     --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
     --color-danger-foreground: #120b1f;
     --color-danger-subtle: #3a1218;
     --color-info: #5cb8ff;
     --color-info-foreground: #120b1f;
     --color-info-subtle: #0f2236;
     --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
     --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
     color: var(--color-foreground);
   }

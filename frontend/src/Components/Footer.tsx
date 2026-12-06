@@ -39,7 +39,7 @@ const Footer = () => {
   const socialLinks = SOCIAL_LINKS.filter((link) => link.url);
 
   return (
-    <footer className="relative border-t border-border bg-surface text-foreground">
+    <footer data-tone="dark" className="relative border-t border-border bg-surface text-foreground">
       <div className="absolute inset-x-0 top-0 h-0.5 bg-brand-gradient" aria-hidden="true" />
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[2fr_1fr_1fr] lg:px-8">
         <div className="flex flex-col gap-3">

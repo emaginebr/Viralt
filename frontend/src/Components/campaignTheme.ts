@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
  * - the primary color is only a FILL (button, progress bar, active border, solid badge). Its
  *   foreground is white or ink, whichever contrasts more; below 4.5:1 the color is ignored;
  * - the background color picks the light or dark neutral set (`data-tone`) by the ink with the
- *   highest contrast; below 4.5:1 it is ignored and the brand default (dark) stays.
+ *   highest contrast; below 4.5:1 it is ignored and the brand default (light) stays.
  *
  * This file and `ColorInput` are the only `.tsx`/`.ts` UI places allowed to hold hex colors.
  */
@@ -102,9 +102,12 @@ export const campaignTone = (bg?: string | null): CampaignTone | null => {
   return check && check.accepted ? check.tone : null;
 };
 
-/** Logo tone for a campaign background: dark text logo only on the light set. */
+/**
+ * Logo tone for a campaign background: the light-lettering logo (`dark-bg`) only on the dark set;
+ * the brand default and the light set use the dark-lettering logo (`light-bg`).
+ */
 export const brandLogoToneFor = (bg?: string | null): 'dark-bg' | 'light-bg' =>
-  campaignTone(bg) === 'light' ? 'light-bg' : 'dark-bg';
+  campaignTone(bg) === 'dark' ? 'dark-bg' : 'light-bg';
 
 /**
  * CSS custom properties of the campaign container. Only `--color-primary`, `-hover` and

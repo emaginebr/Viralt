@@ -221,9 +221,7 @@ export const Tabs = ({
           {steps && renderNumber(item, index)}
           {!steps && item.icon && <span aria-hidden="true">{item.icon}</span>}
           <span
-            className={steps
-              ? cn('flex min-w-0 items-center gap-1.5', isVertical && 'flex-col items-start gap-1')
-              : undefined}
+            className={steps ? 'flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5' : undefined}
           >
             {item.label}
           </span>

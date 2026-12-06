@@ -7,7 +7,7 @@ import { Button } from './Button';
 import { useReturnFocus } from './useReturnFocus';
 
 /** `full`: full-screen sheet (docs/design/entry-methods.md §2.3 and §4.4). */
-export type ModalSize = 'sm' | 'md' | 'lg' | 'full';
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
 export interface ModalProps {
   open: boolean;
@@ -37,6 +37,7 @@ const sizeClasses: Record<Exclude<ModalSize, 'full'>, string> = {
   sm: 'max-w-md',
   md: 'max-w-lg',
   lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
 };
 
 const dialogClasses = cn(

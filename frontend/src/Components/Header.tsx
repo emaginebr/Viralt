@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+    faAnglesLeft,
+    faAnglesRight,
     faBars,
     faBullhorn,
     faChevronDown,
@@ -20,6 +22,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useAuth } from "../hooks/useAuth";
 import { useImage } from "../hooks/useImage";
+import { PANEL_SIDEBAR_ID } from "../hooks/useSidebarCollapsed";
 import { ImageModal, ImageTypeEnum } from "./ImageModal";
 import { LanguageSelect, MenuLanguage } from "./Functions";
 import BrandLogo from "./BrandLogo";
@@ -33,7 +36,14 @@ export type HeaderVariant = 'panel' | 'public';
 interface HeaderProps {
     /** `panel`: sidebar + top bar (§13.1). `public`: top header with right drawer (§28). */
     variant?: HeaderVariant;
+    /** Panel only (lg+): sidebar collapsed to the brand mark + icons. Owned by the Layout. */
+    sidebarCollapsed?: boolean;
+    /** Panel only: toggles the sidebar; without it the collapse button is not rendered. */
+    onToggleSidebar?: () => void;
 }
+
+/** Sidebar widths; the Layout uses the same values for its left padding (lg:pl-64 / lg:pl-18). */
+const SIDEBAR_WIDTH_CLASSES = { expanded: 'w-64', collapsed: 'w-18' } as const;
 
 interface NavItem {
     to: string;
@@ -81,9 +91,10 @@ const PUBLIC_NAV: NavItem[] = [
 const isActive = (item: NavItem, path: string) => (item.match ? item.match(path) : path === item.to);
 
 /** Sidebar item (components.md §18.1): active = amber bar + surface-2 + weight (not color only). */
-const sidebarLinkClasses = (active: boolean) =>
+const sidebarLinkClasses = (active: boolean, collapsed = false) =>
     cn(
-        'group/nav flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors duration-150',
+        'group/nav flex min-h-11 items-center rounded-md text-sm font-medium transition-colors duration-150',
+        collapsed ? 'justify-center px-0' : 'gap-3 px-3',
         focusRing,
         active
             ? 'relative bg-surface-2 font-semibold text-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-full before:bg-accent'
@@ -94,19 +105,23 @@ interface BrandProps {
     onNavigate?: () => void;
     /** Shows only the mark below 360 px of viewport (mobile top bar). */
     compact?: boolean;
+    /** Always shows only the mark (collapsed sidebar, components.md §20). */
+    mark?: boolean;
 }
 
 /** Brand logo linking home (components.md §18, data-model §1). */
-const Brand = ({ onNavigate, compact = false }: BrandProps) => {
+const Brand = ({ onNavigate, compact = false, mark = false }: BrandProps) => {
     const projectName = import.meta.env.VITE_PROJECT_NAME || 'Viralt';
     return (
         <Link
             to="/"
             onClick={onNavigate}
             aria-label={projectName}
-            className={cn('flex min-h-11 shrink-0 items-center rounded-md', focusRing)}
+            className={cn('flex min-h-11 shrink-0 items-center rounded-md', mark && 'min-w-11 justify-center', focusRing)}
         >
-            {compact ? (
+            {mark ? (
+                <BrandLogo variant="mark" className="h-8" />
+            ) : compact ? (
                 <>
                     <BrandLogo variant="mark" className="h-8 min-[360px]:hidden" />
                     <BrandLogo className="hidden h-9 min-[360px]:block" />
@@ -123,20 +138,30 @@ interface PanelNavProps {
     idPrefix: string;
     path: string;
     onNavigate?: () => void;
+    /**
+     * Icons only (collapsed sidebar): group titles and labels become `sr-only`, so every link
+     * keeps its accessible name; `title` shows the label on hover.
+     */
+    collapsed?: boolean;
 }
 
 /** Sidebar navigation (also reused inside the mobile drawer). */
-const PanelNav = ({ label, idPrefix, path, onNavigate }: PanelNavProps) => {
+const PanelNav = ({ label, idPrefix, path, onNavigate, collapsed = false }: PanelNavProps) => {
     const { t } = useTranslation();
     return (
-        <nav aria-label={label} className="flex-1 overflow-y-auto px-3 py-4">
-            {PANEL_NAV.map((group) => {
+        <nav aria-label={label} className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
+            {PANEL_NAV.map((group, index) => {
                 const headingId = `${idPrefix}-${group.id}`;
                 return (
                     <div key={group.id}>
+                        {collapsed && index > 0 && <div className="mx-2 my-3 h-px bg-border" aria-hidden="true" />}
                         <h2
                             id={headingId}
-                            className="px-3 pb-1 pt-4 font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                            className={
+                                collapsed
+                                    ? 'sr-only'
+                                    : 'truncate px-3 pb-1 pt-4 font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground'
+                            }
                         >
                             {t(group.labelKey)}
                         </h2>
@@ -149,14 +174,17 @@ const PanelNav = ({ label, idPrefix, path, onNavigate }: PanelNavProps) => {
                                             to={item.to}
                                             onClick={onNavigate}
                                             aria-current={active ? 'page' : undefined}
-                                            className={sidebarLinkClasses(active)}
+                                            title={collapsed ? t(item.labelKey) : undefined}
+                                            className={sidebarLinkClasses(active, collapsed)}
                                         >
                                             <FontAwesomeIcon
                                                 icon={item.icon}
-                                                className={cn('w-5 text-center', active && 'text-accent')}
+                                                className={cn('w-5 shrink-0 text-center', active && 'text-accent')}
                                                 aria-hidden="true"
                                             />
-                                            {t(item.labelKey)}
+                                            <span className={collapsed ? 'sr-only' : 'truncate'}>
+                                                {t(item.labelKey)}
+                                            </span>
                                         </Link>
                                     </li>
                                 );
@@ -188,6 +216,7 @@ const Drawer = ({ open, onOpenChange, side, navigatedRef, trigger, children }: D
             <DialogPrimitive.Portal>
                 <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay/70 motion-safe:data-[state=open]:animate-fade-in" />
                 <DialogPrimitive.Content
+                    data-tone="dark"
                     aria-describedby={undefined}
                     onCloseAutoFocus={(event) => {
                         // After a navigation the Layout moves focus to the new page's h1.
@@ -226,7 +255,7 @@ const DrawerClose = () => {
     );
 };
 
-const Header = ({ variant = 'panel' }: HeaderProps) => {
+const Header = ({ variant = 'panel', sidebarCollapsed = false, onToggleSidebar }: HeaderProps) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
@@ -335,14 +364,52 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
                 {skipLink}
                 {imageModal}
 
-                <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-border bg-surface text-foreground lg:flex">
-                    <div className="flex h-16 items-center px-5">
-                        <Brand />
+                <aside
+                    data-tone="dark"
+                    id={PANEL_SIDEBAR_ID}
+                    data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+                    className={cn(
+                        'fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden whitespace-nowrap border-r border-border bg-surface text-foreground lg:flex',
+                        'transition-[width] duration-200 ease-snappy motion-reduce:transition-none',
+                        sidebarCollapsed ? SIDEBAR_WIDTH_CLASSES.collapsed : SIDEBAR_WIDTH_CLASSES.expanded,
+                    )}
+                >
+                    <div className={cn('flex h-16 shrink-0 items-center', sidebarCollapsed ? 'justify-center' : 'px-5')}>
+                        <Brand mark={sidebarCollapsed} />
                     </div>
-                    <PanelNav label={t('layout.mainNav')} idPrefix="sidebar" path={location.pathname} />
+                    <PanelNav
+                        label={t('layout.mainNav')}
+                        idPrefix="sidebar"
+                        path={location.pathname}
+                        collapsed={sidebarCollapsed}
+                    />
+                    {onToggleSidebar && (
+                        <div
+                            className={cn(
+                                'flex shrink-0 border-t border-border p-3',
+                                sidebarCollapsed ? 'justify-center' : 'justify-end',
+                            )}
+                        >
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={onToggleSidebar}
+                                aria-expanded={!sidebarCollapsed}
+                                aria-controls={PANEL_SIDEBAR_ID}
+                                aria-label={sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')}
+                                title={sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')}
+                                className="text-muted-foreground hover:text-foreground"
+                            >
+                                <FontAwesomeIcon
+                                    icon={sidebarCollapsed ? faAnglesRight : faAnglesLeft}
+                                    aria-hidden="true"
+                                />
+                            </Button>
+                        </div>
+                    )}
                 </aside>
 
-                <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+                <header data-tone="dark" className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
                     <Drawer
                         open={drawerOpen}
                         onOpenChange={setDrawerOpen}
@@ -389,7 +456,7 @@ const Header = ({ variant = 'panel' }: HeaderProps) => {
         <>
             {skipLink}
             {imageModal}
-            <header className="sticky top-0 z-40 h-16 border-b border-border bg-background/90 backdrop-blur-md">
+            <header data-tone="dark" className="sticky top-0 z-40 h-16 border-b border-border bg-background/90 backdrop-blur-md">
                 <div className="mx-auto flex h-full w-full max-w-6xl items-center gap-2 px-4 sm:px-6 lg:px-8">
                     <Brand compact />
 
