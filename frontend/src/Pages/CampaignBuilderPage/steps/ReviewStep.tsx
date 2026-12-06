@@ -6,8 +6,12 @@ import { Alert } from '../../../Components/ui/Alert';
 import { Badge } from '../../../Components/ui/Badge';
 import { Button } from '../../../Components/ui/Button';
 import { entryTypeKey } from '../../../Components/CampaignStatusBadge';
+import { cn } from '../../../Components/ui/cn';
+import { resolveImageSrc } from '../../../Services/imageUrl';
 import type { CampaignBuilderFormState } from '../../../types/campaignBuilder';
+import type { ImageValue } from '../../../types/image';
 import type { BuilderStepId, ReviewPending } from '../formState';
+import { BG_MODE_OPTIONS, BG_OVERLAY_OPTIONS } from './AppearanceStep';
 
 interface ReviewRowProps {
   label: ReactNode;
@@ -39,6 +43,22 @@ const Swatch = ({ color, emptyLabel }: { color: string; emptyLabel?: string }) =
     </span>
   );
 
+interface ReviewThumbProps {
+  value: ImageValue | null;
+  /** Accessible text of the thumbnail ("Logo: imagem atual") */
+  alt: string;
+  /** Size and fit (components.md §23.6): logo `h-12 w-24 object-contain`, prize `size-12 object-cover` */
+  className: string;
+  notSetLabel: string;
+}
+
+/** Thumbnail of an image field instead of the link text (FR-011); "Não definida" without image. */
+const ReviewThumb = ({ value, alt, className, notSetLabel }: ReviewThumbProps) => {
+  const src = value ? resolveImageSrc(value.url, value.key) : null;
+  if (!src) return <span className="text-sm text-muted-foreground">{notSetLabel}</span>;
+  return <img src={src} alt={alt} loading="lazy" className={cn('shrink-0 rounded-md ring-1 ring-border', className)} />;
+};
+
 /** Id of the pendency list (the Publish button points to it with aria-describedby). */
 export const REVIEW_PENDING_ID = 'review-pending';
 
@@ -63,6 +83,8 @@ const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
   const yesNo = (value: boolean) => (value ? t('shared.yes') : t('shared.no'));
   const required = (value: boolean) => (value ? t('campaignBuilder.review.required') : t('campaignBuilder.review.notRequired'));
   const stepLabel = (id: BuilderStepId) => t(`campaignBuilder.steps.${id}`);
+  const bgModeKey = BG_MODE_OPTIONS.find((o) => o.value === appearance.bgImageMode)?.key ?? 'cover';
+  const bgOverlayKey = BG_OVERLAY_OPTIONS.find((o) => o.value === appearance.bgOverlay)?.key ?? 'medium';
 
   const section = (id: Exclude<BuilderStepId, 'review'>, heading: ReactNode, body: ReactNode) => (
     <section aria-labelledby={`review-${id}`} className="border-t border-border pt-4 first-of-type:border-t-0 first-of-type:pt-0">
@@ -150,14 +172,25 @@ const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
       {section('prizes', t('campaignBuilder.review.prizesCount', { count: prizeItems.length }), prizeItems.length === 0 ? (
         <p className="mt-2 text-muted-foreground">{t('campaignBuilder.review.noPrizes')}</p>
       ) : (
-        <ul className="mt-2 list-disc pl-5">
-          {prizeItems.map((p, i) => (
-            <li key={p.key}>
-              {p.title || t('campaignBuilder.prizes.prizeNumber', { number: i + 1 })}
-              {' — '}
-              <span className="tabular-nums">{t('campaignBuilder.review.quantity', { count: p.quantity })}</span>
-            </li>
-          ))}
+        <ul className="mt-2 divide-y divide-border">
+          {prizeItems.map((p, i) => {
+            const prizeName = p.title || t('campaignBuilder.prizes.prizeNumber', { number: i + 1 });
+            return (
+              <li key={p.key} className="flex flex-wrap items-center gap-3 py-2">
+                <ReviewThumb
+                  value={p.image}
+                  alt={t('imageUpload.thumbAlt', { label: prizeName })}
+                  className="size-12 object-cover"
+                  notSetLabel={t('imageUpload.notSet')}
+                />
+                <span className="min-w-0 break-words">
+                  {prizeName}
+                  {' — '}
+                  <span className="tabular-nums">{t('campaignBuilder.review.quantity', { count: p.quantity })}</span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       ))}
 
@@ -176,7 +209,40 @@ const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
           <ReviewRow label={t('campaignBuilder.appearance.secondaryColor')}><Swatch color={appearance.themeSecondaryColor} /></ReviewRow>
           <ReviewRow label={t('campaignBuilder.appearance.backgroundColor')}><Swatch color={appearance.themeBgColor} emptyLabel={t('campaignBuilder.appearance.brandDefault')} /></ReviewRow>
           {appearance.themeFont && <ReviewRow label={t('campaignBuilder.appearance.font')}>{appearance.themeFont}</ReviewRow>}
-          {appearance.logoImage && <ReviewRow label={t('campaignBuilder.appearance.logo')}>{appearance.logoImage}</ReviewRow>}
+          <ReviewRow label={t('campaignBuilder.appearance.logo')}>
+            <ReviewThumb
+              value={appearance.logoImage}
+              alt={t('imageUpload.thumbAlt', { label: t('campaignBuilder.appearance.logo') })}
+              className="h-12 w-24 bg-transparency-grid object-contain"
+              notSetLabel={t('imageUpload.notSet')}
+            />
+          </ReviewRow>
+          <ReviewRow label={t('campaignBuilder.appearance.cover')}>
+            <ReviewThumb
+              value={appearance.topImage}
+              alt={t('imageUpload.thumbAlt', { label: t('campaignBuilder.appearance.cover') })}
+              className="aspect-video w-32 object-cover"
+              notSetLabel={t('imageUpload.notSet')}
+            />
+          </ReviewRow>
+          <ReviewRow label={t('campaignBuilder.appearance.background')}>
+            <span className="flex flex-wrap items-center gap-3">
+              <ReviewThumb
+                value={appearance.bgImage}
+                alt={t('imageUpload.thumbAlt', { label: t('campaignBuilder.appearance.background') })}
+                className="aspect-[3/2] w-28 object-cover"
+                notSetLabel={t('imageUpload.notSet')}
+              />
+              {appearance.bgImage && (
+                <span className="text-sm">
+                  {t('campaignBuilder.review.bgSummary', {
+                    mode: t(`campaignBuilder.appearance.bgMode.${bgModeKey}`),
+                    overlay: t(`campaignBuilder.appearance.bgOverlay.${bgOverlayKey}`),
+                  })}
+                </span>
+              )}
+            </span>
+          </ReviewRow>
           {appearance.customCss && (
             <ReviewRow label={t('campaignBuilder.appearance.customCss')}>
               {t('campaignBuilder.review.customCssChars', { count: appearance.customCss.length })}

@@ -11,11 +11,14 @@ import type { PrizeInfo } from '../../types/prize';
 import type { LeaderboardEntry, ClientEntry } from '../../Services/publicService';
 import type { EntryMethodData } from '../../types/campaignEntry';
 import { getEntryMethodState, hasPendingMandatory, isCampaignOpen } from '../../Services/entryMethodState';
+import { resolveImageSrc } from '../../Services/imageUrl';
 import CampaignPageView from '../../Components/CampaignPageView';
 import LanguageSelect from '../../Components/LanguageSelect';
 import { brandLogoToneFor, campaignThemeAttributes } from '../../Components/campaignTheme';
 import { MadeWithBrand } from '../../Components/BrandLogo';
-import { Alert, PageContainer, Spinner } from '../../Components/ui';
+import { Alert, PageContainer, Spinner, cn } from '../../Components/ui';
+import CampaignBackground, { campaignBackgroundSrc } from '../../Components/CampaignBackground';
+import { setMetaProperty } from '../../Services/metaTags';
 
 /**
  * Public campaign page (`/c/:slug`): loads the data, keeps the participant state and renders the
@@ -105,6 +108,13 @@ const PublicCampaignPage = () => {
     // The translation function only provides the fallback message; reloading on language change is not wanted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
+
+  // Open Graph image = the cover, by its resolved URL (T045).
+  useEffect(() => {
+    if (!campaign) return;
+    const cover = resolveImageSrc(campaign.topImageUrl, campaign.topImage);
+    if (cover) setMetaProperty('og:image', cover);
+  }, [campaign]);
 
   // Registration succeeded (the form already called publicService.register)
   const handleRegistered = useCallback(async (token: string, referralCode: string | null) => {
@@ -247,11 +257,18 @@ const PublicCampaignPage = () => {
     }),
   ]));
 
+  // Logo by its resolved URL (`logoImageUrl`); a legacy link still works (feature 007).
+  const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
+  // Background image (§24): header and footer become solid strips so no text sits on it.
+  const bgSrc = campaignBackgroundSrc(campaign);
+  const hasBg = !!bgSrc;
+
   return (
     <div
-      className="flex min-h-dvh flex-col bg-background text-foreground"
+      className="relative isolate flex min-h-dvh flex-col bg-background text-foreground"
       {...campaignThemeAttributes(campaign.themePrimaryColor, campaign.themeBgColor)}
     >
+      <CampaignBackground imageUrl={bgSrc} mode={campaign.bgImageMode} overlay={campaign.bgOverlay} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold focus:shadow-lg"
@@ -259,22 +276,24 @@ const PublicCampaignPage = () => {
         {t('public.skip_to_content')}
       </a>
 
-      {/* Public header (same column as the page) */}
-      <header className="mx-auto flex h-16 w-full max-w-xl items-center justify-between gap-4 px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          {campaign.logoImage ? (
-            <img src={campaign.logoImage} alt="" className="h-9 w-auto max-w-32 object-contain" />
-          ) : (
-            <span
-              aria-hidden="true"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-accent font-display text-lg font-bold text-accent-foreground"
-            >
-              {campaign.title.charAt(0).toUpperCase()}
-            </span>
-          )}
-          <span className="truncate font-display text-lg font-bold">{campaign.title}</span>
+      {/* Public header (same column as the page); a full-width solid strip over a background image */}
+      <header className={cn(hasBg && 'border-b border-border bg-surface shadow-sm')}>
+        <div className="mx-auto flex h-16 w-full max-w-xl items-center justify-between gap-4 px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            {logoSrc ? (
+              <img src={logoSrc} alt="" className="h-9 w-auto max-w-32 object-contain" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-accent font-display text-lg font-bold text-accent-foreground"
+              >
+                {campaign.title.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="truncate font-display text-lg font-bold">{campaign.title}</span>
+          </div>
+          <LanguageSelect />
         </div>
-        <LanguageSelect />
       </header>
 
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 focus:outline-none">
@@ -306,7 +325,7 @@ const PublicCampaignPage = () => {
         />
       </main>
 
-      <footer className="border-t border-border">
+      <footer className={cn('border-t border-border', hasBg && 'bg-surface')}>
         <div className="mx-auto flex max-w-xl items-center justify-center px-4 py-6">
           <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} />
         </div>

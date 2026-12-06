@@ -27,6 +27,11 @@ export interface AlertProps {
   id?: string;
   tabIndex?: number;
   className?: string;
+  /**
+   * `false` drops role/aria-live: for alerts whose text is already announced by the owner's own
+   * live region (ImageUpload, components.md §23.2), avoiding a double announcement.
+   */
+  announce?: boolean;
 }
 
 interface VariantConfig {
@@ -73,6 +78,7 @@ export const Alert = ({
   id,
   tabIndex,
   className,
+  announce = true,
 }: AlertProps) => {
   const config = variants[variant];
   const isDanger = variant === 'danger';
@@ -81,8 +87,8 @@ export const Alert = ({
     <div
       id={id}
       tabIndex={tabIndex}
-      role={isDanger ? 'alert' : 'status'}
-      aria-live={isDanger ? 'assertive' : 'polite'}
+      role={announce ? (isDanger ? 'alert' : 'status') : undefined}
+      aria-live={announce ? (isDanger ? 'assertive' : 'polite') : undefined}
       className={cn(
         'relative flex gap-3 rounded-md border border-l-4 p-4 text-sm text-foreground',
         dismissible && 'pr-14',

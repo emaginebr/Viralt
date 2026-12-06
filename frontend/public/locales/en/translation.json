@@ -180,6 +180,7 @@
     "updateFailed": "Could not update the campaign.",
     "genericError": "Something went wrong. Please try again.",
     "publishFailed": "Your changes were saved, but the campaign could not be published.",
+    "uploadsPending": "Wait for the images to finish uploading to save.",
     "entries": {
       "description": "Set the tasks participants complete to earn points. Each point is one more chance in the draw or a better spot on the leaderboard.",
       "emptyTitle": "How participants earn points",
@@ -301,7 +302,33 @@
       "bgContrastLow": "Not enough contrast ({{ratio}}:1). The page uses the brand default background.",
       "font": "Font",
       "fontPlaceholder": "E.g. Inter, Roboto, Arial",
-      "logo": "Logo URL",
+      "logo": "Logo",
+      "logoHint": "JPG, PNG, GIF or WEBP, up to 5 MB. PNG or WEBP with a transparent background works best.",
+      "colorsTitle": "Colors",
+      "imagesTitle": "Images",
+      "textTitle": "Text",
+      "cover": "Cover image",
+      "coverHint": "Shown at the top of the page and when the link is shared. JPG, PNG, GIF or WEBP, up to 5 MB. Recommended: 1600 × 900 px.",
+      "background": "Background image",
+      "backgroundHint": "Sits behind the page content. JPG, PNG, GIF or WEBP, up to 5 MB. Recommended: 1920 px wide or more; for a tile, a small texture.",
+      "bgColorUnderImage": "Shown while the background image loads.",
+      "bgModeLegend": "Background display",
+      "bgMode": {
+        "cover": "Cover",
+        "coverHint": "Covers the whole page without distortion.",
+        "tile": "Repeat as tiles",
+        "tileHint": "Repeats the image at its original size. Good for textures.",
+        "fixed": "Fixed while scrolling",
+        "fixedHint": "The image stays still while the page scrolls. On phones it scrolls along."
+      },
+      "bgOverlayLegend": "Layer over the image",
+      "bgOverlay": {
+        "none": "None",
+        "light": "Light",
+        "medium": "Medium",
+        "strong": "Strong"
+      },
+      "bgNote": "Text and buttons always sit on cards. The layer only softens the image.",
       "customCss": "Custom CSS"
     },
     "prizes": {
@@ -320,7 +347,8 @@
         "coupon": "Coupon"
       },
       "descriptionLabel": "Description",
-      "image": "Image URL",
+      "image": "Prize image",
+      "imageHint": "JPG, PNG, GIF or WEBP, up to 5 MB. A square image works best.",
       "couponCode": "Coupon code",
       "sortOrder": "Sort order"
     },
@@ -367,7 +395,8 @@
       "open": "View preview",
       "modalDescription": "This is how participants see the page.",
       "titlePlaceholder": "Campaign title",
-      "emptyTasks": "Tasks show up here."
+      "emptyTasks": "Tasks show up here.",
+      "fixedNote": "In the preview the background scrolls along. On the published page it stays still while scrolling (except on phones)."
     },
     "review": {
       "description": "Check everything before publishing.",
@@ -398,8 +427,43 @@
       "quantity_other": "{{count}} units",
       "emailVerification": "E-mail verification",
       "required": "Required",
-      "notRequired": "Not required"
+      "notRequired": "Not required",
+      "bgSummary": "{{mode}} · {{overlay}} layer"
     }
+  },
+  "imageUpload": {
+    "choose": "Choose image",
+    "orDrag": "or drag it here",
+    "dropToUpload": "Drop to upload",
+    "dropToReplace": "Drop to replace",
+    "uploading": "Uploading… {{percent}}%",
+    "uploadingIndeterminate": "Uploading…",
+    "cancel": "Cancel",
+    "cancelLabel": "Cancel upload: {{label}}",
+    "replace": "Replace",
+    "replaceLabel": "Replace {{label}}",
+    "remove": "Remove",
+    "removeLabel": "Remove {{label}}",
+    "retry": "Try again",
+    "current": "Current image",
+    "justUploaded": "Just uploaded",
+    "saved": "Saved with the campaign",
+    "legacy": "Image by link (old)",
+    "loadFailed": "The current image could not be loaded.",
+    "thumbAlt": "{{label}}: current image",
+    "notSet": "Not set",
+    "errorType": "Unsupported format. Upload a JPG, PNG, GIF or WEBP image.",
+    "errorSize": "The image is {{size}} MB. The limit is 5 MB.",
+    "errorMultiple": "Upload one image at a time.",
+    "errorNetwork": "The image could not be uploaded. Check your connection and try again.",
+    "errorServer": "The image could not be uploaded. {{message}}",
+    "errorSession": "Your session has expired. Sign in again to upload the image.",
+    "errorKeptPrevious": "The previous image was kept.",
+    "announceStart": "Uploading {{file}}.",
+    "announceSuccess": "Image uploaded: {{label}}.",
+    "announceCancel": "Upload canceled: {{label}}.",
+    "announceRemoved": "Image removed: {{label}}.",
+    "announceError": "Error uploading {{label}}: {{reason}}"
   },
   "campaignDetail": {
     "loading": "Loading campaign…",

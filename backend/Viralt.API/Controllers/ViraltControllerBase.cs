@@ -1,8 +1,10 @@
 using System;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Viralt.API.Extensions;
 using Viralt.Domain.Exceptions;
 using Viralt.DTO.Domain;
+using Viralt.DTO.Storage;
 
 namespace Viralt.API.Controllers;
 
@@ -12,6 +14,9 @@ namespace Viralt.API.Controllers;
 /// </summary>
 public abstract class ViraltControllerBase : ControllerBase
 {
+    /// <summary>Generic 502 message for storage failures: never exposes the key, bucket or credentials.</summary>
+    public const string STORAGE_UNAVAILABLE = "Não foi possível salvar a imagem agora. Tente novamente em instantes.";
+
     protected long CurrentUserId => User.GetUserId();
 
     protected IActionResult HandleException(Exception ex) => ex switch
@@ -25,6 +30,8 @@ public abstract class ViraltControllerBase : ControllerBase
             Mensagem = validation.Message,
             Erros = validation.Errors
         }),
+        InvalidImageException => BadRequest(Fail(ex.Message)),
+        S3StorageException => StatusCode(StatusCodes.Status502BadGateway, Fail(STORAGE_UNAVAILABLE)),
         _ => StatusCode(500, ex.Message)
     };
 

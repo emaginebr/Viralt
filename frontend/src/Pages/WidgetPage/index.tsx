@@ -9,6 +9,8 @@ import {
   buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
 } from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
+import { resolveImageSrc } from '../../Services/imageUrl';
+import CampaignBackground, { campaignBackgroundSrc } from '../../Components/CampaignBackground';
 import CountdownTimer from '../../Components/CountdownTimer';
 import CampaignJoinForm from '../../Components/CampaignJoinForm';
 import { CampaignStatusBadge } from '../../Components/CampaignStatusBadge';
@@ -98,7 +100,8 @@ const WidgetPage = () => {
 
     setMeta('og:title', selectedCampaign.title);
     if (selectedCampaign.description) setMeta('og:description', selectedCampaign.description.replace(/<[^>]*>/g, ''));
-    if (selectedCampaign.topImage) setMeta('og:image', selectedCampaign.topImage);
+    const coverUrl = resolveImageSrc(selectedCampaign.topImageUrl, selectedCampaign.topImage);
+    if (coverUrl) setMeta('og:image', coverUrl);
     if (selectedCampaign.slug) setMeta('og:url', `${window.location.origin}/c/${selectedCampaign.slug}`);
     setMeta('og:type', 'website');
   }, [selectedCampaign]);
@@ -140,15 +143,23 @@ const WidgetPage = () => {
     ? buildReferralLink(window.location.origin, campaignSlug, myReferralCode)
     : null;
   const totalPoints = myEntries.reduce((sum, entry) => sum + (entry.points || 0), 0);
+  // Images by their resolved URLs (`*Url`); legacy links still work, bare keys never are a src.
+  const logoSrc = campaign ? resolveImageSrc(campaign.logoImageUrl, campaign.logoImage) : null;
+  const coverSrc = campaign ? resolveImageSrc(campaign.topImageUrl, campaign.topImage) : null;
+  const bgSrc = campaign ? campaignBackgroundSrc(campaign) : null;
 
   return (
     // Root measured by the ResizeObserver: no viewport-based height here (contract).
     // The organizer background (when applied) and the neutral set go on this root (contracts/frontend-ui.md).
     <div
       ref={rootRef}
-      className="bg-background p-3 text-foreground sm:p-4"
+      className="relative isolate bg-background p-3 text-foreground sm:p-4"
       {...(campaign ? campaignThemeAttributes(campaign.themePrimaryColor, campaign.themeBgColor) : {})}
     >
+      {/* Background around the widget card (§24.2); "Fixa ao rolar" renders as "Cobrir" in the iframe. */}
+      {campaign && (
+        <CampaignBackground imageUrl={bgSrc} mode={campaign.bgImageMode} overlay={campaign.bgOverlay} allowFixed={false} />
+      )}
       {!campaign ? (
         <div className="flex justify-center p-4">
           <Spinner size="sm" label={t('loading')} />
@@ -159,8 +170,8 @@ const WidgetPage = () => {
           {/* Compact header */}
           <div className="px-4 pb-4 pt-4">
             <div className="flex items-center gap-2">
-              {campaign.logoImage ? (
-                <img src={campaign.logoImage} alt="" className="h-8 w-auto max-w-24 rounded-sm object-contain" />
+              {logoSrc ? (
+                <img src={logoSrc} alt="" className="h-8 w-auto max-w-24 rounded-sm object-contain" />
               ) : (
                 <span
                   aria-hidden="true"
@@ -187,7 +198,7 @@ const WidgetPage = () => {
             )}
           </div>
 
-          {campaign.topImage && <img src={campaign.topImage} alt="" className="block h-auto w-full" />}
+          {coverSrc && <img src={coverSrc} alt="" className="block h-auto w-full" />}
 
           {campaign.description && (
             <div

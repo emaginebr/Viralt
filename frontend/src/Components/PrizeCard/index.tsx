@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTrophy } from '@fortawesome/free-solid-svg-icons';
 import { PrizeInfo } from '../../types/prize';
+import { resolveImageSrc } from '../../Services/imageUrl';
 
 interface PrizeCardProps {
   prize: PrizeInfo;
@@ -12,12 +13,14 @@ interface PrizeCardProps {
 /** Prize card: Card `highlight` with the brand edge (docs/design/components.md §21). */
 const PrizeCard = ({ prize, position }: PrizeCardProps) => {
   const { t } = useTranslation();
+  // Resolved URL (`imageUrl`); a legacy link still works, a bare key is never used as src.
+  const imageSrc = resolveImageSrc(prize.imageUrl, prize.image);
 
   return (
     <article className="brand-edge flex h-full flex-col rounded-lg text-surface-foreground shadow-pop">
-      {prize.image ? (
+      {imageSrc ? (
         <img
-          src={prize.image}
+          src={imageSrc}
           alt={prize.title}
           className="h-36 w-full rounded-t-[calc(var(--radius-lg)-2px)] object-cover"
         />

@@ -1,11 +1,13 @@
 // T044 (US3): campaign builder in 7 steps, optional steps and the review pendencies.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import CampaignBuilderPage from '../Pages/CampaignBuilderPage';
 import { ConfirmProvider } from '../Components/ui/ConfirmModal';
-import { getReviewPendings, DEFAULT_BASIC } from '../Pages/CampaignBuilderPage/formState';
+import { getReviewPendings, imageKeyOf, toImageValue, DEFAULT_BASIC } from '../Pages/CampaignBuilderPage/formState';
 import { ENTRY_ACTION_TYPE } from '../Services/entryActionCatalog';
+import type { CampaignImageUpload } from '../types/image';
+import type { PrizeFormItem } from '../types/campaignBuilder';
 
 // react-i18next: t() returns the key.
 vi.mock('react-i18next', () => {
@@ -35,6 +37,13 @@ const mocks = vi.hoisted(() => ({
     reorderEntryMethods: vi.fn(),
     deleteEntryMethod: vi.fn(),
   },
+  // Default upload of ImageUpload (POST api/Image/campaign): never reaches the network here.
+  upload: vi.fn(),
+}));
+
+vi.mock('../Services/imageService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../Services/imageService')>()),
+  uploadCampaignImage: mocks.upload,
 }));
 
 vi.mock('../hooks/useCampaign', () => ({ useCampaign: () => mocks.campaign }));
@@ -144,6 +153,90 @@ describe('CampaignBuilderPage steps', () => {
   });
 });
 
+// T031 (feature 007): image fields by upload, no URL field, and saving blocked during an upload.
+describe('CampaignBuilderPage image fields', () => {
+  const KEY = 'campaigns/7/0123456789abcdef0123456789abcdef.png';
+  const URL_OK = 'https://cdn.example/viralt/campaigns/7/0123456789abcdef0123456789abcdef.png';
+
+  const goTo = async (user: ReturnType<typeof userEvent.setup>, step: string) => {
+    while (selectedStep() !== step) {
+      await user.click(screen.getByRole('button', { name: 'campaignBuilder.nextStep' }));
+    }
+  };
+
+  afterEach(() => {
+    mocks.upload.mockReset();
+  });
+
+  it('Aparência: the logo is a file upload; there is no image URL field', async () => {
+    const user = userEvent.setup();
+    const { container } = renderBuilder();
+    await goTo(user, 'appearance');
+
+    expect(screen.getByLabelText('campaignBuilder.appearance.logo')).toHaveAttribute('type', 'file');
+    expect(container.querySelectorAll('input[type="url"]')).toHaveLength(0);
+  });
+
+  it('Prêmios: each prize image is a file upload; there is no image URL field', async () => {
+    const user = userEvent.setup();
+    const { container } = renderBuilder();
+    await goTo(user, 'prizes');
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.prizes.add' }));
+
+    expect(screen.getByLabelText('campaignBuilder.prizes.image')).toHaveAttribute('type', 'file');
+    expect(container.querySelectorAll('input[type="url"]')).toHaveLength(0);
+  });
+
+  it('blocks "Próximo: Revisar" and the review tab while an image uploads, with a hint (FR-014)', async () => {
+    let finishUpload: (value: CampaignImageUpload) => void = () => undefined;
+    mocks.upload.mockImplementation(() => new Promise<CampaignImageUpload>((resolve) => { finishUpload = resolve; }));
+    const user = userEvent.setup();
+    renderBuilder();
+    await goTo(user, 'appearance');
+
+    await user.upload(
+      screen.getByLabelText('campaignBuilder.appearance.logo'),
+      new File(['png'], 'logo.png', { type: 'image/png' }),
+    );
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+
+    // Other steps stay reachable while the upload runs.
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.nextStep' }));
+    expect(selectedStep()).toBe('settings');
+
+    const next = screen.getByRole('button', { name: 'campaignBuilder.nextStep' });
+    expect(next).toBeDisabled();
+    expect(next).toHaveAccessibleDescription('campaignBuilder.uploadsPending');
+    expect(screen.getByText('campaignBuilder.uploadsPending')).toBeInTheDocument();
+    const reviewTab = screen.getAllByRole('tab').find((tab) => stepOf(tab) === 'review')!;
+    expect(reviewTab).toBeDisabled();
+
+    // The upload ends (even with the Aparência step unmounted): the lock is released.
+    await act(async () => finishUpload({ key: KEY, url: URL_OK }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'campaignBuilder.nextStep' })).toBeEnabled());
+    expect(screen.queryByText('campaignBuilder.uploadsPending')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.nextStep' }));
+    expect(selectedStep()).toBe('review');
+    // The review shows a thumbnail of the uploaded logo instead of the link text (FR-011).
+    expect(screen.getByRole('img', { name: 'imageUpload.thumbAlt' })).toHaveAttribute('src', URL_OK);
+  });
+});
+
+describe('builder image values', () => {
+  it('loads the key from the raw field and the URL from *Url; saves only the key', () => {
+    const key = 'campaigns/7/0123456789abcdef0123456789abcdef.webp';
+    expect(toImageValue(key, 'https://cdn.example/a.webp')).toEqual({ key, url: 'https://cdn.example/a.webp' });
+    // Legacy link without *Url: still displayed, saved unchanged.
+    expect(toImageValue('https://old.example/a.png', null)).toEqual({ key: 'https://old.example/a.png', url: 'https://old.example/a.png' });
+    expect(toImageValue('', null)).toBeNull();
+    expect(toImageValue(null, 'https://cdn.example/a.webp')).toBeNull();
+
+    expect(imageKeyOf({ key, url: 'https://cdn.example/a.webp' })).toBe(key);
+    expect(imageKeyOf(null)).toBe('');
+  });
+});
+
 describe('getReviewPendings', () => {
   const visitPage = {
     key: 'a',
@@ -155,7 +248,7 @@ describe('getReviewPendings', () => {
     unlockAfterPoints: 0,
     targetUrl: 'https://example.com',
   };
-  const prize = { key: 1, title: 'Café', description: '', image: '', quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 };
+  const prize: PrizeFormItem = { key: 1, title: 'Café', description: '', image: null, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 };
 
   it('blocks on empty title, no task, invalid task and (draw only) no prize', () => {
     expect(getReviewPendings({ basic: DEFAULT_BASIC, entryItems: [], prizeItems: [] }).map((p) => p.key))

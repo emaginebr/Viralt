@@ -24,6 +24,9 @@ public static class GraphQLServiceExtensions
             .AddType<SubmissionType>()
             .AddType<CampaignPublicType>()
             .AddType<ClientPublicType>()
+            // Computed image URLs (feature 007), shared by the Admin and Public queries.
+            .AddTypeExtension<CampaignImageExtension>()
+            .AddTypeExtension<PrizeImageExtension>()
             .ModifyPagingOptions(opt =>
             {
                 opt.MaxPageSize = 50;

@@ -56,3 +56,22 @@ deram lugar a `builder.html`).
 4. Construtor: builder-layout.md (container queries, `useContainerBand`, stepper).
 5. `campaignTheme`: tokens.md §8 (normalização do fundo, `data-tone`, cor principal só como
    preenchimento).
+
+## Feature 007: upload de imagens e fundo da campanha
+
+Entregas do `ux-designer` para `specs/007-image-upload` (contrato `contracts/design-handoff.md`).
+O padrão do site é **claro**; o chrome do painel é escuro via `data-tone="dark"`.
+
+| # | Artefato | Propósito |
+|---|---|---|
+| D1 | [`components.md` §23](./components.md#23-imageupload-feature-007-d1) | `ImageUpload`: estados (vazio, arrastando, enviando com progresso e cancelar, com imagem, erro mantendo o valor anterior, desabilitado), proporções por `aspect`, teclado, foco e `aria-live`. Sem campo de URL |
+| D2 | [`components.md` §24](./components.md#24-fundo-da-campanha-imagem-modo-e-camada-feature-007-d2) + [`tokens.md` §8.4](./tokens.md#84-imagem-de-fundo-da-campanha-feature-007) | Camadas do fundo, modos Cobrir/Mosaico/Fixa (queda no toque), camadas Nenhuma/Leve/Média/Forte por tom, superfícies sólidas obrigatórias e tabela de contraste AA de pior caso |
+| D2 | [`theme.css`](./theme.css) | **Tokens novos** `--overlay-none/light/medium/strong` (claro .35/.55/.75, escuro .45/.65/.80) e **utilitários novos** `campaign-bg-fixed` e `bg-transparency-grid`. Copiar de novo para `frontend/src/styles/theme.css` |
+| D3 | [`components.md` §25](./components.md#25-passo-aparência-feature-007-d3) + [`mockups/builder.html`](./mockups/builder.html) quadros D (1366 px), E (375 px) e F (estados do `ImageUpload`) | Passo Aparência com logo, capa e fundo; Modo e Camada só com fundo definido; "Próximo" bloqueado durante envio |
+| D4 | [`mockups/public-campaign.html`](./mockups/public-campaign.html) quadros E–H | Página pública com fundo: Cobrir + Forte e Mosaico + Nenhuma, tons claro e escuro, 1280 e 375 px |
+| D5 | [`components.md` §26](./components.md#26-textos-pt-da-feature-007-d5) | Textos pt (rótulos, dicas, estados, erros, modos, camadas, anúncios) com chaves i18n sugeridas |
+
+Nota: `builder.html` e `public-campaign.html` foram sincronizados com o `theme.css` atual (claro).
+Os outros mockups (`home`, `auth`, `admin-list`, `widget`) ainda têm a cópia antiga (escura) do
+tema; rodar `node docs/design/mockups/sync-theme.cjs` os atualiza, mas o chrome deles precisa
+receber `data-tone="dark"` antes (fora do escopo da 007).

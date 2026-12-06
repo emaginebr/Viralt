@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#120B1F">
-<title>Mockup: construtor de campanha com preview (1366 medium, 1600 wide, 375 narrow) | Viralt</title>
+<title>Mockup: construtor de campanha com preview (1366 medium, 1600 wide, 375 narrow) e passo Aparência com imagens | Viralt</title>
 <link rel="icon" href="../brand/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,8 +15,14 @@
 @import "tailwindcss";
 /* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
 /*
- * Viralt Design System — direção "Viralt" (tema escuro, feature 006)
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
  * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
  *
  * Destino: cópia literal em frontend/src/styles/theme.css.
  * Uso em frontend/src/styles/index.css:
@@ -43,36 +49,36 @@
    * ------------------------------------------------------------------ */
   --color-*: initial;
 
-  /* Base: noite violeta em degraus */
-  --color-background: #120b1f;          /* fundo da página */
-  --color-foreground: #f5f0ff;          /* texto principal */
-  --color-surface: #1c1330;             /* cards, inputs, modais, tabelas */
-  --color-surface-foreground: #f5f0ff;
-  --color-surface-2: #271b40;           /* card dentro de card, hover de linha, sidebar ativa */
-  --color-muted: #2e2249;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
-  --color-muted-foreground: #b8aacf;    /* texto secundário, placeholder, metadados */
-  --color-border: #3b2d5a;              /* divisores decorativos (não delimita controles) */
-  --color-input: #9581b8;               /* borda de controles de formulário (>= 3:1) */
-  --color-overlay: #07040d;             /* scrim de modal e de hero: usar /70 ou /80 */
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
 
   /* Marca */
-  --color-primary: #ff4f9a;             /* magenta: CTA, seleção, texto de ação */
-  --color-primary-hover: #ff6eac;
-  --color-primary-foreground: #120b1f;  /* tinta: 6,25:1 (o branco daria 3,07:1) */
-  --color-primary-subtle: #3a1231;      /* fundo de item selecionado */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
 
   --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
   --color-secondary-hover: #6a1bdb;
   --color-secondary-foreground: #ffffff;
   --color-secondary-muted-foreground: #ede4ff;
 
-  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo */
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
   --color-accent-hover: #ffc34d;
   --color-accent-foreground: #120b1f;
-  --color-accent-subtle: #33240a;
+  --color-accent-subtle: #fff1c7;
 
-  --color-link: #ff85bd;                /* links de texto (sempre sublinhados) */
-  --color-link-hover: #ffb0d5;
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
   --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
 
   /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
@@ -81,28 +87,28 @@
   --color-brand-magenta: #ec1680;
   --color-brand-violet: #7502e8;
 
-  /* Estados (claros, para ler no escuro; preenchimentos levam tinta por cima) */
-  --color-success: #3ddc97;
-  --color-success-hover: #6be6b0;
-  --color-success-foreground: #120b1f;
-  --color-success-subtle: #0e2b21;
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
 
-  --color-warning: #f9c74f;
-  --color-warning-foreground: #120b1f;
-  --color-warning-subtle: #2f2410;
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
 
-  --color-danger: #ff6b6b;
-  --color-danger-hover: #ff8c8c;
-  --color-danger-foreground: #120b1f;
-  --color-danger-subtle: #3a1218;
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
 
-  --color-info: #5cb8ff;
-  --color-info-foreground: #120b1f;
-  --color-info-subtle: #0f2236;
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
 
   /* Foco */
-  --color-ring: #c4a1ff;                /* anel de foco em todos os fundos escuros */
-  --color-ring-inverse: #5b12c8;        /* anel de foco sobre fundos claros (âmbar, conjunto claro) */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
 
   /* ------------------------------------------------------------------
    * Tipografia
@@ -139,15 +145,16 @@
   --radius-full: 9999px;
 
   /* ------------------------------------------------------------------
-   * Sombras. No escuro a sombra preta quase some: a elevação vem do
-   * degrau de superfície + borda; a sombra só reforça.
-   * "pop" vira um brilho magenta curto e baixo (CTA e destaque público).
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
    * ------------------------------------------------------------------ */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
-  --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
-  --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
-  --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
-  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
 
   /* ------------------------------------------------------------------
    * Movimento
@@ -185,14 +192,81 @@
  * Variáveis fora do @theme (não geram utilitário próprio).
  * -------------------------------------------------------------------- */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
   --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
   /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
   --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
-  /* Versão para texto em gradiente sobre background/surface/surface-2 (pior ponto 4,68:1). */
-  --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
 }
 
 /* --------------------------------------------------------------------
@@ -238,6 +312,27 @@
 /* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
 @utility perforation {
   border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
 }
 
 /* Anel de foco padrão (para elementos sem variantes próprias). */
@@ -300,7 +395,7 @@
     opacity: 1;
   }
 
-  /* Autofill do Chrome/Safari: sem fundo amarelo/branco no tema escuro. */
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus,
@@ -315,13 +410,23 @@
   button, [role="button"], a, label[for], summary { touch-action: manipulation; }
 
   /* ------------------------------------------------------------------
-   * Conjuntos neutros da área da campanha (tokens.md §8, data-model §3).
-   * O campaignTheme põe data-tone no contêiner da campanha e
-   * --color-background com a cor do organizador (inline). Sem fundo do
-   * organizador, nada disso é aplicado e valem os tokens do :root.
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
    * ------------------------------------------------------------------ */
   [data-tone="light"] {
     color-scheme: light;
+    --color-background: #f4f0fa;
     --color-foreground: #1a1030;
     --color-surface: #ffffff;
     --color-surface-foreground: #1a1030;
@@ -340,26 +445,39 @@
     --color-ring: #5b12c8;
     --color-ring-inverse: #c4a1ff;
     --color-success: #13703a;
+    --color-success-hover: #0f5e30;
     --color-success-foreground: #ffffff;
     --color-success-subtle: #e3f3e8;
     --color-warning: #8f5200;
     --color-warning-foreground: #ffffff;
     --color-warning-subtle: #fff0d1;
     --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
     --color-danger-foreground: #ffffff;
     --color-danger-subtle: #fde7e4;
     --color-info: #1f57c3;
     --color-info-foreground: #ffffff;
     --color-info-subtle: #e3ecfc;
     --color-accent-subtle: #fff1c7;
-    /* Texto em gradiente legível no claro (pior ponto 4,69:1 sobre surface-2). */
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
     --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
     color: var(--color-foreground);
   }
-  /* Conjunto ESCURO explícito: vale também aninhado dentro de um conjunto claro
-   * (ex.: hero com foto e scrim numa campanha de fundo claro precisa de texto claro). */
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
   [data-tone="dark"] {
     color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
     --color-foreground: #f5f0ff;
     --color-surface: #1c1330;
     --color-surface-foreground: #f5f0ff;
@@ -378,19 +496,32 @@
     --color-ring: #c4a1ff;
     --color-ring-inverse: #5b12c8;
     --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
     --color-success-foreground: #120b1f;
     --color-success-subtle: #0e2b21;
     --color-warning: #f9c74f;
     --color-warning-foreground: #120b1f;
     --color-warning-subtle: #2f2410;
     --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
     --color-danger-foreground: #120b1f;
     --color-danger-subtle: #3a1218;
     --color-info: #5cb8ff;
     --color-info-foreground: #120b1f;
     --color-info-subtle: #0f2236;
     --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
     --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
     color: var(--color-foreground);
   }
 
@@ -412,13 +543,13 @@
 /* THEME:END */
 </style>
 </head>
-<body class="bg-overlay text-foreground">
+<body data-tone="dark" class="bg-background text-foreground">
 
 <!-- Quadro do board: só para o mockup. -->
 <header class="px-10 pt-10 pb-6">
-  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 006 · D6</p>
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 006 · D6 · feature 007 · D3</p>
   <h1 class="font-display text-3xl font-bold">Construtor com preview: três faixas por container query</h1>
-  <p class="mt-2 max-w-3xl text-muted-foreground">Cada quadro simula uma viewport. A sidebar do app tem 256 px. A faixa é decidida pela largura do <code class="font-mono text-sm">@container/builder</code>, não da viewport. Spec: <a class="text-link underline" href="../builder-layout.md">builder-layout.md</a>.</p>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Cada quadro simula uma viewport. A sidebar do app tem 256 px. A faixa é decidida pela largura do <code class="font-mono text-sm">@container/builder</code>, não da viewport. Spec: <a class="text-link underline" href="../builder-layout.md">builder-layout.md</a>. Feature 007: quadros D, E e F mostram o passo Aparência com <code class="font-mono text-sm">ImageUpload</code> (logo, capa, fundo), modo e camada do fundo, e o preview com a imagem de fundo (<a class="text-link underline" href="../components.md">components.md §23–§26</a>). Tema claro padrão; o chrome do painel usa <code class="font-mono text-sm">data-tone="dark"</code>.</p>
 </header>
 
 <main class="flex flex-col gap-16 px-10 pb-16">
@@ -436,14 +567,29 @@
     <h2 class="mb-3 font-sans text-sm font-semibold text-muted-foreground">Quadro C · viewport 375 px · contêiner 343 px → <span class="text-accent">narrow</span> · passo Informações básicas</h2>
     <div class="frame overflow-hidden rounded-lg ring-1 ring-border" style="width:375px" data-shell="mobile" data-step="basic"></div>
   </section>
+
+  <section data-frame="medium-1366-appearance">
+    <h2 class="mb-3 font-sans text-sm font-semibold text-muted-foreground">Quadro D · viewport 1366 px · <span class="text-accent">medium</span> · passo Aparência · logo enviado, capa enviando (62%), fundo enviado → aparecem Modo (Cobrir) e Camada (Média); preview com o fundo; "Próximo" bloqueado durante o envio</h2>
+    <div class="frame overflow-hidden rounded-lg ring-1 ring-border" style="width:1366px" data-shell="desktop" data-step="appearance" data-scenario="full"></div>
+  </section>
+
+  <section data-frame="narrow-375-appearance">
+    <h2 class="mb-3 font-sans text-sm font-semibold text-muted-foreground">Quadro E · viewport 375 px · <span class="text-accent">narrow</span> · passo Aparência · logo vazio, capa com erro de formato, fundo enviado (Repetir em mosaico, Forte)</h2>
+    <div class="frame overflow-hidden rounded-lg ring-1 ring-border" style="width:375px" data-shell="mobile" data-step="appearance" data-scenario="mobile"></div>
+  </section>
+
+  <section data-frame="image-upload-states">
+    <h2 class="mb-3 font-sans text-sm font-semibold text-muted-foreground">Quadro F · <code class="font-mono">ImageUpload</code>: todos os estados, num formulário largo (560 px) e no celular (343 px)</h2>
+    <div class="overflow-hidden rounded-lg ring-1 ring-border" style="width:1000px" data-gallery-frame></div>
+  </section>
 </main>
 
 <!-- ============================================================
      Shell do painel (desktop): sidebar 256 px + top bar + página
      ============================================================ -->
 <template id="tpl-shell-desktop">
-  <div class="flex min-h-[920px] bg-background">
-    <aside class="flex w-64 shrink-0 flex-col border-r border-border bg-surface">
+  <div data-tone="light" class="flex min-h-[920px] bg-background">
+    <aside data-tone="dark" class="flex w-64 shrink-0 flex-col border-r border-border bg-surface">
       <a href="#" class="flex h-16 items-center px-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         <img src="../brand/viralt-logo.png" srcset="../brand/viralt-logo@2x.png 2x" width="120" height="36" alt="Viralt" class="h-9 w-auto">
       </a>
@@ -468,7 +614,7 @@
       </div>
     </aside>
     <div class="min-w-0 flex-1">
-      <div class="sticky top-0 z-30 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/95 px-8 backdrop-blur-sm">
+      <div data-tone="dark" class="sticky top-0 z-30 flex h-16 items-center justify-end gap-2 border-b border-border bg-background/95 px-8 backdrop-blur-sm">
         <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground hover:bg-surface-2"><i class="fa-solid fa-globe text-muted-foreground" aria-hidden="true"></i>Português<i class="fa-solid fa-chevron-down text-xs text-muted-foreground" aria-hidden="true"></i></button>
       </div>
       <div class="mx-auto w-full max-w-[96rem] px-8 py-8" data-slot="page"></div>
@@ -478,8 +624,8 @@
 
 <!-- Shell móvel (< lg): top bar com símbolo e menu. -->
 <template id="tpl-shell-mobile">
-  <div class="min-h-[1180px] bg-background">
-    <div class="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/95 px-2 backdrop-blur-sm">
+  <div data-tone="light" class="min-h-[1180px] bg-background">
+    <div data-tone="dark" class="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-background/95 px-2 backdrop-blur-sm">
       <button type="button" aria-label="Abrir menu" class="grid size-11 place-items-center rounded-md text-foreground hover:bg-surface-2"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
       <a href="#" class="flex items-center"><img src="../brand/viralt-logo.png" srcset="../brand/viralt-logo@2x.png 2x" width="112" height="33" alt="Viralt" class="h-[33px] w-auto"></a>
     </div>
@@ -620,43 +766,72 @@
 <template id="tpl-step-appearance">
   <header class="px-5 pt-5 @lg/form:px-6 @lg/form:pt-6">
     <h2 id="step-title" class="font-display text-xl font-semibold">Aparência</h2>
-    <p class="mt-1 text-sm text-muted-foreground">Cores, fonte e logo da página da campanha.</p>
+    <p class="mt-1 text-sm text-muted-foreground">Cores, imagens e fonte da página da campanha.</p>
   </header>
-  <div class="flex flex-col gap-5 p-5 @lg/form:p-6">
+  <div class="flex flex-col gap-6 p-5 @lg/form:p-6">
     <p class="flex items-start gap-2 rounded-md bg-surface-2 p-3 text-sm text-muted-foreground"><i class="fa-solid fa-circle-info mt-0.5 text-info" aria-hidden="true"></i>Passo opcional. Sem mudanças, a campanha usa o visual da marca Viralt.</p>
-    <div class="grid gap-5 @xl/form:grid-cols-2 @3xl/form:grid-cols-3">
-      <div class="flex min-w-0 flex-col gap-1.5">
-        <label for="c-primary" class="text-sm font-semibold">Cor principal</label>
-        <div class="flex">
-          <label class="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-l-md border border-r-0 border-input bg-background"><span class="sr-only">Escolher cor principal</span><span class="size-6 rounded-sm bg-primary ring-1 ring-foreground/20" aria-hidden="true"></span></label>
-          <input id="c-primary" value="#FF4F9A" class="block min-h-11 w-full min-w-0 rounded-l-none rounded-r-md border border-input bg-background px-3 py-2 font-mono text-base uppercase text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+
+    <fieldset class="flex flex-col gap-4">
+      <legend class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Cores</legend>
+      <div class="grid gap-5 @xl/form:grid-cols-2 @3xl/form:grid-cols-3">
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label for="c-primary" class="text-sm font-semibold">Cor principal</label>
+          <div class="flex">
+            <label class="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-l-md border border-r-0 border-input bg-background"><span class="sr-only">Escolher cor principal</span><span class="size-6 rounded-sm bg-primary ring-1 ring-foreground/20" aria-hidden="true"></span></label>
+            <input id="c-primary" value="#C70F5E" class="block min-h-11 w-full min-w-0 rounded-l-none rounded-r-md border border-input bg-background px-3 py-2 font-mono text-base uppercase text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          </div>
+          <p class="flex items-start gap-1.5 text-sm text-success"><i class="fa-solid fa-circle-check mt-0.5" aria-hidden="true"></i>Contraste com o texto do botão: 5,74:1</p>
         </div>
-        <p class="flex items-start gap-1.5 text-sm text-success"><i class="fa-solid fa-circle-check mt-0.5" aria-hidden="true"></i>Contraste com o texto do botão: 6,25:1</p>
-      </div>
-      <div class="flex min-w-0 flex-col gap-1.5">
-        <label for="c-sec" class="text-sm font-semibold">Cor secundária</label>
-        <div class="flex">
-          <label class="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-l-md border border-r-0 border-input bg-background"><span class="sr-only">Escolher cor secundária</span><span class="size-6 rounded-sm bg-secondary ring-1 ring-foreground/20" aria-hidden="true"></span></label>
-          <input id="c-sec" value="#7B2CF0" class="block min-h-11 w-full min-w-0 rounded-l-none rounded-r-md border border-input bg-background px-3 py-2 font-mono text-base uppercase text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <div class="flex min-w-0 flex-col gap-1.5">
+          <label for="c-sec" class="text-sm font-semibold">Cor secundária</label>
+          <div class="flex">
+            <label class="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-l-md border border-r-0 border-input bg-background"><span class="sr-only">Escolher cor secundária</span><span class="size-6 rounded-sm bg-secondary ring-1 ring-foreground/20" aria-hidden="true"></span></label>
+            <input id="c-sec" value="#7B2CF0" class="block min-h-11 w-full min-w-0 rounded-l-none rounded-r-md border border-input bg-background px-3 py-2 font-mono text-base uppercase text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5 @xl/form:col-span-2 @3xl/form:col-span-1">
+          <label for="c-bg" class="text-sm font-semibold">Cor de fundo</label>
+          <div class="flex">
+            <label class="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-l-md border border-r-0 border-input bg-background"><span class="sr-only">Escolher cor de fundo</span><span class="size-6 rounded-sm bg-brand-gradient ring-1 ring-foreground/20" aria-hidden="true"></span></label>
+            <input id="c-bg" value="" placeholder="Padrão da marca" aria-describedby="c-bg-hint" class="block min-h-11 w-full min-w-0 rounded-l-none rounded-r-md border border-input bg-background px-3 py-2 font-mono text-base uppercase text-foreground placeholder:font-sans placeholder:normal-case focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          </div>
+          <p id="c-bg-hint" class="text-sm text-muted-foreground">Vazio = padrão da marca (fundo claro). <span data-bg-only>Aparece enquanto a imagem de fundo carrega.</span></p>
         </div>
       </div>
-      <div class="flex min-w-0 flex-col gap-1.5 @xl/form:col-span-2 @3xl/form:col-span-1">
-        <label for="c-bg" class="text-sm font-semibold">Cor de fundo</label>
-        <div class="flex">
-          <label class="relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-l-md border border-r-0 border-input bg-background"><span class="sr-only">Escolher cor de fundo</span><span class="size-6 rounded-sm bg-brand-gradient ring-1 ring-foreground/20" aria-hidden="true"></span></label>
-          <input id="c-bg" value="" placeholder="Padrão da marca" class="block min-h-11 w-full min-w-0 rounded-l-none rounded-r-md border border-input bg-background px-3 py-2 font-mono text-base uppercase text-foreground placeholder:font-sans placeholder:normal-case focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        </div>
-        <p class="text-sm text-muted-foreground">Vazio = padrão da marca (fundo escuro).</p>
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-5">
+      <legend class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Imagens</legend>
+      <div class="grid gap-5 @xl/form:grid-cols-2">
+        <div data-upload="logo"></div>
+        <div data-upload="cover"></div>
       </div>
-    </div>
-    <div class="grid gap-5 @xl/form:grid-cols-2">
-      <div class="flex min-w-0 flex-col gap-1.5"><label for="c-font" class="text-sm font-semibold">Fonte</label><input id="c-font" placeholder="Ex.: Poppins" class="block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"></div>
-      <div class="flex min-w-0 flex-col gap-1.5"><label for="c-logo" class="text-sm font-semibold">Logo (URL)</label><input id="c-logo" type="url" placeholder="https://example.com/logo.png" class="block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"></div>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label for="c-css" class="text-sm font-semibold">CSS personalizado</label>
-      <textarea id="c-css" rows="4" spellcheck="false" class="block min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2.5 font-mono text-sm leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">/* .campaign-hero { … } */</textarea>
-    </div>
+      <div data-upload="background"></div>
+
+      <!-- Só com fundo definido (components.md §25) -->
+      <div data-bg-only class="flex flex-col gap-4 motion-safe:animate-fade-in">
+        <div class="grid gap-5 @xl/form:grid-cols-2">
+          <fieldset class="flex min-w-0 flex-col gap-2">
+            <legend class="mb-2 text-sm font-semibold">Exibição do fundo</legend>
+            <div class="flex flex-col gap-2" data-radios="mode"></div>
+          </fieldset>
+          <fieldset class="flex min-w-0 flex-col gap-2">
+            <legend class="mb-2 text-sm font-semibold">Camada sobre a imagem</legend>
+            <div class="grid grid-cols-2 gap-2 @md/form:grid-cols-4 @xl/form:grid-cols-2" data-radios="overlay"></div>
+          </fieldset>
+        </div>
+        <p class="flex items-start gap-2 rounded-md bg-surface-2 p-3 text-sm text-muted-foreground"><i class="fa-solid fa-circle-info mt-0.5 text-info" aria-hidden="true"></i>Textos e botões ficam sempre sobre cartões. A camada só suaviza a imagem.</p>
+      </div>
+    </fieldset>
+
+    <fieldset class="flex flex-col gap-5">
+      <legend class="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Texto</legend>
+      <div class="flex min-w-0 flex-col gap-1.5 @xl/form:max-w-sm"><label for="c-font" class="text-sm font-semibold">Fonte</label><input id="c-font" placeholder="Ex.: Poppins" class="block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"></div>
+      <div class="flex flex-col gap-1.5">
+        <label for="c-css" class="text-sm font-semibold">CSS personalizado</label>
+        <textarea id="c-css" rows="4" spellcheck="false" class="block min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2.5 font-mono text-sm leading-6 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">/* .campaign-hero { … } */</textarea>
+      </div>
+    </fieldset>
   </div>
   <div data-slot="footer"></div>
 </template>
@@ -676,24 +851,32 @@
      Tela do preview (375 px lógicos, padrão da marca)
      ============================================================ -->
 <template id="tpl-preview">
-  <div class="bg-background text-foreground">
-    <div class="flex h-16 items-center gap-2 px-4">
-      <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full bg-accent font-display text-lg font-bold text-accent-foreground">S</span>
+  <!-- Raiz da campanha: relative isolate + camadas de fundo (components.md §24.1). -->
+  <div data-campaign class="relative isolate bg-background text-foreground">
+    <div data-bg-layer hidden aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <div data-bg-image class="absolute inset-0"></div>
+      <div data-bg-overlay class="absolute inset-0 bg-background"></div>
+    </div>
+    <div data-bar class="flex h-16 items-center gap-2 px-4">
+      <img data-pv-logo hidden src="../../../frontend/public/assets/img/logo.png" alt="" class="h-9 w-auto max-w-24 object-contain">
+      <span data-pv-letter aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full bg-accent font-display text-lg font-bold text-accent-foreground">S</span>
       <span class="truncate font-display text-lg font-semibold">Sorteio de Verão 2027</span>
     </div>
-    <div class="flex flex-col gap-5 px-4 pb-8">
-      <section class="relative isolate flex min-h-64 flex-col justify-end overflow-hidden rounded-xl p-5">
+    <div class="flex flex-col gap-5 px-4 py-4 pb-8">
+      <section data-tone="dark" class="relative isolate flex min-h-64 flex-col justify-end overflow-hidden rounded-xl bg-surface-2 p-5 text-foreground">
         <img src="../../../frontend/public/assets/img/services.jpg" alt="" class="absolute inset-0 -z-20 size-full object-cover">
         <div class="absolute inset-0 -z-10 bg-gradient-to-b from-overlay/10 via-overlay/70 to-overlay/90"></div>
         <span class="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground"><i class="fa-solid fa-gift" aria-hidden="true"></i>Sorteio</span>
         <h1 class="font-display text-3xl font-bold">Sorteio de Verão 2027</h1>
         <p class="mt-1 text-sm text-foreground/90">Junte pontos e concorra a 3 kits de praia.</p>
       </section>
-      <div class="grid grid-cols-4 gap-2" aria-hidden="true">
-        <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">54</span><span class="text-xs uppercase tracking-wide text-muted-foreground">dias</span></div>
-        <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">08</span><span class="text-xs uppercase tracking-wide text-muted-foreground">horas</span></div>
-        <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">31</span><span class="text-xs uppercase tracking-wide text-muted-foreground">min</span></div>
-        <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">12</span><span class="text-xs uppercase tracking-wide text-muted-foreground">seg</span></div>
+      <div class="rounded-lg border border-border bg-surface p-3 shadow-md">
+        <div class="grid grid-cols-4 gap-2" aria-hidden="true">
+          <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">54</span><span class="text-xs uppercase tracking-wide text-muted-foreground">dias</span></div>
+          <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">08</span><span class="text-xs uppercase tracking-wide text-muted-foreground">horas</span></div>
+          <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">31</span><span class="text-xs uppercase tracking-wide text-muted-foreground">min</span></div>
+          <div class="rounded-md bg-surface-2 py-2 text-center"><span class="block font-display text-2xl font-bold tabular-nums">12</span><span class="text-xs uppercase tracking-wide text-muted-foreground">seg</span></div>
+        </div>
       </div>
       <section class="brand-edge rounded-lg p-5 shadow-pop">
         <h2 class="font-display text-xl font-semibold">Participe agora</h2>
@@ -703,23 +886,36 @@
           <span class="mt-1 inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-md bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-pop"><i class="fa-solid fa-bolt" aria-hidden="true"></i>Participar agora</span>
         </div>
       </section>
-      <section class="flex flex-col gap-3">
+      <section data-panel class="flex flex-col gap-3">
         <h2 class="font-display text-xl font-semibold">Como ganhar pontos</h2>
         <div class="flex items-center gap-3 rounded-lg border border-primary bg-surface p-3">
           <span class="grid size-11 shrink-0 place-items-center rounded-md bg-surface-2 text-accent" aria-hidden="true"><i class="fa-solid fa-arrow-up-right-from-square"></i></span>
           <span class="min-w-0 flex-1"><span class="block truncate font-semibold">Visitar a loja</span><span class="mt-1 flex flex-wrap gap-1.5"><span class="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">Obrigatória</span><span class="rounded-full bg-accent px-2 py-0.5 font-display text-xs font-semibold text-accent-foreground shadow-pop-sm">+5 pontos</span></span></span>
         </div>
-        <div class="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
-          <span class="grid size-11 shrink-0 place-items-center rounded-md bg-success-subtle text-success" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
-          <span class="min-w-0 flex-1"><span class="block truncate font-semibold">Ver o regulamento</span><span class="text-sm text-success">Feito · +1 ponto</span></span>
+        <div class="flex items-center gap-3 rounded-lg border border-border bg-success-subtle p-3">
+          <span class="grid size-11 shrink-0 place-items-center rounded-md bg-surface text-success" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+          <span class="min-w-0 flex-1"><span class="block truncate font-semibold">Ver o regulamento</span><span class="text-sm font-semibold text-success">Feito · +1 ponto</span></span>
         </div>
       </section>
-      <section class="brand-edge rounded-lg">
-        <div class="grid h-28 place-items-center rounded-t-[calc(var(--radius-lg)-2px)] bg-surface-2 text-4xl text-accent" aria-hidden="true"><i class="fa-solid fa-umbrella-beach"></i></div>
-        <div class="perforation"></div>
-        <div class="p-4"><p class="text-xs font-semibold uppercase tracking-wide text-foreground">1º prêmio</p><p class="font-display text-lg font-semibold">Kit praia completo</p><p class="text-sm text-muted-foreground">3 unidades</p></div>
+      <section data-panel class="flex flex-col gap-3">
+        <h2 class="font-display text-xl font-semibold">Prêmios</h2>
+        <div class="brand-edge rounded-lg">
+          <img src="../../../frontend/public/assets/img/about-2.webp" alt="Kit praia completo" class="h-28 w-full rounded-t-[calc(var(--radius-lg)-2px)] object-cover">
+          <div class="perforation"></div>
+          <div class="p-4"><p class="text-xs font-semibold uppercase tracking-wide text-foreground">1º prêmio</p><p class="font-display text-lg font-semibold">Kit praia completo</p><p class="text-sm text-muted-foreground">3 unidades</p></div>
+        </div>
       </section>
-      <p class="flex items-center justify-center gap-2 pt-2 text-xs text-muted-foreground">feito com <img src="../brand/viralt-logo.png" srcset="../brand/viralt-logo@2x.png 2x" width="112" height="33" alt="Viralt" class="h-[33px] w-auto"></p>
+    </div>
+    <p data-bar-bottom class="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">feito com <img src="../brand/viralt-logo-light.png" srcset="../brand/viralt-logo-light@2x.png 2x" width="112" height="33" alt="Viralt" class="h-[33px] w-auto"></p>
+  </div>
+</template>
+
+<!-- Galeria de estados do ImageUpload (components.md §23). -->
+<template id="tpl-gallery">
+  <div class="bg-background p-8" data-tone="light">
+    <div class="grid items-start gap-8 lg:grid-cols-[560px_343px]">
+      <div class="flex flex-col gap-6 rounded-lg border border-border bg-surface p-6 shadow-sm" data-gallery="560"></div>
+      <div class="flex flex-col gap-6 rounded-lg border border-border bg-surface p-4 shadow-sm" data-gallery="343"></div>
     </div>
   </div>
 </template>
@@ -734,13 +930,141 @@ const STEPS = [
   ['settings', 'Configurações', true, null],
   ['review', 'Revisar', false, null],
 ];
+const IMG = '../../../frontend/public/assets/img/';
+const BG_IMAGE = IMG + 'about-5.webp';
 const tpl = (id) => document.getElementById(id).content.cloneNode(true);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- ImageUpload: um renderizador por estado (components.md §23.2) ---------- */
+const FIELDS = {
+  logo: { label: 'Logo', aspect: 'logo', hint: 'JPG, PNG, GIF ou WEBP, até 5 MB. PNG ou WEBP com fundo transparente fica melhor.', img: IMG + 'logo.png', file: 'logo-loja.png' },
+  cover: { label: 'Imagem de capa', aspect: 'cover', hint: 'Aparece no topo da página e ao compartilhar o link. JPG, PNG, GIF ou WEBP, até 5 MB. Recomendado: 1600 × 900 px.', img: IMG + 'services.jpg', file: 'capa-verao.jpg' },
+  background: { label: 'Imagem de fundo', aspect: 'background', hint: 'Fica atrás do conteúdo da página. JPG, PNG, GIF ou WEBP, até 5 MB. Recomendado: 1920 px de largura ou mais; para mosaico, uma textura pequena.', img: BG_IMAGE, file: 'praia-fundo.webp' },
+  prize: { label: 'Imagem do prêmio', aspect: 'square', hint: 'JPG, PNG, GIF ou WEBP, até 5 MB. Imagem quadrada fica melhor.', img: IMG + 'about-2.webp', file: 'kit-praia.webp' },
+};
+const DROP_H = { logo: 'min-h-28', square: 'min-h-28', cover: 'min-h-36', background: 'min-h-36' };
+const THUMB = {
+  logo: ['h-16 w-32 bg-transparency-grid', 'object-contain p-1'],
+  square: ['size-24 bg-transparency-grid', 'object-cover'],
+  cover: ['aspect-video w-full @sm:w-40 bg-muted', 'object-cover'],
+  background: ['aspect-[3/2] w-full @sm:w-36 bg-muted', 'object-cover'],
+};
+const BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50';
+let uid = 0;
+
+function renderUpload(key, state, opt = {}) {
+  const f = FIELDS[key];
+  const id = `up-${key}-${++uid}`;
+  const [thumbBox, thumbImg] = THUMB[f.aspect];
+  const describedBy = `${id}-hint${state === 'error' ? ` ${id}-error` : ''}`;
+  const input = (extra = '') => `<input id="${id}" type="file" accept="image/jpeg,image/png,image/gif,image/webp" class="sr-only" aria-labelledby="${id}-label" aria-describedby="${describedBy}"${state === 'error' ? ' aria-invalid="true"' : ''}${state === 'disabled' ? ' disabled' : ''}${extra}>`;
+  const thumb = (src, veil = '') => `<span class="relative shrink-0 overflow-hidden rounded-md ring-1 ring-border ${thumbBox}"><img src="${src}" alt="${veil ? '' : esc(f.label + ': imagem atual')}" class="size-full ${thumbImg}">${veil}</span>`;
+  const shown = opt.prev ?? (state === 'filled' || state === 'dragOverFilled' ? 'filled' : null);
+  let body;
+
+  if (state === 'uploading') {
+    body = `<div class="flex flex-col gap-3 rounded-lg border border-border bg-surface-2 p-3 @sm:flex-row @sm:items-center">
+      ${thumb(f.img, '<span class="absolute inset-0 grid place-items-center bg-surface-2/70" aria-hidden="true"><span class="size-6 rounded-full border-2 border-current border-r-transparent text-foreground motion-safe:animate-spin"></span></span>')}
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+        <p class="truncate text-sm font-semibold" title="${esc(f.file)}">${esc(f.file)}</p>
+        <p class="text-sm tabular-nums text-muted-foreground">Enviando… ${opt.pct}%</p>
+        <div role="progressbar" aria-labelledby="${id}-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${opt.pct}" aria-valuetext="${opt.pct}%" class="h-2 w-full overflow-hidden rounded-full bg-muted"><div class="h-full origin-left rounded-full bg-brand-gradient" style="transform:scaleX(${opt.pct / 100})"></div></div>
+      </div>
+      <button type="button" aria-label="Cancelar envio: ${esc(f.label)}" class="${BTN} border border-input hover:bg-surface @sm:shrink-0"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Cancelar</button>
+      ${input(' tabindex="-1"')}
+    </div>`;
+  } else if (shown === 'filled') {
+    const drag = state === 'dragOverFilled';
+    const meta = drag ? '<span class="font-semibold text-foreground">Solte para trocar</span>' : esc(opt.meta || 'Imagem atual');
+    body = `<div class="flex flex-col gap-3 rounded-lg border p-3 @sm:flex-row @sm:items-center ${drag ? 'border-primary bg-primary-subtle' : 'border-border bg-surface-2'}">
+      ${thumb(opt.img || f.img)}
+      <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold" title="${esc(opt.name || f.file)}">${esc(opt.name || f.file)}</p><p class="text-sm text-muted-foreground">${meta}</p></div>
+      <div class="grid grid-cols-2 gap-2 @sm:flex @sm:shrink-0">
+        <button type="button" aria-label="Trocar ${esc(f.label)}" class="${BTN} border border-input hover:bg-surface"${state === 'disabled' ? ' disabled' : ''}><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>Trocar</button>
+        <button type="button" aria-label="Remover ${esc(f.label)}" class="${BTN} hover:bg-surface"${state === 'disabled' ? ' disabled' : ''}><i class="fa-solid fa-trash-can" aria-hidden="true"></i>Remover</button>
+      </div>
+      ${input(' tabindex="-1"')}
+    </div>`;
+  } else {
+    const drag = state === 'dragging';
+    body = `<label for="${id}" class="group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 p-5 text-center transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${DROP_H[f.aspect]} ${drag ? 'border-solid border-primary bg-primary-subtle' : 'border-dashed border-input bg-background hover:border-primary hover:bg-primary-subtle'}">
+      ${drag
+        ? '<i class="fa-solid fa-arrow-down text-2xl text-primary" aria-hidden="true"></i><span class="font-semibold text-foreground">Solte para enviar</span>'
+        : '<i class="fa-solid fa-image text-2xl text-muted-foreground" aria-hidden="true"></i><span class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-surface px-4 text-sm font-semibold text-foreground group-hover:border-primary"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>Escolher imagem</span><span class="text-sm text-muted-foreground">ou arraste aqui</span>'}
+      ${input()}
+    </label>`;
+  }
+
+  const error = state === 'error'
+    ? `<div id="${id}-error" class="relative flex gap-3 rounded-md border border-l-4 border-danger/30 border-l-danger bg-danger-subtle p-4 pr-14 text-sm text-foreground">
+        <i class="fa-solid fa-circle-exclamation mt-0.5 text-danger" aria-hidden="true"></i>
+        <div class="flex flex-col items-start gap-2"><p>${esc(opt.error)}</p>${opt.retry ? `<button type="button" class="${BTN} border border-input bg-surface hover:bg-surface-2"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i>Tentar de novo</button>` : ''}</div>
+        <button type="button" aria-label="Fechar" class="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-md text-foreground hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>`
+    : '';
+
+  return `<div class="@container flex min-w-0 flex-col gap-1.5${state === 'disabled' ? ' pointer-events-none opacity-50' : ''}"${state === 'uploading' ? ' aria-busy="true"' : ''}>
+    <span id="${id}-label" class="text-sm font-semibold text-foreground">${esc(f.label)}</span>
+    ${body}
+    <p id="${id}-hint" class="text-sm text-muted-foreground">${esc(f.hint)}</p>
+    ${error}
+    <p class="sr-only" aria-live="polite">${esc(opt.live || '')}</p>
+  </div>`;
+}
+
+/* ---------- Rádios de modo e camada (components.md §25) ---------- */
+const MODES = [['cover', 'fa-expand', 'Cobrir', 'Cobre a página inteira, sem distorcer.'], ['tile', 'fa-table-cells', 'Repetir em mosaico', 'Repete a imagem no tamanho original. Bom para texturas.'], ['fixed', 'fa-thumbtack', 'Fixa ao rolar', 'A imagem fica parada enquanto a página rola. Em celulares, rola junto.']];
+const OVERLAYS = [['none', 'Nenhuma'], ['light', 'Leve'], ['medium', 'Média'], ['strong', 'Forte']];
+const CARD = 'group relative flex min-h-11 cursor-pointer gap-3 rounded-md border border-input bg-background transition-colors duration-150 hover:bg-surface-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring';
+function renderRadios(root, name, mode, overlay) {
+  root.querySelector('[data-radios="mode"]').innerHTML = MODES.map(([v, icon, t, d]) => `<label class="${CARD} items-start p-3">
+      <input type="radio" name="${name}-mode" value="${v}" class="sr-only"${v === mode ? ' checked' : ''}>
+      <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-accent group-has-[:checked]:bg-primary group-has-[:checked]:text-primary-foreground"><i class="fa-solid ${icon}"></i></span>
+      <span class="min-w-0 flex-1"><span class="block text-sm font-semibold">${t}</span><span class="block text-sm text-muted-foreground">${d}</span></span>
+      <span class="hidden text-primary group-has-[:checked]:block" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+    </label>`).join('');
+  // A amostra usa o tom da campanha (aqui o padrão da marca = claro).
+  root.querySelector('[data-radios="overlay"]').innerHTML = OVERLAYS.map(([v, t]) => `<label class="${CARD} flex-col p-2">
+      <input type="radio" name="${name}-overlay" value="${v}" class="sr-only"${v === overlay ? ' checked' : ''}>
+      <span aria-hidden="true" data-tone="light" class="relative isolate block h-12 w-full overflow-hidden rounded-sm bg-background ring-1 ring-border">
+        <span class="absolute inset-0 -z-10 bg-cover bg-center" style="background-image:url('${BG_IMAGE}')"></span>
+        ${v === 'none' ? '' : `<span class="absolute inset-0 bg-background opacity-(--overlay-${v})"></span>`}
+      </span>
+      <span class="flex items-center justify-between gap-1 text-sm font-semibold">${t}<span class="hidden text-primary group-has-[:checked]:block" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span></span>
+    </label>`).join('');
+}
+
+/* ---------- Cenários por quadro ---------- */
+const SCENARIOS = {
+  // Quadros B e D: logo enviado, capa enviando, fundo enviado; Cobrir + Média.
+  full: { logo: ['filled', { name: 'logo-loja.png', meta: 'Enviada agora' }], cover: ['uploading', { pct: 62 }], background: ['filled', { name: 'Imagem atual', meta: 'Salva com a campanha' }], bg: { mode: 'cover', overlay: 'medium' } },
+  // Quadro E (375): logo vazio, capa com erro (mantém vazio), fundo enviado; Repetir + Forte.
+  mobile: { logo: ['empty'], cover: ['error', { error: 'Formato não suportado. Envie uma imagem JPG, PNG, GIF ou WEBP.' }], background: ['filled', { name: 'Imagem atual', meta: 'Salva com a campanha' }], bg: { mode: 'tile', overlay: 'strong' } },
+};
+
+function applyPreviewBackground(preview, bg) {
+  const layer = preview.querySelector('[data-bg-layer]');
+  if (!bg) return;
+  layer.hidden = false;
+  const img = preview.querySelector('[data-bg-image]');
+  img.style.backgroundImage = `url("${BG_IMAGE}")`;
+  // No preview "Fixa ao rolar" vira "Cobrir" (components.md §24.2).
+  img.className += bg.mode === 'tile' ? ' bg-auto bg-repeat bg-top-left' : ' bg-cover bg-center bg-no-repeat';
+  const ov = preview.querySelector('[data-bg-overlay]');
+  if (bg.overlay === 'none') ov.remove(); else ov.classList.add(`opacity-(--overlay-${bg.overlay})`);
+  // Regra §24.3: com imagem, barra, títulos de seção e rodapé em superfície sólida.
+  preview.querySelector('[data-bar]').classList.add('bg-surface', 'border-b', 'border-border', 'shadow-sm');
+  preview.querySelector('[data-bar-bottom]').classList.add('bg-surface', 'border-t', 'border-border');
+  preview.querySelectorAll('[data-panel]').forEach((s) => s.classList.add('rounded-xl', 'border', 'border-border', 'bg-surface', 'p-4', 'shadow-md'));
+}
 
 document.querySelectorAll('.frame').forEach((frame) => {
+  if (frame.hasAttribute("data-gallery-frame")) return;
   const shell = tpl(frame.dataset.shell === 'mobile' ? 'tpl-shell-mobile' : 'tpl-shell-desktop');
   const page = tpl('tpl-page');
   const active = frame.dataset.step;
   const activeIdx = STEPS.findIndex((s) => s[0] === active);
+  const scenario = SCENARIOS[frame.dataset.scenario] || null;
 
   const list = page.querySelector('[data-stepper]');
   STEPS.forEach(([id, label, optional, status], i) => {
@@ -762,13 +1086,42 @@ document.querySelectorAll('.frame').forEach((frame) => {
 
   const form = page.querySelector('[data-form]');
   form.appendChild(tpl(active === 'appearance' ? 'tpl-step-appearance' : 'tpl-step-basic'));
-  form.querySelectorAll('input[type=radio]').forEach((r) => { r.name = r.name + '-' + frame.style.width; });
+  if (active === 'appearance') {
+    const sc = scenario || SCENARIOS.full;
+    for (const key of ['logo', 'cover', 'background']) {
+      const [state, opt] = sc[key];
+      form.querySelector(`[data-upload="${key}"]`).outerHTML = renderUpload(key, state, opt);
+    }
+    const hasBg = sc.background[0] === 'filled';
+    form.querySelectorAll('[data-bg-only]').forEach((el) => { if (!hasBg) el.remove(); });
+    if (hasBg) renderRadios(form, 'bg-' + frame.style.width, sc.bg.mode, sc.bg.overlay);
+  }
+  form.querySelectorAll('input[type=radio]').forEach((r) => { if (!r.name.startsWith('bg-')) r.name = r.name + '-' + frame.style.width; });
   const footer = tpl('tpl-footer');
   footer.querySelector('[data-prev]').disabled = activeIdx === 0;
   footer.querySelector('[data-next-name]').textContent = ': ' + STEPS[activeIdx + 1][1];
+  const uploading = active === 'appearance' && Object.values(scenario || SCENARIOS.full).some((v) => Array.isArray(v) && v[0] === 'uploading');
+  if (uploading) {
+    // FR-014: salvar/avançar bloqueado durante envio, com o motivo (components.md §23.6).
+    const next = footer.querySelector('[data-next]');
+    next.disabled = true;
+    next.classList.add('disabled:pointer-events-none', 'disabled:opacity-50');
+    next.setAttribute('aria-describedby', 'uploads-pending-' + frame.style.width);
+    const note = document.createElement('p');
+    note.id = 'uploads-pending-' + frame.style.width;
+    note.className = 'flex w-full items-center gap-2 text-sm text-muted-foreground';
+    note.innerHTML = '<i class="fa-solid fa-spinner motion-safe:animate-spin" aria-hidden="true"></i>Aguarde o envio das imagens terminar para salvar.';
+    footer.querySelector('[data-footer]').appendChild(note);
+  }
   form.querySelector('[data-slot="footer"]').replaceWith(footer);
 
-  page.querySelector('[data-slot="preview"]').appendChild(tpl('tpl-preview'));
+  const preview = tpl('tpl-preview');
+  if (active === 'appearance') {
+    const sc = scenario || SCENARIOS.full;
+    if (sc.logo[0] === 'filled') { preview.querySelector('[data-pv-logo]').hidden = false; preview.querySelector('[data-pv-letter]').remove(); }
+    applyPreviewBackground(preview, sc.background[0] === 'filled' ? sc.bg : null);
+  }
+  page.querySelector('[data-slot="preview"]').appendChild(preview);
   shell.querySelector('[data-slot="page"]').appendChild(page);
   frame.appendChild(shell);
 
@@ -781,6 +1134,27 @@ document.querySelectorAll('.frame').forEach((frame) => {
     const sync = () => { fade.hidden = box.scrollLeft + box.clientWidth >= box.scrollWidth - 1; };
     sync(); box.addEventListener('scroll', sync, { passive: true });
   });
+});
+
+/* ---------- Quadro F: todos os estados, a 560 px e a 343 px ---------- */
+const GALLERY = [
+  ['Vazio · logo', 'logo', 'empty'],
+  ['Arrastando · capa', 'cover', 'dragging'],
+  ['Enviando 45% · fundo', 'background', 'uploading', { pct: 45 }],
+  ['Com imagem · logo (PNG transparente)', 'logo', 'filled', { name: 'logo-loja.png', meta: 'Enviada agora' }],
+  ['Com imagem legada (link) · capa', 'cover', 'filled', { name: 'Imagem atual', meta: 'Imagem por link (antiga)' }],
+  ['Arrastando sobre imagem · prêmio', 'prize', 'dragOverFilled'],
+  ['Erro de tamanho, sem imagem · prêmio', 'prize', 'error', { error: 'A imagem tem 7,2 MB. O limite é 5 MB.' }],
+  ['Erro de rede, mantém a anterior · fundo', 'background', 'error', { prev: 'filled', name: 'Imagem atual', meta: 'Salva com a campanha', retry: true, error: 'Não foi possível enviar a imagem. Verifique a conexão e tente de novo. A imagem anterior foi mantida.' }],
+  ['Desabilitado · capa', 'cover', 'disabled', { prev: 'filled', name: 'Imagem atual', meta: 'Salva com a campanha' }],
+];
+document.querySelectorAll('[data-gallery-frame]').forEach((frame) => {
+  const g = tpl('tpl-gallery');
+  for (const w of ['560', '343']) {
+    g.querySelector(`[data-gallery="${w}"]`).innerHTML = GALLERY.map(([title, key, state, opt]) =>
+      `<div class="flex flex-col gap-2"><p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">${title}</p>${renderUpload(key, state, opt || {})}</div>`).join('<hr class="border-border">');
+  }
+  frame.appendChild(g);
 });
 </script>
 </body>

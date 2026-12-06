@@ -51,6 +51,15 @@ public class CampaignRepository : ICampaignRepository<Campaign>
         return existing;
     }
 
+    public bool IsImageReferenced(string imageKey)
+    {
+        if (string.IsNullOrEmpty(imageKey))
+            return false;
+
+        return _context.Campaigns.Any(c => c.LogoImage == imageKey || c.TopImage == imageKey || c.BgImage == imageKey)
+            || _context.Prizes.Any(p => p.Image == imageKey);
+    }
+
     public void Delete(long campaignId)
     {
         var entity = _context.Campaigns.Find(campaignId)

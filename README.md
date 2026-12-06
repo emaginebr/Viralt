@@ -37,6 +37,7 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 
 - 🎯 **Construtor de campanhas em 7 passos** - Informações básicas → Métodos de pontuar → Prêmios → Login (opcional) → Aparência (opcional) → Configurações (opcional) → Revisar e publicar, com preview da página pública ao lado do formulário (ou em tela cheia no celular)
 - ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Catálogo com 49 ações, das quais "Visitar página" já está disponível. Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
+- 🖼️ **Upload de imagens** - logo, capa (também usada como `og:image`), imagem de fundo e imagem de cada prêmio são enviadas como arquivo (JPG, PNG, GIF ou WEBP, até 5 MB, tipo detectado pelo conteúdo), sem campo de link. O fundo tem modo (Cobrir, Repetir em mosaico, Fixa ao rolar) e camada (Nenhuma, Leve, Média, Forte), com o conteúdo sempre sobre superfícies sólidas. Arquivos trocados ou removidos são apagados do S3 ao salvar. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
 - 📱 **Página pública mobile-first** - `/c/:slug` em coluna única, com cartões de tarefa e o estado de cada uma (disponível, concluída, bloqueada, aguardando obrigatória). O ícone de olho no painel abre a página
 - 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante
 - 🛡️ **Moderação** - aprovação dos envios dos participantes
@@ -63,7 +64,7 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 
 ### Integrações
 - **MailerSend** - e-mail (ganhadores e redefinição de senha)
-- **S3** - armazenamento de imagens (bucket `emagine`, prefixo `viralt/`)
+- **S3** - armazenamento de imagens (bucket `emagine`, prefixo `viralt/`, chaves `campaigns/{userId}/{guid}.{ext}`), detalhado em [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
 
 ### Testes
 - **xUnit + Moq** - `backend/Viralt.Tests`
@@ -161,6 +162,7 @@ O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/gr
 | [`frontend/README.md`](frontend/README.md) | Detalhes do frontend: scripts, variáveis, estrutura e build |
 | [`docs/design/README.md`](docs/design/README.md) | Design system "Viralt — noite em ascensão" (tema escuro, paleta da logo, Fredoka + Figtree) |
 | [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, regras de cumprimento, catálogo de ações e fluxo de criação em 7 passos |
+| [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md) | Upload de imagens da campanha: formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, modo e camada do fundo |
 | [`docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md`](docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md) | Especificação funcional da plataforma |
 | [`deploy/k8s/README.md`](deploy/k8s/README.md) | Deploy e operação no cluster Kubernetes |
 | [`specs/004-constitution-transition/a11y.md`](specs/004-constitution-transition/a11y.md) | Auditoria de acessibilidade do painel |
@@ -184,7 +186,8 @@ Preencha o `.env`. As principais variáveis são:
 | `FRONTEND_BASE_URL` | `Frontend__BaseUrl` | Base do link de redefinição de senha enviado por e-mail |
 | `DB_MIGRATE_ON_STARTUP` | `Database__MigrateOnStartup` | `true` aplica as migrations pendentes ao subir a API |
 | `MAILERSEND_*` | `MailerSend__*` | Envio de e-mail |
-| `S3_*` | `S3__*` | Armazenamento de imagens |
+| `S3_BUCKET_NAME`, `S3_PREFIX`, `S3_REGION`, `S3_SERVICE_URL`, `S3_PUBLIC_BASE_URL` | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl` | Armazenamento de imagens (padrão: bucket `emagine`, prefixo `viralt/`) |
+| `VIRALT_S3_ACCESS_KEY`, `VIRALT_S3_SECRET_KEY` | `S3__AccessKey`, `S3__SecretKey` | Credenciais do S3 (secrets, só no `.env`). Os nomes antigos `S3_ACCESS_KEY` / `S3_SECRET_KEY` ainda são aceitos como fallback. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md#configuração) |
 | `API_PORT`, `APP_PORT`, `VITE_API_URL` | — | Portas publicadas e URL da API usada no build do frontend |
 
 ### Configuração da API (`appsettings` ou variáveis de ambiente)
@@ -198,7 +201,7 @@ Preencha o `.env`. As principais variáveis são:
 | `Cors__AllowedOrigins` | Lista de origens liberadas no CORS (`Cors__AllowedOrigins__0`, `__1`...) |
 | `Database__MigrateOnStartup` | Aplica as migrations no startup (padrão `false`; `true` no cluster) |
 | `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName` | E-mail. Sem o token, o envio falha no primeiro uso |
-| `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento. Sem as chaves, o upload falha no primeiro uso |
+| `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento. Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
 
 ⚠️ **Importante**:
 - Nunca versione o `.env` nem um `appsettings` com segredos reais. Só o `.env.example` é versionado.

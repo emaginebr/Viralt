@@ -47,6 +47,10 @@ public class Campaign
     public string GtmId { get; set; }
     public long? BrandId { get; set; }
     public string Language { get; set; }
+    /// <summary><see cref="Viralt.DTO.Campaign.BgImageMode"/> (smallint): 1 Cover (default), 2 Tile, 3 Fixed.</summary>
+    public int BgImageMode { get; set; } = (int)Viralt.DTO.Campaign.BgImageMode.Cover;
+    /// <summary><see cref="Viralt.DTO.Campaign.BgOverlay"/> (smallint): 0 None, 1 Light, 2 Medium (default), 3 Strong.</summary>
+    public int BgOverlay { get; set; } = (int)Viralt.DTO.Campaign.BgOverlay.Medium;
 
     public virtual Brand Brand { get; set; }
     public virtual ICollection<CampaignEntry> CampaignEntries { get; set; } = new List<CampaignEntry>();

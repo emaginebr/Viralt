@@ -1,3 +1,4 @@
+using HotChocolate.Data;
 using HotChocolate.Types;
 using Viralt.Domain.Models;
 
@@ -9,5 +10,8 @@ public class PrizeType : ObjectType<Prize>
     {
         descriptor.BindFieldsImplicitly();
         descriptor.Ignore(p => p.CouponCode);
+
+        // Always projected: imageUrl (PrizeImageExtension) resolves from this column.
+        descriptor.Field(p => p.Image).IsProjected(true);
     }
 }

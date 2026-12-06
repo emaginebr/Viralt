@@ -56,6 +56,11 @@ const CAMPAIGN_FIELDS = `
   gtmId
   brandId
   language
+  logoImageUrl
+  topImageUrl
+  bgImageUrl
+  bgImageMode
+  bgOverlay
 `;
 
 /** Prize fields (PrizeType hides `couponCode`, so it is never asked). */
@@ -65,6 +70,7 @@ const PRIZE_FIELDS = `
   title
   description
   image
+  imageUrl
   quantity
   prizeType
   sortOrder

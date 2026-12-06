@@ -1,6 +1,9 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
 import { hasEntryMethodErrors } from '../../Services/entryMethodValidation';
+import { resolveImageSrc } from '../../Services/imageUrl';
+import type { ImageValue } from '../../types/image';
+import { DEFAULT_BG_IMAGE_MODE, DEFAULT_BG_OVERLAY } from '../../types/campaign';
 import type {
   BuilderAppearanceValues, BuilderBasicValues, BuilderFieldSetter, BuilderLoginValues, BuilderSettingsValues,
   CampaignBuilderFormState,
@@ -40,9 +43,26 @@ export const DEFAULT_APPEARANCE: BuilderAppearanceValues = {
   // '' = "Padrão da marca": no organizer background (campaignTheme.isBrandDefaultBg).
   themeBgColor: '',
   themeFont: '',
-  logoImage: '',
+  logoImage: null,
+  topImage: null,
+  bgImage: null,
+  bgImageMode: DEFAULT_BG_IMAGE_MODE,
+  bgOverlay: DEFAULT_BG_OVERLAY,
   customCss: '',
 };
+
+/**
+ * Stored image value → builder field (feature 007): `key` is the raw value loaded from the API
+ * (platform key or legacy link), `url` the resolved `*Url`. Empty → `null`.
+ */
+export const toImageValue = (raw: string | null | undefined, url: string | null | undefined): ImageValue | null => {
+  // The key is kept byte for byte: a legacy link must go back unchanged (the API refuses a new link).
+  if (!raw || !raw.trim()) return null;
+  return { key: raw, url: resolveImageSrc(url, raw) };
+};
+
+/** Builder image field → value sent to the API: only the key (or the unchanged legacy link), or ''. */
+export const imageKeyOf = (value: ImageValue | null | undefined): string => value?.key ?? '';
 
 export const DEFAULT_SETTINGS: BuilderSettingsValues = {
   termsUrl: '',

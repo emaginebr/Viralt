@@ -2,6 +2,7 @@ using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Campaign;
+using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 
 namespace Viralt.Domain.Services;
@@ -12,11 +13,19 @@ public class PrizeService : IPrizeService
 
     private readonly IPrizeRepository<Prize> _repository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
+    private readonly IImageAppService _imageAppService;
+    private readonly ICampaignImageCleanupService _imageCleanup;
 
-    public PrizeService(IPrizeRepository<Prize> repository, ICampaignRepository<Campaign> campaignRepository)
+    public PrizeService(
+        IPrizeRepository<Prize> repository,
+        ICampaignRepository<Campaign> campaignRepository,
+        IImageAppService imageAppService,
+        ICampaignImageCleanupService imageCleanup)
     {
         _repository = repository;
         _campaignRepository = campaignRepository;
+        _imageAppService = imageAppService;
+        _imageCleanup = imageCleanup;
     }
 
     public PrizeInfo GetById(long prizeId, long userId)
@@ -33,6 +42,8 @@ public class PrizeService : IPrizeService
     public PrizeInfo Insert(PrizeInsertInfo dto, long userId)
     {
         _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        // data-model §4: a new prize has no stored image to keep.
+        CampaignImageRules.ValidateIncoming(dto.Image, null, userId);
         var model = MapToModel(dto);
         var saved = _repository.Insert(model);
         return MapToDto(saved);
@@ -40,18 +51,25 @@ public class PrizeService : IPrizeService
 
     public PrizeInfo Update(PrizeUpdateInfo dto, long userId)
     {
-        GetOwnedPrize(dto.PrizeId, userId);
+        var existing = GetOwnedPrize(dto.PrizeId, userId);
         // The target campaign must be owned as well (a prize cannot be moved to another organizer).
         _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        // Captured before the update: the repository overwrites the tracked entity.
+        var previousImage = existing.Image;
+        CampaignImageRules.ValidateIncoming(dto.Image, previousImage, userId);
         var model = MapToModel(dto);
         var updated = _repository.Update(model);
+
+        if (!string.Equals(previousImage, updated.Image, StringComparison.Ordinal))
+            _imageCleanup.DeleteUnreferenced(new[] { previousImage });
         return MapToDto(updated);
     }
 
     public void Delete(long prizeId, long userId)
     {
-        GetOwnedPrize(prizeId, userId);
+        var image = GetOwnedPrize(prizeId, userId).Image;
         _repository.Delete(prizeId);
+        _imageCleanup.DeleteUnreferenced(new[] { image });
     }
 
     private Prize GetOwnedPrize(long prizeId, long userId)
@@ -62,7 +80,7 @@ public class PrizeService : IPrizeService
         return prize;
     }
 
-    private static PrizeInfo MapToDto(Prize model)
+    private PrizeInfo MapToDto(Prize model)
     {
         if (model == null) return null;
         return new PrizeInfo
@@ -76,8 +94,16 @@ public class PrizeService : IPrizeService
             PrizeType = model.PrizeType.ToString(),
             CouponCode = model.CouponCode,
             SortOrder = model.SortOrder,
-            MinEntriesRequired = model.MinEntriesRequired ?? 0
+            MinEntriesRequired = model.MinEntriesRequired ?? 0,
+            ImageUrl = ResolveImageUrl(model.Image)
         };
+    }
+
+    /// <summary>Key or legacy link → public URL; empty → null (feature 007, research R3).</summary>
+    private string ResolveImageUrl(string value)
+    {
+        var url = _imageAppService.GetImageUrl(value);
+        return string.IsNullOrEmpty(url) ? null : url;
     }
 
     private static Prize MapToModel(PrizeInsertInfo dto) => new()

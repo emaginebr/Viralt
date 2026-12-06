@@ -180,6 +180,7 @@
     "updateFailed": "Não foi possível atualizar a campanha.",
     "genericError": "Ocorreu um erro. Tente de novo.",
     "publishFailed": "As alterações foram salvas, mas não foi possível publicar a campanha.",
+    "uploadsPending": "Aguarde o envio das imagens terminar para salvar.",
     "entries": {
       "description": "Defina as tarefas que o participante cumpre para ganhar pontos. Cada ponto é uma chance a mais no sorteio ou uma posição melhor no ranking.",
       "emptyTitle": "Como o participante ganha pontos",
@@ -301,7 +302,33 @@
       "bgContrastLow": "Contraste insuficiente ({{ratio}}:1). A página usa o fundo padrão da marca.",
       "font": "Fonte",
       "fontPlaceholder": "Ex.: Inter, Roboto, Arial",
-      "logo": "URL do logo",
+      "logo": "Logo",
+      "logoHint": "JPG, PNG, GIF ou WEBP, até 5 MB. PNG ou WEBP com fundo transparente fica melhor.",
+      "colorsTitle": "Cores",
+      "imagesTitle": "Imagens",
+      "textTitle": "Texto",
+      "cover": "Imagem de capa",
+      "coverHint": "Aparece no topo da página e ao compartilhar o link. JPG, PNG, GIF ou WEBP, até 5 MB. Recomendado: 1600 × 900 px.",
+      "background": "Imagem de fundo",
+      "backgroundHint": "Fica atrás do conteúdo da página. JPG, PNG, GIF ou WEBP, até 5 MB. Recomendado: 1920 px de largura ou mais; para mosaico, uma textura pequena.",
+      "bgColorUnderImage": "Aparece enquanto a imagem de fundo carrega.",
+      "bgModeLegend": "Exibição do fundo",
+      "bgMode": {
+        "cover": "Cobrir",
+        "coverHint": "Cobre a página inteira, sem distorcer.",
+        "tile": "Repetir em mosaico",
+        "tileHint": "Repete a imagem no tamanho original. Bom para texturas.",
+        "fixed": "Fixa ao rolar",
+        "fixedHint": "A imagem fica parada enquanto a página rola. Em celulares, rola junto."
+      },
+      "bgOverlayLegend": "Camada sobre a imagem",
+      "bgOverlay": {
+        "none": "Nenhuma",
+        "light": "Leve",
+        "medium": "Média",
+        "strong": "Forte"
+      },
+      "bgNote": "Textos e botões ficam sempre sobre cartões. A camada só suaviza a imagem.",
       "customCss": "CSS personalizado"
     },
     "prizes": {
@@ -320,7 +347,8 @@
         "coupon": "Cupom"
       },
       "descriptionLabel": "Descrição",
-      "image": "URL da imagem",
+      "image": "Imagem do prêmio",
+      "imageHint": "JPG, PNG, GIF ou WEBP, até 5 MB. Imagem quadrada fica melhor.",
       "couponCode": "Código do cupom",
       "sortOrder": "Ordem"
     },
@@ -367,7 +395,8 @@
       "open": "Ver preview",
       "modalDescription": "Assim os participantes veem a página.",
       "titlePlaceholder": "Título da campanha",
-      "emptyTasks": "As tarefas aparecem aqui."
+      "emptyTasks": "As tarefas aparecem aqui.",
+      "fixedNote": "No preview o fundo rola junto. Na página publicada ele fica parado ao rolar (exceto em celulares)."
     },
     "review": {
       "description": "Confira tudo antes de publicar.",
@@ -398,8 +427,43 @@
       "quantity_other": "{{count}} unidades",
       "emailVerification": "Confirmação de e-mail",
       "required": "Obrigatória",
-      "notRequired": "Não obrigatória"
+      "notRequired": "Não obrigatória",
+      "bgSummary": "{{mode}} · camada {{overlay}}"
     }
+  },
+  "imageUpload": {
+    "choose": "Escolher imagem",
+    "orDrag": "ou arraste aqui",
+    "dropToUpload": "Solte para enviar",
+    "dropToReplace": "Solte para trocar",
+    "uploading": "Enviando… {{percent}}%",
+    "uploadingIndeterminate": "Enviando…",
+    "cancel": "Cancelar",
+    "cancelLabel": "Cancelar envio: {{label}}",
+    "replace": "Trocar",
+    "replaceLabel": "Trocar {{label}}",
+    "remove": "Remover",
+    "removeLabel": "Remover {{label}}",
+    "retry": "Tentar de novo",
+    "current": "Imagem atual",
+    "justUploaded": "Enviada agora",
+    "saved": "Salva com a campanha",
+    "legacy": "Imagem por link (antiga)",
+    "loadFailed": "Não foi possível carregar a imagem atual.",
+    "thumbAlt": "{{label}}: imagem atual",
+    "notSet": "Não definida",
+    "errorType": "Formato não suportado. Envie uma imagem JPG, PNG, GIF ou WEBP.",
+    "errorSize": "A imagem tem {{size}} MB. O limite é 5 MB.",
+    "errorMultiple": "Envie uma imagem por vez.",
+    "errorNetwork": "Não foi possível enviar a imagem. Verifique a conexão e tente de novo.",
+    "errorServer": "Não foi possível enviar a imagem. {{message}}",
+    "errorSession": "Sua sessão expirou. Entre de novo para enviar a imagem.",
+    "errorKeptPrevious": "A imagem anterior foi mantida.",
+    "announceStart": "Enviando {{file}}.",
+    "announceSuccess": "Imagem enviada: {{label}}.",
+    "announceCancel": "Envio cancelado: {{label}}.",
+    "announceRemoved": "Imagem removida: {{label}}.",
+    "announceError": "Erro ao enviar {{label}}: {{reason}}"
   },
   "campaignDetail": {
     "loading": "Carregando campanha…",

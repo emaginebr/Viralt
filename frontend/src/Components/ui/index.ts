@@ -25,6 +25,9 @@ export type { RadioProps, RadioGroupProps } from './Radio';
 export { FileInput } from './FileInput';
 export type { FileInputProps } from './FileInput';
 
+export { ImageUpload } from './ImageUpload';
+export type { ImageUploadProps, ImageUploadAspect } from './ImageUpload';
+
 export { ColorInput, contrastRatio } from './ColorInput';
 export type { ColorInputProps, ColorContrastFeedback, ColorContrastMode } from './ColorInput';
 

@@ -46,7 +46,11 @@ const form = (overrides: Partial<CampaignBuilderFormState> = {}): CampaignBuilde
     themeSecondaryColor: '#10b981',
     themeBgColor: '',
     themeFont: '',
-    logoImage: '',
+    logoImage: null,
+    topImage: null,
+    bgImage: null,
+    bgImageMode: 1,
+    bgOverlay: 2,
     customCss: '',
   },
   settings: {
@@ -67,8 +71,8 @@ const form = (overrides: Partial<CampaignBuilderFormState> = {}): CampaignBuilde
     entry({ key: 'b', title: 'Segunda', entryId: 42, unlockAfterPoints: 4 }),
   ],
   prizeItems: [
-    { key: 1, title: 'Prêmio B', description: '', image: '', quantity: 1, prizeType: 0, couponCode: '', sortOrder: 2 },
-    { key: 2, title: 'Prêmio A', description: 'Café', image: '', quantity: 3, prizeType: 0, couponCode: '', sortOrder: 1 },
+    { key: 1, title: 'Prêmio B', description: '', image: null, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 2 },
+    { key: 2, title: 'Prêmio A', description: 'Café', image: null, quantity: 3, prizeType: 0, couponCode: '', sortOrder: 1 },
   ],
   ...overrides,
 });
@@ -117,7 +121,50 @@ describe('buildPreviewModel', () => {
   it('takes the fields without a form control from the loaded campaign', () => {
     const base = { campaignId: 9, status: 3, topImage: 'https://img/top.png', totalParticipants: 12, slug: 'cafe' } as CampaignInfo;
     const model = buildPreviewModel(form(), base);
-    expect(model.campaign).toMatchObject({ campaignId: 9, status: 3, topImage: 'https://img/top.png', totalParticipants: 12, slug: 'cafe' });
+    expect(model.campaign).toMatchObject({ campaignId: 9, status: 3, totalParticipants: 12, slug: 'cafe' });
+    // Images come from the form now (feature 007), never from the loaded campaign.
+    expect(model.campaign.topImage).toBe('');
+    expect(model.campaign.topImageUrl).toBeNull();
+  });
+
+  // T031 (feature 007): images are shown by URL; only the key goes to the campaign fields.
+  it('uses the form image url for the logo and the prizes (key kept apart)', () => {
+    const key = 'campaigns/7/0123456789abcdef0123456789abcdef.png';
+    const model = buildPreviewModel(form({
+      appearance: { ...form().appearance, logoImage: { key, url: 'https://cdn.example/viralt/logo.png' } },
+      prizeItems: [
+        { key: 1, title: 'Prêmio', description: '', image: { key, url: 'https://cdn.example/viralt/p.png' }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 },
+        { key: 2, title: 'Antigo', description: '', image: { key: 'https://old.example/p.jpg', url: null }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 2 },
+      ],
+    }));
+
+    expect(model.campaign.logoImage).toBe(key);
+    expect(model.campaign.logoImageUrl).toBe('https://cdn.example/viralt/logo.png');
+    expect(model.prizes.map((p) => [p.image, p.imageUrl])).toEqual([
+      [key, 'https://cdn.example/viralt/p.png'],
+      ['https://old.example/p.jpg', 'https://old.example/p.jpg'],
+    ]);
+  });
+
+  it('takes the cover, the background and its options from the form', () => {
+    const model = buildPreviewModel(form({
+      appearance: {
+        ...form().appearance,
+        topImage: { key: 'campaigns/7/a.webp', url: 'https://cdn.example/a.webp' },
+        bgImage: { key: 'https://old.example/b.jpg', url: null },
+        bgImageMode: 2,
+        bgOverlay: 3,
+      },
+    }));
+    expect(model.campaign).toMatchObject({
+      topImage: 'campaigns/7/a.webp',
+      topImageUrl: 'https://cdn.example/a.webp',
+      bgImage: 'https://old.example/b.jpg',
+      bgImageUrl: 'https://old.example/b.jpg',
+      bgImageMode: 2,
+      bgOverlay: 3,
+    });
+    expect(model.campaign.logoImageUrl).toBeNull();
   });
 });
 
@@ -168,6 +215,24 @@ describe('CampaignPreview', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     serviceSpies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the logo and the prize images by URL, never a bare key (T031)', () => {
+    const key = 'campaigns/7/0123456789abcdef0123456789abcdef.png';
+    const model = buildPreviewModel(form({
+      appearance: { ...form().appearance, logoImage: { key, url: 'https://cdn.example/viralt/logo.png' } },
+      prizeItems: [
+        { key: 1, title: 'Com URL', description: '', image: { key, url: 'https://cdn.example/viralt/p.png' }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 },
+        { key: 2, title: 'Sem URL', description: '', image: { key, url: null }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 2 },
+      ],
+    }));
+    render(<CampaignPreview model={model} variant="panel" />);
+
+    const content = screen.getByTestId('campaign-preview-content');
+    const sources = Array.from(content.querySelectorAll('img')).map((img) => img.getAttribute('src'));
+    expect(sources).toContain('https://cdn.example/viralt/logo.png');
+    expect(sources).toContain('https://cdn.example/viralt/p.png');
+    expect(sources).not.toContain(key);
   });
 
   it('shows placeholders when the title and the task list are empty', () => {

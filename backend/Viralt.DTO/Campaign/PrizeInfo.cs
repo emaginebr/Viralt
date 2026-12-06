@@ -36,6 +36,10 @@ namespace Viralt.DTO.Campaign
 
         [JsonPropertyName("minEntriesRequired")]
         public int MinEntriesRequired { get; set; }
+
+        /// <summary>Read-only: public URL resolved from <see cref="Image"/> (key or legacy link); null when empty.</summary>
+        [JsonPropertyName("imageUrl")]
+        public string ImageUrl { get; set; }
     }
 
     public class PrizeInsertInfo

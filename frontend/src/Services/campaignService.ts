@@ -2,6 +2,7 @@ import type {
   CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo,
   CampaignListResult, CampaignGetResult, CampaignDetailResult, StatusResult,
 } from '../types/campaign';
+import { toBgImageMode, toBgOverlay } from '../types/campaign';
 import type { EntryMethod } from '../types/campaignEntry';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
@@ -61,6 +62,11 @@ const CAMPAIGN_FIELDS = `
   gtmId
   brandId
   language
+  logoImageUrl
+  topImageUrl
+  bgImageUrl
+  bgImageMode
+  bgOverlay
 `;
 
 /** Entry action fields of admin `campaignById { campaignEntries }` (contracts/entry-methods-api.md §3). */
@@ -173,6 +179,9 @@ const toRequestBody = (data: CampaignInsertInfo | CampaignUpdateInfo, campaignId
     userId: data.userId ?? 0,
     // 1 = Sorteio, same default as the `campaigns.entry_type` column (1..4, see CampaignStatusBadge).
     entryType: String(data.entryType ?? 1),
+    // The update overwrites the whole row: always send the background options (feature 007).
+    bgImageMode: toBgImageMode(data.bgImageMode),
+    bgOverlay: toBgOverlay(data.bgOverlay),
     // CampaignService.Update maps the whole DTO onto the row: missing counters would reset them to 0.
     totalEntries: update.totalEntries ?? 0,
     totalParticipants: update.totalParticipants ?? 0,

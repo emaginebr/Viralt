@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowLeft, faArrowRight, faRocket } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faArrowRight, faRocket, faSpinner } from '@fortawesome/free-solid-svg-icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { useCampaign } from '../../hooks/useCampaign';
 import { usePrize } from '../../hooks/usePrize';
 import { useCampaignEntry } from '../../hooks/useCampaignEntry';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
+import { toBgImageMode, toBgOverlay } from '../../types/campaign';
 import type { CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo } from '../../types/campaign';
 import type { EntryMethod, EntryMethodFormItem, EntryMethodInsertInfo } from '../../types/campaignEntry';
 import type {
@@ -18,6 +19,7 @@ import { getSessionUserId } from '../../Services/apiHelpers';
 import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
 import type { PrizeInsertInfo } from '../../types/prize';
+import type { ImageValue } from '../../types/image';
 import EntriesStep from './steps/EntriesStep';
 import BasicStep from './steps/BasicStep';
 import PrizesStep, { AddPrizeButton, type PrizeField } from './steps/PrizesStep';
@@ -27,7 +29,7 @@ import SettingsStep from './steps/SettingsStep';
 import ReviewStep from './steps/ReviewStep';
 import {
   BUILDER_STEPS, DEFAULT_APPEARANCE, DEFAULT_BASIC, DEFAULT_LOGIN, DEFAULT_SETTINGS, OPTIONAL_STEPS,
-  getReviewPendings, useFieldSetter, type BuilderStepId,
+  getReviewPendings, imageKeyOf, toImageValue, useFieldSetter, type BuilderStepId,
 } from './formState';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Card, CardDescription, CardTitle } from '../../Components/ui/Card';
@@ -44,6 +46,9 @@ import { CampaignStatusBadge, DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../
 
 /** Builder steps, in order: basic → entries → prizes → login → appearance → settings → review. */
 const TABS: readonly BuilderStepId[] = BUILDER_STEPS;
+
+/** Id of the "wait for the uploads" hint (aria-describedby of the blocked buttons, FR-014). */
+const UPLOADS_PENDING_HINT_ID = 'builder-uploads-pending';
 
 let prizeKeyCounter = 0;
 
@@ -119,6 +124,16 @@ const CampaignBuilderPage = () => {
   const [prizeItems, setPrizeItems] = useState<PrizeFormItem[]>([]);
 
   /**
+   * Image uploads in progress (ImageUpload `onUploadingChange`, FR-014): while > 0, publishing and
+   * moving to the review are blocked, so a half-uploaded image is never saved.
+   */
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const uploadsPending = uploadingCount > 0;
+  const handleUploadingChange = useCallback((uploading: boolean) => {
+    setUploadingCount((count) => Math.max(0, count + (uploading ? 1 : -1)));
+  }, []);
+
+  /**
    * What already exists on the server: entry/prize ids (to delete the ones removed from the form)
    * and the campaign created by a publish attempt that failed half-way (a retry updates it instead
    * of inserting a duplicate).
@@ -159,7 +174,12 @@ const CampaignBuilderPage = () => {
             // The legacy white default (and null) is the brand default now ('').
             themeBgColor: isBrandDefaultBg(c.themeBgColor) ? '' : (c.themeBgColor ?? ''),
             themeFont: c.themeFont || '',
-            logoImage: c.logoImage || '',
+            // Key from the raw field, display URL from `logoImageUrl` (feature 007).
+            logoImage: toImageValue(c.logoImage, c.logoImageUrl),
+            topImage: toImageValue(c.topImage, c.topImageUrl),
+            bgImage: toImageValue(c.bgImage, c.bgImageUrl),
+            bgImageMode: toBgImageMode(c.bgImageMode),
+            bgOverlay: toBgOverlay(c.bgOverlay),
             customCss: c.customCss || '',
           });
           setSettings({
@@ -195,7 +215,7 @@ const CampaignBuilderPage = () => {
         minEntriesRequired: p.minEntriesRequired,
         title: p.title,
         description: p.description || '',
-        image: p.image || '',
+        image: toImageValue(p.image, p.imageUrl),
         quantity: p.quantity,
         prizeType: p.prizeType,
         couponCode: p.couponCode || '',
@@ -209,7 +229,7 @@ const CampaignBuilderPage = () => {
       key: ++prizeKeyCounter,
       title: '',
       description: '',
-      image: '',
+      image: null,
       quantity: 1,
       prizeType: 0,
       couponCode: '',
@@ -227,11 +247,18 @@ const CampaignBuilderPage = () => {
     ));
   }, []);
 
+  /** Prize image uploaded/removed (a removed prize is ignored: its key is no longer in the list). */
+  const updatePrizeImage = useCallback((key: number, image: ImageValue | null) => {
+    setPrizeItems((prev) => prev.map((p) => (p.key === key ? { ...p, image } : p)));
+  }, []);
+
   /**
-   * Changes step. Never blocked (neither by optional steps nor by errors, entry-methods.md §5);
-   * leaving "entries" (or reaching the review) only reveals its errors.
+   * Changes step. Never blocked by optional steps or errors (entry-methods.md §5); leaving
+   * "entries" (or reaching the review) only reveals its errors. The review waits for the image
+   * uploads in progress (FR-014).
    */
   const changeTab = (next: string) => {
+    if (next === 'review' && uploadsPending) return;
     if (activeTab === 'entries' || next === 'review') setEntriesValidated(true);
     if (next === 'review') setReviewReached(true);
     setActiveTab(next);
@@ -295,6 +322,7 @@ const CampaignBuilderPage = () => {
   };
 
   const handlePublish = async () => {
+    if (uploadsPending) return;
     setSubmitting(true);
     setError(null);
     setSuccess(null);
@@ -313,8 +341,9 @@ const CampaignBuilderPage = () => {
         emailRequired: login.emailRequired,
         phoneRequired: login.phoneRequired,
         minAge: null,
-        bgImage: '',
-        topImage: '',
+        // Images: only the key (or the unchanged legacy link); '' removes it (feature 007).
+        bgImage: imageKeyOf(appearance.bgImage),
+        topImage: imageKeyOf(appearance.topImage),
         youtubeUrl: '',
         customCss: appearance.customCss,
         minEntry: null,
@@ -329,7 +358,7 @@ const CampaignBuilderPage = () => {
         themeSecondaryColor: appearance.themeSecondaryColor || null,
         themeBgColor: appearance.themeBgColor || null,
         themeFont: appearance.themeFont || null,
-        logoImage: appearance.logoImage || null,
+        logoImage: imageKeyOf(appearance.logoImage),
         termsUrl: settings.termsUrl || null,
         redirectUrl: settings.redirectUrl || null,
         welcomeEmailEnabled: settings.welcomeEmailEnabled,
@@ -345,11 +374,14 @@ const CampaignBuilderPage = () => {
         gtmId: settings.gtmId || null,
         brandId: null,
         language: null,
+        // Always sent (the update overwrites the whole row): loaded value or default 1/2.
+        bgImageMode: appearance.bgImageMode,
+        bgOverlay: appearance.bgOverlay,
       };
 
-      // The backend overwrites the whole row: fields without a form control (status, slug,
-      // images, counters…) come from the saved campaign; userId from the session (it is not
-      // readable through GraphQL).
+      // The backend overwrites the whole row: fields without a form control (status, slug, video,
+      // counters…) come from the saved campaign; userId from the session (it is not readable
+      // through GraphQL). Images and background options come from the form.
       const buildUpdate = (id: number, base: CampaignInfo | null, isPublished: boolean): CampaignUpdateInfo => ({
         ...campaignData,
         campaignId: id,
@@ -357,8 +389,6 @@ const CampaignBuilderPage = () => {
         ...(base ? {
           status: base.status,
           minAge: base.minAge,
-          bgImage: base.bgImage,
-          topImage: base.topImage,
           youtubeUrl: base.youtubeUrl,
           minEntry: base.minEntry,
           slug: base.slug,
@@ -400,7 +430,7 @@ const CampaignBuilderPage = () => {
           campaignId: resultCampaignId,
           title: prize.title,
           description: prize.description || null,
-          image: prize.image || null,
+          image: imageKeyOf(prize.image),
           quantity: prize.quantity,
           prizeType: prize.prizeType,
           couponCode: prize.couponCode || null,
@@ -447,6 +477,7 @@ const CampaignBuilderPage = () => {
   };
 
   const requestPublish = async () => {
+    if (uploadsPending) return;
     const confirmed = await confirm({
       title: isEditing
         ? t('campaignBuilder.confirmUpdateTitle', { title: basic.title })
@@ -467,6 +498,8 @@ const CampaignBuilderPage = () => {
     const isFirst = idx === 0;
     const isLast = idx === TABS.length - 1;
     const nextId = isLast ? null : TABS[idx + 1];
+    // FR-014: "Publicar" and "Próximo: Revisar" wait for the image uploads.
+    const blockedByUploads = uploadsPending && (isLast || nextId === 'review');
     return (
       <div
         className={cn(
@@ -477,6 +510,12 @@ const CampaignBuilderPage = () => {
         )}
       >
         {isNarrow && <CampaignPreview model={previewModel} variant="button" className="w-full @md/form:w-auto" />}
+        {uploadsPending && (
+          <p id={UPLOADS_PENDING_HINT_ID} className="flex w-full items-center gap-2 text-sm text-muted-foreground">
+            <FontAwesomeIcon icon={faSpinner} className="motion-safe:animate-spin" aria-hidden="true" />
+            {t('campaignBuilder.uploadsPending')}
+          </p>
+        )}
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
           <Button
             variant="outline"
@@ -490,7 +529,8 @@ const CampaignBuilderPage = () => {
             <Button
               variant="primary"
               onClick={requestPublish}
-              disabled={!canPublish}
+              disabled={!canPublish || uploadsPending}
+              aria-describedby={blockedByUploads ? UPLOADS_PENDING_HINT_ID : undefined}
               loading={submitting}
               loadingText={t('campaignBuilder.publishing')}
               leftIcon={<FontAwesomeIcon icon={faRocket} aria-hidden="true" />}
@@ -501,6 +541,8 @@ const CampaignBuilderPage = () => {
             <Button
               variant="secondary"
               onClick={goNext}
+              disabled={blockedByUploads}
+              aria-describedby={blockedByUploads ? UPLOADS_PENDING_HINT_ID : undefined}
               // The full name stays accessible; the next step's name is only shown from @md/form.
               aria-label={t('campaignBuilder.nextStep', { step: stepLabel(nextId) })}
               // `relative`: anchors the sr-only part of the label (it is absolutely positioned).
@@ -544,14 +586,25 @@ const CampaignBuilderPage = () => {
     prizes: renderStep(
       'prizes',
       t('campaignBuilder.prizes.description'),
-      <PrizesStep items={prizeItems} onAdd={addPrize} onRemove={removePrize} onUpdate={updatePrizeField} />,
+      <PrizesStep
+        items={prizeItems}
+        onAdd={addPrize}
+        onRemove={removePrize}
+        onUpdate={updatePrizeField}
+        onImageChange={updatePrizeImage}
+        onUploadingChange={handleUploadingChange}
+      />,
       prizeItems.length > 0 ? <AddPrizeButton onAdd={addPrize} /> : undefined,
     ),
     login: renderStep('login', t('campaignBuilder.login.description'), (
       <LoginStep values={login} onChange={setLoginField} />
     )),
     appearance: renderStep('appearance', t('campaignBuilder.appearance.description'), (
-      <AppearanceStep values={appearance} onChange={setAppearanceField} />
+      <AppearanceStep
+        values={appearance}
+        onChange={setAppearanceField}
+        onUploadingChange={handleUploadingChange}
+      />
     )),
     settings: renderStep('settings', t('campaignBuilder.settings.description'), (
       <SettingsStep values={settings} onChange={setSettingsField} />
@@ -600,6 +653,8 @@ const CampaignBuilderPage = () => {
     id,
     label: stepTabLabel(id),
     status: stepStatus(id),
+    // FR-014: the review is reached only after the image uploads end.
+    disabled: id === 'review' && uploadsPending && activeTab !== 'review',
     badge: id === 'entries' ? countBadge(entryItems.length) : id === 'prizes' ? countBadge(prizeItems.length) : undefined,
     content: stepContent[id],
   }));

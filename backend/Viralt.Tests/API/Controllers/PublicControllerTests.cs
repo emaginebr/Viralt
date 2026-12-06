@@ -6,6 +6,8 @@ using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.DTO.Campaign;
+using Viralt.Infra.Interfaces.AppServices;
+using Viralt.Domain.Validators;
 using Viralt.Infra.Interfaces.Repository;
 using Viralt.Infra.Repository;
 using Viralt.Tests.Helpers;
@@ -30,7 +32,7 @@ public class PublicControllerTests : IDisposable
 
         _sut = new PublicController(
             new ClientService(clientRepository, campaignRepository),
-            new CampaignService(campaignRepository, new BrandRepository(_db.Context), campaignEntryRepository),
+            new CampaignService(campaignRepository, new BrandRepository(_db.Context), campaignEntryRepository, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator()),
             new ReferralService(new ReferralRepository(_db.Context), clientRepository),
             new EntryCompletionService(clientRepository, campaignEntryRepository, campaignRepository, new ClientEntryRepository(_db.Context)),
             new Mock<ICampaignViewRepository<CampaignView>>().Object,
