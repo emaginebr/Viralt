@@ -10,6 +10,8 @@ import type { PrizeInfo } from '../../types/prize';
 import type { EntryMethodData } from '../../types/campaignEntry';
 import type { LeaderboardEntry } from '../../Services/publicService';
 import type { EntryMethodStateResult } from '../../Services/entryMethodState';
+import { resolveImageSrc } from '../../Services/imageUrl';
+import { BG_PANEL_CLASSES, campaignBackgroundSrc } from '../CampaignBackground';
 import EntryMethodCard from '../EntryMethodCard';
 import PrizeCard from '../PrizeCard';
 import CountdownTimer from '../CountdownTimer';
@@ -18,7 +20,7 @@ import CampaignJoinForm from '../CampaignJoinForm';
 import { CampaignStatusBadge } from '../CampaignStatusBadge';
 import { getYoutubeEmbedUrl } from '../campaignTheme';
 import BrandLogo from '../BrandLogo';
-import { Alert, Button, Input, buttonClasses } from '../ui';
+import { Alert, Button, Input, buttonClasses, cn } from '../ui';
 
 export type CampaignPageViewMode = 'live' | 'preview';
 
@@ -100,6 +102,11 @@ const CampaignPageView = ({
   const { registered, totalPoints, completedCount, referralLink } = participant;
 
   const youtubeEmbed = getYoutubeEmbedUrl(campaign.youtubeUrl);
+  // Cover by its resolved URL (`topImageUrl`); a legacy link still works, a bare key never is a src.
+  const coverSrc = resolveImageSrc(campaign.topImageUrl, campaign.topImage);
+  // With a background image no text sits on it: the sections become solid panels (§24.3).
+  const hasBg = !!campaignBackgroundSrc(campaign);
+  const panel = hasBg ? BG_PANEL_CLASSES : undefined;
   const shareText = referralLink ? t('public.share_message', { link: referralLink }) : '';
   const showActions = isPreview || registered || entryMethods.length > 0;
   const showStatus = !!campaign.endTime;
@@ -110,9 +117,9 @@ const CampaignPageView = ({
       {/* Always the dark set: light text over the scrim or the surface-2 fallback, in any campaign tone. */}
       <section aria-labelledby={id('campaign-title')} data-tone="dark">
         <div className="relative isolate overflow-hidden rounded-xl bg-surface-2 text-foreground shadow-md">
-          {campaign.topImage ? (
+          {coverSrc ? (
             <>
-              <img src={campaign.topImage} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+              <img src={coverSrc} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
               <div
                 aria-hidden="true"
                 className="absolute inset-0 -z-10 bg-linear-to-b from-overlay/10 via-overlay/70 to-overlay/90"
@@ -154,7 +161,10 @@ const CampaignPageView = ({
 
       {/* 2. Status and countdown */}
       {showStatus && (
-        <section aria-labelledby={id('countdown-title')} className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+        <section
+          aria-labelledby={id('countdown-title')}
+          className={cn('rounded-lg border border-border bg-surface p-5', hasBg ? 'shadow-md' : 'shadow-sm')}
+        >
           <h2 id={id('countdown-title')} className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold">
             <FontAwesomeIcon icon={faHourglassHalf} className="text-link" aria-hidden="true" />
             {t('public.ends_in')}
@@ -263,7 +273,7 @@ const CampaignPageView = ({
 
       {/* 4. Tasks (entry actions) */}
       {showActions && (
-        <section aria-labelledby={id('actions-title')}>
+        <section aria-labelledby={id('actions-title')} className={panel}>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 id={id('actions-title')} className="font-display text-2xl font-bold">{t('public.actions_title')}</h2>
             {entryMethods.length > 0 && (
@@ -311,7 +321,7 @@ const CampaignPageView = ({
 
       {/* 5. Prizes (one column) */}
       {prizes.length > 0 && (
-        <section aria-labelledby={id('prizes-title')}>
+        <section aria-labelledby={id('prizes-title')} className={panel}>
           <h2 id={id('prizes-title')} className="font-display text-2xl font-bold">{t('public.prizes_title')}</h2>
           <ul className="mt-4 flex flex-col gap-5">
             {prizes.map((prize, index) => (
@@ -325,7 +335,7 @@ const CampaignPageView = ({
 
       {/* 6. Ranking */}
       {leaderboard.length > 0 && (
-        <section aria-labelledby={id('lb-title')}>
+        <section aria-labelledby={id('lb-title')} className={panel}>
           <h2 id={id('lb-title')} className="mb-4 font-display text-2xl font-bold">{t('public.leaderboard_title')}</h2>
           <LeaderboardTable entries={leaderboard} />
         </section>
@@ -333,7 +343,10 @@ const CampaignPageView = ({
 
       {/* 7. Terms */}
       {campaign.termsUrl && (
-        <section aria-labelledby={id('terms-title')} className="rounded-lg border border-border bg-surface p-5">
+        <section
+          aria-labelledby={id('terms-title')}
+          className={cn('rounded-lg border border-border bg-surface p-5', hasBg && 'shadow-md')}
+        >
           <h2 id={id('terms-title')} className="flex items-center gap-2 font-display text-lg font-bold">
             <FontAwesomeIcon icon={faFileContract} className="text-muted-foreground" aria-hidden="true" />
             {t('public.terms')}

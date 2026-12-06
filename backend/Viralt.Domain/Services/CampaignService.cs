@@ -1,8 +1,10 @@
+using FluentValidation;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
 using Viralt.DTO.Campaign;
+using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 
 namespace Viralt.Domain.Services;
@@ -11,23 +13,42 @@ public class CampaignService : ICampaignService
 {
     public const string BRAND_NOT_FOUND = "Marca não encontrada";
     public const string PUBLISH_WITHOUT_ENTRIES = "A campanha precisa de ao menos um método de pontuar para ser publicada.";
+    public const string INVALID_CAMPAIGN = "Campanha inválida";
 
     private readonly ICampaignRepository<Campaign> _repository;
     private readonly IBrandRepository<Brand> _brandRepository;
     private readonly ICampaignEntryRepository<CampaignEntry> _entryRepository;
+    private readonly IImageAppService _imageAppService;
+    private readonly ICampaignImageCleanupService _imageCleanup;
+    private readonly IValidator<CampaignInfo> _validator;
 
     public CampaignService(
         ICampaignRepository<Campaign> repository,
         IBrandRepository<Brand> brandRepository,
-        ICampaignEntryRepository<CampaignEntry> entryRepository)
+        ICampaignEntryRepository<CampaignEntry> entryRepository,
+        IImageAppService imageAppService,
+        ICampaignImageCleanupService imageCleanup,
+        IValidator<CampaignInfo> validator)
     {
         _repository = repository;
         _brandRepository = brandRepository;
         _entryRepository = entryRepository;
+        _imageAppService = imageAppService;
+        _imageCleanup = imageCleanup;
+        _validator = validator;
     }
 
-    public CampaignInfo Insert(CampaignInfo dto, long userId)
+    public CampaignInfo Insert(CampaignInfo dto, long userId) => Insert(dto, userId, validateImages: true);
+
+    /// <param name="validateImages">
+    /// False only for <see cref="Duplicate"/>: the copy keeps the source images (same owner, legacy
+    /// links included) and both campaigns point to the same files.
+    /// </param>
+    private CampaignInfo Insert(CampaignInfo dto, long userId, bool validateImages)
     {
+        Validate(dto);
+        if (validateImages)
+            ValidateImages(dto, null, userId);
         EnsureBrandOwned(dto.BrandId, userId);
         // A new campaign has no entry methods yet, so it can never be created already published.
         if (dto.IsPublished)
@@ -50,6 +71,10 @@ public class CampaignService : ICampaignService
     public CampaignInfo Update(CampaignInfo dto, long userId)
     {
         var existing = _repository.GetOwnedCampaign(dto.CampaignId, userId);
+        Validate(dto);
+        // Captured before the update: the repository overwrites the tracked entity.
+        var previousImages = new[] { existing.LogoImage, existing.TopImage, existing.BgImage };
+        ValidateImages(dto, existing, userId);
         EnsureBrandOwned(dto.BrandId, userId);
         // Only the transition to published requires an entry method: campaigns that are already
         // published (including legacy ones without entries) stay editable.
@@ -60,6 +85,10 @@ public class CampaignService : ICampaignService
         // Ownership cannot be transferred through the body.
         model.UserId = userId;
         var updated = _repository.Update(model);
+
+        // Replaced or removed platform keys are deleted once the change is saved (best-effort).
+        var currentImages = new[] { updated.LogoImage, updated.TopImage, updated.BgImage };
+        _imageCleanup.DeleteUnreferenced(previousImages.Except(currentImages, StringComparer.Ordinal));
         return MapToDto(updated);
     }
 
@@ -80,13 +109,16 @@ public class CampaignService : ICampaignService
         existing.TotalParticipants = 0;
         existing.ViewCount = 0;
 
-        return Insert(existing, userId);
+        return Insert(existing, userId, validateImages: false);
     }
 
     public void Delete(long campaignId, long userId)
     {
-        _repository.GetOwnedCampaign(campaignId, userId);
+        var campaign = _repository.GetOwnedCampaign(campaignId, userId);
+        var images = new[] { campaign.LogoImage, campaign.TopImage, campaign.BgImage };
         _repository.Delete(campaignId);
+        // Prize images are cleaned when the prizes are deleted (PrizeService.Delete).
+        _imageCleanup.DeleteUnreferenced(images);
     }
 
     public List<CampaignInfo> ListByUser(long userId)
@@ -108,6 +140,21 @@ public class CampaignService : ICampaignService
         _repository.Update(model);
     }
 
+    private void Validate(CampaignInfo dto)
+    {
+        var result = _validator.Validate(dto);
+        if (!result.IsValid)
+            throw new DomainValidationException(INVALID_CAMPAIGN, result.Errors.Select(e => e.ErrorMessage).Distinct());
+    }
+
+    /// <summary>data-model §4 for logo, cover and background (400 "Imagem inválida: envie um arquivo").</summary>
+    private static void ValidateImages(CampaignInfo dto, Campaign current, long userId)
+    {
+        CampaignImageRules.ValidateIncoming(dto.LogoImage, current?.LogoImage, userId);
+        CampaignImageRules.ValidateIncoming(dto.TopImage, current?.TopImage, userId);
+        CampaignImageRules.ValidateIncoming(dto.BgImage, current?.BgImage, userId);
+    }
+
     private void EnsureBrandOwned(long? brandId, long userId)
     {
         if (!brandId.HasValue) return;
@@ -116,7 +163,7 @@ public class CampaignService : ICampaignService
             throw new NotFoundException(BRAND_NOT_FOUND);
     }
 
-    private static CampaignInfo MapToDto(Campaign model)
+    private CampaignInfo MapToDto(Campaign model)
     {
         if (model == null) return null;
         return new CampaignInfo
@@ -165,8 +212,20 @@ public class CampaignService : ICampaignService
             TiktokPixelId = model.TiktokPixelId,
             GtmId = model.GtmId,
             BrandId = model.BrandId,
-            Language = model.Language
+            Language = model.Language,
+            BgImageMode = model.BgImageMode,
+            BgOverlay = model.BgOverlay,
+            LogoImageUrl = ResolveImageUrl(model.LogoImage),
+            TopImageUrl = ResolveImageUrl(model.TopImage),
+            BgImageUrl = ResolveImageUrl(model.BgImage)
         };
+    }
+
+    /// <summary>Key or legacy link → public URL; empty → null (feature 007, research R3).</summary>
+    private string ResolveImageUrl(string value)
+    {
+        var url = _imageAppService.GetImageUrl(value);
+        return string.IsNullOrEmpty(url) ? null : url;
     }
 
     private static Campaign MapToModel(CampaignInfo dto) => new()
@@ -215,6 +274,8 @@ public class CampaignService : ICampaignService
         TiktokPixelId = dto.TiktokPixelId,
         GtmId = dto.GtmId,
         BrandId = dto.BrandId,
-        Language = dto.Language
+        Language = dto.Language,
+        BgImageMode = dto.BgImageMode,
+        BgOverlay = dto.BgOverlay
     };
 }

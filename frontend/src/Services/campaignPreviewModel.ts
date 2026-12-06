@@ -5,6 +5,8 @@ import type { CampaignBuilderFormState } from '../types/campaignBuilder';
 import type { EntryMethodStateResult } from './entryMethodState';
 import type { LeaderboardEntry } from './publicService';
 import { needsTargetUrl } from './entryMethodValidation';
+import { resolveImageSrc } from './imageUrl';
+import type { ImageValue } from '../types/image';
 
 /** Status shown by the preview of a campaign not saved yet (2 = Active, as after publishing). */
 const PREVIEW_STATUS_ACTIVE = 2;
@@ -27,13 +29,16 @@ export interface CampaignPreviewModel {
 
 const orNull = (value: string): string | null => (value.trim() ? value : null);
 
+/** Display URL of a builder image field: the `url` of the form (upload result or loaded `*Url`). */
+const imageSrcOf = (value: ImageValue | null): string | null => (value ? resolveImageSrc(value.url, value.key) : null);
+
 /**
  * Builds the preview of the public page from the builder form, in memory (research R11): no
  * request, nothing saved. Entry actions keep the list order and are `available`, or `locked` when
  * they unlock after some points (the preview shows a new visitor, with 0 points).
  *
- * `base` is the campaign as loaded in edit mode: fields without a form control (images, video,
- * slug, counters…) come from it.
+ * `base` is the campaign as loaded in edit mode: fields without a form control (video, slug,
+ * counters…) come from it. Images and background options always come from the form.
  */
 export const buildPreviewModel = (
   form: CampaignBuilderFormState,
@@ -53,8 +58,8 @@ export const buildPreviewModel = (
     emailRequired: login.emailRequired,
     phoneRequired: login.phoneRequired,
     minAge: base?.minAge ?? null,
-    bgImage: base?.bgImage ?? '',
-    topImage: base?.topImage ?? '',
+    bgImage: appearance.bgImage?.key ?? '',
+    topImage: appearance.topImage?.key ?? '',
     youtubeUrl: base?.youtubeUrl ?? '',
     customCss: appearance.customCss,
     minEntry: base?.minEntry ?? null,
@@ -68,7 +73,7 @@ export const buildPreviewModel = (
     themeSecondaryColor: orNull(appearance.themeSecondaryColor),
     themeBgColor: orNull(appearance.themeBgColor),
     themeFont: orNull(appearance.themeFont),
-    logoImage: orNull(appearance.logoImage),
+    logoImage: appearance.logoImage?.key ?? null,
     termsUrl: orNull(settings.termsUrl),
     redirectUrl: orNull(settings.redirectUrl),
     welcomeEmailEnabled: settings.welcomeEmailEnabled,
@@ -87,6 +92,12 @@ export const buildPreviewModel = (
     gtmId: orNull(settings.gtmId),
     brandId: base?.brandId ?? null,
     language: base?.language ?? null,
+    // Images are shown by the URL of the form (an upload is reflected at once, FR-004).
+    logoImageUrl: imageSrcOf(appearance.logoImage),
+    topImageUrl: imageSrcOf(appearance.topImage),
+    bgImageUrl: imageSrcOf(appearance.bgImage),
+    bgImageMode: appearance.bgImageMode,
+    bgOverlay: appearance.bgOverlay,
   };
 
   // Unsaved items have no id: negative ids keep the keys and element ids unique.
@@ -122,7 +133,8 @@ export const buildPreviewModel = (
     campaignId: campaign.campaignId,
     title: prize.title,
     description: orNull(prize.description),
-    image: orNull(prize.image),
+    image: prize.image?.key ?? null,
+    imageUrl: imageSrcOf(prize.image),
     quantity: prize.quantity,
     prizeType: prize.prizeType,
     couponCode: orNull(prize.couponCode),

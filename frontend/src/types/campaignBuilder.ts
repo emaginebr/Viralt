@@ -1,6 +1,8 @@
 /** Campaign builder form state (in memory; nothing here is sent as is to the API). */
 
 import type { EntryMethodFormItem } from './campaignEntry';
+import type { ImageValue } from './image';
+import type { BgImageMode, BgOverlay } from './campaign';
 
 /** Step "Informações básicas". */
 export interface BuilderBasicValues {
@@ -30,7 +32,19 @@ export interface BuilderAppearanceValues {
   themeSecondaryColor: string;
   themeBgColor: string;
   themeFont: string;
-  logoImage: string;
+  /**
+   * Logo (feature 007): `key` is what is saved (platform key or unchanged legacy link), `url` what
+   * is shown. `null` = no logo (saved as '').
+   */
+  logoImage: ImageValue | null;
+  /** Cover (top of the page, widget and `og:image`); same rules as the logo. */
+  topImage: ImageValue | null;
+  /** Page background image; same rules as the logo. */
+  bgImage: ImageValue | null;
+  /** Background mode (1 Cover, 2 Tile, 3 Fixed). Kept (and always saved) even without a background. */
+  bgImageMode: BgImageMode;
+  /** Layer over the background (0 None … 3 Strong). Kept (and always saved) even without a background. */
+  bgOverlay: BgOverlay;
   customCss: string;
 }
 
@@ -58,7 +72,8 @@ export interface PrizeFormItem {
   minEntriesRequired?: number | null;
   title: string;
   description: string;
-  image: string;
+  /** Prize image (feature 007): only `key` is saved; `null` = no image (saved as ''). */
+  image: ImageValue | null;
   quantity: number;
   prizeType: number;
   couponCode: string;

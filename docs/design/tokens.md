@@ -452,6 +452,8 @@ claro da campanha sobre as superfícies fixas.
 - O preenchimento `secondary` contra `surface` branco dá 3,20:1 (≥ 3) e contra `background` 5,40:1. O
   botão com rótulo não exige limite (SC 1.4.11), mas o número de etapa já passa.
 - Desabilitado: `opacity-50` e o atributo `disabled` (isento pela 1.4.3).
+- Imagem de fundo da campanha (feature 007): nenhum texto fica direto sobre ela; ver §8.4 e a
+  tabela de pior caso em components.md §24.5.
 - Texto sobre imagem (hero da campanha): scrim `from-overlay/10 via-overlay/70 to-overlay/90`; o
   título fica no terço inferior, sobre ≥ 70% de `overlay`. Pior caso (foto branca): fundo efetivo
   `#514F56`, com `foreground` 7,22:1.
@@ -572,6 +574,42 @@ escuro, com L ≤ 0,058.)
    Exemplo: `#0A7B83` (petróleo) com branco dá 5,03:1 e é aceito; como texto sobre o próprio
    `primary-subtle` daria só 4,05:1, e é exatamente o caso que a regra evita.
 5. `--color-primary-subtle` **não** é sobrescrito: vale o do conjunto ativo.
+
+### 8.4 Imagem de fundo da campanha (feature 007)
+
+Especificação completa (camadas do DOM, modos, superfícies, contraste) em
+[`components.md` §24](./components.md#24-fundo-da-campanha-imagem-modo-e-camada-feature-007-d2). Aqui ficam só os
+tokens.
+
+**Tokens novos** (em `theme.css`, fora do `@theme`, sem utilitário de cor próprio):
+
+| Token | `:root` / `data-tone="light"` | `data-tone="dark"` | Camada (`BgOverlay`) |
+|---|---|---|---|
+| `--overlay-none` | `0` | `0` (herdado) | 0 None, "Nenhuma" |
+| `--overlay-light` | `0.35` | `0.45` | 1 Light, "Leve" |
+| `--overlay-medium` | `0.55` | `0.65` | 2 Medium, "Média" (**padrão**) |
+| `--overlay-strong` | `0.75` | `0.80` | 3 Strong, "Forte" |
+
+- **Cor da camada** = `--color-background` do tom ativo (inclusive a cor do organizador, quando
+  aplicada inline pelo `campaignTheme`). Classe: `bg-background opacity-(--overlay-medium)`.
+- **Por que o escuro é mais forte**: com 0,35 uma foto clara deixaria o fundo efetivo em `#94919A`
+  ou mais claro, e a página "de tom escuro" ficaria cinza-clara atrás de cartões escuros. Os
+  valores escuros foram subidos ~0,1 para manter o caráter do tom.
+- **Bônus de segurança (não é a garantia)**: na camada **Média** o texto `foreground` passaria AA
+  até direto sobre a imagem em qualquer foto (pior caso 4,89:1 no claro, 5,45:1 no escuro, com o
+  fundo padrão da marca); na **Forte**, AAA (8,85:1 e 9,51:1). Na **Leve**/**Nenhuma** não passa
+  (2,41:1 / 2,77:1 / ~1,1:1). Por isso a regra continua: **todo texto e controle fica em superfície
+  sólida** (components.md §24.3); a camada é só ajuste visual.
+
+**Utilitários novos** (`theme.css`):
+
+| Utilitário | Faz | Uso |
+|---|---|---|
+| `campaign-bg-fixed` | `background-attachment: fixed`; em `(hover: none), (pointer: coarse)` cai para `scroll` | camada da imagem no modo **Fixa ao rolar**, só na página pública |
+| `bg-transparency-grid` | xadrez `surface`/`muted` de 16 px (some em `forced-colors`) | miniatura de logo/prêmio no `ImageUpload` (mostra transparência sem fundo branco artificial) |
+
+O `react-developer` copia `docs/design/theme.css` para `frontend/src/styles/theme.css` (cópia
+literal).
 
 ## 9. Movimento
 

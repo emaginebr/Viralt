@@ -61,6 +61,8 @@ const insertData = (): CampaignInsertInfo => ({
   gtmId: null as string | null,
   brandId: null as number | null,
   language: null as string | null,
+  bgImageMode: 1,
+  bgOverlay: 2,
 });
 
 describe('campaignService', () => {

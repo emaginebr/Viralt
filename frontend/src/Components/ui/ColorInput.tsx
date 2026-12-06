@@ -57,6 +57,8 @@ export interface ColorInputProps {
   /** Label of the button that clears the color back to the brand default (needs `emptyLabel`). */
   resetLabel?: string;
   invalidMessage?: ReactNode;
+  /** Extra static hint below the field (e.g. "Aparece enquanto a imagem de fundo carrega."). */
+  hint?: ReactNode;
   disabled?: boolean;
   required?: boolean;
   className?: string;
@@ -74,6 +76,7 @@ export const ColorInput = ({
   emptyLabel,
   resetLabel,
   invalidMessage = 'Use o formato #RRGGBB.',
+  hint,
   disabled,
   required,
   className,
@@ -97,6 +100,7 @@ export const ColorInput = ({
 
   const ids = useFieldIds(id, feedback ? 'contrast' : null, isValid ? null : invalidMessage);
   const swatchColor = isHex ? text : HEX_PATTERN.test(value) ? value : null;
+  const noteId = hint ? `${ids.id}-note` : undefined;
 
   const handleText = (next: string) => {
     setText(next);
@@ -136,7 +140,7 @@ export const ColorInput = ({
           placeholder={emptyLabel}
           pattern={allowEmpty ? '(#[0-9A-Fa-f]{6})?' : '#[0-9A-Fa-f]{6}'}
           aria-invalid={!isValid || undefined}
-          aria-describedby={describedBy(ids.hintId, ids.errorId)}
+          aria-describedby={describedBy(noteId, ids.hintId, ids.errorId)}
           onChange={(event) => handleText(event.target.value)}
           className={cn(
             controlClasses,
@@ -144,6 +148,11 @@ export const ColorInput = ({
           )}
         />
       </div>
+      {hint && (
+        <p id={noteId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {feedback && (
         <p
           id={ids.hintId}

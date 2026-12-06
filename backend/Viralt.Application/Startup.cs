@@ -123,6 +123,7 @@ public static class Startup
         services.AddScoped<ISubmissionService, SubmissionService>();
         services.AddScoped<IWebhookService, WebhookService>();
         services.AddScoped<IBrandService, BrandService>();
+        services.AddScoped<ICampaignImageCleanupService, CampaignImageCleanupService>();
         // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
         services.AddScoped<IDevSeedService, DevSeedService>();
         #endregion
@@ -202,14 +203,24 @@ public static class Startup
     }
 
     /// <summary>
-    /// Builds the S3 client from <see cref="S3Setting"/> without ever throwing because of missing
-    /// configuration. Required fields (BucketName, Region when ServiceUrl is empty, credentials)
-    /// are validated on first use by the AppService (research R8).
+    /// Builds the S3 client from <see cref="S3Setting"/> without ever throwing because of missing or
+    /// invalid configuration, so the API always starts. <see cref="S3Setting.Validate"/> runs on the
+    /// first use, inside <see cref="ImageAppService"/>, with a clear message (constitution V,
+    /// feature 007 research R1). Checksums are only computed/validated when the operation requires
+    /// them (AWSSDK.S3 &gt;= 3.7.410 computes them by default, which MinIO/Spaces/R2 may refuse).
     /// </summary>
     private static IAmazonS3 CreateS3Client(S3Setting setting)
     {
-        var config = new AmazonS3Config();
-        if (!string.IsNullOrWhiteSpace(setting.ServiceUrl))
+        var config = new AmazonS3Config
+        {
+            // Compatibility with S3-compatible providers (MinIO, DigitalOcean Spaces, R2).
+            RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+            ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
+        };
+        // An invalid ServiceUrl is reported by S3Setting.Validate() on first use, not here.
+        if (!string.IsNullOrWhiteSpace(setting.ServiceUrl)
+            && Uri.TryCreate(setting.ServiceUrl.Trim(), UriKind.Absolute, out var serviceUri)
+            && (serviceUri.Scheme == Uri.UriSchemeHttp || serviceUri.Scheme == Uri.UriSchemeHttps))
         {
             config.ServiceURL = setting.ServiceUrl.Trim();
             config.ForcePathStyle = true;

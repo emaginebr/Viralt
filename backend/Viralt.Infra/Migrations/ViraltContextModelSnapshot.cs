@@ -91,6 +91,16 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("bg_image");
 
+                    b.Property<short>("BgImageMode")
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("bg_image_mode");
+
+                    b.Property<short>("BgOverlay")
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)2)
+                        .HasColumnName("bg_overlay");
+
                     b.Property<bool>("BlockVpn")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

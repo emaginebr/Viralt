@@ -34,8 +34,8 @@ services:
       S3__Region: ${S3_REGION}
       S3__ServiceUrl: ${S3_SERVICE_URL:-}
       S3__PublicBaseUrl: ${S3_PUBLIC_BASE_URL:-}
-      S3__AccessKey: ${S3_ACCESS_KEY}
-      S3__SecretKey: ${S3_SECRET_KEY}
+      S3__AccessKey: ${VIRALT_S3_ACCESS_KEY:-${S3_ACCESS_KEY}}
+      S3__SecretKey: ${VIRALT_S3_SECRET_KEY:-${S3_SECRET_KEY}}
       BazzucaMedia__ApiKey: ${BazzucaMedia__ApiKey:-}
       Recaptcha__SiteKey: ${Recaptcha__SiteKey:-}
       Recaptcha__SecretKey: ${Recaptcha__SecretKey:-}

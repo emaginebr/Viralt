@@ -5,7 +5,9 @@ import { Input } from '../../../Components/ui/Input';
 import { Textarea } from '../../../Components/ui/Textarea';
 import { Select } from '../../../Components/ui/Select';
 import { Button } from '../../../Components/ui/Button';
+import { ImageUpload } from '../../../Components/ui/ImageUpload';
 import type { PrizeFormItem } from '../../../types/campaignBuilder';
+import type { ImageValue } from '../../../types/image';
 
 const PRIZE_TYPES = [
   { value: 0, key: 'physical' },
@@ -13,13 +15,18 @@ const PRIZE_TYPES = [
   { value: 2, key: 'coupon' },
 ];
 
-export type PrizeField = 'title' | 'description' | 'image' | 'quantity' | 'prizeType' | 'couponCode' | 'sortOrder';
+/** Text/number fields of a prize (the image has its own callback: it is an `ImageValue`). */
+export type PrizeField = 'title' | 'description' | 'quantity' | 'prizeType' | 'couponCode' | 'sortOrder';
 
 export interface PrizesStepProps {
   items: PrizeFormItem[];
   onAdd: () => void;
   onRemove: (key: number) => void;
   onUpdate: (key: number, field: PrizeField, value: string | number) => void;
+  /** Prize image uploaded or removed (stable: an upload may end after the step unmounts). */
+  onImageChange: (key: number, value: ImageValue | null) => void;
+  /** Image upload started/ended (the builder blocks saving while one is running, FR-014). */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 /** "Adicionar prêmio" button of the step header (only when the list is not empty). */
@@ -33,7 +40,7 @@ export const AddPrizeButton = ({ onAdd }: Pick<PrizesStepProps, 'onAdd'>) => {
 };
 
 /** Step "Prêmios": inline list of prizes. */
-const PrizesStep = ({ items, onAdd, onRemove, onUpdate }: PrizesStepProps) => {
+const PrizesStep = ({ items, onAdd, onRemove, onUpdate, onImageChange, onUploadingChange }: PrizesStepProps) => {
   const { t } = useTranslation();
 
   if (items.length === 0) {
@@ -96,14 +103,17 @@ const PrizesStep = ({ items, onAdd, onRemove, onUpdate }: PrizesStepProps) => {
                   value={prize.description}
                   onChange={(e) => onUpdate(prize.key, 'description', e.target.value)}
                 />
-                {/* 1 column below @2xl/form: the image URL needs the width (builder-layout.md §4.3). */}
-                <div className="grid gap-4 @2xl/form:grid-cols-3">
-                  <Input
-                    type="url"
-                    label={t('campaignBuilder.prizes.image')}
-                    value={prize.image}
-                    onChange={(e) => onUpdate(prize.key, 'image', e.target.value)}
-                  />
+                {/* Image by upload, full width (components.md §23.6); no URL field. */}
+                <ImageUpload
+                  id={`prize-${prize.key}-image`}
+                  label={t('campaignBuilder.prizes.image')}
+                  hint={t('campaignBuilder.prizes.imageHint')}
+                  aspect="square"
+                  value={prize.image}
+                  onChange={(value) => onImageChange(prize.key, value)}
+                  onUploadingChange={onUploadingChange}
+                />
+                <div className="grid gap-4 @xl/form:grid-cols-2">
                   <Input
                     label={t('campaignBuilder.prizes.couponCode')}
                     className="font-mono"

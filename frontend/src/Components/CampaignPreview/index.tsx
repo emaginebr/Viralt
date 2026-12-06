@@ -7,6 +7,13 @@ import { brandLogoToneFor, campaignThemeAttributes } from '../campaignTheme';
 import { MadeWithBrand } from '../BrandLogo';
 import { Badge, Button, Modal, cn } from '../ui';
 import type { CampaignPreviewModel } from '../../Services/campaignPreviewModel';
+import { resolveImageSrc } from '../../Services/imageUrl';
+import CampaignBackground, { campaignBackgroundSrc } from '../CampaignBackground';
+import { BG_IMAGE_MODE } from '../../types/campaign';
+
+/** The preview shows "Fixa ao rolar" as "Cobrir": a note explains it (components.md §24.2). */
+const showsFixedNote = (model: CampaignPreviewModel): boolean =>
+  model.campaign.bgImageMode === BG_IMAGE_MODE.FIXED && !!campaignBackgroundSrc(model.campaign);
 
 /** Marks the preview content `inert` (React 18 has no `inert` prop): no focus, no click, no a11y tree. */
 const setInert = (node: HTMLElement | null): void => {
@@ -26,16 +33,21 @@ interface PreviewScreenProps {
 const PreviewScreen = ({ model, idPrefix, className }: PreviewScreenProps) => {
   const { t } = useTranslation();
   const { campaign } = model;
+  const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
+  const bgSrc = campaignBackgroundSrc(campaign);
+  const hasBg = !!bgSrc;
   return (
     <div
       ref={setInert}
       data-testid="campaign-preview-content"
-      className={cn('bg-background text-foreground', className)}
+      className={cn('relative isolate bg-background text-foreground', className)}
       {...campaignThemeAttributes(model.themePrimaryColor, model.themeBgColor)}
     >
-      <div className="flex h-16 items-center gap-2 px-4">
-        {campaign.logoImage ? (
-          <img src={campaign.logoImage} alt="" className="h-9 w-auto max-w-32 object-contain" />
+      {/* Same background as the page; "Fixa ao rolar" renders as "Cobrir" here (§24.2). */}
+      <CampaignBackground imageUrl={bgSrc} mode={campaign.bgImageMode} overlay={campaign.bgOverlay} allowFixed={false} />
+      <div className={cn('flex h-16 items-center gap-2 px-4', hasBg && 'border-b border-border bg-surface shadow-sm')}>
+        {logoSrc ? (
+          <img src={logoSrc} alt="" className="h-9 w-auto max-w-32 object-contain" />
         ) : (
           <span
             aria-hidden="true"
@@ -60,7 +72,7 @@ const PreviewScreen = ({ model, idPrefix, className }: PreviewScreenProps) => {
           campaignOpen={model.campaignOpen}
         />
       </div>
-      <div className="flex justify-center border-t border-border px-4 py-6">
+      <div className={cn('flex justify-center border-t border-border px-4 py-6', hasBg && 'bg-surface')}>
         <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(model.themeBgColor)} />
       </div>
     </div>
@@ -104,6 +116,7 @@ const CampaignPreview = ({ model, variant, band = 'wide', className }: CampaignP
   const openPreview = useCallback(() => setOpen(true), []);
 
   const regionLabel = t('campaignBuilder.preview.regionLabel');
+  const fixedNote = showsFixedNote(model);
 
   if (variant === 'panel') {
     const size = PANEL_FRAME[band];
@@ -138,6 +151,7 @@ const CampaignPreview = ({ model, variant, band = 'wide', className }: CampaignP
             {t('campaignBuilder.preview.note')}
             <span className="sr-only"> {t('campaignBuilder.preview.textSummary')}</span>
           </p>
+          {fixedNote && <p className="text-xs text-muted-foreground">{t('campaignBuilder.preview.fixedNote')}</p>}
         </div>
       </aside>
     );
@@ -180,6 +194,11 @@ const CampaignPreview = ({ model, variant, band = 'wide', className }: CampaignP
           <p id="preview-modal-note" className="sr-only">
             {t('campaignBuilder.preview.note')} {t('campaignBuilder.preview.textSummary')}
           </p>
+          {fixedNote && (
+            <p className="px-4 pt-3 text-center text-xs text-muted-foreground sm:mx-auto sm:max-w-[375px]">
+              {t('campaignBuilder.preview.fixedNote')}
+            </p>
+          )}
         </div>
       </Modal>
     </>

@@ -143,5 +143,25 @@ namespace Viralt.DTO.Campaign
 
         [JsonPropertyName("language")]
         public string Language { get; set; }
+
+        /// <summary>Background mode (<see cref="Campaign.BgImageMode"/>, number); default Cover (1).</summary>
+        [JsonPropertyName("bgImageMode")]
+        public int BgImageMode { get; set; } = (int)Campaign.BgImageMode.Cover;
+
+        /// <summary>Background overlay (<see cref="Campaign.BgOverlay"/>, number); default Medium (2).</summary>
+        [JsonPropertyName("bgOverlay")]
+        public int BgOverlay { get; set; } = (int)Campaign.BgOverlay.Medium;
+
+        /// <summary>Read-only: public URL resolved from <see cref="LogoImage"/> (key or legacy link); null when empty.</summary>
+        [JsonPropertyName("logoImageUrl")]
+        public string LogoImageUrl { get; set; }
+
+        /// <summary>Read-only: public URL resolved from <see cref="TopImage"/> (cover); null when empty.</summary>
+        [JsonPropertyName("topImageUrl")]
+        public string TopImageUrl { get; set; }
+
+        /// <summary>Read-only: public URL resolved from <see cref="BgImage"/> (background); null when empty.</summary>
+        [JsonPropertyName("bgImageUrl")]
+        public string BgImageUrl { get; set; }
     }
 }

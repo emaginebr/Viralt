@@ -18,6 +18,7 @@ const PRIZE_FIELDS = `
   title
   description
   image
+  imageUrl
   quantity
   prizeType
   sortOrder

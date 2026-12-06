@@ -43,6 +43,20 @@ public partial class ViraltContext : DbContext
 
             entity.Property(e => e.CampaignId).HasColumnName("campaign_id");
             entity.Property(e => e.BgImage).HasMaxLength(80).HasColumnName("bg_image");
+            // smallint with a DB default for existing rows; ValueGeneratedNever so EF always sends
+            // the value (BgOverlay.None = 0 is the CLR default and must not become the DB default).
+            entity.Property(e => e.BgImageMode)
+                .HasConversion<short>()
+                .HasColumnType("smallint")
+                .HasDefaultValue(1)
+                .ValueGeneratedNever()
+                .HasColumnName("bg_image_mode");
+            entity.Property(e => e.BgOverlay)
+                .HasConversion<short>()
+                .HasColumnType("smallint")
+                .HasDefaultValue(2)
+                .ValueGeneratedNever()
+                .HasColumnName("bg_overlay");
             entity.Property(e => e.CustomCss).HasColumnName("custom_css");
             entity.Property(e => e.Description).HasColumnName("description");
             entity.Property(e => e.EmailRequired).HasDefaultValue(true).HasColumnName("email_required");
