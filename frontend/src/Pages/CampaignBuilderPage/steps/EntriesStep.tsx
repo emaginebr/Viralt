@@ -49,11 +49,9 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
   const [pickerOpen, setPickerOpen] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const [announcement, setAnnouncement] = useState('');
-  /** Accordion: at most one task shows the full form. Saved tasks start collapsed; a new one opens
-   *  (and closes the previous one). `null` means every task is collapsed. */
-  const [expandedKey, setExpandedKey] = useState<string | null>(
-    () => items.find((item) => !item.entryId)?.key ?? null,
-  );
+  /** Accordion: at most one task shows the full form ("Editar" opens it, closing any other).
+   *  Every task starts collapsed, including one just added. `null` means every task is collapsed. */
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   /** Element focused after the next render (move, remove, add, expand/collapse). */
   const pendingFocusRef = useRef<string | null>(null);
   /** Element focused when the picker finishes closing (overrides Radix's return to the opener). */
@@ -123,10 +121,11 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
       unlockAfterPoints: 0,
       targetUrl: '',
     };
-    const titleId = fieldId(item.key, 'title');
-    pendingFocusRef.current = titleId;
-    focusAfterPickerRef.current = titleId;
-    setExpandedKey(item.key);
+    // The new task comes in collapsed; focus lands on its heading (the "Editar" button is next to it).
+    const nameId = fieldId(item.key, 'name');
+    pendingFocusRef.current = nameId;
+    focusAfterPickerRef.current = nameId;
+    setExpandedKey(null);
     onChange([...items, item]);
     setAnnouncement(t('campaignBuilder.entries.announce.added', { label: item.title, position: items.length + 1 }));
   };
@@ -277,8 +276,12 @@ const EntriesStep = ({ items, onChange, showAllErrors = false }: EntriesStepProp
               // Accordion: only the task in `expandedKey` shows the full form ("Editar" opens it,
               // closing any other). Validation errors (after "Próximo") force the form open.
               const open = expandedKey === item.key || (showAllErrors && hasErrors);
+              // Second line: the target URL for URL-based actions (or a "no URL yet" note), else the label.
+              const headline = needsTargetUrl(item.entryType)
+                ? item.targetUrl.trim() || t('campaignBuilder.entries.summaryNoUrl')
+                : item.title.trim() || null;
               const summary = [
-                item.title.trim() || null,
+                headline,
                 Number.isFinite(item.entries) ? t('campaignBuilder.entries.summaryPoints', { count: item.entries }) : null,
                 item.daily ? t('campaignBuilder.entries.fields.daily') : null,
                 item.mandatory ? t('campaignBuilder.entries.fields.mandatory') : null,

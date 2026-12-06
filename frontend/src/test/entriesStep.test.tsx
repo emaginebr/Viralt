@@ -73,13 +73,40 @@ describe('EntriesStep', () => {
       mandatory: false,
       unlockAfterPoints: 0,
     });
+    // The new task comes in collapsed, focused on its heading; the summary flags the missing URL.
+    expect(screen.queryAllByLabelText(/campaignBuilder\.entries\.fields\.title/)).toHaveLength(0);
+    await waitFor(() => expect(document.getElementById(`entry-${latest[0].key}-name`)).toHaveFocus());
+    expect(document.getElementById(`entry-${latest[0].key}-summary`))
+      .toHaveTextContent('campaignBuilder.entries.summaryNoUrl');
+
+    // "Editar" opens the full form.
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.entries.editNamed' }));
     expect(titleInputs()[0]).toHaveValue('entryActions.visitPage.defaultLabel');
     await waitFor(() => expect(titleInputs()[0]).toHaveFocus());
+  }, 15_000); // Renders the whole picker catalog: slow under a loaded parallel run.
+
+  it('starts collapsed and shows the target URL in the summary', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[item({ key: 'a', targetUrl: 'https://example.com/promo' }), item({ key: 'b' })]} />);
+
+    expect(screen.queryAllByLabelText(/campaignBuilder\.entries\.fields\.title/)).toHaveLength(0);
+    expect(document.getElementById('entry-a-summary')).toHaveTextContent('https://example.com/promo');
+    expect(document.getElementById('entry-a-summary')).not.toHaveTextContent('Visite nosso site');
+
+    // Accordion: opening one task closes the other.
+    const edits = () => screen.getAllByRole('button', { name: /campaignBuilder\.entries\.(editNamed|collapseNamed)/ });
+    await user.click(edits()[0]);
+    expect(titleInputs()).toHaveLength(1);
+    await user.click(edits()[1]);
+    expect(titleInputs()).toHaveLength(1);
+    expect(edits()[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(edits()[1]).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('flags an invalid URL on blur and blocks publishing', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[item({ targetUrl: '' })]} />);
+    await user.click(screen.getByRole('button', { name: 'campaignBuilder.entries.editNamed' }));
 
     const url = screen.getByLabelText(/campaignBuilder\.entries\.fields\.targetUrl/);
     await user.type(url, 'ftp://example.com');
@@ -106,6 +133,7 @@ describe('EntriesStep', () => {
   it('mandatory disables "unlock after" and resets it to 0', async () => {
     const user = userEvent.setup();
     render(<Harness initial={[item({ unlockAfterPoints: 5 }), item({ key: 'b', entries: 10 })]} />);
+    await user.click(screen.getAllByRole('button', { name: 'campaignBuilder.entries.editNamed' })[0]);
 
     const unlock = screen.getAllByLabelText(/campaignBuilder\.entries\.fields\.unlock/)[0];
     expect(unlock).toBeEnabled();
@@ -158,10 +186,12 @@ describe('EntriesStep', () => {
     await waitFor(() => expect(latest.map((entry) => entry.key)).toEqual(['b']));
   });
 
-  it('warns (without blocking) when the unlock threshold can never be reached', () => {
+  it('warns (without blocking) when the unlock threshold can never be reached', async () => {
+    const user = userEvent.setup();
     const locked = item({ key: 'a', unlockAfterPoints: 5 });
     const other = item({ key: 'b', entries: 2 });
     render(<Harness initial={[locked, other]} />);
+    await user.click(screen.getAllByRole('button', { name: 'campaignBuilder.entries.editNamed' })[0]);
 
     expect(screen.getByText('campaignBuilder.entries.warnings.unreachable')).toBeInTheDocument();
     const unlock = screen.getAllByLabelText(/campaignBuilder\.entries\.fields\.unlock/)[0];
