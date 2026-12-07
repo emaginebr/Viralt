@@ -3,7 +3,7 @@
 > Como funciona o upload de imagens da campanha (logo, capa, fundo e prêmio): formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, opções do fundo e configuração.
 
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 
 ---
 
@@ -210,16 +210,20 @@ Detalhes visuais (camadas, classes, tabela de contraste) em [`docs/design/compon
 
 ### API (`appsettings` ou variáveis de ambiente)
 
-| Chave | Descrição |
-|---|---|
-| `S3__BucketName` | Bucket (`emagine`) |
-| `S3__Prefix` | Pasta do projeto no bucket (`viralt/`) |
-| `S3__Region` | Região do bucket |
-| `S3__ServiceUrl` | Endpoint de provedor compatível (DigitalOcean Spaces, MinIO, R2). Vazio na AWS |
-| `S3__PublicBaseUrl` | Base pública das URLs (CDN). Se vazio, a URL é montada a partir do `ServiceUrl` ou do padrão da AWS |
-| `S3__AccessKey`, `S3__SecretKey` | **Secrets.** Credenciais do bucket |
+| Chave | Padrão | Descrição |
+|---|---|---|
+| `S3__BucketName` | `emagine` | Bucket do DigitalOcean Spaces |
+| `S3__Prefix` | `viralt/` | Pasta do projeto no bucket |
+| `S3__Region` | `nyc3` | Região do bucket |
+| `S3__ServiceUrl` | `https://nyc3.digitaloceanspaces.com` | Endpoint do DigitalOcean Spaces |
+| `S3__PublicBaseUrl` | `https://emagine.nyc3.digitaloceanspaces.com` | Base pública das URLs (origem do Spaces, sem CDN) |
+| `S3__AccessKey`, `S3__SecretKey` | — | **Secrets.** Credenciais do bucket. Únicos valores que cada ambiente precisa fornecer |
+
+Os valores não secretos acima já são o padrão em `appsettings`, `docker-compose.yml`, `.env.example` e no configmap do cluster (`deploy/k8s/`), iguais em todos os ambientes (Development, Docker local e Production).
 
 A configuração é validada no **primeiro uso** (upload ou exclusão), não na subida da API: sem ela, o envio falha com `502` e a causa vai para o log.
+
+> **Não existe S3 falso ou local.** O Viralt usa o bucket real em todos os ambientes; não há MinIO, s3mock nem outro emulador. Rodando localmente (`dotnet run` ou Docker Compose), os uploads vão para o bucket `emagine` de verdade, sob o prefixo `viralt/`. Por isso, para enviar imagens localmente é preciso preencher `VIRALT_S3_ACCESS_KEY` / `VIRALT_S3_SECRET_KEY` no `.env`; no cluster, elas vêm dos secrets do environment `production` do GitHub. Os arquivos enviados pelos participantes (comprovantes e uploads, feature 009) ficam no mesmo bucket, em `viralt/submissions/`, com **ACL privada** (veja [Privacidade dos arquivos](METODOS_DE_PONTUAR.pt-BR.md#privacidade-dos-arquivos)).
 
 ### Docker Compose (`.env`)
 
@@ -227,9 +231,9 @@ A configuração é validada no **primeiro uso** (upload ou exclusão), não na 
 |---|---|
 | `S3_BUCKET_NAME` (padrão `emagine`) | `S3__BucketName` |
 | `S3_PREFIX` (padrão `viralt/`) | `S3__Prefix` |
-| `S3_REGION` | `S3__Region` |
-| `S3_SERVICE_URL` | `S3__ServiceUrl` |
-| `S3_PUBLIC_BASE_URL` | `S3__PublicBaseUrl` |
+| `S3_REGION` (padrão `nyc3`) | `S3__Region` |
+| `S3_SERVICE_URL` (padrão `https://nyc3.digitaloceanspaces.com`) | `S3__ServiceUrl` |
+| `S3_PUBLIC_BASE_URL` (padrão `https://emagine.nyc3.digitaloceanspaces.com`) | `S3__PublicBaseUrl` |
 | `VIRALT_S3_ACCESS_KEY` | `S3__AccessKey` |
 | `VIRALT_S3_SECRET_KEY` | `S3__SecretKey` |
 
