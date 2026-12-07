@@ -45,6 +45,11 @@ public static class Startup
     public const int ENTRY_RATE_LIMIT_PERMITS = 30;
     public static readonly TimeSpan ENTRY_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
 
+    /// <summary>Rate limit policy of <c>POST api/Public/submit-entry</c> (feature 009, research R5): 5/min per IP.</summary>
+    public const string ENTRY_UPLOAD_RATE_LIMIT_POLICY = "entry-upload";
+    public const int ENTRY_UPLOAD_RATE_LIMIT_PERMITS = 5;
+    public static readonly TimeSpan ENTRY_UPLOAD_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
+
     public static IServiceCollection ConfigureServices(
         this IServiceCollection services,
         string connectionString,
@@ -123,6 +128,8 @@ public static class Startup
         services.AddScoped<ICampaignEntryService, CampaignEntryService>();
         services.AddScoped<IEntryCompletionService, EntryCompletionService>();
         services.AddScoped<IEntryAnswerService, EntryAnswerService>();
+        services.AddScoped<IEntrySubmissionService, EntrySubmissionService>();
+        services.AddScoped<INewsletterExportService, NewsletterExportService>();
         services.AddScoped<ICampaignFieldService, CampaignFieldService>();
         services.AddScoped<IClientService, ClientService>();
         services.AddScoped<IPrizeService, PrizeService>();
@@ -149,7 +156,8 @@ public static class Startup
 
     /// <summary>
     /// Organizer authentication (skill dotnet-auth): JWT Bearer HS256, token issuing, AuthService
-    /// and the <see cref="AUTH_RATE_LIMIT_POLICY"/> / <see cref="ENTRY_RATE_LIMIT_POLICY"/> rate limit policies. Only the HTTP API calls it,
+    /// and the <see cref="AUTH_RATE_LIMIT_POLICY"/> / <see cref="ENTRY_RATE_LIMIT_POLICY"/> /
+    /// <see cref="ENTRY_UPLOAD_RATE_LIMIT_POLICY"/> rate limit policies. Only the HTTP API calls it,
     /// so the background worker does not need <c>Jwt:Secret</c>.
     /// Fails fast (throws at startup) when <c>Jwt:Secret</c> is missing or shorter than 32 bytes.
     /// </summary>
@@ -205,6 +213,16 @@ public static class Startup
                     {
                         PermitLimit = ENTRY_RATE_LIMIT_PERMITS,
                         Window = ENTRY_RATE_LIMIT_WINDOW,
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+            options.AddPolicy(ENTRY_UPLOAD_RATE_LIMIT_POLICY, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = ENTRY_UPLOAD_RATE_LIMIT_PERMITS,
+                        Window = ENTRY_UPLOAD_RATE_LIMIT_WINDOW,
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));

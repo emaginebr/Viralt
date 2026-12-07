@@ -1,17 +1,21 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faBan, faCircleCheck, faClock, faCode, faCommentDots, faFileCsv, faTrash, faTrophy, faUsers,
+  faBan, faCircleCheck, faClock, faCode, faCommentDots, faEnvelopeOpenText, faFileCsv, faHourglassHalf, faTrash,
+  faTrophy, faUsers,
 } from '@fortawesome/free-solid-svg-icons';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useClient } from '../../hooks/useClient';
 import { useCampaignEntry } from '../../hooks/useCampaignEntry';
-import type { ClientInfo, EntryAnswerInfo } from '../../types/client';
-import { ANSWER_TYPES } from '../../Services/entryActionCatalog';
+import { CLIENT_ENTRY_STATUS, type ClientInfo, type EntryAnswerInfo, type EntrySubmissionInfo } from '../../types/client';
+import type { EntryMethod } from '../../types/campaignEntry';
+import { ANSWER_TYPES, ENTRY_ACTION_TYPE, isModeratedEntryAction } from '../../Services/entryActionCatalog';
 import { Skeleton } from '../../Components/ui/Skeleton';
+import { Tabs } from '../../Components/ui/Tabs';
 import AnswersModal, { type AnswerTask } from './AnswersModal';
+import SubmissionsPanel from './SubmissionsPanel';
 import { getApiUrl, getHeaders, handleUnauthorized } from '../../Services/apiHelpers';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Button } from '../../Components/ui/Button';
@@ -35,7 +39,14 @@ const ParticipantListPage = () => {
 
   const {
     clients, loading, error, loadClients, disqualifyClient, deleteClient, clearError, getAnswers,
+    listSubmissions, exportNewsletter,
   } = useClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [liveMessage, setLiveMessage] = useState('');
+  /** Polite announcement of the page (a repeated text is still announced). */
+  const announce = useCallback((message: string) => {
+    setLiveMessage((prev) => (prev === message ? `${message} ` : message));
+  }, []);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -55,6 +66,9 @@ const ParticipantListPage = () => {
   const [answersStatus, setAnswersStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [answersClient, setAnswersClient] = useState<ClientInfo | null>(null);
 
+  /** Every task of the campaign (newsletter export, "Envios" tab, points of a pending submission). */
+  const [campaignTasks, setCampaignTasks] = useState<EntryMethod[]>([]);
+
   const loadAnswers = useCallback(async () => {
     if (campaignIdNum <= 0) return;
     setAnswersStatus('loading');
@@ -62,9 +76,15 @@ const ParticipantListPage = () => {
     try {
       const listed = await listEntryMethods(campaignIdNum);
       if (listed.sucesso) {
+        setCampaignTasks(listed.entryMethods);
         tasks = listed.entryMethods
           .filter((entry) => ANSWER_TYPES.has(entry.entryType))
-          .map((entry) => ({ entryId: entry.entryId, entryType: entry.entryType, title: entry.title }));
+          .map((entry) => ({
+            entryId: entry.entryId,
+            entryType: entry.entryType,
+            title: entry.title,
+            questionCount: entry.survey?.questions.length,
+          }));
       }
     } catch { /* the tasks are also derived from the answers below */ }
     setAnswerTasks(tasks);
@@ -102,6 +122,76 @@ const ParticipantListPage = () => {
   }, [answers]);
 
   const showAnswersColumn = !!answerTasks && answerTasks.length > 0;
+
+  // --- Submissions (feature 009, components.md §32): one call, filtered in the panel. ---
+  const [submissions, setSubmissions] = useState<EntrySubmissionInfo[]>([]);
+  const [submissionsStatus, setSubmissionsStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+
+  const loadSubmissions = useCallback(async () => {
+    if (campaignIdNum <= 0) return;
+    setSubmissionsStatus('loading');
+    try {
+      const result = await listSubmissions(campaignIdNum);
+      setSubmissions(result.submissions);
+      setSubmissionsStatus('ready');
+    } catch {
+      setSubmissionsStatus('failed');
+    }
+  }, [campaignIdNum, listSubmissions]);
+
+  useEffect(() => {
+    void loadSubmissions();
+  }, [loadSubmissions]);
+
+  const updateSubmission = useCallback((clientEntryId: number, patch: Partial<EntrySubmissionInfo>) => {
+    setSubmissions((prev) => prev.map((item) => (item.clientEntryId === clientEntryId ? { ...item, ...patch } : item)));
+  }, []);
+
+  const taskPoints = useMemo(
+    () => new Map(campaignTasks.map((task): [number, number] => [task.entryId, task.entries])),
+    [campaignTasks],
+  );
+  const hasModeratedTask = campaignTasks.some((task) => isModeratedEntryAction(task.entryType));
+  const hasNewsletterTask = campaignTasks.some((task) => task.entryType === ENTRY_ACTION_TYPE.NEWSLETTER_SUBSCRIPTION);
+  // The tab exists with a moderated task, or when submissions remain from a removed task (§32.1).
+  const showSubmissionsTab = hasModeratedTask || submissions.length > 0;
+  const pendingSubmissions = submissions.filter((item) => item.status === CLIENT_ENTRY_STATUS.PENDING).length;
+  const activeTab = showSubmissionsTab && searchParams.get('tab') === 'envios' ? 'envios' : 'participants';
+
+  const changeTab = (tab: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'envios') next.set('tab', 'envios');
+    else next.delete('tab');
+    setSearchParams(next, { replace: true });
+  };
+
+  // --- Newsletter export (§32.1) ---
+  const [exportingNewsletter, setExportingNewsletter] = useState(false);
+
+  const handleExportNewsletter = useCallback(async () => {
+    if (exportingNewsletter) return;
+    setExportingNewsletter(true);
+    setActionError(null);
+    try {
+      const { blob, fileName } = await exportNewsletter(campaignIdNum);
+      // Only the header line (BOM and the trailing line break do not count): nobody subscribed yet.
+      const text = typeof blob.text === 'function' ? await blob.text() : '';
+      const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((line) => line.trim() !== '');
+      if (text && lines.length <= 1) toast.info(t('participantList.exportNewsletterEmpty'));
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(downloadUrl);
+    } catch {
+      setActionError(t('participantList.exportNewsletterFailed'));
+    } finally {
+      setExportingNewsletter(false);
+    }
+  }, [campaignIdNum, exportNewsletter, exportingNewsletter, t]);
 
   // Client-side filter
   const filteredClients = useMemo(() => {
@@ -300,65 +390,9 @@ const ParticipantListPage = () => {
     },
   ];
 
-  return (
-    <PageContainer>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            className="mb-1"
-            label={t('shared.breadcrumb')}
-            items={[
-              { label: t('layout.nav.campaigns'), to: '/campaigns' },
-              { label: t('participantList.campaign'), to: `/campaigns/${campaignIdNum}` },
-              { label: t('participantList.title') },
-            ]}
-          />
-        }
-        title={t('participantList.title')}
-        description={t('participantList.description')}
-        actions={
-          <>
-            <Button
-              variant="outline"
-              leftIcon={<FontAwesomeIcon icon={faFileCsv} aria-hidden="true" />}
-              onClick={() => handleExport('csv')}
-            >
-              {t('participantList.exportCsv')}
-            </Button>
-            <Button
-              variant="outline"
-              leftIcon={<FontAwesomeIcon icon={faCode} aria-hidden="true" />}
-              onClick={() => handleExport('json')}
-            >
-              {t('participantList.exportJson')}
-            </Button>
-          </>
-        }
-      />
-
-      {(error || actionError) && (
-        <Alert
-          variant="danger"
-          className="mb-6"
-          dismissible
-          dismissLabel={t('shared.dismissAlert')}
-          onDismiss={() => { clearError(); setActionError(null); }}
-        >
-          {error || actionError}
-        </Alert>
-      )}
-
-      {showAnswersColumn && answersStatus === 'failed' && (
-        <Alert variant="warning" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{t('participantList.answers.loadFailed')}</span>
-            <Button variant="outline" size="sm" onClick={() => { void loadAnswers(); }}>
-              {t('participantList.answers.retry')}
-            </Button>
-          </div>
-        </Alert>
-      )}
-
+  /** Search + table + pagination (the "Participantes" tab, or the whole page without "Envios"). */
+  const participantsContent = (
+    <>
       <form
         role="search"
         aria-label={t('participantList.searchLabel')}
@@ -405,6 +439,116 @@ const ParticipantListPage = () => {
           labels={paginationLabels}
         />
       )}
+    </>
+  );
+
+  return (
+    <PageContainer>
+      <PageHeader
+        breadcrumb={
+          <Breadcrumb
+            className="mb-1"
+            label={t('shared.breadcrumb')}
+            items={[
+              { label: t('layout.nav.campaigns'), to: '/campaigns' },
+              { label: t('participantList.campaign'), to: `/campaigns/${campaignIdNum}` },
+              { label: t('participantList.title') },
+            ]}
+          />
+        }
+        title={t('participantList.title')}
+        description={t('participantList.description')}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              leftIcon={<FontAwesomeIcon icon={faFileCsv} aria-hidden="true" />}
+              onClick={() => handleExport('csv')}
+            >
+              {t('participantList.exportCsv')}
+            </Button>
+            <Button
+              variant="outline"
+              leftIcon={<FontAwesomeIcon icon={faCode} aria-hidden="true" />}
+              onClick={() => handleExport('json')}
+            >
+              {t('participantList.exportJson')}
+            </Button>
+            {hasNewsletterTask && (
+              <Button
+                variant="outline"
+                loading={exportingNewsletter}
+                loadingText={t('participantList.exportingNewsletter')}
+                leftIcon={<FontAwesomeIcon icon={faEnvelopeOpenText} aria-hidden="true" />}
+                onClick={() => { void handleExportNewsletter(); }}
+              >
+                {t('participantList.exportNewsletter')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <p className="sr-only" aria-live="polite">{liveMessage}</p>
+
+      {(error || actionError) && (
+        <Alert
+          variant="danger"
+          className="mb-6"
+          dismissible
+          dismissLabel={t('shared.dismissAlert')}
+          onDismiss={() => { clearError(); setActionError(null); }}
+        >
+          {error || actionError}
+        </Alert>
+      )}
+
+      {showAnswersColumn && answersStatus === 'failed' && (
+        <Alert variant="warning" className="mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{t('participantList.answers.loadFailed')}</span>
+            <Button variant="outline" size="sm" onClick={() => { void loadAnswers(); }}>
+              {t('participantList.answers.retry')}
+            </Button>
+          </div>
+        </Alert>
+      )}
+
+      {showSubmissionsTab ? (
+        <Tabs
+          label={t('participantList.tabs.label')}
+          value={activeTab}
+          onValueChange={changeTab}
+          className="mb-2"
+          items={[
+            {
+              id: 'participants',
+              label: t('participantList.tabs.participants', { count: clients.length }),
+              content: participantsContent,
+            },
+            {
+              id: 'envios',
+              label: t('participantList.tabs.submissions'),
+              badge: pendingSubmissions > 0 ? (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warning-subtle px-2.5 py-1 text-xs font-semibold text-foreground">
+                  <FontAwesomeIcon icon={faHourglassHalf} className="text-warning" aria-hidden="true" />
+                  {t('participantList.submissions.pendingBadge', { count: pendingSubmissions })}
+                </span>
+              ) : undefined,
+              content: (
+                <SubmissionsPanel
+                  submissions={submissions}
+                  status={submissionsStatus}
+                  onRetry={() => { void loadSubmissions(); }}
+                  taskPoints={taskPoints}
+                  onUpdate={updateSubmission}
+                  onReload={() => { void loadSubmissions(); }}
+                  announce={announce}
+                />
+              ),
+            },
+          ]}
+        />
+      ) : participantsContent}
 
       <AnswersModal
         open={answersClient !== null}

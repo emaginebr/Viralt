@@ -75,7 +75,7 @@ public class EntryAnswersTests
         await _sut.GetAnswersAsync(CampaignId, Owner);
 
         _clientEntryRepo.Verify(r => r.ListAnswersByCampaignAsync(CampaignId,
-            It.Is<IReadOnlyCollection<int>>(types => types.OrderBy(t => t).SequenceEqual(new[] { 7, 8, 22 }))), Times.Once);
+            It.Is<IReadOnlyCollection<int>>(types => types.OrderBy(t => t).SequenceEqual(new[] { 7, 8, 22, 46 }))), Times.Once);
     }
 
     [Fact]
@@ -189,5 +189,108 @@ public class EntryAnswersTests
         Assert.Equal((bruno.ClientId, question.EntryId, "Morango"), (answers[1].ClientId, answers[1].EntryId, answers[1].Value));
         Assert.DoesNotContain(answers, a => a.Value.StartsWith("ERRADO"));
         Assert.Null(await sut.GetAnswersAsync(campaign.CampaignId, OtherOwner));
+    }
+
+    // ---------- T030 (feature 009): survey answers (type 46, answer_data) ----------
+
+    [Fact]
+    public async Task GetAnswersAsync_ShouldMapSurveySnapshotToAnswersWithNullValue()
+    {
+        var survey = Entry(60, EntryActionType.Survey, "Pesquisa rápida");
+        var completion = Completion(7, survey, null, 0);
+        completion.AnswerData = Viralt.Domain.Utils.EntryJson.SerializeAnswers(new List<EntrySurveyAnswerSnapshot>
+        {
+            new() { QuestionId = "q1", Question = "Qual produto você prefere?", Answer = new List<string> { "Camiseta" } },
+            new() { QuestionId = "q2", Question = "Comentário", Answer = "<b>ótimo</b>" }
+        });
+        var question = Entry(45, EntryActionType.BonusFormField);
+        GivenCompletions(completion, Completion(7, question, "Morango", 1));
+
+        var answers = await _sut.GetAnswersAsync(CampaignId, Owner);
+
+        Assert.Equal(2, answers.Count);
+        var surveyAnswer = answers[0];
+        Assert.Equal((int)EntryActionType.Survey, surveyAnswer.EntryType);
+        Assert.Null(surveyAnswer.Value);
+        Assert.Equal(new[] { "q1", "q2" }, surveyAnswer.Answers.Select(a => a.QuestionId));
+        Assert.Equal("Qual produto você prefere?", surveyAnswer.Answers[0].Question);
+        Assert.Equal("[\"Camiseta\"]", System.Text.Json.JsonSerializer.Serialize(surveyAnswer.Answers[0].Answer));
+        Assert.Equal("<b>ótimo</b>", ((System.Text.Json.JsonElement)surveyAnswer.Answers[1].Answer).GetString()); // plain text
+        // Non-survey answers keep "value" and have no "answers".
+        Assert.Equal("Morango", answers[1].Value);
+        Assert.Null(answers[1].Answers);
+    }
+
+    [Fact]
+    public async Task GetAnswersAsync_ShouldLeaveOutSurveyCompletionWithoutAnswerData()
+    {
+        GivenCompletions(Completion(7, Entry(60, EntryActionType.Survey), null, 0));
+
+        Assert.Empty(await _sut.GetAnswersAsync(CampaignId, Owner));
+    }
+
+    [Fact]
+    public async Task GetAnswersAsync_ShouldReturnQuestionTextOfTheTime_WhenSurveyIsEditedAfterAnswering()
+    {
+        var options = new DbContextOptionsBuilder<ViraltContext>()
+            .UseInMemoryDatabase($"entry-answers-survey-{Guid.NewGuid():N}")
+            .Options;
+        using var context = new ViraltContext(options);
+
+        var campaign = new Campaign { UserId = Owner, Title = "Campanha", Slug = "campanha", Status = 2, IsPublished = true, Timezone = "America/Sao_Paulo" };
+        context.Campaigns.Add(campaign);
+        context.SaveChanges();
+        var ana = new Client { CampaignId = campaign.CampaignId, Token = "tok-ana", ReferralToken = "REFANA000000", Name = "Ana", Email = "ana@example.com", CreatedAt = new DateTime(2026, 11, 1) };
+        context.Clients.Add(ana);
+        var definition = new EntrySurveyInfo
+        {
+            Questions = new List<EntrySurveyQuestionInfo>
+            {
+                new()
+                {
+                    Id = "q1", Text = "Qual produto você prefere?", Kind = EntrySurveyQuestionKinds.SINGLE, Required = true,
+                    Options = new List<EntrySurveyOptionInfo> { new() { Id = "o1", Text = "Camiseta" }, new() { Id = "o2", Text = "Boné" } }
+                },
+                new() { Id = "q2", Text = "Por quê?", Kind = EntrySurveyQuestionKinds.TEXT }
+            }
+        };
+        var survey = new CampaignEntry
+        {
+            CampaignId = campaign.CampaignId, EntryType = (int)EntryActionType.Survey, Title = "Pesquisa", Entries = 2,
+            SurveyData = Viralt.Domain.Utils.EntryJson.SerializeSurvey(definition)
+        };
+        context.CampaignEntries.Add(survey);
+        context.SaveChanges();
+
+        var campaignRepository = new CampaignRepository(context);
+        var clientEntryRepository = new ClientEntryRepository(context);
+        var completion = new EntryCompletionService(new ClientRepository(context), new CampaignEntryRepository(context),
+            campaignRepository, clientEntryRepository, new FixedTimeProvider(new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero)));
+        var result = completion.CompleteWithInput("tok-ana", survey.EntryId, new EntryCompletionInput
+        {
+            SurveyAnswers = new List<EntrySurveyAnswerInput>
+            {
+                new() { QuestionId = "q1", OptionIds = new List<string> { "o1" } },
+                new() { QuestionId = "q2", Text = "Confortável" }
+            }
+        });
+        Assert.True(result.Sucesso);
+
+        // The organizer renames the question and the option afterwards.
+        definition.Questions[0].Text = "Pergunta editada";
+        definition.Questions[0].Options[0].Text = "Opção editada";
+        survey.SurveyData = Viralt.Domain.Utils.EntryJson.SerializeSurvey(definition);
+        context.SaveChanges();
+
+        var answers = await new EntryAnswerService(campaignRepository, clientEntryRepository).GetAnswersAsync(campaign.CampaignId, Owner);
+
+        var answer = Assert.Single(answers);
+        Assert.Equal((int)EntryActionType.Survey, answer.EntryType);
+        Assert.Null(answer.Value);
+        Assert.Equal("Qual produto você prefere?", answer.Answers[0].Question);
+        Assert.Equal("[\"Camiseta\"]", System.Text.Json.JsonSerializer.Serialize(answer.Answers[0].Answer));
+        Assert.Equal("Por quê?", answer.Answers[1].Question);
+        Assert.Equal("\"Confortável\"", System.Text.Json.JsonSerializer.Serialize(answer.Answers[1].Answer,
+            new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
     }
 }

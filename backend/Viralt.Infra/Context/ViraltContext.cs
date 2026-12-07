@@ -138,6 +138,9 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.ExternalEntryId).HasMaxLength(200).HasColumnName("external_entry_id");
             entity.Property(e => e.EventStartAt).HasColumnType("timestamp without time zone").HasColumnName("event_start_at");
             entity.Property(e => e.EventEndAt).HasColumnType("timestamp without time zone").HasColumnName("event_end_at");
+            entity.Property(e => e.ReferralLimit).HasColumnName("referral_limit");
+            entity.Property(e => e.MinPreviousCampaigns).HasColumnName("min_previous_campaigns");
+            entity.Property(e => e.SurveyData).HasColumnType("jsonb").HasColumnName("survey_data");
 
             entity.HasOne(d => d.Campaign).WithMany(p => p.CampaignEntries)
                 .HasForeignKey(d => d.CampaignId)
@@ -243,6 +246,11 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.Verified).HasDefaultValue(false).HasColumnName("verified");
             entity.Property(e => e.VerificationData).HasColumnName("verification_data");
             entity.Property(e => e.EntriesEarned).HasDefaultValue(0).HasColumnName("entries_earned");
+            entity.Property(e => e.FileKey).HasMaxLength(300).HasColumnName("file_key");
+            entity.Property(e => e.FileContentType).HasMaxLength(100).HasColumnName("file_content_type");
+            entity.Property(e => e.RejectionReason).HasMaxLength(300).HasColumnName("rejection_reason");
+            entity.Property(e => e.ReviewedAt).HasColumnType("timestamp without time zone").HasColumnName("reviewed_at");
+            entity.Property(e => e.AnswerData).HasColumnType("jsonb").HasColumnName("answer_data");
 
             entity.HasIndex(e => new { e.ClientId, e.EntryId })
                 .HasDatabaseName("ix_client_entries_client_entry");
@@ -361,6 +369,13 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.ReferredClientId).HasColumnName("referred_client_id");
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
             entity.Property(e => e.BonusEntriesAwarded).HasDefaultValue(0).HasColumnName("bonus_entries_awarded");
+            entity.Property(e => e.EntryId).HasColumnName("entry_id");
+
+            // Refer-a-friend entry that credited the referral (feature 009); no navigation.
+            entity.HasOne<CampaignEntry>().WithMany()
+                .HasForeignKey(d => d.EntryId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_campaign_entry_referral");
 
             entity.HasOne(d => d.Campaign).WithMany()
                 .HasForeignKey(d => d.CampaignId)

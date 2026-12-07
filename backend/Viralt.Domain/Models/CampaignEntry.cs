@@ -24,6 +24,12 @@ public class CampaignEntry
     public DateTime? EventStartAt { get; set; }
     /// <summary>Event end of AddToCalendar (49), UTC wall clock; null = campaign end.</summary>
     public DateTime? EventEndAt { get; set; }
+    /// <summary>Refer a friend (3): referrals that earn points; null = no limit (feature 009).</summary>
+    public int? ReferralLimit { get; set; }
+    /// <summary>Loyalty bonus (47): minimum previous campaigns of the same organizer; null = 1.</summary>
+    public int? MinPreviousCampaigns { get; set; }
+    /// <summary>Survey (46): definition as JSON (<c>jsonb</c>), see <c>EntrySurveyInfo</c>.</summary>
+    public string SurveyData { get; set; }
 
     public virtual Campaign Campaign { get; set; }
     public virtual ICollection<CampaignEntryOption> CampaignEntryOptions { get; set; } = new List<CampaignEntryOption>();

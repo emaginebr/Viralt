@@ -55,6 +55,7 @@ describe('campaignEntryService', () => {
     expect(JSON.parse(init.body as string)).toEqual({
       ...insertData(), entryId: 0,
       entryLabel: null, entryValue: null, instructions: null, eventStartAt: null, eventEndAt: null,
+      referralLimit: null, minPreviousCampaigns: null, survey: null,
     });
     expect(result.sucesso).toBe(true);
     expect(result.entryMethod).toMatchObject({ entryId: 45, unlockAfterPoints: 5, icon: 'visit-page' });

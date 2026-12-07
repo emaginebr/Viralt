@@ -6,7 +6,22 @@ import type { EntryCompletionOutcome } from '../types/campaignEntry';
  * Participant-side state of an entry action (data-model §6). The server applies the same rules
  * (research R5–R7); this only mirrors them for the UI.
  */
-export type EntryMethodStateName = 'closed' | 'waitingMandatory' | 'locked' | 'doneToday' | 'done' | 'available';
+export type EntryMethodStateName =
+  | 'closed'
+  | 'waitingMandatory'
+  | 'locked'
+  | 'doneToday'
+  | 'done'
+  | 'available'
+  // Feature 009 (components.md §31.7): moderated tasks and the referral limit.
+  | 'pending'
+  | 'rejected'
+  | 'referralCapped';
+
+/** `client_entries.status` (mirror of `CLIENT_ENTRY_STATUS` in types/client.ts). */
+const STATUS_APPROVED = 1;
+const STATUS_PENDING = 2;
+const STATUS_REJECTED = 3;
 
 /** Fallback when the campaign timezone is empty or not a valid IANA id (research R6). */
 export const DEFAULT_CAMPAIGN_TIMEZONE = 'America/Sao_Paulo';
@@ -18,6 +33,10 @@ export interface EntryMethodRuleInput {
   mandatory: boolean;
   /** 0 = available from the start */
   unlockAfterPoints: number;
+  /** `EntryActionType`; the referral (3) is never "done", it counts referrals (feature 009) */
+  entryType?: number;
+  /** Referral (3): max referrals that earn points; `null` = no limit */
+  referralLimit?: number | null;
 }
 
 /** One completion row (`ClientEntry` of `publicService.getMyEntries` satisfies it). */
@@ -26,7 +45,22 @@ export interface EntryCompletionInput {
   entryMethodId: number | null;
   /** UTC `timestamp without time zone` (no `Z`) — or any ISO string with a zone designator */
   completedAt: string | null;
+  /** 1 approved (default for older rows), 2 pending review, 3 rejected (feature 009, R2) */
+  status?: number | null;
+  /** Organizer reason of a rejected row */
+  rejectionReason?: string | null;
 }
+
+/** Approved row (rows without status are approved, as before feature 009). */
+export const isApprovedCompletion = (completion: EntryCompletionInput): boolean =>
+  completion.status === undefined || completion.status === null || completion.status === STATUS_APPROVED;
+
+export const isPendingCompletion = (completion: EntryCompletionInput): boolean => completion.status === STATUS_PENDING;
+
+export const isRejectedCompletion = (completion: EntryCompletionInput): boolean => completion.status === STATUS_REJECTED;
+
+/** Rows that count for the rules (R2): approved and pending; rejected rows count for nothing. */
+const countsForRules = (completion: EntryCompletionInput): boolean => !isRejectedCompletion(completion);
 
 export interface EntryMethodStateInput {
   entry: EntryMethodRuleInput;
@@ -106,7 +140,8 @@ export const hasPendingMandatory = (
   entries.some((entry) =>
     entry.mandatory
     && (entry.entryType === undefined || isEntryActionAvailable(entry.entryType))
-    && !completions.some((c) => isCompletionOf(c, entry.entryMethodId)));
+    // A submission "em análise" already counts (R2); a rejected one does not.
+    && !completions.some((c) => isCompletionOf(c, entry.entryMethodId) && countsForRules(c)));
 
 /** Campaign statuses that close participation (3 Ended, 4 Paused, 5 Archived; mirror of the server). */
 export const CLOSED_CAMPAIGN_STATUSES: ReadonlySet<number> = new Set([3, 4, 5]);
@@ -142,6 +177,23 @@ export const isCampaignOpen = (campaign: CampaignOpenInput, now: Date | number):
 export const getEntryMethodState = ({
   entry, completions, totalPoints, hasPendingMandatory: pendingMandatory, campaignOpen, timezone, now,
 }: EntryMethodStateInput): EntryMethodStateResult => {
+  const own = completions.filter((c) => isCompletionOf(c, entry.entryMethodId));
+  const isReferral = entry.entryType !== undefined && getEntryActionKind(entry.entryType) === 'referral';
+
+  const today = entry.daily ? toCampaignLocalDate(now, timezone) : null;
+  const isToday = (c: EntryCompletionInput): boolean => {
+    if (today === null) return false;
+    const completedAt = parseUtcDate(c.completedAt);
+    return !Number.isNaN(completedAt) && toCampaignLocalDate(completedAt, timezone) === today;
+  };
+  /** Rows that decide done/pending/rejected: every row, or only today's for a daily task. */
+  const relevant = entry.daily ? own.filter(isToday) : own;
+
+  // "Em análise" wins over "Campanha encerrada": the decision still comes (§31.7).
+  if (!isReferral && !relevant.some(isApprovedCompletion) && relevant.some(isPendingCompletion)) {
+    return { state: 'pending', pointsMissing: 0 };
+  }
+
   if (!campaignOpen) return { state: 'closed', pointsMissing: 0 };
 
   if (!entry.mandatory && pendingMandatory) return { state: 'waitingMandatory', pointsMissing: 0 };
@@ -150,19 +202,42 @@ export const getEntryMethodState = ({
   const points = Number.isFinite(totalPoints) ? totalPoints : 0;
   if (points < threshold) return { state: 'locked', pointsMissing: threshold - points };
 
-  const own = completions.filter((c) => isCompletionOf(c, entry.entryMethodId));
-
-  if (entry.daily) {
-    const today = toCampaignLocalDate(now, timezone);
-    const doneToday = today !== null && own.some((c) => {
-      const completedAt = parseUtcDate(c.completedAt);
-      return !Number.isNaN(completedAt) && toCampaignLocalDate(completedAt, timezone) === today;
-    });
-    return { state: doneToday ? 'doneToday' : 'available', pointsMissing: 0 };
+  if (isReferral) {
+    // One approved row per friend who signed up; the task itself is never "done".
+    const limit = entry.referralLimit ?? null;
+    const count = own.filter(isApprovedCompletion).length;
+    return { state: limit !== null && limit > 0 && count >= limit ? 'referralCapped' : 'available', pointsMissing: 0 };
   }
 
-  return { state: own.length > 0 ? 'done' : 'available', pointsMissing: 0 };
+  if (relevant.some(isApprovedCompletion)) {
+    return { state: entry.daily ? 'doneToday' : 'done', pointsMissing: 0 };
+  }
+  if (relevant.some(isRejectedCompletion)) return { state: 'rejected', pointsMissing: 0 };
+  return { state: 'available', pointsMissing: 0 };
 };
+
+/** Referrals that earned points (one approved row of the referral task per friend). */
+export const countReferrals = (entryMethodId: number, completions: readonly EntryCompletionInput[]): number =>
+  completions.filter((c) => isCompletionOf(c, entryMethodId) && isApprovedCompletion(c)).length;
+
+/** Latest row of a task (by `completedAt`, list order for ties), or null. */
+export const latestCompletionOf = <T extends EntryCompletionInput>(
+  entryMethodId: number,
+  completions: readonly T[],
+): T | null => {
+  let latest: { row: T; at: number } | null = null;
+  completions.forEach((completion, index) => {
+    if (!isCompletionOf(completion, entryMethodId)) return;
+    const parsed = parseUtcDate(completion.completedAt);
+    const at = Number.isNaN(parsed) ? index : parsed;
+    if (!latest || at >= latest.at) latest = { row: completion, at };
+  });
+  return latest ? (latest as { row: T }).row : null;
+};
+
+/** Whether the participant completed the task at least once (approved rows only). */
+export const hasApprovedCompletion = (entryMethodId: number, completions: readonly EntryCompletionInput[]): boolean =>
+  completions.some((c) => isCompletionOf(c, entryMethodId) && isApprovedCompletion(c));
 
 // ---------------------------------------------------------------------------------------------
 // Feature 008: link actions without URL and the answer actions
@@ -204,12 +279,55 @@ export const toCompletionOutcome = (result: {
   sucesso: boolean;
   code?: string | null;
   retryAfterSeconds?: number | null;
+  erros?: string[] | null;
 }): EntryCompletionOutcome => {
   if (result.sucesso) return { ok: true };
   const retry = result.code === 'TOO_MANY_ATTEMPTS'
     ? (typeof result.retryAfterSeconds === 'number' && result.retryAfterSeconds > 0 ? result.retryAfterSeconds : DEFAULT_RETRY_AFTER_SECONDS)
     : null;
-  return { ok: false, code: result.code ?? null, retryAfterSeconds: retry };
+  const outcome: EntryCompletionOutcome = { ok: false, code: result.code ?? null, retryAfterSeconds: retry };
+  if (Array.isArray(result.erros) && result.erros.length > 0) outcome.erros = result.erros;
+  return outcome;
+};
+
+/**
+ * Refusals of the level 3 cards answered inside the card (feature 009, components.md §31): the
+ * page shows no toast for them.
+ */
+export const LEVEL3_INLINE_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'FILE_REQUIRED',
+  'INVALID_FILE_TYPE',
+  'FILE_TOO_LARGE',
+  'INVALID_SURVEY',
+  'CONSENT_REQUIRED',
+  'EMAIL_REQUIRED',
+  'LOYALTY_NOT_ELIGIBLE',
+]);
+
+/** Whether the card shows the refusal itself (answer actions and level 3 forms). */
+export const isInlineRefusal = (code: string | null | undefined): boolean =>
+  isAnswerRefusal(code) || (!!code && LEVEL3_INLINE_REFUSAL_CODES.has(code));
+
+/**
+ * `INVALID_SURVEY` messages of the server (`"q1: mensagem"`) by question id. Messages without a
+ * known prefix are returned in `other`.
+ */
+export const splitSurveyErrors = (
+  erros: readonly string[] | null | undefined,
+  questionIds: readonly string[],
+): { byQuestion: Map<string, string>; other: string[] } => {
+  const byQuestion = new Map<string, string>();
+  const other: string[] = [];
+  const known = new Set(questionIds);
+  (erros ?? []).forEach((message) => {
+    const match = /^\s*([A-Za-z0-9_-]{1,20})\s*:\s*(.*)$/s.exec(message);
+    if (match && known.has(match[1])) {
+      if (!byQuestion.has(match[1])) byQuestion.set(match[1], match[2].trim());
+    } else {
+      other.push(message);
+    }
+  });
+  return { byQuestion, other };
 };
 
 /** One completion with the answer kept by the server (`ClientEntry` satisfies it). */

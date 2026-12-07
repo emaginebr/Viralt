@@ -22,7 +22,9 @@ namespace Viralt.Infra.AppServices;
 /// <item>idempotent delete and provider errors mapped to <see cref="S3StorageException"/>;</item>
 /// <item>configuration validated on first use (<see cref="S3Setting.Validate"/>), not at startup.</item>
 /// </list>
-/// Objects are read publicly through the bucket policy; no ACL is set.
+/// Campaign images are read publicly through the bucket policy; no ACL is set. Participant files
+/// of the moderated entries (feature 009) are stored with <see cref="S3CannedACL.Private"/> and read
+/// only through <see cref="OpenReadAsync"/>.
 /// </summary>
 public partial class ImageAppService : IImageAppService
 {
@@ -107,6 +109,111 @@ public partial class ImageAppService : IImageAppService
         };
     }
 
+    public async Task<ImageUploadResult> UploadSubmissionAsync(Stream content, string subFolder, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var folder = NormalizeSubFolder(subFolder);
+
+        // Non-seekable streams are buffered up to the limit (+1 byte to detect an oversized file).
+        var body = content;
+        if (!content.CanSeek)
+        {
+            var buffer = new MemoryStream();
+            await CopyLimitedAsync(content, buffer, SubmissionFileRules.MAX_BYTES + 1, ct);
+            buffer.Position = 0;
+            body = buffer;
+        }
+
+        try
+        {
+            var start = body.Position;
+            var size = body.Length - start;
+            if (size <= 0)
+                throw new InvalidSubmissionFileException(tooLarge: false);
+            if (size > SubmissionFileRules.MAX_BYTES)
+                throw new InvalidSubmissionFileException(tooLarge: true);
+
+            var header = new byte[SIGNATURE_LENGTH];
+            var read = await ReadHeaderAsync(body, header, ct);
+            body.Position = start;
+
+            var type = DetectSubmissionType(header, read)
+                ?? throw new InvalidSubmissionFileException(tooLarge: false);
+
+            EnsureConfigured();
+
+            var name = $"{Guid.NewGuid():N}.{type.Extension}";
+            var key = string.IsNullOrEmpty(folder) ? name : $"{folder}/{name}";
+            var request = new PutObjectRequest
+            {
+                BucketName = _setting.BucketName.Trim(),
+                Key = ToFullKey(key),
+                InputStream = body,
+                ContentType = type.ContentType,
+                // Participant files may hold personal data: never publicly readable (research R3).
+                CannedACL = S3CannedACL.Private,
+                AutoCloseStream = false
+            };
+
+            try
+            {
+                await ExecuteAsync(() => _s3Client.PutObjectAsync(request, ct), key, ct);
+            }
+            catch (S3StorageException ex)
+            {
+                _logger.LogError(ex, "S3: failed to store submission {Key} ({ErrorCode})", request.Key, ex.ErrorCode);
+                throw;
+            }
+
+            _logger.LogInformation("S3: submission {Key} stored privately ({ContentType}, {Size} bytes)", request.Key, type.ContentType, size);
+
+            return new ImageUploadResult
+            {
+                Key = key,
+                ContentType = type.ContentType,
+                Size = size
+            };
+        }
+        finally
+        {
+            if (!ReferenceEquals(body, content))
+                await body.DisposeAsync();
+        }
+    }
+
+    public async Task<StoredFileResult> OpenReadAsync(string key, CancellationToken ct = default)
+    {
+        var relativeKey = NormalizeKey(key);
+        EnsureConfigured();
+
+        var request = new GetObjectRequest
+        {
+            BucketName = _setting.BucketName.Trim(),
+            Key = ToFullKey(relativeKey)
+        };
+
+        try
+        {
+            using var response = await ExecuteAsync(() => _s3Client.GetObjectAsync(request, ct), relativeKey, ct);
+            // Buffered (files are capped at 10 MB) so the provider connection is released here and
+            // provider errors surface before the API starts writing the answer.
+            var content = new MemoryStream();
+            await response.ResponseStream.CopyToAsync(content, ct);
+            content.Position = 0;
+            return new StoredFileResult
+            {
+                Content = content,
+                ContentType = response.Headers?.ContentType ?? string.Empty,
+                Length = content.Length
+            };
+        }
+        catch (S3StorageException ex)
+        {
+            _logger.LogError(ex, "S3: failed to read {Key} ({ErrorCode})", request.Key, ex.ErrorCode);
+            throw;
+        }
+    }
+
     public async Task DeleteAsync(string key, CancellationToken ct = default)
     {
         // Nothing stored: deleting "nothing" is a no-op (idempotent).
@@ -176,7 +283,35 @@ public partial class ImageAppService : IImageAppService
     private static readonly ImageType GIF = new("gif", "image/gif");
     private static readonly ImageType WEBP = new("webp", "image/webp");
 
+    private static readonly ImageType PDF = new("pdf", "application/pdf");
+
     private static readonly byte[] PNG_SIGNATURE = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+
+    /// <summary>Images plus PDF, accepted only for participant submissions.</summary>
+    private static ImageType DetectSubmissionType(byte[] header, int length)
+    {
+        var span = header.AsSpan(0, length);
+        return DetectImageType(span) ?? DetectDocumentType(span);
+    }
+
+    /// <summary>PDF (<c>%PDF-</c>), accepted only for participant submissions.</summary>
+    private static ImageType DetectDocumentType(ReadOnlySpan<byte> h) =>
+        h.Length >= 5 && h[..5].SequenceEqual("%PDF-"u8) ? PDF : null;
+
+    /// <summary>Copies at most <paramref name="limit"/> bytes (enough to detect an oversized file).</summary>
+    private static async Task CopyLimitedAsync(Stream source, Stream destination, long limit, CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        long total = 0;
+        while (total < limit)
+        {
+            var toRead = (int)Math.Min(buffer.Length, limit - total);
+            var read = await source.ReadAsync(buffer.AsMemory(0, toRead), ct);
+            if (read == 0) break;
+            await destination.WriteAsync(buffer.AsMemory(0, read), ct);
+            total += read;
+        }
+    }
 
     /// <summary>Recognises JPEG, PNG, GIF87a/89a and RIFF/WEBP; anything else (SVG included) is null.</summary>
     private static ImageType DetectImageType(ReadOnlySpan<byte> h)

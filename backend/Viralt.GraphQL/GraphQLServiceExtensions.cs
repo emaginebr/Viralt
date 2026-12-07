@@ -18,6 +18,7 @@ public static class GraphQLServiceExtensions
             .AddTypeExtension<Admin.AdminQuery>()
             .AddTypeExtension<Public.PublicQuery>()
             .AddType<CampaignEntryType>()
+            .AddType<ClientEntryType>()
             .AddType<CampaignFieldType>()
             .AddType<PrizeType>()
             .AddType<WinnerType>()

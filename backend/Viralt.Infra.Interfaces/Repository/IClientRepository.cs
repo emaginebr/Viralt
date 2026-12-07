@@ -9,6 +9,13 @@ public interface IClientRepository<TModel> where TModel : class
     TModel GetByReferralToken(long campaignId, string referralToken);
     bool ExistsReferralToken(long campaignId, string referralToken);
     IEnumerable<TModel> ListClients(long campaignId);
+    /// <summary>
+    /// Loyalty bonus (feature 009, research R10): number of distinct campaigns of the organizer
+    /// <paramref name="ownerUserId"/>, other than <paramref name="excludeCampaignId"/>, with a
+    /// participant whose e-mail matches <paramref name="email"/> (trimmed, case-insensitive).
+    /// A blank e-mail counts 0.
+    /// </summary>
+    int CountOtherCampaignsByEmail(long ownerUserId, string email, long excludeCampaignId);
     TModel Insert(TModel model);
     TModel Update(TModel model);
     void Delete(long clientId);

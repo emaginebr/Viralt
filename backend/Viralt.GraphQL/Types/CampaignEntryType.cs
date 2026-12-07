@@ -9,6 +9,8 @@ namespace Viralt.GraphQL.Types;
 /// <c>unlockAfterPoints</c>, <c>eventStartAt</c> and <c>eventEndAt</c> (AddToCalendar) are exposed.
 /// <c>entryValue</c> holds the private secret code (feature 008, research R5) and must never be
 /// exposed: the organizer reads it through <c>GET api/CampaignEntry/list/{campaignId}</c>.
+/// Feature 009 adds <c>referralLimit</c>, <c>minPreviousCampaigns</c> and <c>surveyData</c> (the
+/// survey definition as a JSON string, same shape as <c>survey</c> in the REST DTO).
 /// </summary>
 public class CampaignEntryType : ObjectType<CampaignEntry>
 {
@@ -25,5 +27,8 @@ public class CampaignEntryType : ObjectType<CampaignEntry>
         descriptor.Field(e => e.UnlockAfterPoints).Type<NonNullType<IntType>>();
         descriptor.Field(e => e.EventStartAt).Type<DateTimeType>();
         descriptor.Field(e => e.EventEndAt).Type<DateTimeType>();
+        descriptor.Field(e => e.ReferralLimit).Type<IntType>();
+        descriptor.Field(e => e.MinPreviousCampaigns).Type<IntType>();
+        descriptor.Field(e => e.SurveyData).Type<StringType>();
     }
 }

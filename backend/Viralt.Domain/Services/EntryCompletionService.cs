@@ -14,9 +14,16 @@ namespace Viralt.Domain.Services;
 /// Rules of <c>complete-entry</c> (contracts/entry-methods-api.md §4), evaluated in this order:
 /// participant → entry of the same campaign → campaign open → type enabled → mandatory entries
 /// first → unlock by points → once / once per calendar day in the campaign time zone → per-type
-/// answer check (feature 008: secret code, bonus question, crypto wallet). Link actions, custom
-/// action and add-to-calendar are completed on the honor system and ignore <c>entryValue</c>. The
-/// completion row and the participant's new total are written in a single <c>SaveChanges</c>.
+/// answer check (feature 008: secret code, bonus question, crypto wallet; feature 009: refer a
+/// friend, newsletter, upload/purchase, survey, loyalty bonus). Link actions, custom action and
+/// add-to-calendar are completed on the honor system and ignore <c>entryValue</c>. The completion
+/// row and the participant's new total are written in a single <c>SaveChanges</c>.
+/// <para>
+/// Moderation (feature 009, research R2): an approved row (status 1, every legacy row) counts as
+/// completed; a pending row (2) blocks a new submission of the same entry
+/// (<see cref="EntryCompletionCodes.SUBMISSION_PENDING"/>) and counts for "mandatory first"; a
+/// rejected row (3) is ignored.
+/// </para>
 /// </summary>
 public class EntryCompletionService : IEntryCompletionService
 {
@@ -38,6 +45,16 @@ public class EntryCompletionService : IEntryCompletionService
     public const string MSG_WRONG_CODE = "Wrong code";
     public const string MSG_INVALID_ANSWER = "Answer must have between 1 and 300 characters";
     public const string MSG_INVALID_WALLET = "Invalid wallet address";
+    public const string MSG_FILE_REQUIRED = "A file is required (use submit-entry)";
+    public const string MSG_INVALID_FILE_TYPE = "Unsupported file type (use JPG, PNG, WEBP, GIF or PDF)";
+    public const string MSG_FILE_TOO_LARGE = "The file must have at most 10 MB";
+    public const string MSG_SUBMISSION_PENDING = "A submission of this entry is already under review";
+    public const string MSG_REFERRAL_AUTOMATIC = "Referral points are credited automatically when a friend signs up";
+    public const string MSG_INVALID_SURVEY = "Invalid survey answers";
+    public const string MSG_CONSENT_REQUIRED = "Consent is required";
+    public const string MSG_EMAIL_REQUIRED = "An e-mail is required for this entry";
+    /// <summary>Fixed message: never reveals which or how many campaigns were found (FR-011).</summary>
+    public const string MSG_LOYALTY_NOT_ELIGIBLE = "This bonus is for participants who joined previous campaigns";
 
     /// <summary>Wrong secret codes in a row, per (participant, entry), that trigger the block.</summary>
     public const int SECRET_CODE_MAX_FAILURES = 5;
@@ -46,6 +63,7 @@ public class EntryCompletionService : IEntryCompletionService
     public const int ANSWER_MAX_LENGTH = 300;
     public const int WALLET_MIN_LENGTH = 26;
     public const int WALLET_MAX_LENGTH = 128;
+    public const int SURVEY_ANSWER_MAX_LENGTH = 300;
     private static readonly Regex WALLET_PATTERN = new("^[A-Za-z0-9:_-]+$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly object ATTEMPTS_LOCK = new();
 
@@ -80,56 +98,23 @@ public class EntryCompletionService : IEntryCompletionService
     public static EntryCompletionResult InvalidRequest() =>
         EntryCompletionResult.Refuse(EntryCompletionCodes.INVALID_REQUEST, MSG_INVALID_REQUEST);
 
-    public EntryCompletionResult Complete(string token, long entryId, string entryValue)
+    public EntryCompletionResult Complete(string token, long entryId, string entryValue) =>
+        CompleteWithInput(token, entryId, new EntryCompletionInput { EntryValue = entryValue });
+
+    public EntryCompletionResult CompleteWithInput(string token, long entryId, EntryCompletionInput input)
     {
-        // 1. Participant, by the secret token only. A blank token would match rows without token.
-        var client = string.IsNullOrWhiteSpace(token) ? null : _clientRepository.GetByToken(token);
-        if (client == null)
-            return EntryCompletionResult.Refuse(EntryCompletionCodes.CLIENT_NOT_FOUND, MSG_CLIENT_NOT_FOUND);
+        input ??= new EntryCompletionInput();
 
-        // 2. Entry of the participant's campaign (an entry of another campaign looks missing).
-        var entry = _entryRepository.GetById(entryId);
-        if (entry == null || entry.CampaignId != client.CampaignId)
-            return EntryCompletionResult.Refuse(EntryCompletionCodes.ENTRY_NOT_FOUND, MSG_ENTRY_NOT_FOUND);
+        var check = CheckRules(token, entryId);
+        if (!check.Passed)
+            return check.Refusal;
 
-        // 3. Campaign published, not ended/paused/archived and inside its period.
-        var now = DbClock.UtcNow(_timeProvider);
-        var campaign = _campaignRepository.GetById(client.CampaignId);
-        if (!IsOpen(campaign, now))
-            return EntryCompletionResult.Refuse(EntryCompletionCodes.CAMPAIGN_CLOSED, MSG_CAMPAIGN_CLOSED);
-
-        // 4. Only enabled action types can be completed (a link action without its link, e.g. a
-        //    legacy seed entry, is not offered by the public page and cannot be completed either).
-        if (!IsCompletable(entry))
-            return EntryCompletionResult.Refuse(EntryCompletionCodes.ENTRY_TYPE_UNAVAILABLE, MSG_ENTRY_TYPE_UNAVAILABLE);
-
-        var completions = _clientEntryRepository.ListByClient(client.ClientId).ToList();
-
-        // 5. While a mandatory entry is pending, only mandatory entries are available. Mandatory
-        //    entries of a disabled type cannot be completed, so they do not block the others.
-        if (!entry.Mandatory && HasPendingMandatory(campaign.CampaignId, completions))
-            return EntryCompletionResult.Refuse(EntryCompletionCodes.MANDATORY_PENDING, MSG_MANDATORY_PENDING);
-
-        // 6. Unlock by points already earned.
-        if (client.TotalEntries < entry.UnlockAfterPoints)
-            return EntryCompletionResult.Refuse(EntryCompletionCodes.LOCKED, MSG_LOCKED,
-                entry.UnlockAfterPoints - client.TotalEntries);
-
-        // 7. Once, or once per calendar day in the campaign time zone.
-        var previous = completions.Where(c => c.EntryId == entry.EntryId).ToList();
-        if (previous.Count > 0)
-        {
-            if (!entry.Daily)
-                return EntryCompletionResult.Refuse(EntryCompletionCodes.ALREADY_COMPLETED, MSG_ALREADY_COMPLETED);
-
-            var timeZone = ResolveTimeZone(campaign.Timezone);
-            var today = LocalDate(now, timeZone);
-            if (previous.Any(c => LocalDate(c.CompletedAt, timeZone) == today))
-                return EntryCompletionResult.Refuse(EntryCompletionCodes.ALREADY_COMPLETED_TODAY, MSG_ALREADY_COMPLETED_TODAY);
-        }
+        var client = check.Client;
+        var entry = check.Entry;
+        var now = check.Now;
 
         // 8. Per-type answer check, right before writing (contracts/api.md).
-        var refusal = CheckAnswer(client, entry, entryValue, out var storedValue);
+        var refusal = CheckAnswer(client, check.Campaign, entry, input, out var storedValue, out var answerData);
         if (refusal != null)
             return refusal;
 
@@ -140,9 +125,12 @@ public class EntryCompletionService : IEntryCompletionService
         {
             ClientId = client.ClientId,
             EntryId = entry.EntryId,
-            Status = 1,
-            // Only the answer types (7, 8, 22) keep the participant's value, trimmed.
+            Status = ClientEntryStatus.APPROVED,
+            // Answer types (7, 8, 22) keep the participant's value, trimmed; the newsletter (4)
+            // keeps the consent text accepted; every other type stores nothing.
             EntryValue = storedValue,
+            // Survey (46): snapshot of the answers with the question texts of the time.
+            AnswerData = answerData,
             CompletedAt = now,
             EntriesEarned = points,
             Verified = false
@@ -153,6 +141,123 @@ public class EntryCompletionService : IEntryCompletionService
 
         return EntryCompletionResult.Success(points, newTotal, now);
     }
+
+    public EntryCompletionCheck CheckRules(string token, long entryId)
+    {
+        // 1. Participant, by the secret token only. A blank token would match rows without token.
+        var client = string.IsNullOrWhiteSpace(token) ? null : _clientRepository.GetByToken(token);
+        if (client == null)
+            return Refused(EntryCompletionCodes.CLIENT_NOT_FOUND, MSG_CLIENT_NOT_FOUND);
+
+        // 2. Entry of the participant's campaign (an entry of another campaign looks missing).
+        var entry = _entryRepository.GetById(entryId);
+        if (entry == null || entry.CampaignId != client.CampaignId)
+            return Refused(EntryCompletionCodes.ENTRY_NOT_FOUND, MSG_ENTRY_NOT_FOUND);
+
+        // 3. Campaign published, not ended/paused/archived and inside its period.
+        var now = DbClock.UtcNow(_timeProvider);
+        var campaign = _campaignRepository.GetById(client.CampaignId);
+        if (!IsOpen(campaign, now))
+            return Refused(EntryCompletionCodes.CAMPAIGN_CLOSED, MSG_CAMPAIGN_CLOSED);
+
+        // 4. Only enabled action types can be completed (a link action without its link, e.g. a
+        //    legacy seed entry, is not offered by the public page and cannot be completed either).
+        if (!IsCompletable(entry))
+            return Refused(EntryCompletionCodes.ENTRY_TYPE_UNAVAILABLE, MSG_ENTRY_TYPE_UNAVAILABLE);
+
+        var completions = _clientEntryRepository.ListByClient(client.ClientId).ToList();
+
+        // 5. While a mandatory entry is pending, only mandatory entries are available. Mandatory
+        //    entries of a disabled type cannot be completed, so they do not block the others.
+        if (!entry.Mandatory && HasPendingMandatory(campaign.CampaignId, completions))
+            return Refused(EntryCompletionCodes.MANDATORY_PENDING, MSG_MANDATORY_PENDING);
+
+        // 6. Unlock by points already earned.
+        if (client.TotalEntries < entry.UnlockAfterPoints)
+            return EntryCompletionCheck.Refused(EntryCompletionResult.Refuse(EntryCompletionCodes.LOCKED, MSG_LOCKED,
+                entry.UnlockAfterPoints - client.TotalEntries));
+
+        // 7. Once, or once per calendar day in the campaign time zone (research R2): rejected rows
+        //    are ignored, a pending row blocks a new submission. Refer-a-friend rows are one per
+        //    credited referral, not completions by the participant, so they never count here.
+        if (entry.EntryType != (int)EntryActionType.ReferAFriend)
+        {
+            var previous = completions
+                .Where(c => c.EntryId == entry.EntryId && !IsRejected(c))
+                .ToList();
+            if (previous.Any(IsPending))
+                return Refused(EntryCompletionCodes.SUBMISSION_PENDING, MSG_SUBMISSION_PENDING);
+
+            if (previous.Count > 0)
+            {
+                if (!entry.Daily || EntryActionTypes.IsOnceOnly(entry.EntryType))
+                    return Refused(EntryCompletionCodes.ALREADY_COMPLETED, MSG_ALREADY_COMPLETED);
+
+                var timeZone = ResolveTimeZone(campaign.Timezone);
+                var today = LocalDate(now, timeZone);
+                if (previous.Any(c => LocalDate(c.CompletedAt, timeZone) == today))
+                    return Refused(EntryCompletionCodes.ALREADY_COMPLETED_TODAY, MSG_ALREADY_COMPLETED_TODAY);
+            }
+        }
+
+        return EntryCompletionCheck.Accepted(client, entry, campaign, now);
+    }
+
+    public int CreditReferral(long referrerClientId, long campaignId, long referralId)
+    {
+        var referrer = _clientRepository.GetById(referrerClientId);
+        if (referrer == null || referrer.CampaignId != campaignId)
+            return 0;
+
+        var now = DbClock.UtcNow(_timeProvider);
+        var campaign = _campaignRepository.GetById(campaignId);
+        if (!IsOpen(campaign, now))
+            return 0;
+
+        // The campaign's refer-a-friend entry (the builder allows only one).
+        var entry = _entryRepository.ListEntries(campaignId)
+            .Where(e => e.EntryType == (int)EntryActionType.ReferAFriend && IsCompletable(e))
+            .OrderBy(e => e.SortOrder)
+            .ThenBy(e => e.EntryId)
+            .FirstOrDefault();
+        if (entry == null)
+            return 0;
+
+        var completions = _clientEntryRepository.ListByClient(referrer.ClientId).ToList();
+
+        // The entry must be available to the referrer now (no retroactive credit later).
+        if (!entry.Mandatory && HasPendingMandatory(campaignId, completions))
+            return 0;
+        if (referrer.TotalEntries < entry.UnlockAfterPoints)
+            return 0;
+
+        // Limit of referrals that earn points (null = no limit).
+        var credited = completions.Count(c => c.EntryId == entry.EntryId && !IsRejected(c));
+        if (entry.ReferralLimit.HasValue && credited >= entry.ReferralLimit.Value)
+            return 0;
+
+        var points = entry.Entries;
+        var completion = new ClientEntry
+        {
+            ClientId = referrer.ClientId,
+            EntryId = entry.EntryId,
+            Status = ClientEntryStatus.APPROVED,
+            CompletedAt = now,
+            EntriesEarned = points,
+            Verified = false
+        };
+
+        // Completion row + referrer's total + referrals.entry_id/bonus_entries_awarded in one SaveChanges.
+        _clientEntryRepository.InsertAndCreditReferral(completion, points, referralId);
+        return points;
+    }
+
+    private static EntryCompletionCheck Refused(string code, string message) =>
+        EntryCompletionCheck.Refused(EntryCompletionResult.Refuse(code, message));
+
+    public static bool IsPending(ClientEntry completion) => completion.Status == ClientEntryStatus.PENDING;
+
+    public static bool IsRejected(ClientEntry completion) => completion.Status == ClientEntryStatus.REJECTED;
 
     /// <summary>Published, not ended/paused/archived, and <paramref name="nowUtc"/> inside StartTime/EndTime.</summary>
     public static bool IsOpen(Campaign campaign, DateTime nowUtc)
@@ -174,19 +279,31 @@ public class EntryCompletionService : IEntryCompletionService
 
     private bool HasPendingMandatory(long campaignId, IReadOnlyCollection<ClientEntry> completions)
     {
-        var done = completions.Where(c => c.EntryId.HasValue).Select(c => c.EntryId.Value).ToHashSet();
+        // Approved and pending rows count as done (research R2); rejected rows do not.
+        var done = completions
+            .Where(c => c.EntryId.HasValue && !IsRejected(c))
+            .Select(c => c.EntryId.Value)
+            .ToHashSet();
+        // A mandatory refer-a-friend entry (legacy data; the validator refuses it) cannot be
+        // completed by the participant, so, like a disabled type, it does not block the others.
         return _entryRepository.ListEntries(campaignId)
-            .Any(e => e.Mandatory && IsCompletable(e) && !done.Contains(e.EntryId));
+            .Any(e => e.Mandatory
+                      && IsCompletable(e)
+                      && e.EntryType != (int)EntryActionType.ReferAFriend
+                      && !done.Contains(e.EntryId));
     }
 
     /// <summary>
-    /// Validates the participant's answer for the answer types and returns the value to store
-    /// (<paramref name="storedValue"/>, trimmed; null for every other type). Null when accepted.
+    /// Validates the participant's input for the types that need one and returns what to store:
+    /// <paramref name="storedValue"/> (<c>entry_value</c>: trimmed answer of 7/8/22, consent text of
+    /// 4) and <paramref name="answerData"/> (<c>answer_data</c>: survey snapshot of 46). Null when accepted.
     /// </summary>
-    private EntryCompletionResult CheckAnswer(Client client, CampaignEntry entry, string entryValue, out string storedValue)
+    private EntryCompletionResult CheckAnswer(Client client, Campaign campaign, CampaignEntry entry,
+        EntryCompletionInput input, out string storedValue, out string answerData)
     {
         storedValue = null;
-        var answer = entryValue?.Trim() ?? string.Empty;
+        answerData = null;
+        var answer = input.EntryValue?.Trim() ?? string.Empty;
 
         switch ((EntryActionType)entry.EntryType)
         {
@@ -206,6 +323,36 @@ public class EntryCompletionService : IEntryCompletionService
                     return EntryCompletionResult.Refuse(EntryCompletionCodes.INVALID_WALLET, MSG_INVALID_WALLET);
                 break;
 
+            case EntryActionType.ReferAFriend:
+                // Credited automatically on the friend's registration (research R6).
+                return EntryCompletionResult.Refuse(EntryCompletionCodes.REFERRAL_AUTOMATIC, MSG_REFERRAL_AUTOMATIC);
+
+            case EntryActionType.UploadFile:
+            case EntryActionType.ManualPurchase:
+                // Moderated: only through submit-entry (research R5).
+                return EntryCompletionResult.Refuse(EntryCompletionCodes.FILE_REQUIRED, MSG_FILE_REQUIRED);
+
+            case EntryActionType.NewsletterSubscription:
+                if (string.IsNullOrWhiteSpace(client.Email))
+                    return EntryCompletionResult.Refuse(EntryCompletionCodes.EMAIL_REQUIRED, MSG_EMAIL_REQUIRED);
+                if (input.Consent != true)
+                    return EntryCompletionResult.Refuse(EntryCompletionCodes.CONSENT_REQUIRED, MSG_CONSENT_REQUIRED);
+                // The consent text the participant accepted, as shown now (research R9).
+                storedValue = entry.EntryLabel;
+                return null;
+
+            case EntryActionType.Survey:
+                return CheckSurvey(entry, input.SurveyAnswers, out answerData);
+
+            case EntryActionType.LoyaltyBonus:
+                if (string.IsNullOrWhiteSpace(client.Email))
+                    return EntryCompletionResult.Refuse(EntryCompletionCodes.EMAIL_REQUIRED, MSG_EMAIL_REQUIRED);
+                var minimum = Math.Max(1, entry.MinPreviousCampaigns ?? 1);
+                var previousCampaigns = _clientRepository.CountOtherCampaignsByEmail(campaign.UserId, client.Email, campaign.CampaignId);
+                if (previousCampaigns < minimum)
+                    return EntryCompletionResult.Refuse(EntryCompletionCodes.LOYALTY_NOT_ELIGIBLE, MSG_LOYALTY_NOT_ELIGIBLE);
+                return null;
+
             default:
                 // Honor system (link, custom action, add to calendar): entryValue is ignored.
                 return null;
@@ -214,6 +361,104 @@ public class EntryCompletionService : IEntryCompletionService
         storedValue = answer;
         return null;
     }
+
+    /// <summary>
+    /// Survey answers (research R8): required questions answered, text 1–300 characters (trimmed),
+    /// options that exist, one option for <c>single</c>, unknown or repeated questions refused.
+    /// On success <paramref name="answerData"/> is the snapshot with the question and option texts
+    /// of the time; on failure <c>erros</c> has one message per question (<c>"{questionId}: …"</c>).
+    /// </summary>
+    private static EntryCompletionResult CheckSurvey(CampaignEntry entry, IReadOnlyList<EntrySurveyAnswerInput> answers,
+        out string answerData)
+    {
+        answerData = null;
+        var questions = (EntryJson.ParseSurvey(entry.SurveyData)?.Questions ?? new List<EntrySurveyQuestionInfo>())
+            .Where(q => q != null && !string.IsNullOrWhiteSpace(q.Id))
+            .GroupBy(q => q.Id)
+            .Select(g => g.First())
+            .ToList();
+        if (questions.Count == 0)
+            return InvalidSurvey(new[] { "survey: a pesquisa não tem perguntas" });
+
+        var known = questions.Select(q => q.Id).ToHashSet();
+        var errors = new List<string>();
+        var given = new Dictionary<string, EntrySurveyAnswerInput>();
+        foreach (var item in answers ?? Array.Empty<EntrySurveyAnswerInput>())
+        {
+            if (item == null)
+                continue;
+            var questionId = item.QuestionId?.Trim() ?? string.Empty;
+            if (!known.Contains(questionId))
+                errors.Add($"{questionId}: pergunta desconhecida");
+            else if (!given.TryAdd(questionId, item))
+                errors.Add($"{questionId}: pergunta respondida mais de uma vez");
+        }
+
+        var snapshot = new List<EntrySurveyAnswerSnapshot>();
+        foreach (var question in questions)
+        {
+            given.TryGetValue(question.Id, out var item);
+
+            if (!EntrySurveyQuestionKinds.IsChoice(question.Kind))
+            {
+                var text = item?.Text?.Trim() ?? string.Empty;
+                if (text.Length == 0)
+                {
+                    if (question.Required)
+                        errors.Add($"{question.Id}: responda esta pergunta");
+                    continue;
+                }
+                if (text.Length > SURVEY_ANSWER_MAX_LENGTH)
+                {
+                    errors.Add($"{question.Id}: a resposta deve ter no máximo 300 caracteres");
+                    continue;
+                }
+                snapshot.Add(new EntrySurveyAnswerSnapshot { QuestionId = question.Id, Question = question.Text, Answer = text });
+                continue;
+            }
+
+            var chosen = (item?.OptionIds ?? new List<string>())
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Select(id => id.Trim())
+                .Distinct()
+                .ToList();
+            if (chosen.Count == 0)
+            {
+                if (question.Required)
+                    errors.Add($"{question.Id}: responda esta pergunta");
+                continue;
+            }
+
+            var options = (question.Options ?? new List<EntrySurveyOptionInfo>()).Where(o => o != null).ToList();
+            if (chosen.Any(id => options.All(o => o.Id != id)))
+            {
+                errors.Add($"{question.Id}: opção inválida");
+                continue;
+            }
+            if (question.Kind == EntrySurveyQuestionKinds.SINGLE && chosen.Count > 1)
+            {
+                errors.Add($"{question.Id}: escolha apenas uma opção");
+                continue;
+            }
+
+            snapshot.Add(new EntrySurveyAnswerSnapshot
+            {
+                QuestionId = question.Id,
+                Question = question.Text,
+                // Option texts of the time, in the order of the survey.
+                Answer = options.Where(o => chosen.Contains(o.Id)).Select(o => o.Text).ToList()
+            });
+        }
+
+        if (errors.Count > 0)
+            return InvalidSurvey(errors);
+
+        answerData = EntryJson.SerializeAnswers(snapshot);
+        return null;
+    }
+
+    private static EntryCompletionResult InvalidSurvey(IReadOnlyList<string> errors) =>
+        EntryCompletionResult.Refuse(EntryCompletionCodes.INVALID_SURVEY, MSG_INVALID_SURVEY, erros: errors);
 
     /// <summary>26–128 characters of <c>[A-Za-z0-9:_-]</c> (format only, research R4).</summary>
     public static bool IsValidWallet(string address) =>

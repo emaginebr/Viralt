@@ -31,7 +31,7 @@ public class CampaignEntryValidatorTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData((int)EntryActionType.ReferAFriend)]
+    [InlineData((int)EntryActionType.WooCommercePurchase)] // level 4 (feature 009: level 3 is enabled)
     [InlineData((int)EntryActionType.ShopifyPurchase)]
     [InlineData(999)]
     [InlineData(-1)]
@@ -204,7 +204,7 @@ public class CampaignEntryValidatorTests
     public void Validate_ShouldNotRequireTargetUrl_WhenTypeIsNotVisitPage()
     {
         var dto = Valid();
-        dto.EntryType = (int)EntryActionType.ReferAFriend;
+        dto.EntryType = (int)EntryActionType.ShopifyPurchase; // level 4 (feature 009: level 3 is enabled)
         dto.TargetUrl = null;
 
         Assert.Equal(new[] { CampaignEntryValidator.ENTRY_TYPE_UNAVAILABLE }, Errors(dto));
@@ -260,12 +260,13 @@ public class CampaignEntryValidatorTests
         EntryActionTypes.LinkTypes.Select(t => new object[] { (int)t });
 
     [Fact]
-    public void LinkTypes_ShouldHave36TypesAndEnabledShouldHave41()
+    public void LinkTypes_ShouldHave36TypesAndEnabledShouldHave47()
     {
+        // Feature 009: the 6 level 3 actions are enabled (41 → 47) and the survey joins the answer types.
         Assert.Equal(36, EntryActionTypes.LinkTypes.Count);
-        Assert.Equal(41, EntryActionTypes.Enabled.Count);
+        Assert.Equal(47, EntryActionTypes.Enabled.Count);
         Assert.Equal(
-            new[] { EntryActionType.BonusFormField, EntryActionType.SecretCode, EntryActionType.CryptoWallet },
+            new[] { EntryActionType.BonusFormField, EntryActionType.SecretCode, EntryActionType.CryptoWallet, EntryActionType.Survey },
             EntryActionTypes.AnswerTypes.OrderBy(t => t));
         Assert.All(EntryActionTypes.LinkTypes, t => Assert.Contains(t, EntryActionTypes.Enabled));
     }
@@ -312,13 +313,10 @@ public class CampaignEntryValidatorTests
     }
 
     [Theory]
-    [InlineData((int)EntryActionType.ReferAFriend)]      // level 3
-    [InlineData((int)EntryActionType.ShopifyPurchase)]   // level 4
-    [InlineData((int)EntryActionType.NewsletterSubscription)]
-    [InlineData((int)EntryActionType.UploadFile)]
-    [InlineData((int)EntryActionType.Survey)]
-    [InlineData((int)EntryActionType.LoyaltyBonus)]
-    public void Validate_ShouldRefuseType_WhenLevel3Or4(int entryType)
+    // Feature 009: level 3 (3, 4, 5, 16, 46, 47) is enabled; only level 4 stays refused.
+    [InlineData((int)EntryActionType.ShopifyPurchase)]
+    [InlineData((int)EntryActionType.WooCommercePurchase)]
+    public void Validate_ShouldRefuseType_WhenLevel4(int entryType)
     {
         var dto = OfType((EntryActionType)entryType, d => d.TargetUrl = "https://exemplo.com");
 

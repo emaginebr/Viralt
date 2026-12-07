@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: envios, moderação e pesquisa nas respostas | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: expandem as classes de components.md §8–§10, §29 e §32. */
+@layer components {
+  .m-focus { @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-surface px-4 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline-danger { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-danger bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-success { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-success px-4 text-sm font-semibold text-success-foreground hover:bg-success-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-danger { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-danger px-4 text-base font-semibold text-danger-foreground hover:bg-danger-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline-lg { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-transparent px-4 text-base font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-icon-btn { @apply inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-md bg-transparent text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap; }
+  .m-sub { @apply flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm; }
+  .m-tile { @apply grid size-10 shrink-0 place-items-center rounded-md text-lg ring-1 ring-inset ring-foreground/10; }
+  .m-tile-9 { @apply grid size-9 shrink-0 place-items-center rounded-md ring-1 ring-inset ring-foreground/10; }
+  .m-meta { @apply flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground; }
+  .m-pill { @apply flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input bg-surface px-4 text-sm font-semibold text-foreground hover:bg-surface-2 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring; }
+  .m-pill input { @apply sr-only; }
+  .m-pill .m-check { @apply hidden; }
+  .m-pill:has(:checked) .m-check { @apply inline; }
+  .m-group { @apply flex flex-col gap-2 rounded-lg border border-border bg-surface-2 p-4; }
+  .m-answer { @apply flex flex-col gap-1 rounded-md bg-surface px-3 py-2; }
+  .m-state { @apply mb-3 text-sm font-semibold text-muted-foreground; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 009 · D3 + D4 (T005)</p>
+  <h1 class="font-display text-3xl font-bold">Envios, moderação e pesquisa nas respostas</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Especificação em <a class="text-link underline" href="../components.md#32-envios-e-moderação-na-tela-de-participantes-feature-009-d3">components.md §32</a> (textos em §33). Quadro A: tela de participantes com a aba <b class="text-foreground">Envios</b> (contador de pendentes em texto, filtro por status, lista, visualizador de imagem aberto, PDF em nova aba, Aprovar e Recusar) e o botão <b class="text-foreground">Exportar newsletter (CSV)</b>. Quadro B: estados vazio e de falha. Quadros C e D: confirmação de recusa com motivo, tom claro e escuro. Quadro E: modal “Respostas” com a seção da Pesquisa. Os quadros encolhem com a tela (375 a 1280 px sem rolagem horizontal). Valores dos participantes entram por <code class="font-mono text-sm">textContent</code>.</p>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Interativo: o filtro troca a lista; “Ver imagem” abre e fecha o visualizador; “Aprovar” muda o status, atualiza o contador e anuncia.</p>
+</header>
+
+<main class="flex flex-wrap items-start gap-12 px-4 pb-16 sm:px-10">
+  <section class="w-full min-w-0 max-w-[1180px]"><h2 class="m-state">A · participantes › Envios · tom claro</h2>
+    <div data-frame data-tpl="tpl-page" data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="m-state">B · vazio e falha ao carregar · tom claro</h2>
+    <div data-frame data-tpl="tpl-empty" data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="m-state">C · recusar com motivo · tom claro</h2>
+    <div data-frame data-tpl="tpl-reject" data-tone="light" class="relative overflow-hidden rounded-lg ring-1 ring-border"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="m-state">D · recusar com motivo · tom escuro (prova de contraste)</h2>
+    <div data-frame data-tpl="tpl-reject" data-tone="dark" class="relative overflow-hidden rounded-lg ring-1 ring-border"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="m-state">E · modal “Respostas” com a Pesquisa · tom claro</h2>
+    <div data-frame data-tpl="tpl-answers" data-tone="light" class="relative overflow-hidden rounded-lg ring-1 ring-border"></div></section>
+</main>
+
+<!-- ================================================================
+     A · Tela de participantes, aba Envios
+     ================================================================ -->
+<template id="tpl-page">
+  <div class="@container/panel">
+    <p class="sr-only" aria-live="polite" data-live></p>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="font-display text-2xl font-bold">Participantes</h1>
+        <p class="mt-1 text-sm text-muted-foreground">Busque, modere envios ou exporte os participantes.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="m-outline"><i class="fa-solid fa-file-csv" aria-hidden="true"></i>Exportar CSV</button>
+        <button type="button" class="m-outline"><i class="fa-solid fa-code" aria-hidden="true"></i>Exportar JSON</button>
+        <button type="button" class="m-outline"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>Exportar newsletter (CSV)</button>
+      </div>
+    </div>
+
+    <div role="tablist" aria-label="Seções da tela de participantes" class="mt-6 flex gap-1 overflow-x-auto border-b border-border">
+      <button type="button" role="tab" id="{F}-tab-p" aria-selected="false" aria-controls="{F}-panel-p" tabindex="-1" class="m-focus inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-4 text-sm font-semibold text-muted-foreground hover:text-foreground">Participantes <span class="tabular-nums">(48)</span></button>
+      <button type="button" role="tab" id="{F}-tab-s" aria-selected="true" aria-controls="{F}-panel-s" class="m-focus inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-primary px-4 text-sm font-semibold text-foreground">Envios
+        <span class="m-badge bg-warning-subtle text-foreground" data-pending-badge><i class="fa-solid fa-hourglass-half text-warning" aria-hidden="true"></i><span data-pending-text>3 em análise</span></span></button>
+    </div>
+    <div role="tabpanel" id="{F}-panel-p" aria-labelledby="{F}-tab-p" hidden></div>
+
+    <div role="tabpanel" id="{F}-panel-s" aria-labelledby="{F}-tab-s" tabindex="0" class="m-focus mt-5 flex flex-col gap-4 rounded-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-display text-xl font-semibold">Envios de arquivo e comprovante</h2>
+        <p class="text-sm text-foreground" data-pending-sentence><i class="fa-solid fa-hourglass-half mr-1.5 text-warning" aria-hidden="true"></i><b class="tabular-nums">3</b> envios aguardam sua decisão.</p>
+      </div>
+
+      <fieldset class="min-w-0">
+        <legend class="mb-2 text-sm font-semibold">Mostrar</legend>
+        <div class="flex flex-wrap gap-2">
+          <label class="m-pill"><input type="radio" name="{F}-flt" value="2" data-filter checked><i class="m-check fa-solid fa-check" aria-hidden="true"></i>Em análise <span class="tabular-nums" data-count="2">(3)</span></label>
+          <label class="m-pill"><input type="radio" name="{F}-flt" value="1" data-filter><i class="m-check fa-solid fa-check" aria-hidden="true"></i>Aprovados <span class="tabular-nums" data-count="1">(1)</span></label>
+          <label class="m-pill"><input type="radio" name="{F}-flt" value="3" data-filter><i class="m-check fa-solid fa-check" aria-hidden="true"></i>Recusados <span class="tabular-nums" data-count="3">(1)</span></label>
+          <label class="m-pill"><input type="radio" name="{F}-flt" value="all" data-filter><i class="m-check fa-solid fa-check" aria-hidden="true"></i>Todos <span class="tabular-nums" data-count="all">(5)</span></label>
+        </div>
+      </fieldset>
+
+      <ul class="flex flex-col gap-3" data-list aria-label="Envios">
+        <!-- 1. Em análise · imagem · visualizador aberto -->
+        <li data-status="2"><article class="m-sub" aria-labelledby="{F}-s1-n">
+          <div class="flex flex-wrap items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h3 id="{F}-s1-n" class="min-w-0 break-words text-base font-semibold"><span data-text="n1"></span> <span class="block text-sm font-normal text-muted-foreground [overflow-wrap:anywhere] @xl/panel:inline" data-text="e1"></span></h3><span class="m-badge bg-warning-subtle text-foreground" data-badge><i class="fa-solid fa-hourglass-half text-warning" aria-hidden="true"></i>Em análise</span></div>
+              <p class="break-words text-sm text-foreground">Foto com o produto <span class="text-muted-foreground">· Enviar arquivo · +5 pontos</span></p>
+              <dl class="m-meta mt-1"><div><dt class="inline">Enviado em</dt> <dd class="inline"><time datetime="2026-12-06T15:02">6 de dez. de 2026, 15:02</time></dd></div><div><dt class="inline">Arquivo</dt> <dd class="inline">Imagem JPG</dd></div></dl>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2" data-actions>
+            <button type="button" data-viewer aria-expanded="true" aria-controls="{F}-s1-v" class="m-outline"><i class="fa-solid fa-image" aria-hidden="true"></i>Ocultar imagem<i class="fa-solid fa-chevron-up text-xs" aria-hidden="true"></i></button>
+            <div class="ml-auto flex flex-wrap gap-2" data-decide>
+              <button type="button" class="m-outline-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Recusar<span class="sr-only"> envio de Ana Souza</span></button>
+              <button type="button" data-approve="+5" class="m-success"><i class="fa-solid fa-check" aria-hidden="true"></i>Aprovar<span class="sr-only"> envio de Ana Souza, +5 pontos</span></button>
+            </div>
+          </div>
+          <div id="{F}-s1-v" class="flex flex-col gap-2 rounded-md border border-border bg-transparency-grid p-2">
+            <img data-img alt="Arquivo enviado por Ana Souza para “Foto com o produto”" class="mx-auto block max-h-80 w-auto max-w-full rounded-sm object-contain">
+            <p class="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-surface px-2 py-1 text-sm text-muted-foreground"><span>Imagem carregada só para você. Não fica pública.</span>
+              <a href="#" class="m-focus inline-flex min-h-11 items-center gap-1.5 font-semibold text-link underline">Abrir em nova aba<i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i><span class="sr-only"> (abre em nova aba)</span></a></p>
+          </div>
+        </article></li>
+
+        <!-- 2. Em análise · PDF · com número do pedido -->
+        <li data-status="2"><article class="m-sub" aria-labelledby="{F}-s2-n">
+          <div class="flex flex-wrap items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-success);color:var(--color-success-foreground)"><i class="fa-solid fa-receipt"></i></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h3 id="{F}-s2-n" class="min-w-0 break-words text-base font-semibold"><span data-text="n2"></span> <span class="block text-sm font-normal text-muted-foreground [overflow-wrap:anywhere] @xl/panel:inline" data-text="e2"></span></h3><span class="m-badge bg-warning-subtle text-foreground" data-badge><i class="fa-solid fa-hourglass-half text-warning" aria-hidden="true"></i>Em análise</span></div>
+              <p class="break-words text-sm text-foreground">Comprove sua compra <span class="text-muted-foreground">· Compra manual · +10 pontos</span></p>
+              <dl class="m-meta mt-1"><div><dt class="inline">Enviado em</dt> <dd class="inline"><time datetime="2026-12-06T14:40">6 de dez. de 2026, 14:40</time></dd></div><div><dt class="inline">Pedido</dt> <dd class="inline font-mono text-foreground" data-text="o2"></dd></div><div><dt class="inline">Arquivo</dt> <dd class="inline">PDF</dd></div></dl>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2" data-actions>
+            <button type="button" class="m-outline"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>Abrir PDF<i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i><span class="sr-only"> de Bruno Lima (abre em nova aba)</span></button>
+            <div class="ml-auto flex flex-wrap gap-2" data-decide>
+              <button type="button" class="m-outline-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Recusar<span class="sr-only"> envio de Bruno Lima</span></button>
+              <button type="button" data-approve="+10" class="m-success"><i class="fa-solid fa-check" aria-hidden="true"></i>Aprovar<span class="sr-only"> envio de Bruno Lima, +10 pontos</span></button>
+            </div>
+          </div>
+        </article></li>
+
+        <!-- 3. Em análise · imagem fechada · carregando ao abrir -->
+        <li data-status="2"><article class="m-sub" aria-labelledby="{F}-s3-n">
+          <div class="flex flex-wrap items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h3 id="{F}-s3-n" class="min-w-0 break-words text-base font-semibold"><span data-text="n3"></span> <span class="block text-sm font-normal text-muted-foreground [overflow-wrap:anywhere] @xl/panel:inline" data-text="e3"></span></h3><span class="m-badge bg-warning-subtle text-foreground" data-badge><i class="fa-solid fa-hourglass-half text-warning" aria-hidden="true"></i>Em análise</span></div>
+              <p class="break-words text-sm text-foreground">Foto com o produto <span class="text-muted-foreground">· Enviar arquivo · +5 pontos</span></p>
+              <dl class="m-meta mt-1"><div><dt class="inline">Enviado em</dt> <dd class="inline"><time datetime="2026-12-06T11:15">6 de dez. de 2026, 11:15</time></dd></div><div><dt class="inline">Arquivo</dt> <dd class="inline">Imagem PNG</dd></div></dl>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2" data-actions>
+            <button type="button" data-viewer aria-expanded="false" aria-controls="{F}-s3-v" class="m-outline"><i class="fa-solid fa-image" aria-hidden="true"></i>Ver imagem<i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i></button>
+            <div class="ml-auto flex flex-wrap gap-2" data-decide>
+              <button type="button" class="m-outline-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Recusar<span class="sr-only"> envio de Carla Mendes</span></button>
+              <button type="button" data-approve="+5" class="m-success"><i class="fa-solid fa-check" aria-hidden="true"></i>Aprovar<span class="sr-only"> envio de Carla Mendes, +5 pontos</span></button>
+            </div>
+          </div>
+          <div id="{F}-s3-v" hidden class="flex flex-col gap-2 rounded-md border border-border bg-surface-2 p-2" aria-busy="true">
+            <div class="mx-auto h-48 w-full max-w-sm rounded-md bg-muted motion-safe:animate-pulse" aria-hidden="true"></div>
+            <p class="text-center text-sm text-muted-foreground">Carregando imagem…</p>
+          </div>
+        </article></li>
+
+        <!-- 4. Recusado (aparece no filtro Recusados/Todos) -->
+        <li data-status="3" hidden><article class="m-sub" aria-labelledby="{F}-s4-n">
+          <div class="flex flex-wrap items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-success);color:var(--color-success-foreground)"><i class="fa-solid fa-receipt"></i></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h3 id="{F}-s4-n" class="min-w-0 break-words text-base font-semibold"><span data-text="n4"></span> <span class="block text-sm font-normal text-muted-foreground [overflow-wrap:anywhere] @xl/panel:inline" data-text="e4"></span></h3><span class="m-badge bg-danger-subtle text-danger"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>Recusado</span></div>
+              <p class="break-words text-sm text-foreground">Comprove sua compra <span class="text-muted-foreground">· Compra manual · +10 pontos</span></p>
+              <dl class="m-meta mt-1"><div><dt class="inline">Enviado em</dt> <dd class="inline"><time datetime="2026-12-05T20:10">5 de dez. de 2026, 20:10</time></dd></div><div><dt class="inline">Recusado em</dt> <dd class="inline"><time datetime="2026-12-06T09:00">6 de dez. de 2026, 09:00</time></dd></div></dl>
+            </div>
+          </div>
+          <p class="break-words rounded-md bg-surface-2 px-3 py-2 text-sm text-foreground"><b>Motivo:</b> <span data-text="r4"></span></p>
+          <div class="flex flex-wrap gap-2"><button type="button" data-viewer aria-expanded="false" aria-controls="{F}-s4-v" class="m-outline"><i class="fa-solid fa-image" aria-hidden="true"></i>Ver imagem<i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i></button></div>
+          <div id="{F}-s4-v" hidden></div>
+        </article></li>
+
+        <!-- 5. Aprovado -->
+        <li data-status="1" hidden><article class="m-sub" aria-labelledby="{F}-s5-n">
+          <div class="flex flex-wrap items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h3 id="{F}-s5-n" class="min-w-0 break-words text-base font-semibold"><span data-text="n5"></span> <span class="block text-sm font-normal text-muted-foreground [overflow-wrap:anywhere] @xl/panel:inline" data-text="e5"></span></h3><span class="m-badge bg-success-subtle text-success"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Aprovado · +5 pontos</span></div>
+              <p class="break-words text-sm text-foreground">Foto com o produto <span class="text-muted-foreground">· Enviar arquivo · +5 pontos</span></p>
+              <dl class="m-meta mt-1"><div><dt class="inline">Enviado em</dt> <dd class="inline"><time datetime="2026-12-04T18:30">4 de dez. de 2026, 18:30</time></dd></div><div><dt class="inline">Aprovado em</dt> <dd class="inline"><time datetime="2026-12-05T08:12">5 de dez. de 2026, 08:12</time></dd></div></dl>
+            </div>
+          </div>
+        </article></li>
+      </ul>
+      <p data-empty hidden class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground"><i class="fa-solid fa-inbox text-2xl" aria-hidden="true"></i>Nenhum envio em análise. Tudo em dia!</p>
+    </div>
+  </div>
+</template>
+
+<!-- ================================================================
+     B · Vazio e falha
+     ================================================================ -->
+<template id="tpl-empty">
+  <div class="flex flex-col gap-5">
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Filtro “Em análise” sem itens</p>
+      <p class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground"><i class="fa-solid fa-inbox text-2xl" aria-hidden="true"></i>Nenhum envio em análise. Tudo em dia!</p>
+    </div>
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Campanha sem nenhum envio</p>
+      <p class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground"><i class="fa-solid fa-file-arrow-up text-2xl" aria-hidden="true"></i>Nenhum envio ainda. Quando um participante enviar um arquivo ou comprovante, ele aparece aqui.</p>
+    </div>
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Falha ao carregar a lista</p>
+      <div role="alert" class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-subtle px-4 py-3 text-sm text-foreground">
+        <span class="flex items-start gap-2"><i class="fa-solid fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i>Não foi possível carregar os envios.</span>
+        <button type="button" class="m-outline">Tentar de novo</button>
+      </div>
+    </div>
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Falha ao abrir o arquivo (no visualizador)</p>
+      <div class="flex items-start gap-2 rounded-md border border-border bg-surface-2 p-3 text-sm text-foreground"><i class="fa-solid fa-circle-exclamation mt-0.5 text-danger" aria-hidden="true"></i><span>Não foi possível abrir o arquivo. Tente de novo em instantes.</span></div>
+    </div>
+  </div>
+</template>
+
+<!-- ================================================================
+     C/D · Recusar com motivo
+     ================================================================ -->
+<template id="tpl-reject">
+  <div class="relative isolate min-h-[34rem] bg-background">
+    <div class="p-6" aria-hidden="true"><div class="h-7 w-40 rounded-md bg-muted"></div><div class="mt-5 h-64 rounded-lg border border-border bg-surface"></div></div>
+    <div class="absolute inset-0 bg-overlay/70" aria-hidden="true"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="{F}-rt" aria-describedby="{F}-rd" class="absolute top-6 left-1/2 flex w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 flex-col rounded-lg border border-border bg-surface text-surface-foreground shadow-lg">
+      <div class="flex items-start gap-3 px-5 pt-5 pb-3">
+        <div class="min-w-0 flex-1">
+          <h2 id="{F}-rt" class="break-words font-display text-xl font-semibold">Recusar envio de <span data-text="n4"></span>?</h2>
+          <p id="{F}-rd" class="mt-1 text-sm text-muted-foreground">Comprove sua compra · enviado em 5 de dez., 20:10. O participante vê o motivo e pode enviar de novo. Nenhum ponto é creditado.</p>
+        </div>
+        <button type="button" class="m-icon-btn -mt-1 -mr-2" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="flex flex-col gap-1.5 px-5 pb-4">
+        <label for="{F}-rr" class="text-sm font-semibold">Motivo (opcional)</label>
+        <textarea id="{F}-rr" rows="3" maxlength="300" placeholder="Ex.: A foto está ilegível." aria-describedby="{F}-rr-hint" class="block min-h-24 w-full min-w-0 resize-y rounded-md border border-input bg-background px-3 py-2 text-base leading-6 text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">A foto do comprovante está ilegível.</textarea>
+        <div class="flex items-start justify-between gap-3"><p id="{F}-rr-hint" class="text-sm text-muted-foreground">Aparece para o participante como “Recusado: motivo”. Até 300 caracteres.</p><span aria-hidden="true" class="text-sm tabular-nums text-muted-foreground">36/300</span></div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-4">
+        <button type="button" class="m-outline-lg">Cancelar</button>
+        <button type="button" class="m-danger"><i class="fa-solid fa-xmark" aria-hidden="true"></i>Recusar envio</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- ================================================================
+     E · Modal Respostas com Pesquisa
+     ================================================================ -->
+<template id="tpl-answers">
+  <div class="relative isolate min-h-[46rem] bg-background">
+    <div class="p-6" aria-hidden="true"><div class="h-7 w-40 rounded-md bg-muted"></div><div class="mt-5 h-64 rounded-lg border border-border bg-surface"></div></div>
+    <div class="absolute inset-0 bg-overlay/70" aria-hidden="true"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="{F}-at" aria-describedby="{F}-ad" class="absolute top-6 left-1/2 flex max-h-[44rem] w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 flex-col rounded-lg border border-border bg-surface text-surface-foreground shadow-lg">
+      <div class="flex items-start gap-3 px-5 pt-5 pb-4">
+        <div class="min-w-0 flex-1">
+          <h2 id="{F}-at" tabindex="-1" class="m-focus break-words rounded-sm font-display text-xl font-semibold">Respostas de <span data-text="n1"></span></h2>
+          <p id="{F}-ad" class="mt-1 text-sm text-muted-foreground"><span class="break-all" data-text="e1"></span> · 2 de 2 tarefas respondidas</p>
+        </div>
+        <button type="button" class="m-icon-btn -mt-1 -mr-2" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+      <div class="flex max-h-[min(70dvh,36rem)] flex-col gap-4 overflow-y-auto px-5 pb-4" tabindex="0" role="region" aria-label="Respostas">
+        <section aria-labelledby="{F}-g1" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile-9" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-square-poll-vertical"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g1" class="break-words font-sans text-base font-semibold">Pesquisa rápida</h3><p class="text-xs text-muted-foreground">Pesquisa · 4 perguntas</p></div>
+          </div>
+          <figure class="m-answer">
+            <dl class="flex flex-col gap-3">
+              <div class="flex flex-col gap-0.5"><dt class="break-words text-sm font-semibold text-foreground" data-text="q1"></dt><dd class="whitespace-pre-wrap break-words text-sm text-foreground [overflow-wrap:anywhere]" data-text="a1"></dd></div>
+              <div class="flex flex-col gap-0.5"><dt class="break-words text-sm font-semibold text-foreground" data-text="q2"></dt><dd class="break-words text-sm text-foreground" data-text="a2"></dd></div>
+              <div class="flex flex-col gap-0.5"><dt class="break-words text-sm font-semibold text-foreground" data-text="q3"></dt><dd class="text-sm text-foreground"><ul class="ml-5 list-disc"><li class="break-words" data-text="a3a"></li><li class="break-words" data-text="a3b"></li></ul></dd></div>
+              <div class="flex flex-col gap-0.5"><dt class="break-words text-sm font-semibold text-foreground" data-text="q4"></dt><dd class="flex items-center gap-2 text-sm text-muted-foreground"><i class="fa-solid fa-minus" aria-hidden="true"></i>Sem resposta</dd></div>
+            </dl>
+            <figcaption class="mt-1 text-xs text-muted-foreground"><time datetime="2026-12-06T15:10">6 de dez. de 2026, 15:10</time></figcaption>
+          </figure>
+        </section>
+        <section aria-labelledby="{F}-g2" class="m-group">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile-9" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-list-check"></i></span>
+            <div class="min-w-0"><h3 id="{F}-g2" class="break-words font-sans text-base font-semibold">Responda à pergunta bônus</h3><p class="text-xs text-muted-foreground">Pergunta bônus</p></div>
+          </div>
+          <figure class="m-answer">
+            <blockquote class="whitespace-pre-wrap break-words text-sm text-foreground [overflow-wrap:anywhere]">Morango com chocolate</blockquote>
+            <figcaption class="text-xs text-muted-foreground"><time datetime="2026-12-06T15:00">6 de dez. de 2026, 15:00</time></figcaption>
+          </figure>
+        </section>
+      </div>
+      <div class="flex justify-end border-t border-border px-5 py-4"><button type="button" class="m-outline-lg">Fechar</button></div>
+    </div>
+  </div>
+</template>
+
+<script>
+  // Valores como chegam da API (não confiáveis): SEMPRE por textContent.
+  const TEXT = {
+    n1: 'Ana Souza', e1: 'ana.souza@exemplo.com', n2: 'Bruno Lima', e2: 'bruno@exemplo.com', o2: 'PED-48213',
+    n3: 'Carla Mendes', e3: 'carla.m@exemplo.com', n4: 'Diego Rocha', e4: 'diego@exemplo.com', r4: 'A foto do comprovante está ilegível.',
+    n5: 'Elisa Prado', e5: 'elisa@exemplo.com',
+    q1: '1. Qual é o seu sabor de sorvete favorito?', a1: '<b>Morango</b> com chocolate',
+    q2: '2. Qual produto do kit você mais usa?', a2: 'Boné', q3: '3. Onde você nos conheceu?', a3a: 'Instagram', a3b: 'Na loja', q4: '4. O que podemos melhorar?',
+  };
+  // Imagem de exemplo do visualizador (no app: Blob do GET submission-file → URL.createObjectURL).
+  const IMG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#fdaa0d"/><stop offset=".5" stop-color="#ec1680"/><stop offset="1" stop-color="#7502e8"/></linearGradient></defs><rect width="480" height="320" fill="url(#g)"/><circle cx="240" cy="140" r="60" fill="#fff" opacity=".85"/><rect x="150" y="215" width="180" height="60" rx="12" fill="#fff" opacity=".85"/></svg>');
+  document.querySelectorAll('[data-frame]').forEach((frame, i) => {
+    const tpl = document.getElementById(frame.dataset.tpl);
+    frame.insertAdjacentHTML('beforeend', tpl.innerHTML.replaceAll('{F}', 'f' + i));
+    frame.querySelectorAll('[data-text]').forEach((el) => { el.textContent = TEXT[el.dataset.text]; });
+    frame.querySelectorAll('[data-img]').forEach((el) => { el.src = IMG; });
+  });
+  const say = (frame, msg) => { const r = frame.querySelector('[data-live]'); r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 50); };
+  const counts = (frame) => {
+    const items = [...frame.querySelectorAll('[data-list] > li')];
+    const c = { 1: 0, 2: 0, 3: 0, all: items.length };
+    items.forEach((li) => { c[li.dataset.status]++; });
+    frame.querySelectorAll('[data-count]').forEach((el) => { el.textContent = '(' + c[el.dataset.count] + ')'; });
+    const p = c[2];
+    frame.querySelector('[data-pending-text]').textContent = p ? p + ' em análise' : 'nenhum em análise';
+    frame.querySelector('[data-pending-sentence]').innerHTML = p ? '<i class="fa-solid fa-hourglass-half mr-1.5 text-warning" aria-hidden="true"></i><b class="tabular-nums">' + p + '</b> ' + (p === 1 ? 'envio aguarda' : 'envios aguardam') + ' sua decisão.' : '<i class="fa-solid fa-circle-check mr-1.5 text-success" aria-hidden="true"></i>Nenhum envio aguardando decisão.';
+  };
+  const applyFilter = (frame) => {
+    const v = frame.querySelector('[data-filter]:checked').value;
+    let shown = 0;
+    frame.querySelectorAll('[data-list] > li').forEach((li) => { li.hidden = !(v === 'all' || li.dataset.status === v); if (!li.hidden) shown++; });
+    frame.querySelector('[data-empty]').hidden = shown > 0;
+  };
+  document.addEventListener('change', (e) => { const f = e.target.closest('[data-filter]'); if (f) applyFilter(f.closest('[data-frame]')); });
+  document.addEventListener('click', (e) => {
+    const v = e.target.closest('[data-viewer]');
+    if (v) {
+      const panel = document.getElementById(v.getAttribute('aria-controls'));
+      const open = v.getAttribute('aria-expanded') !== 'true';
+      v.setAttribute('aria-expanded', String(open));
+      panel.hidden = !open;
+      v.innerHTML = '<i class="fa-solid fa-image" aria-hidden="true"></i>' + (open ? 'Ocultar imagem' : 'Ver imagem') + '<i class="fa-solid ' + (open ? 'fa-chevron-up' : 'fa-chevron-down') + ' text-xs" aria-hidden="true"></i>';
+      return;
+    }
+    const a = e.target.closest('[data-approve]');
+    if (a) {
+      const frame = a.closest('[data-frame]');
+      const li = a.closest('li');
+      const name = li.querySelector('h3 span').textContent;
+      li.dataset.status = '1';
+      li.querySelector('[data-badge]').outerHTML = '<span class="m-badge bg-success-subtle text-success"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Aprovado · ' + a.dataset.approve + ' pontos</span>';
+      li.querySelector('[data-decide]').remove();
+      counts(frame);
+      say(frame, 'Envio de ' + name + ' aprovado. ' + a.dataset.approve + ' pontos.');
+      const next = [...frame.querySelectorAll('[data-list] > li[data-status="2"] [data-approve]')][0];
+      applyFilter(frame);
+      (next || frame.querySelector('[role=tabpanel]:not([hidden])')).focus();
+    }
+  });
+</script>
+</body>
+</html>

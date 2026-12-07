@@ -3,8 +3,11 @@
  * `CampaignEntryValidator` (contracts/entry-methods-api.md §1 and data-model §3 of feature 008);
  * the API stays the authority.
  */
-import type { EntryMethodFormItem } from '../types/campaignEntry';
+import type { EntryMethodFormItem, EntrySurvey } from '../types/campaignEntry';
 import { ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind, isEntryActionAvailable } from './entryActionCatalog';
+import {
+  SURVEY_MAX_OPTIONS, SURVEY_MAX_QUESTIONS, SURVEY_MIN_OPTIONS, SURVEY_OPTION_MAX_LENGTH, SURVEY_QUESTION_MAX_LENGTH,
+} from './entrySurvey';
 
 export const ENTRY_TITLE_MAX_LENGTH = 300;
 export const ENTRY_URL_MAX_LENGTH = 500;
@@ -18,6 +21,15 @@ export const ENTRY_CODE_MAX_LENGTH = 100;
 export const ENTRY_NETWORK_MAX_LENGTH = 60;
 /** Event title (49) */
 export const ENTRY_EVENT_TITLE_MAX_LENGTH = 300;
+/** Consent text (4) and order number label (16), both in `entryLabel` */
+export const ENTRY_CONSENT_MAX_LENGTH = 300;
+export const ENTRY_ORDER_LABEL_MAX_LENGTH = 300;
+/** Referral limit (3): 1–1000, empty = no limit */
+export const REFERRAL_LIMIT_MIN = 1;
+export const REFERRAL_LIMIT_MAX = 1000;
+/** Loyalty bonus (47): 1–10 previous campaigns */
+export const MIN_PREVIOUS_CAMPAIGNS_MIN = 1;
+export const MIN_PREVIOUS_CAMPAIGNS_MAX = 10;
 
 export type EntryMethodField =
   | 'entryType'
@@ -29,7 +41,11 @@ export type EntryMethodField =
   | 'entryLabel'
   | 'entryValue'
   | 'eventStartAt'
-  | 'eventEndAt';
+  | 'eventEndAt'
+  // Feature 009
+  | 'referralLimit'
+  | 'minPreviousCampaigns'
+  | 'survey';
 
 /** i18n key suffix of each error (`campaignBuilder.entries.errors.<code>`). */
 export type EntryMethodErrorCode =
@@ -52,7 +68,41 @@ export type EntryMethodErrorCode =
   | 'networkTooLong'
   | 'eventTitleTooLong'
   | 'eventEndBeforeStart'
-  | 'eventDateRequired';
+  | 'eventDateRequired'
+  // Feature 009 (docs/design/entry-methods.md §10.4)
+  | 'consentRequired'
+  | 'consentTooLong'
+  | 'uploadWhatRequired'
+  | 'orderLabelTooLong'
+  | 'referralLimitRange'
+  | 'minPreviousRange'
+  | 'surveyEmpty'
+  | 'surveyInvalid';
+
+/** Survey editor errors (i18n `campaignBuilder.entries.errors.<code>`). */
+export type SurveyErrorCode =
+  | 'questionTextRequired'
+  | 'questionTextTooLong'
+  | 'optionsMin'
+  | 'optionsMax'
+  | 'optionRequired'
+  | 'optionTooLong'
+  | 'optionDuplicate';
+
+export interface SurveyQuestionErrors {
+  text?: SurveyErrorCode;
+  /** Error of the option list (count) */
+  options?: SurveyErrorCode;
+  /** Error per option id */
+  optionErrors: Record<string, SurveyErrorCode>;
+}
+
+export interface SurveyErrors {
+  /** No question at all (`surveyEmpty`) or more than 10 */
+  survey?: EntryMethodErrorCode;
+  /** Per question id (only the questions with some error) */
+  questions: Record<string, SurveyQuestionErrors>;
+}
 
 export type EntryMethodErrors = Partial<Record<EntryMethodField, EntryMethodErrorCode>>;
 
@@ -155,10 +205,96 @@ export const validateEntryMethod = (item: EntryMethodFormItem, context: EntryVal
       }
       break;
     }
+    case 'referral': {
+      const limit = item.referralLimit;
+      // Empty (null/undefined) = no limit; NaN (typed but not a number) is an error.
+      if (limit !== null && limit !== undefined
+        && (!Number.isInteger(limit) || limit < REFERRAL_LIMIT_MIN || limit > REFERRAL_LIMIT_MAX)) {
+        errors.referralLimit = 'referralLimitRange';
+      }
+      break;
+    }
+    case 'newsletter': {
+      if (!label) errors.entryLabel = 'consentRequired';
+      else if (label.length > ENTRY_CONSENT_MAX_LENGTH) errors.entryLabel = 'consentTooLong';
+      break;
+    }
+    case 'upload': {
+      if (!instructions) errors.instructions = 'uploadWhatRequired';
+      else if (instructions.length > ENTRY_INSTRUCTIONS_MAX_LENGTH) errors.instructions = 'instructionsTooLong';
+      break;
+    }
+    case 'purchase': {
+      if (instructions.length > ENTRY_INSTRUCTIONS_MAX_LENGTH) errors.instructions = 'instructionsTooLong';
+      if (label.length > ENTRY_ORDER_LABEL_MAX_LENGTH) errors.entryLabel = 'orderLabelTooLong';
+      break;
+    }
+    case 'survey': {
+      if (instructions.length > ENTRY_INSTRUCTIONS_MAX_LENGTH) errors.instructions = 'instructionsTooLong';
+      const survey = validateSurvey(item.survey);
+      if (survey.survey) errors.survey = survey.survey;
+      else if (Object.keys(survey.questions).length > 0) errors.survey = 'surveyInvalid';
+      break;
+    }
+    case 'loyalty': {
+      const min = item.minPreviousCampaigns;
+      if (min === null || min === undefined || !Number.isInteger(min)
+        || min < MIN_PREVIOUS_CAMPAIGNS_MIN || min > MIN_PREVIOUS_CAMPAIGNS_MAX) {
+        errors.minPreviousCampaigns = 'minPreviousRange';
+      }
+      break;
+    }
     default:
       break;
   }
   return errors;
+};
+
+/**
+ * Errors of a survey (mirror of the server child validators, R8): 1–10 questions, question text
+ * 1–300, choice questions with 2–10 options of 1–100 characters. Repeated option texts (case
+ * insensitive) are a UX rule only (§10.4). Questions of kind `text` ignore their hidden options.
+ */
+export const validateSurvey = (survey: EntrySurvey | null | undefined): SurveyErrors => {
+  const result: SurveyErrors = { questions: {} };
+  const questions = survey?.questions ?? [];
+  if (questions.length === 0) {
+    result.survey = 'surveyEmpty';
+    return result;
+  }
+  if (questions.length > SURVEY_MAX_QUESTIONS) result.survey = 'surveyInvalid';
+
+  questions.forEach((question) => {
+    const errors: SurveyQuestionErrors = { optionErrors: {} };
+    const text = question.text.trim();
+    if (!text) errors.text = 'questionTextRequired';
+    else if (text.length > SURVEY_QUESTION_MAX_LENGTH) errors.text = 'questionTextTooLong';
+
+    if (question.kind !== 'text') {
+      if (question.options.length < SURVEY_MIN_OPTIONS) errors.options = 'optionsMin';
+      else if (question.options.length > SURVEY_MAX_OPTIONS) errors.options = 'optionsMax';
+      const seen = new Set<string>();
+      question.options.forEach((option) => {
+        const value = option.text.trim();
+        if (!value) {
+          errors.optionErrors[option.id] = 'optionRequired';
+          return;
+        }
+        if (value.length > SURVEY_OPTION_MAX_LENGTH) {
+          errors.optionErrors[option.id] = 'optionTooLong';
+          return;
+        }
+        const normalized = value.toLocaleLowerCase();
+        if (seen.has(normalized)) errors.optionErrors[option.id] = 'optionDuplicate';
+        seen.add(normalized);
+      });
+    }
+
+    if (errors.text || errors.options || Object.keys(errors.optionErrors).length > 0) {
+      result.questions[question.id] = errors;
+    }
+  });
+  return result;
 };
 
 export const isEntryMethodValid = (item: EntryMethodFormItem, context?: EntryValidationContext): boolean =>

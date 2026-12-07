@@ -9,9 +9,11 @@ import {
 import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
 import type { LeaderboardEntry, ClientEntry } from '../../Services/publicService';
-import type { EntryCompletionOutcome, EntryMethodData } from '../../types/campaignEntry';
+import type {
+  EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData, EntrySubmissionInput,
+} from '../../types/campaignEntry';
 import {
-  getEntryMethodState, hasPendingMandatory, isAnswerRefusal, isCampaignOpen, isEntryShownToParticipant,
+  getEntryMethodState, hasPendingMandatory, isCampaignOpen, isEntryShownToParticipant, isInlineRefusal,
   latestCompletionValues, toCompletionOutcome,
 } from '../../Services/entryMethodState';
 import { resolveImageSrc } from '../../Services/imageUrl';
@@ -150,9 +152,11 @@ const PublicCampaignPage = () => {
   const handleCompleteEntry = useCallback(async (
     entryMethodId: number,
     entryValue: string | null = null,
+    extra?: EntryCompletionExtra,
   ): Promise<EntryCompletionOutcome> => {
     if (!myToken) return { ok: false, code: 'client_not_found' };
-    const isAnswer = entryValue !== null;
+    // Forms (answers, consent, survey, loyalty) show their errors inline; plain buttons use toasts.
+    const isAnswer = entryValue !== null || extra !== undefined;
     const reloadEntries = () => {
       publicService.getMyEntries(myToken).then(setMyEntries).catch(() => { /* keeps the local rows */ });
     };
@@ -162,10 +166,12 @@ const PublicCampaignPage = () => {
         token: myToken,
         entryId: entryMethodId,
         entryValue,
+        ...(extra?.consent !== undefined ? { consent: extra.consent } : {}),
+        ...(extra?.surveyAnswers !== undefined ? { surveyAnswers: extra.surveyAnswers } : {}),
       });
       const outcome = toCompletionOutcome(result);
       if (!result.sucesso) {
-        if (!isAnswerRefusal(result.code)) {
+        if (!isInlineRefusal(result.code)) {
           // The API message is not localized: the text always comes from the code.
           toast.error(t(`entryMethod.errors.${result.code ?? 'unknown'}`, {
             count: result.pointsMissing ?? 0,
@@ -200,6 +206,50 @@ const PublicCampaignPage = () => {
     }
   }, [myToken, t, announce]);
 
+  /**
+   * Upload (5) / purchase (16): sends the file. Success → local row "em análise" (no points, no
+   * "+N"), polite announcement; SUBMISSION_PENDING → toast and reload (another tab sent one); the
+   * file errors are shown by the form.
+   */
+  const handleSubmitFile = useCallback(async (
+    entryMethodId: number,
+    submission: EntrySubmissionInput,
+  ): Promise<EntryCompletionOutcome> => {
+    if (!myToken) return { ok: false, code: 'client_not_found' };
+    const reloadEntries = () => {
+      publicService.getMyEntries(myToken).then(setMyEntries).catch(() => { /* keeps the local rows */ });
+    };
+    try {
+      const result = await publicService.submitEntry({
+        token: myToken,
+        entryId: entryMethodId,
+        file: submission.file,
+        orderNumber: submission.orderNumber ?? null,
+      });
+      if (!result.sucesso) {
+        if (!isInlineRefusal(result.code)) {
+          toast.error(t(`entryMethod.errors.${result.code ?? 'unknown'}`, {
+            count: result.pointsMissing ?? 0,
+            defaultValue: t('entryMethod.errors.unknown'),
+          }));
+          reloadEntries();
+        }
+        return toCompletionOutcome(result);
+      }
+      if (typeof result.totalEntries === 'number') setServerTotal(result.totalEntries);
+      setMyEntries((prev) => [
+        ...prev,
+        toLocalClientEntry(entryMethodId, 0, result.completedAt ?? null, null, result.status ?? 2),
+      ]);
+      announce(t('entryMethod.upload.sentAnnounce'));
+      reloadEntries();
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) return { ok: false, rateLimited: true };
+      return { ok: false, network: true };
+    }
+  }, [myToken, t, announce]);
+
   // Visitor not registered: take them to the registration form with the hint.
   const handleJoinFirst = useCallback(() => {
     const section = joinSectionRef.current;
@@ -218,8 +268,6 @@ const PublicCampaignPage = () => {
     }
   }, [t]);
 
-  // Determine completed entry method IDs
-  const completedEntryMethodIds = new Set(myEntries.map((e) => e.entryMethodId));
   // The server total also counts referral bonuses; before any completion, the sum of the entries is used.
   const entriesSum = myEntries.reduce((sum, entry) => sum + (entry.points || 0), 0);
   const totalPoints = serverTotal !== null ? Math.max(serverTotal, entriesSum) : entriesSum;
@@ -278,6 +326,10 @@ const PublicCampaignPage = () => {
       now,
     }),
   ]));
+  // "N de M concluídas": approved tasks (a submission in review or rejected is not done yet).
+  const completedCount = [...entryStates.values()]
+    .filter((result) => result.state === 'done' || result.state === 'doneToday' || result.state === 'referralCapped')
+    .length;
 
   // Logo by its resolved URL (`logoImageUrl`); a legacy link still works (feature 007).
   const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
@@ -330,7 +382,7 @@ const PublicCampaignPage = () => {
           participant={{
             registered,
             totalPoints,
-            completedCount: completedEntryMethodIds.size,
+            completedCount,
             referralLink,
           }}
           leaderboard={leaderboard}
@@ -344,6 +396,8 @@ const PublicCampaignPage = () => {
           campaignUrl={campaignUrl}
           onRegistered={handleRegistered}
           onCompleteEntry={handleCompleteEntry}
+          onSubmitEntryFile={handleSubmitFile}
+          completions={completions}
           onJoinFirst={handleJoinFirst}
           onCopyLink={handleCopy}
         />

@@ -112,19 +112,44 @@ public static class EntryActionTypes
     };
 
     /// <summary>
-    /// Level 2 actions whose participant answer is stored in <c>client_entries.entry_value</c>
-    /// (feature 008, research R2): bonus question (7), secret code (8) and crypto wallet (22).
+    /// Actions whose participant answer is listed to the owner by <c>GET api/Client/answers</c>:
+    /// bonus question (7), secret code (8) and crypto wallet (22), stored in
+    /// <c>client_entries.entry_value</c> (feature 008, research R2), plus the survey (46), stored in
+    /// <c>client_entries.answer_data</c> (feature 009, research R8).
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> AnswerTypes = new HashSet<EntryActionType>
     {
         EntryActionType.BonusFormField,
         EntryActionType.SecretCode,
-        EntryActionType.CryptoWallet
+        EntryActionType.CryptoWallet,
+        EntryActionType.Survey
     };
 
     /// <summary>
-    /// <see cref="LinkTypes"/> plus the level 2 actions (6, 7, 8, 22, 49): 41 types. Levels 3 and 4
-    /// stay unavailable (refused by the validator and by <c>complete-entry</c>).
+    /// Level 3 actions moderated by the organizer (feature 009, research R1): upload file (5) and
+    /// manual purchase (16). Sent through <c>submit-entry</c>; points only on approval.
+    /// </summary>
+    public static readonly IReadOnlySet<EntryActionType> ModeratedTypes = new HashSet<EntryActionType>
+    {
+        EntryActionType.UploadFile,
+        EntryActionType.ManualPurchase
+    };
+
+    /// <summary>
+    /// Actions that can never be daily (feature 009): refer a friend (3), newsletter (4) and
+    /// loyalty bonus (47). The validator refuses <c>daily: true</c> for them.
+    /// </summary>
+    public static readonly IReadOnlySet<EntryActionType> OnceOnlyTypes = new HashSet<EntryActionType>
+    {
+        EntryActionType.ReferAFriend,
+        EntryActionType.NewsletterSubscription,
+        EntryActionType.LoyaltyBonus
+    };
+
+    /// <summary>
+    /// <see cref="LinkTypes"/> plus the level 2 actions (6, 7, 8, 22, 49) and the level 3 actions
+    /// (3, 4, 5, 16, 46, 47): 47 types. Level 4 (14 Shopify, 15 WooCommerce) stays unavailable
+    /// (refused by the validator and by <c>complete-entry</c>).
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> Enabled = new HashSet<EntryActionType>(LinkTypes)
     {
@@ -132,7 +157,13 @@ public static class EntryActionTypes
         EntryActionType.BonusFormField,
         EntryActionType.SecretCode,
         EntryActionType.CryptoWallet,
-        EntryActionType.AddToCalendar
+        EntryActionType.AddToCalendar,
+        EntryActionType.ReferAFriend,
+        EntryActionType.NewsletterSubscription,
+        EntryActionType.UploadFile,
+        EntryActionType.ManualPurchase,
+        EntryActionType.Survey,
+        EntryActionType.LoyaltyBonus
     };
 
     public static bool IsEnabled(int entryType) => Enabled.Contains((EntryActionType)entryType);
@@ -140,4 +171,20 @@ public static class EntryActionTypes
     public static bool IsLink(int entryType) => LinkTypes.Contains((EntryActionType)entryType);
 
     public static bool IsAnswer(int entryType) => AnswerTypes.Contains((EntryActionType)entryType);
+
+    public static bool IsModerated(int entryType) => ModeratedTypes.Contains((EntryActionType)entryType);
+
+    public static bool IsOnceOnly(int entryType) => OnceOnlyTypes.Contains((EntryActionType)entryType);
+}
+
+/// <summary>
+/// Moderation status of a completion (<c>client_entries.status</c>, feature 009, research R1).
+/// Every row written before feature 009 is <see cref="APPROVED"/> (column default). Pending and
+/// rejected rows have <c>entries_earned = 0</c> and never count in <c>clients.total_entries</c>.
+/// </summary>
+public static class ClientEntryStatus
+{
+    public const int APPROVED = 1;
+    public const int PENDING = 2;
+    public const int REJECTED = 3;
 }

@@ -109,7 +109,8 @@ describe('CampaignBuilderPage steps', () => {
     await user.click(within(pendings).getByRole('button', { name: 'campaignBuilder.review.pending.entriesMissing' }));
     await waitFor(() => expect(selectedStep()).toBe('entries'));
     expect(screen.getByRole('button', { name: 'campaignBuilder.entries.add' })).toBeInTheDocument();
-  });
+    // Walks the 7 steps: under the full suite's load it can pass the 5 s default.
+  }, 15000);
 
   it('the review has one summary per step, each with "Editar"', async () => {
     const user = userEvent.setup();

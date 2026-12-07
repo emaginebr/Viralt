@@ -91,3 +91,23 @@ Entregas do `ux-designer` para `specs/008-simple-entry-methods` (T003–T005, co
 | — | [`components.md` §30](./components.md#30-textos-pt-da-feature-008) | Textos pt com chaves i18n sugeridas |
 | — | [`mockups/entry-answer-cards.html`](./mockups/entry-answer-cards.html) | Cartões públicos (tons claro e escuro, 375 e 560 px) e campos do construtor (claro e escuro) |
 | — | [`mockups/participant-answers-modal.html`](./mockups/participant-answers-modal.html) | Tabela com a coluna Respostas e o modal (claro, escuro e tela cheia a 375 px) |
+
+## Feature 009: métodos de pontuar do nível 3
+
+Entregas do `ux-designer` para `specs/009-level3-entry-methods` (T003–T005, contrato
+`contracts/frontend-ui.md` §Design D1–D4). Sem token novo: usa o `theme.css` atual. **Status:
+aguardando o gate T010.**
+
+| # | Artefato | Propósito |
+|---|---|---|
+| D1 | [`components.md` §31](./components.md#31-cartões-públicos-do-nível-3-feature-009-d1) | Cartões públicos: Indicar amigos (link, Copiar, Compartilhar, contador "N de M", limite atingido, bloqueada), Enviar arquivo e Compra manual (campo de arquivo nativo, tipos e 10 MB, número do pedido, Em análise, Recusado com motivo e reenvio, Concluída), Pesquisa (`fieldset`/`legend`, erros por pergunta, resumo `aria-live`), Newsletter (consentimento, sem e-mail), Bônus de fidelidade (resgate e recusa); estados novos de `entryMethodState.ts` |
+| D2 | [`entry-methods.md` §10](./entry-methods.md#10-nível-3-construtor-feature-009-d2) | Campos do construtor das 6 ações, Diária desabilitada (3, 4, 47), editor de pesquisa (adicionar, Subir/Descer, remover perguntas e opções, tipo, obrigatória), validação, anúncios, seletor com "Já adicionada", resumos recolhidos e textos |
+| D3 | [`components.md` §32](./components.md#32-envios-e-moderação-na-tela-de-participantes-feature-009-d3) | Aba Envios da tela de participantes: contador de pendentes em texto, filtro por status, lista em cartões, visualizador de imagem inline e PDF em nova aba, Aprovar, Recusar com motivo, Exportar newsletter (CSV), estados vazios; Pesquisa no modal "Respostas" |
+| D4 | [`components.md` §33](./components.md#33-textos-pt-da-feature-009-d4) | Textos pt de cartões, estados, moderação, exportação e dos erros `FILE_REQUIRED`, `INVALID_FILE_TYPE`, `FILE_TOO_LARGE`, `SUBMISSION_PENDING`, `REFERRAL_AUTOMATIC`, `INVALID_SURVEY`, `CONSENT_REQUIRED`, `EMAIL_REQUIRED`, `LOYALTY_NOT_ELIGIBLE` (CTAs en/es no §31.1) |
+| — | [`mockups/entry-level3-cards.html`](./mockups/entry-level3-cards.html) | Cartões públicos nos tons claro e escuro, até 375 e até 560 px (Copiar, campo de arquivo e validação da pesquisa interativos) |
+| — | [`mockups/survey-editor.html`](./mockups/survey-editor.html) | Editor de pesquisa, campos das outras 5 ações (claro e escuro), resumos recolhidos e item "Já adicionada" do seletor (Subir/Descer/Remover interativos) |
+| — | [`mockups/participant-submissions.html`](./mockups/participant-submissions.html) | Aba Envios com visualizador, estados vazios e de falha, modal "Recusar envio" (claro e escuro) e modal "Respostas" com a Pesquisa |
+
+Os três mockups usam quadros fluidos (encolhem com a tela) e foram verificados com puppeteer +
+axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 375 e 1280 px: **0 violações e 0
+rolagem horizontal** em todos.

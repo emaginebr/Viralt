@@ -402,6 +402,14 @@ namespace Viralt.Infra.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("mandatory");
 
+                    b.Property<int?>("MinPreviousCampaigns")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_previous_campaigns");
+
+                    b.Property<int?>("ReferralLimit")
+                        .HasColumnType("integer")
+                        .HasColumnName("referral_limit");
+
                     b.Property<bool>("RequireVerification")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -413,6 +421,10 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("sort_order");
+
+                    b.Property<string>("SurveyData")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("survey_data");
 
                     b.Property<string>("TargetUrl")
                         .HasMaxLength(500)
@@ -702,6 +714,10 @@ namespace Viralt.Infra.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ClientEntryId"));
 
+                    b.Property<string>("AnswerData")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("answer_data");
+
                     b.Property<long>("ClientId")
                         .HasColumnType("bigint")
                         .HasColumnName("client_id");
@@ -724,6 +740,25 @@ namespace Viralt.Infra.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("entry_value");
+
+                    b.Property<string>("FileContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("file_content_type");
+
+                    b.Property<string>("FileKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("file_key");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("rejection_reason");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("reviewed_at");
 
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
@@ -912,6 +947,10 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<long?>("EntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry_id");
+
                     b.Property<long>("ReferredClientId")
                         .HasColumnType("bigint")
                         .HasColumnName("referred_client_id");
@@ -924,6 +963,8 @@ namespace Viralt.Infra.Migrations
                         .HasName("referrals_pkey");
 
                     b.HasIndex("CampaignId");
+
+                    b.HasIndex("EntryId");
 
                     b.HasIndex("ReferredClientId");
 
@@ -1403,6 +1444,11 @@ namespace Viralt.Infra.Migrations
                         .HasForeignKey("CampaignId")
                         .IsRequired()
                         .HasConstraintName("fk_campaign_referral");
+
+                    b.HasOne("Viralt.Domain.Models.CampaignEntry", null)
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .HasConstraintName("fk_campaign_entry_referral");
 
                     b.HasOne("Viralt.Domain.Models.Client", "ReferredClient")
                         .WithMany()

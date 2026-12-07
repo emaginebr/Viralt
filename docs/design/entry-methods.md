@@ -698,6 +698,10 @@ Contagem: 35 (link) + 5 (resposta) = **40 novas**; com Visitar página, **41 dis
 (`ENABLED_TYPES`). Os níveis 3 e 4 (tipos 3, 4, 5, 14, 15, 16, 46, 47) continuam "Em breve" e **não**
 ganham CTA nesta feature.
 
+> **Feature 009.** As 6 ações do nível 3 (3, 4, 5, 16, 46, 47) foram liberadas: CTA, ícone e tile em
+> [`components.md` §31.1](./components.md#311-catálogo-ícone-tile-e-cta); construtor no §10. Só 14 e 15
+> continuam “Em breve”.
+
 > **Observação sobre `kick`.** O catálogo usa `faVideo` (o FA 6 não tem a marca Kick), com a cor
 > `--color-platform-kick`. O §2.4 antigo sugeria `fa-tv`: vale o catálogo.
 
@@ -764,3 +768,231 @@ O seletor colorido já está pronto ([`entry-picker-redesign.md`](./entry-picker
 - O mosaico fica quase todo com cards elevados (disponíveis); os 8 "Em breve" mantêm cadeado,
   card sem elevação e selo.
 
+## 10. Nível 3: construtor (feature 009, D2)
+
+> Feature `specs/009-level3-entry-methods` (T004). Fonte: `spec.md` US6 e edge cases,
+> `contracts/frontend-ui.md` §"Construtor", `contracts/api.md` §1 e `data-model.md`. Mockup:
+> [`mockups/survey-editor.html`](./mockups/survey-editor.html). Cartões públicos:
+> [`components.md` §31](./components.md#31-cartões-públicos-do-nível-3-feature-009-d1); moderação:
+> [`components.md` §32](./components.md#32-envios-e-moderação-na-tela-de-participantes-feature-009-d3).
+> Sem token novo. **Status: aguardando o gate T010.**
+
+As 6 ações deixam de ter o selo "Em breve" (47 disponíveis, só Shopify e WooCommerce continuam). O
+item de tarefa segue o §1.3 e o components.md §28: linhas **Rótulo | Pontos** e **Diária |
+Obrigatória | Liberar após**; a linha de URL é trocada pelos campos do `kind`. Validação local
+espelha o servidor (`entryMethodValidation.ts`), com o padrão do §1.5 (erro no `blur` e ao avançar
+ou publicar, `aria-invalid` + `aria-describedby`, fieldset com "Com erros").
+
+### 10.1 Campos por ação
+
+| Tipo / `kind` | Campo (`prop`) | Componente | Rótulo (pt) | Hint (pt) | Regras / erro (pt) |
+|---|---|---|---|---|---|
+| 3 `referral` | Pontos (`entries`) | o de sempre | **Pontos por indicação** (troca o rótulo) | "Quantos pontos o participante ganha a cada amigo que se inscrever pelo link dele." | ≥ 1 |
+| 3 `referral` | Limite (`referralLimit`) | `Input type="number" min=1 max=1000 inputMode="numeric" tabular-nums` + `rightAddon` "indicações", placeholder "Sem limite", `@md/step:max-w-72` | Limite de indicações (opcional) | "Quantas indicações de cada participante valem pontos (1 a 1000). Vazio = sem limite." | Fora de 1–1000: "Use um número de 1 a 1000, ou deixe vazio." Vazio → `null` |
+| 3 `referral` | (nota) | `bg-surface-2` `fa-circle-info` | — | "Os pontos entram sozinhos quando um amigo se inscreve pelo link do participante. Cada campanha pode ter só uma tarefa de indicação." | — |
+| 4 `newsletter` | Consentimento (`entryLabel`) | `Textarea rows={2} maxLength={300}` + contador `{n}/300` | Texto de consentimento * | "O participante marca uma caixa com este texto. Guardamos o texto que cada um aceitou." | Obrigatório: "Escreva o texto de consentimento." Placeholder "Ex.: Quero receber novidades da Loja X por e-mail." |
+| 4 `newsletter` | (nota) | `bg-surface-2` `fa-file-csv` | — | "Só participantes com e-mail podem assinar. A lista sai em “Exportar newsletter (CSV)”, na tela de participantes." | — |
+| 5 `upload` | O que enviar (`instructions`) | `Textarea rows={3} maxLength={500}` + contador | O que enviar * | "Aparece no cartão, acima do campo de arquivo. Aceitamos JPG, PNG, WEBP, GIF e PDF até 10 MB." | Obrigatório: "Diga o que o participante deve enviar." Placeholder "Ex.: Envie uma foto sua com o produto." |
+| 5 e 16 | (nota) | `bg-surface-2` `fa-user-check` | — | "Você aprova ou recusa cada envio em Participantes › Envios. Os pontos entram só na aprovação." ("Participantes › Envios" é link para `/campaigns/{id}/participants?tab=envios` quando a campanha já existe) | — |
+| 16 `purchase` | Instruções (`instructions`) | `Textarea rows={2} maxLength={500}` | Instruções (opcional) | "Aparece no cartão como “Como comprovar”. Sem instruções, o cartão mostra só o campo do comprovante." | Placeholder "Ex.: Envie a foto da nota fiscal ou o print do pedido." |
+| 16 `purchase` | Rótulo do pedido (`entryLabel`) | `Input maxLength={300}` | Rótulo do número do pedido (opcional) | "Preencha para mostrar um campo de número do pedido (o participante pode deixar vazio). Vazio = sem esse campo." | Placeholder "Ex.: Número do pedido" |
+| 46 `survey` | Introdução (`instructions`) | `Textarea rows={2} maxLength={500}` + contador | Introdução (opcional) | "Aparece no cartão, acima das perguntas." | — |
+| 46 `survey` | Perguntas (`survey.questions`) | editor do §10.3 | Perguntas | "Até 10 perguntas." | §10.4 |
+| 47 `loyalty` | Mínimo (`minPreviousCampaigns`) | `Input type="number" min=1 max=10 inputMode="numeric" tabular-nums` + `rightAddon` "campanhas" (1: "campanha"), padrão **1**, `@md/step:max-w-72` | Mínimo de campanhas anteriores | "De 1 a 10. Contamos as suas outras campanhas em que o e-mail do participante aparece. Ele não vê quais nem quantas." | Fora de 1–10 ou vazio: "Use um número de 1 a 10." |
+
+Ordem dos campos = ordem da tabela, entre Rótulo/Pontos e Diária/Obrigatória.
+
+### 10.2 Diária desabilitada (indicação, newsletter, fidelidade)
+
+Para os tipos 3, 4 e 47 o checkbox card **Diária** fica `disabled` (nativo) e muda de aparência e
+de texto, no mesmo padrão do "Liberar após" desabilitado do §1.3:
+
+```
+flex min-h-11 cursor-default items-start gap-3 rounded-md border border-dashed border-border bg-surface-2 p-3
+```
+
+- Título com `fa-lock` no lugar de `fa-rotate`; descrição (ligada por `aria-describedby`):
+  - 3: "Indicações valem uma vez por amigo: esta tarefa não pode ser diária."
+  - 4: "A assinatura vale uma vez só: esta tarefa não pode ser diária."
+  - 47: "O bônus vale uma vez só: esta tarefa não pode ser diária."
+- Texto em contraste normal (`text-sm` + `muted-foreground` na descrição, ≥ 7:1 sobre
+  `surface-2`); só o quadrado do checkbox fica apagado (navegador). O motivo é lido no fluxo normal,
+  mesmo sem foco no checkbox.
+- Ao trocar a ação de uma tarefa já marcada como diária (não acontece hoje, mas o estado pode vir
+  de um seed): o valor vira `false` e o passo anuncia "Esta ação não pode ser diária. A opção foi
+  desmarcada.".
+
+### 10.3 Editor de pesquisa
+
+Dentro do item de tarefa, abaixo da Introdução:
+
+```html
+<section aria-labelledby="sv-{key}-qh" class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h4 id="sv-{key}-qh" class="font-display text-base font-bold">Perguntas <span class="tabular-nums text-muted-foreground">(3 de 10)</span></h4>
+    <p class="text-sm text-muted-foreground">Até 10 perguntas.</p>
+  </div>
+  <ol class="flex flex-col gap-4">
+    <li><fieldset class="min-w-0 rounded-lg border border-border bg-surface-2 p-3 @md/step:p-4">   ← com erro: border-2 border-danger
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <legend class="float-left min-w-0 flex-1 whitespace-nowrap font-sans text-base font-semibold">Pergunta 1</legend>
+        <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da pergunta 1">
+          [Subir: ghost icon size-11, aria-label "Mover pergunta 1 para cima"]
+          [Descer: idem]
+          [Remover: ghost sm text-danger, fa-trash + "Remover", aria-label "Remover pergunta 1", ml-1]
+        </div>
+      </div>
+      Texto da pergunta * (Input maxLength 300)
+      Tipo de resposta (fieldset + 3 rádios em cartão)
+      Obrigatória (checkbox card, sem ícone)
+      [Opções (só escolha)]
+    </fieldset></li>
+  </ol>
+  <Button variant="outline" leftIcon="fa-plus" class="self-start">Adicionar pergunta</Button>
+</section>
+```
+
+| Parte | Especificação |
+|---|---|
+| Texto da pergunta | `Input maxLength={300}`, rótulo "Texto da pergunta" + `*` com `sr-only` "(obrigatório)", placeholder "Ex.: Onde você nos conheceu?" |
+| Tipo de resposta | `fieldset` + `legend` "Tipo de resposta"; 3 rádios nativos em cartão (`min-h-11 rounded-md border border-input bg-background px-3`; marcado: `border-2 border-primary bg-primary-subtle`; foco `has-[:focus-visible]`). Ícones `aria-hidden`: Texto livre `fa-font`, Escolha única `fa-circle-dot`, Múltipla escolha `fa-square-check`. Grid `@md/step:grid-cols-3` (empilhado abaixo). Setas trocam |
+| Texto livre | sem opções; nota `bg-surface-2` `fa-font`: "O participante escreve a resposta, até 300 caracteres." |
+| Obrigatória | checkbox card "Obrigatória" / "O participante precisa responder para enviar." Padrão: **marcada** na pergunta nova |
+| Opções (escolha) | `fieldset` + `legend` "Opções" + dica "De 2 a 10 opções, até 100 caracteres cada." `<ol>` de linhas `flex flex-wrap items-center gap-2`: marcador `fa-regular fa-circle` (única) / `fa-square` (múltipla) `aria-hidden`; `<label class="sr-only">Opção 1 da pergunta 2</label>`; `Input maxLength={100}` `min-w-40 flex-1 basis-40`; grupo Subir/Descer/Remover (só ícone, `size-11`, `aria-label` "Mover opção 1 para cima"/"…para baixo"/"Remover opção 1"). Abaixo de ≈ 340 px de largura útil o grupo de botões quebra para a linha de baixo, alinhado à direita (`ml-auto`), e o campo fica com a largura toda |
+| Adicionar opção | Button `outline sm` `fa-plus` "Adicionar opção" abaixo da lista |
+
+**Pergunta nova** ("Adicionar pergunta"): tipo **Escolha única**, obrigatória, 2 opções vazias, `id`
+gerado (`q` + 6 caracteres `[a-z0-9]`, único na pesquisa; opções `o` + 6). Uma pesquisa nova
+(tarefa recém-adicionada) já começa com **1 pergunta** assim.
+
+**Limites**:
+- 10 perguntas: "Adicionar pergunta" fica `aria-disabled` (continua focável) e a dica ao lado do
+  título troca para "Máximo de 10 perguntas." (`aria-describedby` no botão).
+- 10 opções: idem com "Adicionar opção" e "Máximo de 10 opções.".
+- 2 opções: os "Remover opção" ficam `aria-disabled` com `aria-describedby` na dica, que ganha a
+  frase "Com 2 opções, nenhuma pode ser removida.".
+- 1 pergunta: "Remover pergunta" **continua ativo** (o organizador pode recomeçar); a pesquisa vazia
+  mostra o erro do §10.4 e o estado vazio "Nenhuma pergunta ainda." com o botão "Adicionar
+  pergunta".
+
+### 10.4 Validação (espelha `CampaignEntryValidator`)
+
+| Caso | Onde | Texto (pt) |
+|---|---|---|
+| Nenhuma pergunta | abaixo do título "Perguntas" (`role` normal; ligado ao botão "Adicionar pergunta") | "Inclua pelo menos 1 pergunta." |
+| Texto da pergunta vazio | no campo | "Escreva a pergunta." |
+| Escolha com menos de 2 opções | abaixo da lista de opções | "Inclua pelo menos 2 opções." |
+| Opção vazia | abaixo da linha (`basis-full pl-6`), no `aria-describedby` do campo | "Escreva a opção ou remova-a." |
+| Opções repetidas (mesmo texto, sem diferenciar maiúsculas) | abaixo da segunda | "Esta opção já existe nesta pergunta." (recomendação de UX; o servidor só exige `id` únicos) |
+| Consentimento vazio (4) | no campo | "Escreva o texto de consentimento." |
+| O que enviar vazio (5) | no campo | "Diga o que o participante deve enviar." |
+| Limite fora de 1–1000 (3) | no campo | "Use um número de 1 a 1000, ou deixe vazio." |
+| Mínimo fora de 1–10 (47) | no campo | "Use um número de 1 a 10." |
+| Segunda indicação (servidor `DUPLICATE_REFERRAL_ENTRY`) | `Alert danger` do passo | "A campanha já tem uma tarefa de indicação." (o seletor já evita, §10.7) |
+
+A pergunta com erro ganha `border-2 border-danger`; o fieldset da tarefa ganha "Com erros" (§1.5).
+
+### 10.5 Trocar o tipo
+
+- Escolha → Texto livre: as opções **somem da tela, mas ficam guardadas no estado do formulário**
+  até salvar (voltar para escolha as restaura). No salvamento, pergunta `text` vai com
+  `options: []`. O passo anuncia "Opções ocultas: perguntas de texto livre não têm opções.".
+- Texto livre → Escolha: aparecem as opções guardadas ou, sem elas, 2 vazias.
+- Única ↔ Múltipla: só troca o marcador; opções mantidas.
+
+### 10.6 Teclado, foco e anúncios (região `aria-live="polite"` do passo, §1.6)
+
+| Ação | Foco depois | Anúncio |
+|---|---|---|
+| Adicionar pergunta | campo "Texto da pergunta" da nova | "Pergunta 3 adicionada." |
+| Adicionar opção | campo da nova opção | "Opção 3 adicionada." |
+| Subir / Descer | **o mesmo botão**, no item na nova posição; no topo/fim ele fica `aria-disabled` (sem perder o foco, como §1.4) | "Pergunta movida para a posição 1 de 3." / "Opção movida para a posição 2 de 3." |
+| Remover pergunta | "Texto da pergunta" da próxima (ou da anterior; sem nenhuma, "Adicionar pergunta") | "Pergunta removida." |
+| Remover opção | campo da próxima opção (ou da anterior) | "Opção removida." |
+
+- Números e nomes acessíveis ("Pergunta 2", "Mover opção 1 para cima", "Opção 1 da pergunta 2") são
+  **recalculados** a cada mudança. O `id` interno não muda.
+- Remover pergunta **não** pede confirmação (nada é salvo antes de "Salvar"/"Publicar"). Se a
+  tarefa já tem respostas, a nota abaixo do título "Perguntas" avisa: "Mudanças valem para novas
+  respostas. As respostas antigas continuam com o texto da época." (edge case da spec; mostrar só
+  quando a tarefa salva tem `entryId`).
+
+### 10.7 Seletor "Escolher ação"
+
+- As 6 ações ficam com o card disponível (§2.2 do entry-picker-redesign): tiles do components.md
+  §31.1.
+- **Indicar amigos já adicionada**: o item fica no estado "Em breve" do entry-picker-redesign §2.3,
+  trocando o cadeado do canto do tile por `fa-check` e o selo por Badge `neutral` `fa-circle-check`
+  **"Já adicionada"**; `aria-disabled="true"` + `aria-describedby` com o `sr-only` "A campanha já
+  tem uma tarefa de indicação.". Ao remover a tarefa de indicação, o item volta a disponível.
+- Descrição do modal: "Escolha o que o participante vai fazer para ganhar pontos. As ações marcadas
+  com “Em breve” ainda não estão disponíveis." (não muda). Contagem: 47 disponíveis, 2 "Em breve".
+
+### 10.8 Resumo da tarefa recolhida (components.md §28.3)
+
+"{rótulo} · {pontos} · {extra}"; a indicação usa "{N} pontos por indicação" no lugar de "{N}
+pontos".
+
+| Tipo | Extra (pt) | Sem o dado obrigatório (erro, `fa-circle-exclamation text-danger`) |
+|---|---|---|
+| 3 | "Sem limite" / "Até {N} indicações" (1: "Até 1 indicação") | — |
+| 4 | início do texto de consentimento (o `truncate` corta) | "Texto de consentimento não informado" |
+| 5 | início do "O que enviar" | "O que enviar não informado" |
+| 16 | "Comprovante" / "Comprovante com número do pedido" (quando há rótulo) | — |
+| 46 | "1 pergunta" / "{N} perguntas" | "Nenhuma pergunta" (também quando há pergunta com erro: "{N} perguntas, com erros") |
+| 47 | "Quem participou de 1 campanha" / "Quem participou de {N} campanhas" | — |
+
+O passo **Revisar e publicar** usa o mesmo extra.
+
+### 10.9 Textos (pt) do construtor (`campaignBuilder.entries.*`)
+
+| Chave | Texto |
+|---|---|
+| `fields.pointsPerReferral` / `pointsPerReferralHint` | Pontos por indicação / Quantos pontos o participante ganha a cada amigo que se inscrever pelo link dele. |
+| `fields.referralLimit` / `referralLimitHint` / `referralLimitPlaceholder` / `referralLimitAddon` | Limite de indicações (opcional) / Quantas indicações de cada participante valem pontos (1 a 1000). Vazio = sem limite. / Sem limite / indicações |
+| `fields.referralNote` | Os pontos entram sozinhos quando um amigo se inscreve pelo link do participante. Cada campanha pode ter só uma tarefa de indicação. |
+| `fields.consentText` / `consentTextHint` / `consentTextPlaceholder` | Texto de consentimento / O participante marca uma caixa com este texto. Guardamos o texto que cada um aceitou. / Ex.: Quero receber novidades da Loja X por e-mail. |
+| `fields.newsletterNote` | Só participantes com e-mail podem assinar. A lista sai em “Exportar newsletter (CSV)”, na tela de participantes. |
+| `fields.uploadWhat` / `uploadWhatHint` / `uploadWhatPlaceholder` | O que enviar / Aparece no cartão, acima do campo de arquivo. Aceitamos JPG, PNG, WEBP, GIF e PDF até 10 MB. / Ex.: Envie uma foto sua com o produto. |
+| `fields.moderationNote` | Você aprova ou recusa cada envio em Participantes › Envios. Os pontos entram só na aprovação. |
+| `fields.purchaseInstructions` / `purchaseInstructionsHint` / `purchaseInstructionsPlaceholder` | Instruções (opcional) / Aparece no cartão como “Como comprovar”. Sem instruções, o cartão mostra só o campo do comprovante. / Ex.: Envie a foto da nota fiscal ou o print do pedido. |
+| `fields.orderLabel` / `orderLabelHint` / `orderLabelPlaceholder` | Rótulo do número do pedido (opcional) / Preencha para mostrar um campo de número do pedido (o participante pode deixar vazio). Vazio = sem esse campo. / Ex.: Número do pedido |
+| `fields.surveyIntro` / `surveyIntroHint` | Introdução (opcional) / Aparece no cartão, acima das perguntas. |
+| `fields.minPreviousCampaigns` / `minPreviousCampaignsHint` | Mínimo de campanhas anteriores / De 1 a 10. Contamos as suas outras campanhas em que o e-mail do participante aparece. Ele não vê quais nem quantas. |
+| `fields.minPreviousCampaignsAddon_one` / `_other` | campanha / campanhas |
+| `fields.dailyLocked.referral` / `newsletter` / `loyalty` | Indicações valem uma vez por amigo: esta tarefa não pode ser diária. / A assinatura vale uma vez só: esta tarefa não pode ser diária. / O bônus vale uma vez só: esta tarefa não pode ser diária. |
+| `fields.dailyUnset` | Esta ação não pode ser diária. A opção foi desmarcada. |
+| `survey.questionsTitle` / `questionsCount` | Perguntas / ({{count}} de 10) |
+| `survey.max10Hint` / `maxQuestions` / `maxOptions` | Até 10 perguntas. / Máximo de 10 perguntas. / Máximo de 10 opções. |
+| `survey.question` / `questionActions` | Pergunta {{n}} / Ações da pergunta {{n}} |
+| `survey.questionText` / `questionTextPlaceholder` | Texto da pergunta / Ex.: Onde você nos conheceu? |
+| `survey.kind` / `kindText` / `kindSingle` / `kindMultiple` | Tipo de resposta / Texto livre / Escolha única / Múltipla escolha |
+| `survey.textNote` | O participante escreve a resposta, até 300 caracteres. |
+| `survey.required` / `requiredHint` | Obrigatória / O participante precisa responder para enviar. |
+| `survey.options` / `optionsHint` / `optionsMinNote` | Opções / De 2 a 10 opções, até 100 caracteres cada. / Com 2 opções, nenhuma pode ser removida. |
+| `survey.optionLabel` | Opção {{n}} da pergunta {{q}} |
+| `survey.addQuestion` / `addOption` | Adicionar pergunta / Adicionar opção |
+| `survey.moveQuestionUp` / `moveQuestionDown` / `removeQuestion` | Mover pergunta {{n}} para cima / Mover pergunta {{n}} para baixo / Remover pergunta {{n}} |
+| `survey.moveOptionUp` / `moveOptionDown` / `removeOption` | Mover opção {{n}} para cima / Mover opção {{n}} para baixo / Remover opção {{n}} |
+| `survey.empty` | Nenhuma pergunta ainda. |
+| `survey.editedNote` | Mudanças valem para novas respostas. As respostas antigas continuam com o texto da época. |
+| `survey.announce.questionAdded` / `optionAdded` | Pergunta {{n}} adicionada. / Opção {{n}} adicionada. |
+| `survey.announce.questionMoved` / `optionMoved` | Pergunta movida para a posição {{pos}} de {{total}}. / Opção movida para a posição {{pos}} de {{total}}. |
+| `survey.announce.questionRemoved` / `optionRemoved` / `optionsHidden` | Pergunta removida. / Opção removida. / Opções ocultas: perguntas de texto livre não têm opções. |
+| `errors.consentRequired` | Escreva o texto de consentimento. |
+| `errors.uploadWhatRequired` | Diga o que o participante deve enviar. |
+| `errors.referralLimitRange` | Use um número de 1 a 1000, ou deixe vazio. |
+| `errors.minPreviousRange` | Use um número de 1 a 10. |
+| `errors.surveyEmpty` | Inclua pelo menos 1 pergunta. |
+| `errors.questionTextRequired` | Escreva a pergunta. |
+| `errors.optionsMin` | Inclua pelo menos 2 opções. |
+| `errors.optionRequired` | Escreva a opção ou remova-a. |
+| `errors.optionDuplicate` | Esta opção já existe nesta pergunta. |
+| `errors.duplicateReferral` | A campanha já tem uma tarefa de indicação. |
+| `summaryReferralNoLimit` / `summaryReferralLimit_one` / `_other` | Sem limite / Até 1 indicação / Até {{count}} indicações |
+| `summaryPointsPerReferral_one` / `_other` | 1 ponto por indicação / {{count}} pontos por indicação |
+| `summaryConsentMissing` / `summaryUploadMissing` | Texto de consentimento não informado / O que enviar não informado |
+| `summaryPurchase` / `summaryPurchaseOrder` | Comprovante / Comprovante com número do pedido |
+| `summarySurvey_one` / `_other` / `summarySurveyEmpty` / `summarySurveyErrors` | 1 pergunta / {{count}} perguntas / Nenhuma pergunta / {{count}} perguntas, com erros |
+| `summaryLoyalty_one` / `_other` | Quem participou de 1 campanha / Quem participou de {{count}} campanhas |
+| `picker.alreadyAdded` / `alreadyAddedNote` | Já adicionada / A campanha já tem uma tarefa de indicação. |

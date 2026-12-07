@@ -1402,6 +1402,545 @@ entry-methods.md §9.2).
 
 ---
 
+## 31. Cartões públicos do nível 3 (feature 009, D1)
+
+> Feature `specs/009-level3-entry-methods` (T003). Fonte: `spec.md` US1–US5, FR-002 a FR-015,
+> `contracts/frontend-ui.md`, `contracts/api.md` §2–§3 e `research.md` R2, R6, R8–R12. Mockup:
+> [`mockups/entry-level3-cards.html`](./mockups/entry-level3-cards.html) (tons claro e escuro, até
+> 375 px e até 560 px). Alvo: `Components/EntryMethodCard` (um `kind` por variante de corpo). Sem
+> token novo. **Status: aguardando o gate T010.**
+
+Vale tudo do §27: cabeçalho com tile, título (`title`), selos Obrigatória/Diária e selo de pontos;
+os estados do entry-methods.md §3.2; `aria-disabled` em vez de `disabled`; formulário só quando
+enviar é possível; região `{id}-msg` sempre presente e esvaziada antes de cada envio; foco no botão
+"Concluída" depois do sucesso; anúncio "+N pontos!…" pela região `aria-live` da página; Preview
+inerte (§31.8). O que muda é o corpo de cada `kind`.
+
+### 31.1 Catálogo: ícone, tile e CTA
+
+| Tipo | `key` | `kind` | Ícone | Tile (`style`) | CTA pt (fora do formulário) | CTA en | CTA es | Botão no formulário |
+|---|---|---|---|---|---|---|---|---|
+| 3 | `referAFriend` | `referral` | `faUserPlus` | `accent` | Indicar amigos | Refer friends | Invitar amigos | (sem botão de cumprir) |
+| 4 | `newsletterSubscription` | `newsletter` | `faEnvelopeOpenText` | `accent` | Assinar a newsletter | Subscribe to the newsletter | Suscribirse al boletín | Assinar / Subscribe / Suscribirme |
+| 5 | `uploadFile` | `upload` | `faFileArrowUp` | `accent` | Enviar arquivo | Upload a file | Subir archivo | Enviar / Send / Enviar |
+| 16 | `manualPurchase` | `purchase` | `faReceipt` | `success` (categoria Compras) | Enviar comprovante | Upload receipt | Subir comprobante | Enviar / Send / Enviar |
+| 46 | `survey` | `survey` | `faSquarePollVertical` | `accent` | Responder pesquisa | Take the survey | Responder encuesta | Enviar respostas / Send answers / Enviar respuestas |
+| 47 | `loyaltyBonus` | `loyalty` | `faAward` | `secondary` | Resgatar bônus | Claim bonus | Reclamar bono | (é o próprio CTA) |
+
+Tiles = `entryActionTileStyle` (categoria): `accent` = `--color-accent`/`--color-accent-foreground`,
+`success` = `--color-success`/`--color-success-foreground`, `secondary` =
+`--color-secondary`/`--color-secondary-foreground`. Decorativos (`aria-hidden`). Concluída: tile
+`bg-surface text-success` com `fa-circle-check` (§9.3).
+
+**Selo de pontos da indicação**: "+3 por indicação" / "+1 por indicação" (chave
+`entryMethod.referral.pointsBadge`), porque os pontos se repetem a cada amigo. As demais usam o
+"+N pontos" de sempre.
+
+### 31.2 Indicar amigos (`referral`, tipo 3)
+
+Sem botão de cumprir: os pontos entram sozinhos quando um amigo se inscreve pelo link (R6). O
+`complete-entry` recusa o tipo 3 com `REFERRAL_AUTOMATIC`; o cartão nunca chama o endpoint.
+
+| Situação | Corpo |
+|---|---|
+| **Liberada + inscrito** (`available`) | (1) frase "Você ganha **N pontos** para cada amigo que se inscrever pelo seu link." (2) rótulo "Seu link de indicação" + `Input readOnly` `font-mono text-sm` (seleciona tudo no foco) + Button `outline` **Copiar** na mesma linha a partir de `@sm/page` (empilhado abaixo). (3) Button `accent` largura total **Compartilhar** (`fa-share-nodes`). (4) contador + barra |
+| **Limite atingido** | card `done` (`bg-success-subtle`, tile check) + selo `bg-surface text-success` `fa-flag-checkered` "Limite atingido"; contador "5 de 5 indicações"; texto "Você já ganhou os pontos de todas as indicações. Seus amigos ainda podem participar pelo link, mas novas indicações não somam pontos."; link + Copiar continuam (sem Compartilhar em destaque) |
+| **Bloqueada** (`locked` / `waitingMandatory`) | **sem o link**. Botão bloqueado "Indicar amigos" (`fa-lock`) + texto de apoio do §3.2 ("Faltam N pontos para liberar" + barra, ou "Conclua as tarefas obrigatórias primeiro") + nota `bg-surface-2` `fa-circle-info`: "As indicações só valem pontos depois que esta tarefa for liberada. Amigos que se inscreverem antes disso não contam." Ligada ao botão por `aria-describedby` |
+| **Encerrada** (`closed`) | botão bloqueado "Indicar amigos" (`fa-flag-checkered`) + "Campanha encerrada"; contador continua se > 0 |
+| **Não inscrito** | botão `accent` "Indicar amigos" → `onJoinFirst` + "Inscreva-se para ganhar pontos" (§3.2) |
+
+- **Contador**: `<p class="flex items-center gap-2 text-sm font-semibold text-foreground">` com
+  `fa-users` (`aria-hidden`) e o texto em `tabular-nums`. Com limite: "2 de 5 indicações"; sem
+  limite: "3 indicações" / "1 indicação" / "Nenhuma indicação ainda". Barra (só com limite)
+  `h-1.5 rounded-full bg-muted` + `bg-primary` em `width: n/limite`, `aria-hidden` (o texto já
+  diz). Fonte: linhas do tipo 3 em `myEntries`.
+- **Copiar**: `navigator.clipboard.writeText`. O texto do botão vira "Copiado" com `fa-check` por
+  2 s e a região `aria-live` da página anuncia "Link copiado." Falha (sem permissão): seleciona o
+  texto do campo e anuncia "Não foi possível copiar. O link está selecionado: use Ctrl+C." Nome
+  acessível: "Copiar link de indicação".
+- **Compartilhar**: com `navigator.share` disponível, chama `share({ title, text, url })` (texto =
+  `public.share_message`). Sem Web Share (desktop), o botão vira um DropdownMenu (§11) com
+  "WhatsApp" (`fa-brands fa-whatsapp`, nova aba) e "E-mail" (`fa-envelope`, `mailto:`), os mesmos
+  links que já existem no painel de sucesso. `AbortError` do `share` (o usuário fechou) não é erro.
+- **Painel de sucesso** (`CampaignPageView`, bloco "Indique amigos"): **some** quando a campanha
+  tem a tarefa de indicação (o cartão é o único lugar do link). Sem a tarefa, continua, mas a
+  descrição troca para "Compartilhe a campanha com seus amigos." (o ponto fixo deixou de existir,
+  clarificação Q2; a frase antiga prometia entradas extras).
+
+### 31.3 Enviar arquivo e Compra manual (`upload` tipo 5, `purchase` tipo 16)
+
+Mesmo formulário, com duas diferenças na compra (rótulo "Comprovante" e o número do pedido).
+
+```html
+<form novalidate aria-label="Enviar arquivo: {título}">           ← compra: "Enviar comprovante: {título}"
+  <div id="{id}-how" class="flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2.5">   ← só se houver texto
+    <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">O que enviar</p>  ← compra: "Como comprovar"
+    <p class="whitespace-pre-line break-words text-sm text-foreground">{instructions}</p>
+  </div>
+  <label for="{id}-file" class="text-sm font-semibold">Arquivo</label>                  ← compra: "Comprovante"
+  <input id="{id}-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+         aria-describedby="{id}-how {id}-hint {id}-msg" class="(abaixo)">
+  <p id="{id}-hint" class="text-sm text-muted-foreground">JPG, PNG, WEBP, GIF ou PDF, até 10 MB. Os pontos entram quando o organizador aprovar.</p>
+  [chip do arquivo escolhido]
+  [compra com rótulo do pedido: <label>{entryLabel} (opcional)</label><input maxlength=100 font-mono autocomplete=off>]
+  <p id="{id}-msg" aria-live="assertive" aria-atomic="true" class="empty:hidden …"></p>
+  <button type="submit" class="(Button accent) min-h-12 w-full">Enviar<span class="sr-only">: {título}</span> fa-paper-plane</button>
+</form>
+```
+
+- **Campo de arquivo nativo** (decisão): `<input type="file">` visível e estilizado com a variante
+  `file:` do Tailwind. É focável, abre o seletor com Enter/Espaço, anuncia o nome do arquivo e, no
+  celular, oferece câmera e galeria sem código extra. Sem `capture` (o participante escolhe entre
+  câmera e galeria). Sem arrastar e soltar no cartão público (mobile-first; o seletor resolve).
+  Classes:
+  `block w-full min-w-0 cursor-pointer rounded-md border border-dashed border-input bg-background p-2 text-sm text-foreground hover:border-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-solid aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-input file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-foreground`
+  (alvo do botão interno 44 px; o campo inteiro tem 60 px).
+- **Chip do arquivo escolhido**: `flex items-center gap-3 rounded-md bg-surface-2 p-2` com miniatura
+  `size-12 rounded-md object-cover` (imagem: `URL.createObjectURL`, revogada ao trocar/remover/
+  desmontar; PDF: tile `bg-muted` com `fa-file-pdf`), nome `truncate font-semibold` e tamanho
+  `tabular-nums text-muted-foreground` ("2,1 MB", `Intl.NumberFormat` 1 casa). Botão `ghost
+  size="icon"` `fa-xmark`, `aria-label="Remover arquivo {nome}"`, limpa o input e devolve o foco a
+  ele. A miniatura é decorativa (`alt=""`): o nome já está em texto.
+- **Checagem local no `change`** (antes de enviar, sem chamar a API): tipo fora da lista →
+  `INVALID_FILE_TYPE`; tamanho > 10 MB (10 × 1024 × 1024) → `FILE_TOO_LARGE` com o tamanho real
+  ("O arquivo tem 12,4 MB. O limite é 10 MB: escolha um arquivo menor."). Campo com
+  `aria-invalid="true"`, chip continua (mostra o que foi escolhido). Enviar sem arquivo →
+  `FILE_REQUIRED` local ("Escolha um arquivo para enviar."), foco no campo. O servidor confere de
+  novo pela assinatura (R4); a resposta dele usa as mesmas mensagens.
+- **Número do pedido** (só compra, só quando o organizador definiu o rótulo `entryLabel`): rótulo
+  "{entryLabel} (opcional)", `maxLength={100}`, `font-mono`, `autocomplete="off"`. Vazio é válido.
+- **Envio**: `FormData` (`token`, `entryId`, `file`, `orderNumber`) para `submit-entry`.
+
+| Estado | Cartão | Botão | Mensagem / bloco |
+|---|---|---|---|
+| **Vazio** | normal | "Enviar", ativo | — |
+| **Arquivo escolhido** | chip visível | ativo | — |
+| **Erro local ou do servidor** (`FILE_REQUIRED`, `INVALID_FILE_TYPE`, `FILE_TOO_LARGE`) | campo `aria-invalid` | ativo | `{id}-msg`: `fa-circle-exclamation` + texto (§33.2); foco volta ao campo de arquivo |
+| **Enviando** | `aria-busy` no form; o campo de arquivo e o "Remover" somem (o chip fica, sem ação) | `aria-disabled`, `aria-busy`, Spinner + "Enviando arquivo…" | — |
+| **Em análise** (`status 2`, `pending`) | normal; **sem formulário** | bloqueado "Em análise" (`fa-hourglass-half`, classes de `locked`) | nota `bg-warning-subtle text-foreground` `fa-hourglass-half text-warning`: "Recebemos seu arquivo em 6/12 às 15:02. Os N pontos entram quando o organizador aprovar." (data de `completedAt`, fuso da campanha). Ligada ao botão por `aria-describedby` |
+| **Recusado** (`status 3`, `rejected`) | normal; nota de recusa **acima** do formulário, que volta | "Enviar de novo" | nota `bg-danger-subtle text-foreground` `fa-circle-xmark text-danger`: "**Recusado:** {motivo} Você pode enviar de novo." Sem motivo: "**Recusado.** O organizador não informou o motivo. Você pode enviar de novo." O motivo é **texto puro**. A nota entra no `aria-describedby` do campo de arquivo |
+| **Concluída** (`status 1`) | `done` | "Concluída" | "Arquivo aprovado pelo organizador." / compra: "Comprovante aprovado pelo organizador." |
+| **`SUBMISSION_PENDING`** (outra aba) | recalcula para "Em análise" | — | toast `error` com o texto do §33.2 |
+| **Não inscrito / bloqueada / encerrada** | o bloco "O que enviar"/"Como comprovar" continua visível (como o "Como fazer" do §27.6) | CTA "Enviar arquivo" / "Enviar comprovante" (§3.2) | apoio do §3.2 |
+
+- **Sucesso do envio**: o cartão vai para "Em análise" (não para "Concluída") e a região da página
+  anuncia, em `polite`: "Arquivo enviado. Os pontos entram quando o organizador aprovar." O foco vai
+  para o botão "Em análise". O selo de pontos **não** faz `animate-pop-in` (nada foi creditado).
+- **Obrigatória em análise** conta como cumprida para "obrigatória primeiro" (R2): as outras tarefas
+  liberam na hora; o cartão em análise não ganha o destaque "Comece por esta tarefa.".
+- **Diária**: "Em análise hoje" segue a mesma tabela; depois da aprovação, `doneToday` do §3.2.
+- O endereço do arquivo **nunca** aparece na página pública (FR-006): o cartão mostra só o que o
+  próprio navegador escolheu, e só até recarregar.
+
+### 31.4 Pesquisa (`survey`, tipo 46)
+
+```html
+<form novalidate aria-label="Responder pesquisa: {título}" class="flex flex-col gap-4">
+  <p class="whitespace-pre-line break-words text-sm text-foreground">{instructions}</p>      ← introdução, se houver
+  <fieldset id="{q}" aria-describedby="[{q}-hint] {q}-err" class="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-3 pt-1">
+    <legend id="{q}-l" class="px-1 text-base font-semibold break-words">
+      <span class="tabular-nums">1.</span> {pergunta} <span class="text-sm font-normal text-muted-foreground">(obrigatória)</span>
+    </legend>
+    … controles por tipo …
+    <p id="{q}-err" class="empty:hidden (erro §27.2)"></p>
+  </fieldset>
+  …
+  <div id="{id}-summary" aria-live="assertive" aria-atomic="true"></div>
+  <button type="submit" class="(Button accent) min-h-12 w-full">Enviar respostas<span class="sr-only">: {título}</span> fa-paper-plane</button>
+</form>
+```
+
+| Tipo | Controles |
+|---|---|
+| `text` | `Textarea rows={2} maxLength={300}` `aria-labelledby="{q}-l"` `aria-describedby="{q}-hint {q}-err"`, placeholder "Sua resposta", dica "Até 300 caracteres." + contador do §27.3 |
+| `single` | um `<label>` por opção: `flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring` com `<input type="radio" name="{q}" value="{optionId}" class="size-5 accent-primary">` + texto `text-base`. Setas do navegador trocam a opção |
+| `multiple` | igual, com `type="checkbox"`; dica `{q}-hint` "Marque quantas quiser." logo abaixo da legenda |
+
+- **Obrigatória em texto**, não em cor: "(obrigatória)" na legenda (`text-muted-foreground`). Sem
+  asterisco solto.
+- **Validação local no envio** (espelha o servidor, R8): obrigatória `text` vazia (aparada) →
+  "Responda esta pergunta."; obrigatória `single`/`multiple` sem marcação → "Escolha uma opção." /
+  "Marque pelo menos uma opção.". Opcionais vazias vão sem resposta.
+- **Erro por pergunta**: o `fieldset` ganha `border-2 border-danger` (borda + texto + ícone, não só
+  cor); o texto vai em `{q}-err` (ligado por `aria-describedby` no `fieldset` e, no `text`, também
+  no `textarea` com `aria-invalid="true"`). Sem `aria-invalid` em rádio/checkbox.
+- **Resumo** (`{id}-summary`, `aria-live="assertive"`, logo **acima** do botão): esvaziado antes de
+  cada envio; com erro, `rounded-md border border-danger bg-danger-subtle px-3 py-2.5 text-sm
+  text-foreground` com "Faltam 2 respostas obrigatórias:" (plural i18n) e uma lista de links
+  "Pergunta 1", "Pergunta 2" (`underline`, `min-h-11`) que levam ao campo (texto) ou ao `fieldset`
+  (escolha; `tabIndex=-1` para receber foco). O **foco fica no botão**: quem usa leitor ouve o
+  resumo, e os links estão a um Shift+Tab. Decisão: o resumo fica junto do botão, e não no topo do
+  formulário, porque o cartão pode ser longo e o participante acabou de tocar em "Enviar".
+- **`INVALID_SURVEY` do servidor**: `erros` vem como `["q1: …"]`; o cliente separa pelo prefixo
+  `{questionId}:` e mostra cada mensagem na pergunta (texto da tabela §33.2 quando a mensagem do
+  servidor não for traduzível). Sem prefixo reconhecível: só o resumo, com o texto de
+  `INVALID_SURVEY`.
+- **Corpo enviado**: `surveyAnswers: [{ questionId, text }]` para `text`, `[{ questionId, optionIds }]`
+  para escolha; perguntas opcionais vazias são omitidas.
+- **Sucesso**: `done` + recapitulação "Respostas enviadas. Obrigado!" (sem repetir as respostas).
+- **Estados fora do formulário** (não inscrito, bloqueada, encerrada): introdução visível + CTA
+  "Responder pesquisa" (§3.2); as perguntas só aparecem com o formulário.
+
+### 31.5 Assinar a newsletter (`newsletter`, tipo 4)
+
+```html
+<form novalidate aria-label="Assinar a newsletter: {título}" class="flex flex-col gap-2">
+  <label for="{id}-c" class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-background p-3
+         has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring
+         has-[[aria-invalid=true]]:border-2 has-[[aria-invalid=true]]:border-danger">
+    <input id="{id}-c" type="checkbox" aria-describedby="{id}-email {id}-msg" class="mt-0.5 size-5 shrink-0 accent-primary">
+    <span class="min-w-0 whitespace-pre-line break-words text-base text-foreground">{entryLabel: texto do organizador}</span>
+  </label>
+  <p id="{id}-email" class="text-sm text-muted-foreground">Usaremos o e-mail da sua inscrição: {email}. Você pode cancelar quando quiser.</p>
+  <p id="{id}-msg" aria-live="assertive" aria-atomic="true" class="empty:hidden …"></p>
+  <button type="submit" class="(Button accent) min-h-12 w-full">fa-envelope-open-text Assinar<span class="sr-only">: {título}</span></button>
+</form>
+```
+
+- O **texto do organizador é o rótulo** da caixa (texto puro, `whitespace-pre-line`). Nunca vem
+  marcada.
+- Enviar sem marcar → `CONSENT_REQUIRED` local (sem chamar a API), `aria-invalid="true"` na caixa,
+  borda `danger` no cartão da caixa, foco volta à caixa. Marcar limpa o erro.
+- Envio: `complete-entry` com `consent: true`. Sucesso: `done` + "Você assinou a newsletter."
+- **Sem e-mail** (inscrição sem e-mail, ou `EMAIL_REQUIRED`): sem formulário; botão bloqueado
+  "Assinar a newsletter" (`fa-at`) + apoio `font-semibold text-foreground` "Esta tarefa precisa de
+  um e-mail na sua inscrição." O e-mail vem do participante na página; sem ele no cliente, o
+  formulário aparece e a recusa do servidor leva a este estado.
+- "Uma vez só": não há estado `doneToday`.
+
+### 31.6 Bônus de fidelidade (`loyalty`, tipo 47)
+
+- Corpo: frase `text-sm text-foreground` "Já participou de outra campanha de {organizador}? Resgate
+  seus pontos extras." (sem nome do organizador disponível: "Já participou de outra campanha deste
+  organizador? …") + Button `accent` "Resgatar bônus" (`fa-award`), com `aria-describedby` da frase
+  e da região `{id}-msg` (`aria-live="polite"`: uma recusa aqui não é erro do participante).
+- **Verificando**: Spinner + "Verificando…", `aria-busy`.
+- **Sucesso**: `done` + "+N pontos!" pela região da página.
+- **`LOYALTY_NOT_ELIGIBLE`**: o botão vira bloqueado (`aria-disabled`, classes de `locked`) e a
+  região mostra a nota `bg-surface-2 text-foreground` `fa-circle-info text-muted-foreground`: "Bônus
+  para quem já participou antes de outras campanhas deste organizador. Continue com as outras
+  tarefas!" A mensagem **não** diz quantas nem quais campanhas (FR-011). Ao recarregar a página, o
+  botão volta (tentar de novo é inofensivo).
+- **`EMAIL_REQUIRED`**: mesmo estado "sem e-mail" do §31.5, com o CTA "Resgatar bônus".
+
+### 31.7 Estados novos em `entryMethodState.ts`
+
+| Estado | Quando | Prioridade |
+|---|---|---|
+| `pending` | última linha da tarefa com `status 2` | antes de `available`; depois de `closed` só para o texto (o botão continua "Em análise" mesmo com a campanha encerrada, porque a decisão ainda vem) |
+| `rejected` | última linha com `status 3` e nenhuma em análise/aprovada | equivale a `available` com a nota de recusa (`rejectionReason`) |
+| `referralCapped` | tipo 3 com `referralLimit` e linhas do tipo 3 ≥ limite | visual `done` + "Limite atingido" |
+
+"Concluída" nos tipos 5/16 = existe linha `status 1`. Linhas `status 3` não contam para nada (R2).
+
+### 31.8 Preview e widget
+
+- **Preview** (inerte): cada `kind` mostra o corpo `available` + inscrito com dados de exemplo:
+  indicação com o link `https://…/c/{slug}?ref=…` e "0 de N indicações" (ou "Nenhuma indicação
+  ainda"); envio com o bloco "O que enviar" e o campo vazio; compra com o campo do pedido se houver
+  rótulo; pesquisa com todas as perguntas vazias; newsletter com a caixa desmarcada e "Usaremos o
+  e-mail da sua inscrição." (sem endereço); fidelidade com o botão.
+- Os campos refletem o construtor na hora (texto de consentimento, perguntas, opções, instruções,
+  rótulo do pedido, limite).
+- **Widget**: mesmo cartão. O envio de arquivo funciona no widget (mesmo endpoint).
+
+### 31.9 Checklist de acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Rótulos (1.3.1, 3.3.2) | Arquivo/Comprovante, pedido, link e consentimento com `<label for>`; perguntas da pesquisa em `fieldset/legend`; o `textarea` de texto livre usa `aria-labelledby` da legenda |
+| Erro identificado e sugestão (3.3.1, 3.3.3) | Ícone + texto + borda; a mensagem diz o que fazer (tipo, limite, pergunta) |
+| Anúncios (4.1.3) | `{id}-msg` e o resumo da pesquisa em `assertive`, esvaziados a cada envio; "Link copiado.", envio recebido e recusa da fidelidade em `polite` |
+| Não só cor (1.4.1) | "Em análise", "Recusado", "Limite atingido", "(obrigatória)" sempre em texto + ícone |
+| Alvos (2.5.5 como meta do projeto) | botões `min-h-12`, botão do campo de arquivo `min-h-11`, opções e links do resumo `min-h-11`, "Remover arquivo" `size-11` |
+| Foco (2.4.3, 2.4.7) | erro → campo; pesquisa → fica no botão; sucesso do envio → botão "Em análise"; Copiar mantém o foco; anel `outline-ring` nos dois tons |
+| Contraste (1.4.3, 1.4.11) | só pares do tema: `foreground` sobre `warning-subtle`, `danger-subtle`, `success-subtle` e `surface-2`; `muted-foreground` sobre `surface`/`surface-2`; borda `input` (≥ 3:1). axe 0 violações a 375 e 1280 px nos dois tons |
+| Reflow (1.4.10) | campo + botão empilham abaixo de `@sm/page`; nomes de arquivo `truncate`, link `font-mono` dentro de `min-w-0`, motivos e opções com `break-words`. Sem rolagem horizontal de 375 a 1280 px |
+
+---
+
+## 32. Envios e moderação na tela de participantes (feature 009, D3)
+
+> T005. Fonte: `spec.md` US2, US4, FR-005 a FR-007, FR-010, FR-012, `contracts/frontend-ui.md`
+> §"Participantes" e `contracts/api.md` §4–§6. Alvo: `Pages/ParticipantListPage`. Mockup:
+> [`mockups/participant-submissions.html`](./mockups/participant-submissions.html).
+
+### 32.1 Onde fica: abas Participantes | Envios
+
+- `Tabs` (Radix, §9) logo abaixo do `PageHeader`: **Participantes ({total})** e **Envios**. A aba
+  Envios só existe quando a campanha tem tarefa tipo 5 ou 16 **ou** já tem envios (tarefa removida
+  depois de receber envios). Sem ela, a tela fica como hoje (sem abas).
+- **Contador de pendentes** dentro da aba: Badge `bg-warning-subtle text-foreground` com
+  `fa-hourglass-half text-warning` e o **texto** "3 em análise" (nunca só um número ou uma bolinha).
+  Nome acessível da aba: "Envios 3 em análise". Sem pendentes, o selo some.
+- A aba guarda o estado na URL (`?tab=envios`) para o organizador voltar direto da notificação ou do
+  link "Envios" do construtor (entry-methods.md §10).
+- **Exportar newsletter (CSV)**: Button `outline` `fa-envelope-open-text` nas ações do `PageHeader`,
+  ao lado de "Exportar CSV"/"Exportar JSON", só quando a campanha tem tarefa tipo 4. Baixa
+  `GET api/Client/newsletter/{campaignId}` com `fetch` autenticado (mesmo padrão do export atual;
+  nome do arquivo do `Content-Disposition`). Enquanto baixa: Spinner + "Exportando…". Falha: o
+  `Alert danger` da página com "Não foi possível exportar a lista da newsletter." Lista vazia: o CSV
+  sai só com o cabeçalho (o servidor decide) e o toast `info` "Ninguém assinou a newsletter ainda."
+  quando o corpo tiver uma linha.
+
+### 32.2 Cabeçalho da aba e filtro
+
+- Título `h2` "Envios de arquivo e comprovante" + frase `text-sm` "**3** envios aguardam sua
+  decisão." (`fa-hourglass-half text-warning`); sem pendentes: "Nenhum envio aguardando decisão."
+  (`fa-circle-check text-success`).
+- **Filtro**: `fieldset` com `legend` "Mostrar" e 4 rádios nativos em pílulas (`sr-only` no input,
+  rótulo visível): **Em análise (3)**, **Aprovados (12)**, **Recusados (2)**, **Todos (17)**. Pílula:
+  `flex min-h-11 items-center gap-2 rounded-full border border-input bg-surface px-4 text-sm
+  font-semibold` ; marcada: `border-2 border-primary bg-primary-subtle` **+ `fa-check`** (não só
+  cor); foco `has-[:focus-visible]:outline-…`. Padrão: **Em análise**. Setas trocam (rádio nativo).
+- Os dados vêm numa chamada (`getSubmissions(campaignId)` sem `status`) e o filtro é no cliente:
+  assim as contagens de todas as pílulas existem sem chamadas extras.
+
+### 32.3 Lista de envios
+
+`<ul aria-label="Envios">` de cartões (não tabela: cabe a 375 px sem rolagem). Mais recentes
+primeiro. Cada item:
+
+```html
+<li><article aria-labelledby="sub-{id}-n" class="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm">
+  <div class="flex flex-wrap items-start gap-3">
+    <span aria-hidden="true" class="grid size-10 … ring-1 ring-inset ring-foreground/10" style="(tile do tipo)"><i …></i></span>
+    <div class="min-w-0 flex-1">
+      <h3 id="sub-{id}-n" class="break-words text-base font-semibold">{nome} <span class="text-sm font-normal break-all text-muted-foreground">{e-mail}</span></h3>
+      <p class="break-words text-sm">{título da tarefa} <span class="text-muted-foreground">· {Enviar arquivo | Compra manual} · +N pontos</span></p>
+      <dl class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
+        <div class="flex gap-1"><dt>Enviado em</dt><dd><time>…</time></dd></div>
+        <div class="flex gap-1"><dt>Pedido</dt><dd class="font-mono text-foreground">{orderNumber}</dd></div>   ← só se houver
+        <div class="flex gap-1"><dt>Arquivo</dt><dd>Imagem JPG | PDF</dd></div>
+      </dl>
+    </div>
+    <Badge>{status}</Badge>
+  </div>
+  <div class="flex flex-wrap gap-2"> [Ver imagem | Abrir PDF]  <div class="ml-auto flex flex-wrap gap-2">[Recusar] [Aprovar]</div> </div>
+  [visualizador]
+</article></li>
+```
+
+| Status | Badge | Ações | Extra |
+|---|---|---|---|
+| Em análise (2) | `bg-warning-subtle text-foreground`, `fa-hourglass-half text-warning`, "Em análise" | Ver/Abrir + **Recusar** + **Aprovar** | — |
+| Aprovado (1) | `bg-success-subtle text-success`, `fa-circle-check`, "Aprovado · +N pontos" (`entriesEarned`) | Ver/Abrir | `dt` "Aprovado em" (`reviewedAt`) |
+| Recusado (3) | `bg-danger-subtle text-danger`, `fa-circle-xmark`, "Recusado" | Ver/Abrir | `dt` "Recusado em"; bloco `bg-surface-2` "**Motivo:** {texto puro}" (sem motivo: "Sem motivo informado.") |
+
+- **Aprovar**: Button `success` (`bg-success text-success-foreground hover:bg-success-hover`,
+  `fa-check`), **sem confirmação** (SC-003: decidir em < 30 s; aprovar é o caso comum e o efeito, +N
+  pontos, está no próprio cartão). Nome: "Aprovar envio de {nome}, +N pontos". Enquanto chama:
+  `aria-busy` + Spinner "Aprovando…"; os dois botões da linha ficam `aria-disabled`.
+- **Recusar**: Button `outline` com `border-danger text-danger hover:bg-danger-subtle`, `fa-xmark`;
+  abre o modal do §32.5.
+- **Depois de decidir**: o badge troca, os botões somem, as contagens e o selo da aba atualizam, a
+  região `aria-live="polite"` da página anuncia "Envio de Ana Souza aprovado. +5 pontos." /
+  "Envio de Ana Souza recusado.". No filtro "Em análise" o item **sai** da lista; o foco vai para o
+  "Aprovar" do próximo pendente (ou, sem pendentes, para o painel da aba, `tabIndex=0`, que mostra o
+  estado vazio).
+- **Erros**: `SUBMISSION_ALREADY_REVIEWED` (409) → toast `info` "Este envio já foi decidido. A lista
+  foi atualizada." + recarrega a lista; `SUBMISSION_ENTRY_DELETED` → toast `warning` "A tarefa deste
+  envio foi removida. Ele não pode mais ser aprovado." + recarrega; rede → toast `error`
+  "Não foi possível salvar a decisão. Tente de novo."
+- Campanha encerrada: tudo continua igual (a decisão vale depois do término).
+
+### 32.4 Visualizador do arquivo
+
+- **Imagem** (`fileContentType` `image/*`): Button `outline` "Ver imagem" (`fa-image` + chevron),
+  `aria-expanded` + `aria-controls`; abre **na própria linha** um painel
+  `rounded-md border border-border bg-transparency-grid p-2` (o xadrez mostra transparência de
+  PNG). Ao abrir: `clientService.getSubmissionFile(id)` → Blob → `URL.createObjectURL`; enquanto
+  carrega, Skeleton `h-48` + "Carregando imagem…" (`aria-busy` no painel). Imagem
+  `mx-auto block max-h-80 w-auto max-w-full object-contain`, `alt="Arquivo enviado por {nome} para
+  “{tarefa}”"`. Rodapé `bg-surface` com "Imagem carregada só para você. Não fica pública." e o link
+  "Abrir em nova aba" (abre o mesmo Blob URL). O texto do botão vira "Ocultar imagem". Fechar
+  (ou desmontar a linha) **revoga** o Blob URL. Um painel aberto por vez não é exigido.
+- **PDF** (`application/pdf`): Button `outline` "Abrir PDF" (`fa-file-pdf` +
+  `fa-arrow-up-right-from-square`, `sr-only` "de {nome} (abre em nova aba)"). No clique: abre a aba
+  **antes** do `await` (`window.open('', '_blank')`, para não ser bloqueada), busca o Blob e troca a
+  `location` da aba para o Blob URL; revoga depois de 60 s. Falha: fecha a aba e mostra o erro.
+- **Falha ao abrir**: dentro do painel (ou no lugar dele, para PDF),
+  `bg-surface-2` com `fa-circle-exclamation text-danger`: "Não foi possível abrir o arquivo. Tente de
+  novo em instantes."
+- O arquivo nunca vira `<a href>` com URL do provedor nem com a chave (R3).
+
+### 32.5 Modal "Recusar envio"
+
+`Modal size="sm"` (§10; tela cheia abaixo de `sm` não é necessária: o conteúdo cabe).
+
+| Parte | Especificação |
+|---|---|
+| Título | "Recusar envio de {nome}?" |
+| Descrição | "{tarefa} · enviado em {data}. O participante vê o motivo e pode enviar de novo. Nenhum ponto é creditado." |
+| Campo | `Textarea rows={3} maxLength={300}` rótulo "Motivo (opcional)", placeholder "Ex.: A foto está ilegível.", dica "Aparece para o participante como “Recusado: motivo”. Até 300 caracteres." + contador `{n}/300` |
+| Botões | "Cancelar" (`outline`) e "Recusar envio" (`danger`, `fa-xmark`). Enter no textarea quebra linha; envia pelo botão |
+| Foco | inicial no **textarea** (escrever o motivo é o próximo passo provável); ao fechar, volta ao "Recusar" da linha (ou ao próximo pendente, se recusou) |
+| Enviando | "Recusar envio" com Spinner + "Recusando…", `aria-disabled`; o modal não fecha por Esc/fora enquanto envia |
+
+O motivo é aparado; vazio vai como `null`.
+
+### 32.6 Estados vazios e de falha
+
+| Caso | Exibição |
+|---|---|
+| Carregando | 3 Skeletons de cartão (`h-28 rounded-lg`) |
+| Filtro sem itens | bloco `rounded-lg border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground` com `fa-inbox`: Em análise "Nenhum envio em análise. Tudo em dia!"; Aprovados "Nenhum envio aprovado."; Recusados "Nenhum envio recusado." |
+| Campanha sem envios | mesmo bloco com `fa-file-arrow-up`: "Nenhum envio ainda. Quando um participante enviar um arquivo ou comprovante, ele aparece aqui." |
+| Falha ao carregar | `Alert warning` "Não foi possível carregar os envios." + Button `outline sm` "Tentar de novo" (como §29.1) |
+
+### 32.7 Pesquisa no modal "Respostas" (§29)
+
+- A coluna "Respostas" passa a contar a pesquisa (tipo 46) como **uma** tarefa respondida.
+- Grupo da pesquisa: mesmo `<section>` do §29.2, tile `accent` `fa-square-poll-vertical`, subtítulo
+  "Pesquisa · {N} perguntas". Dentro da `<figure>`, um `<dl class="flex flex-col gap-3">` com o
+  **retrato** (`answers`, R8): `dt` = texto da pergunta **da época** (`text-sm font-semibold`,
+  numerado pela ordem do retrato), `dd` = resposta:
+  - `text` → texto (`whitespace-pre-wrap break-words [overflow-wrap:anywhere]`);
+  - `single` → o texto da opção;
+  - `multiple` → `<ul class="ml-5 list-disc">` uma opção por item;
+  - pergunta sem resposta (opcional) → `fa-minus` + "Sem resposta" (`text-muted-foreground`).
+  - `figcaption` com a data de `completedAt`.
+- Tudo como **nó de texto** (nunca `dangerouslySetInnerHTML`): o mockup injeta `<b>Morango</b>` e
+  ele aparece literalmente.
+- Sem resposta da pesquisa inteira: o "Sem resposta" do §29.2.
+- O modal não mostra arquivos nem consentimentos (eles ficam em Envios e no CSV da newsletter).
+
+### 32.8 Checklist de acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Estado não só por cor (1.4.1) | badges com ícone + texto; pílula marcada com `fa-check` + borda 2 px; contador da aba em texto |
+| Nomes (4.1.2, 2.5.3) | "Aprovar envio de {nome}, +N pontos", "Recusar envio de {nome}", "Abrir PDF de {nome} (abre em nova aba)" começam pelo texto visível; "Ver imagem" com `aria-expanded` |
+| Anúncios (4.1.3) | decisões em `polite` pela região da página |
+| Alvos | botões e pílulas `min-h-11`; link "Abrir em nova aba" `min-h-11` |
+| Reflow (1.4.10) | cartões em vez de tabela; e-mail `break-all`; ações quebram linha. Sem rolagem horizontal de 375 a 1280 px; a lista de abas tem `overflow-x-auto` própria (só se a tradução crescer) |
+| Contraste | `foreground`/`warning-subtle`, `success`/`success-subtle`, `danger`/`danger-subtle`, `success-foreground`/`success`, `danger-foreground`/`danger` nos dois tons (o mockup prova o modal no escuro); axe 0 violações |
+
+---
+
+## 33. Textos (pt) da feature 009 (D4)
+
+Chaves sugeridas; o `react-developer` traduz `en` e `es` (os CTAs en/es estão no §31.1).
+
+### 33.1 Cartão público
+
+| Chave | Texto |
+|---|---|
+| `entryActions.<key>.cta` | §31.1 |
+| `entryMethod.referral.pointsBadge_one` / `_other` | +{{count}} por indicação |
+| `entryMethod.referral.intro_one` / `_other` | Você ganha {{count}} ponto / {{count}} pontos para cada amigo que se inscrever pelo seu link. |
+| `entryMethod.referral.linkLabel` | Seu link de indicação |
+| `entryMethod.referral.copy` / `copied` | Copiar / Copiado |
+| `entryMethod.referral.copyName` | Copiar link de indicação |
+| `entryMethod.referral.copiedAnnounce` | Link copiado. |
+| `entryMethod.referral.copyFailed` | Não foi possível copiar. O link está selecionado: use Ctrl+C. |
+| `entryMethod.referral.share` / `shareName` | Compartilhar / Compartilhar link de indicação |
+| `entryMethod.referral.shareWhatsapp` / `shareEmail` | WhatsApp / E-mail |
+| `entryMethod.referral.countLimit` | {{count}} de {{limit}} indicações |
+| `entryMethod.referral.count_zero` / `_one` / `_other` | Nenhuma indicação ainda / 1 indicação / {{count}} indicações |
+| `entryMethod.referral.capped` | Limite atingido |
+| `entryMethod.referral.cappedText` | Você já ganhou os pontos de todas as indicações. Seus amigos ainda podem participar pelo link, mas novas indicações não somam pontos. |
+| `entryMethod.referral.lockedNote` | As indicações só valem pontos depois que esta tarefa for liberada. Amigos que se inscreverem antes disso não contam. |
+| `public.refer_description` (troca) | Compartilhe a campanha com seus amigos. |
+| `entryMethod.upload.formLabel` / `purchase.formLabel` | Enviar arquivo: {{title}} / Enviar comprovante: {{title}} |
+| `entryMethod.upload.howTo` / `purchase.howTo` | O que enviar / Como comprovar |
+| `entryMethod.upload.fileLabel` / `purchase.fileLabel` | Arquivo / Comprovante |
+| `entryMethod.upload.hint` | JPG, PNG, WEBP, GIF ou PDF, até 10 MB. Os pontos entram quando o organizador aprovar. |
+| `entryMethod.upload.removeFile` | Remover arquivo {{name}} |
+| `entryMethod.upload.size` | {{size}} MB |
+| `entryMethod.purchase.orderOptional` | {{label}} (opcional) |
+| `entryMethod.upload.submit` / `resubmit` | Enviar / Enviar de novo |
+| `entryMethod.upload.submitting` | Enviando arquivo… |
+| `entryMethod.upload.sentAnnounce` | Arquivo enviado. Os pontos entram quando o organizador aprovar. |
+| `entryMethod.state.pending` | Em análise |
+| `entryMethod.upload.pendingNote_one` / `_other` | Recebemos seu arquivo em {{date}} às {{time}}. O ponto entra / Os {{count}} pontos entram quando o organizador aprovar. |
+| `entryMethod.state.rejected` | Recusado: {{reason}} Você pode enviar de novo. |
+| `entryMethod.state.rejectedNoReason` | Recusado. O organizador não informou o motivo. Você pode enviar de novo. |
+| `entryMethod.upload.approved` / `purchase.approved` | Arquivo aprovado pelo organizador. / Comprovante aprovado pelo organizador. |
+| `entryMethod.survey.formLabel` | Responder pesquisa: {{title}} |
+| `entryMethod.survey.required` | (obrigatória) |
+| `entryMethod.survey.textPlaceholder` / `textHint` | Sua resposta / Até 300 caracteres. |
+| `entryMethod.survey.multipleHint` | Marque quantas quiser. |
+| `entryMethod.survey.submit` | Enviar respostas |
+| `entryMethod.survey.summary_one` / `_other` | Falta 1 resposta obrigatória: / Faltam {{count}} respostas obrigatórias: |
+| `entryMethod.survey.questionLink` | Pergunta {{n}} |
+| `entryMethod.survey.done` | Respostas enviadas. Obrigado! |
+| `entryMethod.newsletter.formLabel` | Assinar a newsletter: {{title}} |
+| `entryMethod.newsletter.emailNote` | Usaremos o e-mail da sua inscrição: {{email}}. Você pode cancelar quando quiser. |
+| `entryMethod.newsletter.emailNoteNoValue` | Usaremos o e-mail da sua inscrição. |
+| `entryMethod.newsletter.submit` | Assinar |
+| `entryMethod.newsletter.done` | Você assinou a newsletter. |
+| `entryMethod.loyalty.intro` / `introNoName` | Já participou de outra campanha de {{organizer}}? Resgate seus pontos extras. / Já participou de outra campanha deste organizador? Resgate seus pontos extras. |
+| `entryMethod.loyalty.checking` | Verificando… |
+
+### 33.2 Erros (`entryMethod.errors.<code>`)
+
+| Código | Texto | Onde aparece |
+|---|---|---|
+| `FILE_REQUIRED` | Escolha um arquivo para enviar. | `{id}-msg` do cartão de envio |
+| `INVALID_FILE_TYPE` | Tipo de arquivo não aceito. Envie JPG, PNG, WEBP, GIF ou PDF. | idem |
+| `FILE_TOO_LARGE` | O arquivo passa de 10 MB. Escolha um arquivo menor. | idem (servidor) |
+| `FILE_TOO_LARGE_size` (local) | O arquivo tem {{size}} MB. O limite é 10 MB: escolha um arquivo menor. | idem (checagem local) |
+| `SUBMISSION_PENDING` | Seu envio anterior ainda está em análise. Aguarde a resposta do organizador. | toast `error` + cartão vira "Em análise" |
+| `REFERRAL_AUTOMATIC` | As indicações contam sozinhas quando um amigo se inscreve pelo seu link. | toast `info` (não deveria acontecer: o cartão não chama o endpoint) |
+| `INVALID_SURVEY` | Algumas respostas precisam de ajuste. Confira as perguntas marcadas. | resumo da pesquisa |
+| `CONSENT_REQUIRED` | Marque a caixa para confirmar que quer receber a newsletter. | `{id}-msg` da newsletter |
+| `EMAIL_REQUIRED` | Esta tarefa precisa de um e-mail na sua inscrição. | apoio do cartão bloqueado (newsletter, fidelidade) |
+| `LOYALTY_NOT_ELIGIBLE` | Bônus para quem já participou antes de outras campanhas deste organizador. Continue com as outras tarefas! | `{id}-msg` (`polite`) da fidelidade |
+| `network` (já existe) | Não foi possível enviar. Verifique a conexão e tente de novo. | todas |
+
+Validação local da pesquisa (`entryMethod.survey.errors.*`): `textRequired` "Responda esta
+pergunta.", `singleRequired` "Escolha uma opção.", `multipleRequired` "Marque pelo menos uma
+opção.", `tooLong` "Use até 300 caracteres.", `invalidOption` "Escolha uma das opções da lista."
+
+### 33.3 Moderação e exportação (`participantList.*`)
+
+| Chave | Texto |
+|---|---|
+| `tabs.participants` | Participantes ({{count}}) |
+| `tabs.submissions` | Envios |
+| `submissions.pendingBadge` | {{count}} em análise |
+| `submissions.title` | Envios de arquivo e comprovante |
+| `submissions.pendingSentence_one` / `_other` | **1** envio aguarda sua decisão. / **{{count}}** envios aguardam sua decisão. |
+| `submissions.noPending` | Nenhum envio aguardando decisão. |
+| `submissions.filterLegend` | Mostrar |
+| `submissions.filter.pending` / `approved` / `rejected` / `all` | Em análise ({{count}}) / Aprovados ({{count}}) / Recusados ({{count}}) / Todos ({{count}}) |
+| `submissions.listLabel` | Envios |
+| `submissions.kind.upload` / `purchase` | Enviar arquivo / Compra manual |
+| `submissions.points_one` / `_other` | +1 ponto / +{{count}} pontos |
+| `submissions.submittedAt` / `approvedAt` / `rejectedAt` | Enviado em / Aprovado em / Recusado em |
+| `submissions.order` | Pedido |
+| `submissions.file` / `fileImage` / `filePdf` | Arquivo / Imagem {{ext}} / PDF |
+| `submissions.status.pending` / `approved` / `rejected` | Em análise / Aprovado · +{{count}} pontos / Recusado |
+| `submissions.reason` / `noReason` | Motivo: / Sem motivo informado. |
+| `submissions.viewImage` / `hideImage` | Ver imagem / Ocultar imagem |
+| `submissions.imageAlt` | Arquivo enviado por {{name}} para “{{task}}” |
+| `submissions.loadingImage` | Carregando imagem… |
+| `submissions.privateNote` | Imagem carregada só para você. Não fica pública. |
+| `submissions.openNewTab` | Abrir em nova aba |
+| `submissions.openPdf` / `openPdfName` | Abrir PDF / Abrir PDF de {{name}} (abre em nova aba) |
+| `submissions.fileFailed` | Não foi possível abrir o arquivo. Tente de novo em instantes. |
+| `submissions.approve` / `approveName` / `approving` | Aprovar / Aprovar envio de {{name}}, +{{count}} pontos / Aprovando… |
+| `submissions.reject` / `rejectName` | Recusar / Recusar envio de {{name}} |
+| `submissions.approvedAnnounce` | Envio de {{name}} aprovado. +{{count}} pontos. |
+| `submissions.rejectedAnnounce` | Envio de {{name}} recusado. |
+| `submissions.rejectTitle` | Recusar envio de {{name}}? |
+| `submissions.rejectDescription` | {{task}} · enviado em {{date}}. O participante vê o motivo e pode enviar de novo. Nenhum ponto é creditado. |
+| `submissions.rejectReason` / `rejectReasonHint` / `rejectReasonPlaceholder` | Motivo (opcional) / Aparece para o participante como “Recusado: motivo”. Até 300 caracteres. / Ex.: A foto está ilegível. |
+| `submissions.rejectConfirm` / `rejecting` / `cancel` | Recusar envio / Recusando… / Cancelar |
+| `submissions.emptyPending` / `emptyApproved` / `emptyRejected` | Nenhum envio em análise. Tudo em dia! / Nenhum envio aprovado. / Nenhum envio recusado. |
+| `submissions.emptyAll` | Nenhum envio ainda. Quando um participante enviar um arquivo ou comprovante, ele aparece aqui. |
+| `submissions.loadFailed` / `retry` | Não foi possível carregar os envios. / Tentar de novo |
+| `submissions.errors.SUBMISSION_ALREADY_REVIEWED` | Este envio já foi decidido. A lista foi atualizada. |
+| `submissions.errors.SUBMISSION_ENTRY_DELETED` | A tarefa deste envio foi removida. Ele não pode mais ser aprovado. |
+| `submissions.errors.network` | Não foi possível salvar a decisão. Tente de novo. |
+| `exportNewsletter` / `exportingNewsletter` | Exportar newsletter (CSV) / Exportando… |
+| `exportNewsletterFailed` | Não foi possível exportar a lista da newsletter. |
+| `exportNewsletterEmpty` | Ninguém assinou a newsletter ainda. |
+| `answers.surveyKind_one` / `_other` | Pesquisa · 1 pergunta / Pesquisa · {{count}} perguntas |
+
+---
+
 ## Apêndice A: migração de classes
 
 Busca feita em `frontend/src` (sem testes). Trocar conforme a tabela; o resto do código não precisa

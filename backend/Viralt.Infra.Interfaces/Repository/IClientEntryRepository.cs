@@ -15,11 +15,30 @@ public interface IClientEntryRepository<TModel> where TModel : class
     /// </summary>
     TModel InsertAndCredit(TModel model, int pointsToAdd);
     /// <summary>
-    /// Completions with a non-empty <c>entry_value</c> of the entries of <paramref name="campaignId"/>
-    /// whose <c>entry_type</c> is in <paramref name="entryTypes"/>, with the entry loaded, ordered by
-    /// participant and completion date.
+    /// Refer a friend (feature 009, research R6): inserts the completion, adds
+    /// <paramref name="pointsToAdd"/> to the referrer's <c>clients.total_entries</c> and marks the
+    /// referral <paramref name="referralId"/> (<c>entry_id</c> = the completion's entry,
+    /// <c>bonus_entries_awarded</c> = <paramref name="pointsToAdd"/>), all in a single <c>SaveChanges</c>.
+    /// </summary>
+    TModel InsertAndCreditReferral(TModel model, int pointsToAdd, long referralId);
+    /// <summary>
+    /// Copies <paramref name="model"/> over the stored completion and adds
+    /// <paramref name="pointsToAdd"/> to the participant's <c>clients.total_entries</c> in a single
+    /// <c>SaveChanges</c> (moderation approval, feature 009).
+    /// </summary>
+    TModel UpdateAndCredit(TModel model, int pointsToAdd);
+    /// <summary>
+    /// Completions with a non-empty <c>entry_value</c> or an <c>answer_data</c> of the entries of
+    /// <paramref name="campaignId"/> whose <c>entry_type</c> is in <paramref name="entryTypes"/>, with
+    /// the entry loaded, ordered by participant and completion date.
     /// </summary>
     Task<IReadOnlyList<TModel>> ListAnswersByCampaignAsync(long campaignId, IReadOnlyCollection<int> entryTypes);
+    /// <summary>
+    /// Every completion (any status) of the entries of <paramref name="campaignId"/> whose
+    /// <c>entry_type</c> is in <paramref name="entryTypes"/>, with the entry and the participant
+    /// loaded, most recent first. Completions of deleted entries are not included.
+    /// </summary>
+    Task<IReadOnlyList<TModel>> ListByCampaignAndTypesAsync(long campaignId, IReadOnlyCollection<int> entryTypes);
     TModel Update(TModel model);
     void Delete(long clientEntryId);
 }

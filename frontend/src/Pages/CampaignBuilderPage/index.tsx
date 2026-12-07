@@ -10,15 +10,13 @@ import { useCampaignEntry } from '../../hooks/useCampaignEntry';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
 import { toBgImageMode, toBgOverlay } from '../../types/campaign';
 import type { CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo } from '../../types/campaign';
-import type { EntryMethod, EntryMethodFormItem, EntryMethodInsertInfo } from '../../types/campaignEntry';
+import type { EntryMethod, EntryMethodFormItem } from '../../types/campaignEntry';
 import type {
   BuilderAppearanceValues, BuilderBasicValues, BuilderLoginValues, BuilderSettingsValues, CampaignBuilderFormState,
   PrizeFormItem,
 } from '../../types/campaignBuilder';
 import { getSessionUserId } from '../../Services/apiHelpers';
-import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
-import { hasExtraField } from '../../Services/entryActionCatalog';
-import { utcIsoToWallTime, wallTimeToUtcIso } from '../../Services/calendarLinks';
+import { hasEntryMethodErrors } from '../../Services/entryMethodValidation';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
 import type { PrizeInsertInfo } from '../../types/prize';
 import type { ImageValue } from '../../types/image';
@@ -31,7 +29,7 @@ import SettingsStep from './steps/SettingsStep';
 import ReviewStep from './steps/ReviewStep';
 import {
   BUILDER_STEPS, DEFAULT_APPEARANCE, DEFAULT_BASIC, DEFAULT_LOGIN, DEFAULT_SETTINGS, OPTIONAL_STEPS,
-  getReviewPendings, imageKeyOf, toImageValue, useFieldSetter, type BuilderStepId,
+  getReviewPendings, imageKeyOf, toEntryFormItem, toEntryPayload, toImageValue, useFieldSetter, type BuilderStepId,
 } from './formState';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Card, CardDescription, CardTitle } from '../../Components/ui/Card';
@@ -53,61 +51,6 @@ const TABS: readonly BuilderStepId[] = BUILDER_STEPS;
 const UPLOADS_PENDING_HINT_ID = 'builder-uploads-pending';
 
 let prizeKeyCounter = 0;
-
-/**
- * Saved entry action → builder item (edit mode). The event dates (UTC) become wall time of the
- * campaign timezone; the secret code comes as saved (masked by the field).
- */
-const toEntryFormItem = (entry: EntryMethod, timezone: string | null): EntryMethodFormItem => ({
-  key: `saved-${entry.entryId}`,
-  entryId: entry.entryId,
-  entryType: entry.entryType,
-  title: entry.title,
-  entries: entry.entries,
-  daily: entry.daily,
-  mandatory: entry.mandatory,
-  unlockAfterPoints: entry.mandatory ? 0 : entry.unlockAfterPoints,
-  targetUrl: entry.targetUrl ?? '',
-  entryLabel: entry.entryLabel ?? '',
-  entryValue: entry.entryValue ?? '',
-  instructions: entry.instructions ?? '',
-  eventStartAt: utcIsoToWallTime(entry.eventStartAt, timezone),
-  eventEndAt: utcIsoToWallTime(entry.eventEndAt, timezone),
-});
-
-const trimmedOrNull = (value: string | undefined): string | null => {
-  const trimmed = (value ?? '').trim();
-  return trimmed ? trimmed : null;
-};
-
-/**
- * Builder item → REST body (`sortOrder` = position in the list). Each type sends only its own
- * fields (the others go as `null`); the secret code goes as typed (validated without spaces at the
- * ends) and the event dates as UTC.
- */
-const toEntryPayload = (
-  item: EntryMethodFormItem,
-  campaignId: number,
-  sortOrder: number,
-  timezone: string,
-): EntryMethodInsertInfo => ({
-  campaignId,
-  entryType: item.entryType,
-  title: item.title.trim(),
-  entries: item.entries,
-  daily: item.daily,
-  mandatory: item.mandatory,
-  unlockAfterPoints: item.mandatory ? 0 : item.unlockAfterPoints,
-  sortOrder,
-  targetUrl: needsTargetUrl(item.entryType) ? trimmedOrNull(item.targetUrl) : null,
-  // Empty: the API fills the icon of the type (`visit-page`).
-  icon: null,
-  entryLabel: hasExtraField(item.entryType, 'entryLabel') ? trimmedOrNull(item.entryLabel) : null,
-  entryValue: hasExtraField(item.entryType, 'entryValue') && item.entryValue ? item.entryValue : null,
-  instructions: hasExtraField(item.entryType, 'instructions') ? trimmedOrNull(item.instructions) : null,
-  eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, timezone) : null,
-  eventEndAt: hasExtraField(item.entryType, 'eventEndAt') ? wallTimeToUtcIso(item.eventEndAt, timezone) : null,
-});
 
 const CampaignBuilderPage = () => {
   const { t } = useTranslation();
@@ -626,7 +569,12 @@ const CampaignBuilderPage = () => {
         items={entryItems}
         onChange={setEntryItems}
         showAllErrors={entriesValidated}
-        campaign={{ title: basic.title, endTime: basic.endTime, timezone: basic.timezone }}
+        campaign={{
+          title: basic.title,
+          endTime: basic.endTime,
+          timezone: basic.timezone,
+          campaignId: createdCampaignRef.current?.campaignId ?? loadedCampaign?.campaignId ?? null,
+        }}
       />
     )),
     prizes: renderStep(

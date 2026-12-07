@@ -9,7 +9,8 @@ import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
 import type { EntryMethodData } from '../../types/campaignEntry';
 import type { LeaderboardEntry } from '../../Services/publicService';
-import type { EntryMethodStateResult } from '../../Services/entryMethodState';
+import type { EntryCompletionInput, EntryMethodStateResult } from '../../Services/entryMethodState';
+import { getEntryActionKind } from '../../Services/entryActionCatalog';
 import { resolveImageSrc } from '../../Services/imageUrl';
 import { BG_PANEL_CLASSES, campaignBackgroundSrc } from '../CampaignBackground';
 import EntryMethodCard, { type EntryMethodCardProps } from '../EntryMethodCard';
@@ -65,6 +66,12 @@ export interface CampaignPageViewProps {
   onRegistered?: (token: string, referralCode: string | null) => void;
   /** Credits a task; the answer actions pass `entryValue` and read the outcome (inline errors). */
   onCompleteEntry?: EntryMethodCardProps['onComplete'];
+  /** Upload (5) / purchase (16): sends the file (feature 009). */
+  onSubmitEntryFile?: EntryMethodCardProps['onSubmitFile'];
+  /** Every row of the participant (`myEntries`): submissions in review/rejected and referrals. */
+  completions?: readonly EntryCompletionInput[];
+  /** Participant e-mail, when known (newsletter note). */
+  participantEmail?: string | null;
   onJoinFirst?: () => void;
   onCopyLink?: (link: string) => void;
 }
@@ -100,6 +107,9 @@ const CampaignPageView = ({
   campaignUrl = null,
   onRegistered = noop,
   onCompleteEntry,
+  onSubmitEntryFile,
+  completions = [],
+  participantEmail = null,
   onJoinFirst,
   onCopyLink,
 }: CampaignPageViewProps) => {
@@ -117,6 +127,9 @@ const CampaignPageView = ({
   const shareText = referralLink ? t('public.share_message', { link: referralLink }) : '';
   const showActions = isPreview || registered || entryMethods.length > 0;
   const showStatus = !!campaign.endTime;
+  // With a referral task, its card is the only place of the link (components.md §31.2): the
+  // "Indique amigos" block of the success panel goes away.
+  const hasReferralTask = entryMethods.some((entry) => getEntryActionKind(entry.entryType) === 'referral');
   const cardCampaign = {
     title: campaign.title,
     endTime: campaign.endTime,
@@ -235,7 +248,7 @@ const CampaignPageView = ({
             <p className="max-w-48 text-sm text-muted-foreground @sm/page:text-right">{t('public.points_hint')}</p>
           </div>
 
-          {referralLink && (
+          {referralLink && !hasReferralTask && (
             <div className="border-t border-border p-5 @sm/page:px-6">
               <h3 className="font-sans text-sm font-semibold">{t('public.refer_title')}</h3>
               <p className="mb-2 mt-1 text-sm text-muted-foreground">{t('public.refer_description')}</p>
@@ -323,7 +336,11 @@ const CampaignPageView = ({
                       loading={completingId === entry.entryMethodId}
                       campaign={cardCampaign}
                       completionValue={completionValues?.get(entry.entryMethodId) ?? null}
+                      completions={isPreview ? undefined : completions}
+                      referralLink={isPreview ? null : referralLink}
+                      participantEmail={isPreview ? null : participantEmail}
                       onComplete={isPreview ? undefined : onCompleteEntry}
+                      onSubmitFile={isPreview ? undefined : onSubmitEntryFile}
                       onJoinFirst={isPreview ? undefined : onJoinFirst}
                     />
                   </li>
