@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: cartões públicos do nível 3 (indicar, enviar arquivo, compra, pesquisa, newsletter, fidelidade) | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: cada um expande exatamente as classes de components.md §27 e §31. */
+@layer components {
+  .m-card { @apply flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm; }
+  .m-card-done { @apply flex flex-col gap-3 rounded-lg border border-success/30 bg-success-subtle p-4 shadow-sm; }
+  .m-tile { @apply grid size-11 shrink-0 place-items-center rounded-md text-xl ring-1 ring-inset ring-foreground/10; }
+  .m-tile-done { @apply grid size-11 shrink-0 place-items-center rounded-md bg-surface text-xl text-success; }
+  .m-title { @apply break-words font-sans text-base font-semibold; }
+  .m-points { @apply inline-flex shrink-0 items-center rounded-full bg-accent px-2.5 py-1 font-display text-xs font-semibold tabular-nums whitespace-nowrap text-accent-foreground shadow-pop-sm; }
+  .m-btn { @apply inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-base font-semibold whitespace-normal text-balance transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-btn-accent { @apply cursor-pointer bg-accent text-accent-foreground shadow-pop-sm hover:bg-accent-hover; }
+  .m-btn-busy { @apply cursor-progress bg-accent text-accent-foreground; }
+  .m-btn-done { @apply cursor-default border border-success/40 bg-surface text-success; }
+  .m-btn-blocked { @apply cursor-default border border-border bg-surface-2 text-muted-foreground; }
+  .m-btn-outline { @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-surface px-4 text-base font-semibold text-foreground hover:bg-surface-2 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-icon-btn { @apply inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-input { @apply block min-h-12 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground hover:border-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring read-only:bg-surface-2 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger; }
+  .m-file { @apply block w-full min-w-0 cursor-pointer rounded-md border border-dashed border-input bg-background p-2 text-sm text-foreground hover:border-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-solid aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-input file:bg-surface file:px-4 file:font-sans file:text-sm file:font-semibold file:text-foreground; }
+  .m-label { @apply text-sm font-semibold text-foreground; }
+  .m-hint { @apply text-sm text-muted-foreground; }
+  .m-err { @apply flex items-start gap-1.5 text-sm font-medium text-danger; }
+  .m-note { @apply flex items-start gap-2 rounded-md px-3 py-2 text-sm text-foreground; }
+  .m-howto { @apply flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2.5; }
+  .m-howto-t { @apply text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-state { @apply mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-support { @apply flex items-center gap-2 text-sm; }
+  .m-q { @apply flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-3 pt-1; }
+  .m-q-bad { @apply flex min-w-0 flex-col gap-2 rounded-md border-2 border-danger bg-surface p-3 pt-1; }
+  .m-legend { @apply px-1 text-base font-semibold break-words text-foreground; }
+  .m-opt { @apply flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-base text-foreground hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring; }
+  .m-opt input { @apply size-5 shrink-0 accent-primary focus-visible:outline-none; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 009 · D1 + D4 (T003)</p>
+  <h1 class="font-display text-3xl font-bold">Cartões públicos do nível 3</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Indicar amigos, Enviar arquivo, Compra manual, Pesquisa, Assinar a newsletter e Bônus de fidelidade (<a class="text-link underline" href="../components.md#31-cartões-públicos-do-nível-3-feature-009-d1">components.md §31</a>, textos em §33). Quadros A e B: tom <b class="text-foreground">claro</b> e <b class="text-foreground">escuro</b> da página de campanha até 375 px (empilhado). Quadros C e D: até 560 px (campo e botão na mesma linha a partir de <code class="font-mono text-sm">@sm/page</code>). Os quadros encolhem com a tela: nada rola na horizontal de 375 a 1280 px. As etiquetas em caixa alta acima de cada cartão são anotações do mockup, não fazem parte da tela.</p>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Interativo: <b class="text-foreground">Copiar</b> troca para “Copiado” e anuncia; o campo de arquivo aceita um arquivo e mostra nome e tamanho; <b class="text-foreground">Enviar respostas</b> da pesquisa vazia mostra os erros por pergunta e o resumo.</p>
+</header>
+
+<main class="flex flex-wrap items-start gap-12 px-4 pb-16 sm:px-10">
+  <section class="w-full min-w-0 max-w-[375px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">A · tom claro · até 375 px</h2>
+    <div data-frame data-tpl="tpl-public" data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+  <section class="w-full min-w-0 max-w-[375px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">B · tom escuro · até 375 px</h2>
+    <div data-frame data-tpl="tpl-public" data-tone="dark" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">C · tom claro · até 560 px</h2>
+    <div data-frame data-tpl="tpl-public" data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">D · tom escuro · até 560 px</h2>
+    <div data-frame data-tpl="tpl-public" data-tone="dark" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+</main>
+
+<template id="tpl-public">
+  <div class="@container/page">
+    <p class="sr-only" aria-live="polite" id="{F}-page-live"></p>
+    <h2 class="font-display text-2xl font-semibold">Tarefas</h2>
+    <p class="mt-1 text-sm text-muted-foreground">Cumpra tarefas para ganhar pontos.</p>
+    <ul class="mt-4 flex flex-col gap-5">
+
+      <!-- ============ INDICAR AMIGOS (tipo 3) ============ -->
+      <li><p class="m-state">Indicar amigos · liberada · com limite</p>
+        <article class="m-card" aria-labelledby="{F}-r1-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-user-plus"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-r1-t" class="m-title">Convide seus amigos</h3></div>
+            <span class="m-points">+3 por indicação</span>
+          </div>
+          <p class="text-sm text-foreground">Você ganha <b>3 pontos</b> para cada amigo que se inscrever pelo seu link.</p>
+          <div class="flex flex-col gap-1.5">
+            <label for="{F}-r1-link" class="m-label">Seu link de indicação</label>
+            <div class="flex flex-col gap-2 @sm/page:flex-row">
+              <input id="{F}-r1-link" type="text" readonly value="https://viralt.app/c/kit-verao?ref=K7P2QX" class="m-input font-mono text-sm" onfocus="this.select()">
+              <button type="button" data-copy="{F}-r1-link" class="m-btn-outline shrink-0 @sm/page:min-w-32"><i class="fa-solid fa-copy" aria-hidden="true"></i><span data-label>Copiar</span><span class="sr-only"> link de indicação</span></button>
+            </div>
+          </div>
+          <button type="button" class="m-btn m-btn-accent"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>Compartilhar<span class="sr-only"> link de indicação</span></button>
+          <div class="flex flex-col gap-1.5">
+            <p class="m-support font-semibold text-foreground"><i class="fa-solid fa-users" aria-hidden="true"></i><span class="tabular-nums">2 de 5 indicações</span></p>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true"><div class="h-full rounded-full bg-primary" style="width:40%"></div></div>
+          </div>
+        </article></li>
+
+      <li><p class="m-state">Indicar amigos · limite atingido</p>
+        <article class="m-card-done" aria-labelledby="{F}-r2-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile-done"><i class="fa-solid fa-circle-check"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-r2-t" class="m-title">Convide seus amigos</h3>
+              <div class="flex flex-wrap gap-1.5"><span class="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-success"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>Limite atingido</span></div></div>
+            <span class="m-points">+3 por indicação</span>
+          </div>
+          <p class="m-support font-semibold text-foreground"><i class="fa-solid fa-users" aria-hidden="true"></i><span class="tabular-nums">5 de 5 indicações</span></p>
+          <p class="text-sm text-foreground">Você já ganhou os pontos de todas as indicações. Seus amigos ainda podem participar pelo link, mas novas indicações não somam pontos.</p>
+          <div class="flex flex-col gap-1.5">
+            <label for="{F}-r2-link" class="m-label">Seu link de indicação</label>
+            <div class="flex flex-col gap-2 @sm/page:flex-row">
+              <input id="{F}-r2-link" type="text" readonly value="https://viralt.app/c/kit-verao?ref=K7P2QX" class="m-input font-mono text-sm" onfocus="this.select()">
+              <button type="button" data-copy="{F}-r2-link" class="m-btn-outline shrink-0 @sm/page:min-w-32"><i class="fa-solid fa-copy" aria-hidden="true"></i><span data-label>Copiar</span><span class="sr-only"> link de indicação</span></button>
+            </div>
+          </div>
+        </article></li>
+
+      <li><p class="m-state">Indicar amigos · bloqueada (liberar após)</p>
+        <article class="m-card" aria-labelledby="{F}-r3-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-user-plus"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-r3-t" class="m-title">Convide seus amigos</h3></div>
+            <span class="m-points">+3 por indicação</span>
+          </div>
+          <button type="button" aria-disabled="true" aria-describedby="{F}-r3-status {F}-r3-why" class="m-btn m-btn-blocked"><i class="fa-solid fa-lock" aria-hidden="true"></i>Indicar amigos</button>
+          <p id="{F}-r3-status" class="m-support font-semibold text-foreground"><i class="fa-solid fa-lock" aria-hidden="true"></i>Faltam 4 pontos para liberar</p>
+          <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true"><div class="h-full rounded-full bg-primary" style="width:50%"></div></div>
+          <p id="{F}-r3-why" class="m-note bg-surface-2"><i class="fa-solid fa-circle-info mt-0.5 text-muted-foreground" aria-hidden="true"></i><span>As indicações só valem pontos depois que esta tarefa for liberada. Amigos que se inscreverem antes disso não contam.</span></p>
+        </article></li>
+
+      <!-- ============ ENVIAR ARQUIVO (tipo 5) ============ -->
+      <li><p class="m-state">Enviar arquivo · vazio</p>
+        <article class="m-card" aria-labelledby="{F}-u1-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-u1-t" class="m-title">Foto com o produto</h3></div>
+            <span class="m-points">+5 pontos</span>
+          </div>
+          <form novalidate class="flex flex-col gap-2" aria-label="Enviar arquivo: Foto com o produto" onsubmit="return false">
+            <div id="{F}-u1-how" class="m-howto"><p class="m-howto-t">O que enviar</p><p class="whitespace-pre-line break-words text-sm text-foreground">Envie uma foto sua usando o Kit Verão. Vale selfie!</p></div>
+            <label for="{F}-u1-file" class="m-label">Arquivo</label>
+            <input id="{F}-u1-file" type="file" data-file accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-describedby="{F}-u1-how {F}-u1-hint {F}-u1-msg" class="m-file">
+            <p id="{F}-u1-hint" class="m-hint">JPG, PNG, WEBP, GIF ou PDF, até 10 MB. Os pontos entram quando o organizador aprovar.</p>
+            <div data-file-chip hidden></div>
+            <p id="{F}-u1-msg" aria-live="assertive" aria-atomic="true" class="m-err empty:hidden"></p>
+            <button type="submit" class="m-btn m-btn-accent">Enviar<span class="sr-only">: Foto com o produto</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+          </form>
+        </article></li>
+
+      <li><p class="m-state">Enviar arquivo · arquivo escolhido · FILE_TOO_LARGE</p>
+        <article class="m-card" aria-labelledby="{F}-u2-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-u2-t" class="m-title">Foto com o produto</h3></div>
+            <span class="m-points">+5 pontos</span>
+          </div>
+          <form novalidate class="flex flex-col gap-2" aria-label="Enviar arquivo: Foto com o produto" onsubmit="return false">
+            <div id="{F}-u2-how" class="m-howto"><p class="m-howto-t">O que enviar</p><p class="whitespace-pre-line break-words text-sm text-foreground">Envie uma foto sua usando o Kit Verão. Vale selfie!</p></div>
+            <label for="{F}-u2-file" class="m-label">Arquivo</label>
+            <input id="{F}-u2-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-invalid="true" aria-describedby="{F}-u2-how {F}-u2-hint {F}-u2-msg" class="m-file">
+            <p id="{F}-u2-hint" class="m-hint">JPG, PNG, WEBP, GIF ou PDF, até 10 MB. Os pontos entram quando o organizador aprovar.</p>
+            <div class="flex items-center gap-3 rounded-md bg-surface-2 p-2">
+              <span aria-hidden="true" class="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-xl text-muted-foreground"><i class="fa-solid fa-file-image"></i></span>
+              <p class="min-w-0 flex-1 text-sm"><span class="block truncate font-semibold text-foreground">IMG_20261206_praia.jpg</span><span class="block tabular-nums text-muted-foreground">12,4 MB</span></p>
+              <button type="button" class="m-icon-btn" aria-label="Remover arquivo IMG_20261206_praia.jpg"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <p id="{F}-u2-msg" aria-live="assertive" aria-atomic="true" class="m-err"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>O arquivo tem 12,4 MB. O limite é 10 MB: escolha um arquivo menor.</p>
+            <button type="submit" class="m-btn m-btn-accent">Enviar<span class="sr-only">: Foto com o produto</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+          </form>
+        </article></li>
+
+      <li><p class="m-state">Enviar arquivo · enviando</p>
+        <article class="m-card" aria-labelledby="{F}-u3-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-u3-t" class="m-title">Foto com o produto</h3></div>
+            <span class="m-points">+5 pontos</span>
+          </div>
+          <form novalidate aria-busy="true" class="flex flex-col gap-2" aria-label="Enviar arquivo: Foto com o produto" onsubmit="return false">
+            <div class="flex items-center gap-3 rounded-md bg-surface-2 p-2">
+              <span aria-hidden="true" class="size-12 shrink-0 rounded-md bg-brand-gradient"></span>
+              <p class="min-w-0 flex-1 text-sm"><span class="block truncate font-semibold text-foreground">selfie-kit.jpg</span><span class="block tabular-nums text-muted-foreground">2,1 MB</span></p>
+            </div>
+            <p id="{F}-u3-msg" aria-live="assertive" aria-atomic="true" class="m-err empty:hidden"></p>
+            <button type="submit" aria-disabled="true" aria-busy="true" class="m-btn m-btn-busy"><span class="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" aria-hidden="true"></span>Enviando arquivo…</button>
+          </form>
+        </article></li>
+
+      <li><p class="m-state">Enviar arquivo · em análise</p>
+        <article class="m-card" aria-labelledby="{F}-u4-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-file-arrow-up"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-u4-t" class="m-title">Foto com o produto</h3></div>
+            <span class="m-points">+5 pontos</span>
+          </div>
+          <button type="button" aria-disabled="true" aria-describedby="{F}-u4-status" class="m-btn m-btn-blocked"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>Em análise</button>
+          <p id="{F}-u4-status" class="m-note bg-warning-subtle"><i class="fa-solid fa-hourglass-half mt-0.5 text-warning" aria-hidden="true"></i><span>Recebemos seu arquivo em <time datetime="2026-12-06T15:02">6/12 às 15:02</time>. Os 5 pontos entram quando o organizador aprovar.</span></p>
+        </article></li>
+
+      <!-- ============ COMPRA MANUAL (tipo 16) ============ -->
+      <li><p class="m-state">Compra manual · recusado com motivo (reenvio)</p>
+        <article class="m-card" aria-labelledby="{F}-p1-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-success);color:var(--color-success-foreground)"><i class="fa-solid fa-receipt"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-p1-t" class="m-title">Comprove sua compra</h3></div>
+            <span class="m-points">+10 pontos</span>
+          </div>
+          <p id="{F}-p1-rej" class="m-note bg-danger-subtle"><i class="fa-solid fa-circle-xmark mt-0.5 text-danger" aria-hidden="true"></i><span class="min-w-0 break-words"><b>Recusado:</b> <span data-text="reason"></span> Você pode enviar de novo.</span></p>
+          <form novalidate class="flex flex-col gap-2" aria-label="Enviar comprovante: Comprove sua compra" onsubmit="return false">
+            <div id="{F}-p1-how" class="m-howto"><p class="m-howto-t">Como comprovar</p><p class="whitespace-pre-line break-words text-sm text-foreground">Envie a foto da nota fiscal ou o print do pedido na loja.</p></div>
+            <label for="{F}-p1-file" class="m-label">Comprovante</label>
+            <input id="{F}-p1-file" type="file" data-file accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" aria-describedby="{F}-p1-rej {F}-p1-how {F}-p1-hint {F}-p1-msg" class="m-file">
+            <p id="{F}-p1-hint" class="m-hint">JPG, PNG, WEBP, GIF ou PDF, até 10 MB. Os pontos entram quando o organizador aprovar.</p>
+            <div data-file-chip hidden></div>
+            <label for="{F}-p1-order" class="m-label mt-1">Número do pedido (opcional)</label>
+            <input id="{F}-p1-order" type="text" maxlength="100" autocomplete="off" value="PED-48213" class="m-input font-mono">
+            <p id="{F}-p1-msg" aria-live="assertive" aria-atomic="true" class="m-err empty:hidden"></p>
+            <button type="submit" class="m-btn m-btn-accent">Enviar de novo<span class="sr-only">: Comprove sua compra</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+          </form>
+        </article></li>
+
+      <li><p class="m-state">Compra manual · concluída (aprovada)</p>
+        <article class="m-card-done" aria-labelledby="{F}-p2-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile-done"><i class="fa-solid fa-circle-check"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-p2-t" class="m-title">Comprove sua compra</h3></div>
+            <span class="m-points">+10 pontos</span>
+          </div>
+          <button type="button" aria-disabled="true" class="m-btn m-btn-done"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Concluída</button>
+          <p class="text-sm text-foreground">Comprovante aprovado pelo organizador.</p>
+        </article></li>
+
+      <li><p class="m-state">Compra manual · visitante não inscrito</p>
+        <article class="m-card" aria-labelledby="{F}-p3-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-success);color:var(--color-success-foreground)"><i class="fa-solid fa-receipt"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-p3-t" class="m-title">Comprove sua compra</h3></div>
+            <span class="m-points">+10 pontos</span>
+          </div>
+          <div class="m-howto"><p class="m-howto-t">Como comprovar</p><p class="whitespace-pre-line break-words text-sm text-foreground">Envie a foto da nota fiscal ou o print do pedido na loja.</p></div>
+          <button type="button" aria-describedby="{F}-p3-status" class="m-btn m-btn-accent">Enviar comprovante<span class="sr-only">: Comprove sua compra, +10 pontos</span></button>
+          <p id="{F}-p3-status" class="m-support text-muted-foreground"><i class="fa-solid fa-user-plus" aria-hidden="true"></i>Inscreva-se para ganhar pontos</p>
+        </article></li>
+
+      <!-- ============ PESQUISA (tipo 46) ============ -->
+      <li><p class="m-state">Pesquisa · erros por pergunta + resumo (clique em Enviar para refazer)</p>
+        <article class="m-card" aria-labelledby="{F}-s1-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-square-poll-vertical"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-s1-t" class="m-title">Pesquisa rápida</h3></div>
+            <span class="m-points">+8 pontos</span>
+          </div>
+          <form novalidate data-survey class="flex flex-col gap-4" aria-label="Responder pesquisa: Pesquisa rápida" onsubmit="return false">
+            <p class="whitespace-pre-line break-words text-sm text-foreground">São 3 perguntas e leva menos de um minuto.</p>
+
+            <fieldset id="{F}-s1-q1" data-q="text" data-required aria-describedby="{F}-s1-q1-err" class="m-q-bad">
+              <legend id="{F}-s1-q1-l" class="m-legend"><span class="tabular-nums">1.</span> Qual é o seu sabor de sorvete favorito? <span class="text-sm font-normal text-muted-foreground">(obrigatória)</span></legend>
+              <textarea id="{F}-s1-q1-in" rows="2" maxlength="300" aria-labelledby="{F}-s1-q1-l" aria-invalid="true" aria-describedby="{F}-s1-q1-hint {F}-s1-q1-err" placeholder="Sua resposta" class="m-input resize-y leading-6"></textarea>
+              <p id="{F}-s1-q1-hint" class="m-hint">Até 300 caracteres.</p>
+              <p id="{F}-s1-q1-err" class="m-err"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Responda esta pergunta.</p>
+            </fieldset>
+
+            <fieldset id="{F}-s1-q2" data-q="single" data-required aria-describedby="{F}-s1-q2-err" class="m-q-bad">
+              <legend class="m-legend"><span class="tabular-nums">2.</span> Qual produto do kit você mais usa? <span class="text-sm font-normal text-muted-foreground">(obrigatória)</span></legend>
+              <div class="flex flex-col gap-1">
+                <label class="m-opt"><input type="radio" name="{F}-s1-q2" value="o1">Camiseta</label>
+                <label class="m-opt"><input type="radio" name="{F}-s1-q2" value="o2">Boné</label>
+                <label class="m-opt"><input type="radio" name="{F}-s1-q2" value="o3">Garrafa térmica</label>
+              </div>
+              <p id="{F}-s1-q2-err" class="m-err"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Escolha uma opção.</p>
+            </fieldset>
+
+            <fieldset id="{F}-s1-q3" data-q="multiple" aria-describedby="{F}-s1-q3-hint {F}-s1-q3-err" class="m-q">
+              <legend class="m-legend"><span class="tabular-nums">3.</span> Onde você nos conheceu?</legend>
+              <p id="{F}-s1-q3-hint" class="m-hint">Marque quantas quiser.</p>
+              <div class="flex flex-col gap-1">
+                <label class="m-opt"><input type="checkbox" name="{F}-s1-q3" value="o1" checked>Instagram</label>
+                <label class="m-opt"><input type="checkbox" name="{F}-s1-q3" value="o2">Indicação de um amigo</label>
+                <label class="m-opt"><input type="checkbox" name="{F}-s1-q3" value="o3" checked>Na loja</label>
+              </div>
+              <p id="{F}-s1-q3-err" class="m-err empty:hidden"></p>
+            </fieldset>
+
+            <div id="{F}-s1-sum" aria-live="assertive" aria-atomic="true">
+              <div data-summary class="flex flex-col gap-1.5 rounded-md border border-danger bg-danger-subtle px-3 py-2.5 text-sm text-foreground">
+                <p class="flex items-start gap-2 font-semibold"><i class="fa-solid fa-circle-exclamation mt-0.5 text-danger" aria-hidden="true"></i>Faltam 2 respostas obrigatórias:</p>
+                <ul class="ml-6 list-disc">
+                  <li><a href="#{F}-s1-q1-in" class="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Pergunta 1</a></li>
+                  <li><a href="#{F}-s1-q2" class="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Pergunta 2</a></li>
+                </ul>
+              </div>
+            </div>
+            <button type="submit" class="m-btn m-btn-accent">Enviar respostas<span class="sr-only">: Pesquisa rápida</span><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></button>
+          </form>
+        </article></li>
+
+      <li><p class="m-state">Pesquisa · concluída</p>
+        <article class="m-card-done" aria-labelledby="{F}-s2-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile-done"><i class="fa-solid fa-circle-check"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-s2-t" class="m-title">Pesquisa rápida</h3></div>
+            <span class="m-points">+8 pontos</span>
+          </div>
+          <button type="button" aria-disabled="true" class="m-btn m-btn-done"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Concluída</button>
+          <p class="text-sm text-foreground">Respostas enviadas. Obrigado!</p>
+        </article></li>
+
+      <!-- ============ NEWSLETTER (tipo 4) ============ -->
+      <li><p class="m-state">Assinar a newsletter · CONSENT_REQUIRED</p>
+        <article class="m-card" aria-labelledby="{F}-n1-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-envelope-open-text"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-n1-t" class="m-title">Assine nossa newsletter</h3></div>
+            <span class="m-points">+2 pontos</span>
+          </div>
+          <form novalidate class="flex flex-col gap-2" aria-label="Assinar a newsletter: Assine nossa newsletter" onsubmit="return false">
+            <label for="{F}-n1-c" class="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border-2 border-danger bg-background p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring">
+              <input id="{F}-n1-c" type="checkbox" aria-invalid="true" aria-describedby="{F}-n1-email {F}-n1-msg" class="mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-none">
+              <span class="min-w-0 whitespace-pre-line break-words text-base text-foreground">Quero receber novidades e ofertas da Loja Sol por e-mail.</span>
+            </label>
+            <p id="{F}-n1-email" class="m-hint">Usaremos o e-mail da sua inscrição: <span class="break-all">ana.souza@exemplo.com</span>. Você pode cancelar quando quiser.</p>
+            <p id="{F}-n1-msg" aria-live="assertive" aria-atomic="true" class="m-err"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Marque a caixa para confirmar que quer receber a newsletter.</p>
+            <button type="submit" class="m-btn m-btn-accent"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>Assinar<span class="sr-only">: Assine nossa newsletter</span></button>
+          </form>
+        </article></li>
+
+      <li><p class="m-state">Assinar a newsletter · inscrição sem e-mail</p>
+        <article class="m-card" aria-labelledby="{F}-n2-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-accent);color:var(--color-accent-foreground)"><i class="fa-solid fa-envelope-open-text"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-n2-t" class="m-title">Assine nossa newsletter</h3></div>
+            <span class="m-points">+2 pontos</span>
+          </div>
+          <button type="button" aria-disabled="true" aria-describedby="{F}-n2-status" class="m-btn m-btn-blocked"><i class="fa-solid fa-at" aria-hidden="true"></i>Assinar a newsletter</button>
+          <p id="{F}-n2-status" class="m-support font-semibold text-foreground"><i class="fa-solid fa-at" aria-hidden="true"></i>Esta tarefa precisa de um e-mail na sua inscrição.</p>
+        </article></li>
+
+      <!-- ============ BÔNUS DE FIDELIDADE (tipo 47) ============ -->
+      <li><p class="m-state">Bônus de fidelidade · disponível</p>
+        <article class="m-card" aria-labelledby="{F}-l1-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-secondary);color:var(--color-secondary-foreground)"><i class="fa-solid fa-award"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-l1-t" class="m-title">Bônus para quem já participou</h3></div>
+            <span class="m-points">+5 pontos</span>
+          </div>
+          <p id="{F}-l1-desc" class="text-sm text-foreground">Já participou de outra campanha da Loja Sol? Resgate seus pontos extras.</p>
+          <button type="button" aria-describedby="{F}-l1-desc {F}-l1-msg" class="m-btn m-btn-accent"><i class="fa-solid fa-award" aria-hidden="true"></i>Resgatar bônus<span class="sr-only">: +5 pontos</span></button>
+          <p id="{F}-l1-msg" aria-live="polite" aria-atomic="true" class="empty:hidden"></p>
+        </article></li>
+
+      <li><p class="m-state">Bônus de fidelidade · LOYALTY_NOT_ELIGIBLE</p>
+        <article class="m-card" aria-labelledby="{F}-l2-t">
+          <div class="flex items-start gap-3">
+            <span aria-hidden="true" class="m-tile" style="background:var(--color-secondary);color:var(--color-secondary-foreground)"><i class="fa-solid fa-award"></i></span>
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h3 id="{F}-l2-t" class="m-title">Bônus para quem já participou</h3></div>
+            <span class="m-points">+5 pontos</span>
+          </div>
+          <p id="{F}-l2-desc" class="text-sm text-foreground">Já participou de outra campanha da Loja Sol? Resgate seus pontos extras.</p>
+          <button type="button" aria-disabled="true" aria-describedby="{F}-l2-msg" class="m-btn m-btn-blocked"><i class="fa-solid fa-award" aria-hidden="true"></i>Resgatar bônus</button>
+          <p id="{F}-l2-msg" aria-live="polite" aria-atomic="true" class="m-note bg-surface-2"><i class="fa-solid fa-circle-info mt-0.5 text-muted-foreground" aria-hidden="true"></i><span>Bônus para quem já participou antes de outras campanhas deste organizador. Continue com as outras tarefas!</span></p>
+        </article></li>
+    </ul>
+  </div>
+</template>
+
+<script>
+  // Valores não confiáveis (motivo da recusa) entram por textContent, nunca innerHTML.
+  const TEXT = { reason: 'A foto do comprovante está ilegível.' };
+  document.querySelectorAll('[data-frame]').forEach((frame, i) => {
+    const tpl = document.getElementById(frame.dataset.tpl);
+    frame.insertAdjacentHTML('beforeend', tpl.innerHTML.replaceAll('{F}', 'f' + i));
+    frame.querySelectorAll('[data-text]').forEach((el) => { el.textContent = TEXT[el.dataset.text]; });
+  });
+  const live = (el, msg) => { const r = el.closest('[data-frame]').querySelector('[aria-live="polite"].sr-only'); r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 50); };
+  const MB = (n) => (n / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
+  const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+
+  document.addEventListener('click', (event) => {
+    // Copiar (components.md §31.2): texto vira "Copiado" por 2 s + anúncio polite da página.
+    const copy = event.target.closest('[data-copy]');
+    if (copy) {
+      const input = document.getElementById(copy.dataset.copy);
+      navigator.clipboard?.writeText(input.value).catch(() => {});
+      copy.querySelector('[data-label]').textContent = 'Copiado';
+      copy.querySelector('i').className = 'fa-solid fa-check';
+      live(copy, 'Link copiado.');
+      setTimeout(() => { copy.querySelector('[data-label]').textContent = 'Copiar'; copy.querySelector('i').className = 'fa-solid fa-copy'; }, 2000);
+    }
+  });
+
+  // Campo de arquivo: checagem local de tipo e tamanho (§31.3), chip com nome e tamanho.
+  document.addEventListener('change', (event) => {
+    const input = event.target.closest('[data-file]');
+    if (!input) return;
+    const form = input.closest('form');
+    const msg = form.querySelector('[aria-live="assertive"]');
+    const chip = form.querySelector('[data-file-chip]');
+    const f = input.files[0];
+    msg.textContent = '';
+    input.removeAttribute('aria-invalid');
+    if (!f) { chip.hidden = true; return; }
+    chip.hidden = false;
+    chip.className = 'flex items-center gap-3 rounded-md bg-surface-2 p-2';
+    const icon = f.type === 'application/pdf' ? 'fa-file-pdf' : 'fa-file-image';
+    chip.innerHTML = '<span aria-hidden="true" class="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-xl text-muted-foreground"><i class="fa-solid ' + icon + '"></i></span><p class="min-w-0 flex-1 text-sm"><span data-n class="block truncate font-semibold text-foreground"></span><span class="block tabular-nums text-muted-foreground">' + MB(f.size) + '</span></p>';
+    chip.querySelector('[data-n]').textContent = f.name;
+    let err = '';
+    if (!OK_TYPES.includes(f.type)) err = 'Tipo de arquivo não aceito. Envie JPG, PNG, WEBP, GIF ou PDF.';
+    else if (f.size > 10 * 1048576) err = 'O arquivo tem ' + MB(f.size) + '. O limite é 10 MB: escolha um arquivo menor.';
+    if (err) {
+      input.setAttribute('aria-invalid', 'true');
+      setTimeout(() => { msg.innerHTML = '<i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>'; msg.append(err); }, 50);
+    }
+  });
+
+  // Pesquisa: valida obrigatórias no envio (§31.4).
+  document.addEventListener('submit', (event) => {
+    const form = event.target.closest('[data-survey]');
+    if (!form) return;
+    event.preventDefault();
+    const missing = [];
+    form.querySelectorAll('fieldset[data-q]').forEach((fs, idx) => {
+      const err = fs.querySelector('[id$="-err"]');
+      let ok = true;
+      if (fs.hasAttribute('data-required')) {
+        if (fs.dataset.q === 'text') ok = fs.querySelector('textarea').value.trim() !== '';
+        else ok = !!fs.querySelector('input:checked');
+      }
+      fs.className = ok ? 'm-q' : 'm-q-bad';
+      const ta = fs.querySelector('textarea');
+      if (ta) ta.setAttribute('aria-invalid', String(!ok));
+      err.innerHTML = ok ? '' : '<i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>' + (fs.dataset.q === 'text' ? 'Responda esta pergunta.' : 'Escolha uma opção.');
+      if (!ok) missing.push({ n: idx + 1, target: ta ? ta.id : fs.id });
+    });
+    const sum = form.querySelector('[id$="-sum"]');
+    sum.innerHTML = '';
+    setTimeout(() => {
+      if (!missing.length) { sum.innerHTML = '<p class="flex items-start gap-2 text-sm font-semibold text-success"><i class="fa-solid fa-circle-check mt-0.5" aria-hidden="true"></i>Tudo certo (no app, a pesquisa seria enviada).</p>'; return; }
+      sum.innerHTML = '<div class="flex flex-col gap-1.5 rounded-md border border-danger bg-danger-subtle px-3 py-2.5 text-sm text-foreground"><p class="flex items-start gap-2 font-semibold"><i class="fa-solid fa-circle-exclamation mt-0.5 text-danger" aria-hidden="true"></i>' + (missing.length === 1 ? 'Falta 1 resposta obrigatória:' : 'Faltam ' + missing.length + ' respostas obrigatórias:') + '</p><ul class="ml-6 list-disc">' + missing.map((m) => '<li><a href="#' + m.target + '" class="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Pergunta ' + m.n + '</a></li>').join('') + '</ul></div>';
+    }, 50);
+  });
+</script>
+</body>
+</html>

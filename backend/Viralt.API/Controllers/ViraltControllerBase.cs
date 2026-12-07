@@ -23,6 +23,13 @@ public abstract class ViraltControllerBase : ControllerBase
     {
         NotFoundException => NotFound(Fail(ex.Message)),
         UnauthorizedException => Unauthorized(Fail(ex.Message)),
+        ConflictException { Code: not null } conflict => Conflict(new CodedStatusResult
+        {
+            Sucesso = false,
+            Mensagem = conflict.Message,
+            Code = conflict.Code,
+            Erros = Array.Empty<string>()
+        }),
         ConflictException => Conflict(Fail(ex.Message)),
         DomainValidationException validation => BadRequest(new StatusResult
         {

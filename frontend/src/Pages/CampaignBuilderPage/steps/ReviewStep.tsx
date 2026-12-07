@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faAsterisk, faCircleCheck, faLock, faPen, faRotate } from '@fortawesome/free-solid-svg-icons';
+import {
+  faAsterisk, faCircleCheck, faCircleExclamation, faLock, faPen, faRotate,
+} from '@fortawesome/free-solid-svg-icons';
 import { Alert } from '../../../Components/ui/Alert';
 import { Badge } from '../../../Components/ui/Badge';
 import { Button } from '../../../Components/ui/Button';
@@ -12,6 +14,7 @@ import type { CampaignBuilderFormState } from '../../../types/campaignBuilder';
 import type { ImageValue } from '../../../types/image';
 import type { BuilderStepId, ReviewPending } from '../formState';
 import { BG_MODE_OPTIONS, BG_OVERLAY_OPTIONS } from './AppearanceStep';
+import { level3SummaryExtra, summaryPointsText } from './entrySummary';
 
 interface ReviewRowProps {
   label: ReactNode;
@@ -151,8 +154,19 @@ const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
                 {item.title.trim() || t('campaignBuilder.entries.untitled', { number: index + 1 })}
               </span>
               {Number.isFinite(item.entries) && (
-                <span className="tabular-nums">{t('campaignBuilder.entries.summaryPoints', { count: item.entries })}</span>
+                <span className="tabular-nums">{summaryPointsText(item, t)}</span>
               )}
+              {(() => {
+                // Level 3 datum, same text as the collapsed task (entry-methods.md §10.8).
+                const extra = level3SummaryExtra(item, t);
+                if (!extra) return null;
+                return (
+                  <span className={cn('min-w-0 max-w-full truncate text-sm', extra.missing ? 'text-danger' : 'text-muted-foreground')}>
+                    {extra.missing && <FontAwesomeIcon icon={faCircleExclamation} className="mr-1" aria-hidden="true" />}
+                    {extra.text}
+                  </span>
+                );
+              })()}
               {item.daily && (
                 <Badge variant="info" icon={<FontAwesomeIcon icon={faRotate} />}>{t('campaignBuilder.entries.fields.daily')}</Badge>
               )}

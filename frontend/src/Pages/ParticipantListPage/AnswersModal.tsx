@@ -8,13 +8,15 @@ import {
   DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, entryActionTileStyle, getEntryAction,
 } from '../../Services/entryActionCatalog';
 import { parseUtcDate } from '../../Services/apiHelpers';
-import type { EntryAnswerInfo } from '../../types/client';
+import type { EntryAnswerInfo, EntrySurveyAnswerItem } from '../../types/client';
 
-/** An answer task of the campaign (question 7, secret code 8 or wallet 22), in task order. */
+/** An answer task of the campaign (question 7, secret code 8, wallet 22 or survey 46), in task order. */
 export interface AnswerTask {
   entryId: number;
   entryType: number;
   title: string;
+  /** Survey (46): current number of questions (subtitle "Pesquisa · N perguntas") */
+  questionCount?: number;
 }
 
 export interface AnswersModalProps {
@@ -49,6 +51,50 @@ const byNewest = (a: EntryAnswerInfo, b: EntryAnswerInfo): number => {
   const at = parseUtcDate(a.completedAt);
   const bt = parseUtcDate(b.completedAt);
   return (Number.isNaN(bt) ? 0 : bt) - (Number.isNaN(at) ? 0 : at);
+};
+
+/**
+ * Survey snapshot (components.md §32.7): question text of the time → answer; a list for multiple
+ * choice; "Sem resposta" for an optional question left empty. Always text nodes (never HTML).
+ */
+const SurveyAnswers = ({ items }: { items: EntrySurveyAnswerItem[] }) => {
+  const { t } = useTranslation();
+  return (
+    <dl className="flex flex-col gap-3">
+      {items.map((item, index) => {
+        const answer = item.answer;
+        const empty = answer === null || answer === undefined
+          || (Array.isArray(answer) ? answer.length === 0 : String(answer).trim() === '');
+        return (
+          <div key={`${item.questionId}-${index}`} className="flex flex-col gap-0.5">
+            <dt className="break-words text-sm font-semibold text-foreground [overflow-wrap:anywhere]">
+              <span className="tabular-nums">{index + 1}.</span> {item.question}
+            </dt>
+            <dd className="text-sm text-foreground">
+              {empty ? (
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <FontAwesomeIcon icon={faMinus} aria-hidden="true" />
+                  {t('participantList.answers.noAnswer')}
+                </span>
+              ) : Array.isArray(answer) ? (
+                answer.length === 1 ? (
+                  <span className="break-words [overflow-wrap:anywhere]">{answer[0]}</span>
+                ) : (
+                  <ul className="ml-5 list-disc">
+                    {answer.map((option, optionIndex) => (
+                      <li key={`${optionIndex}-${option}`} className="break-words [overflow-wrap:anywhere]">{option}</li>
+                    ))}
+                  </ul>
+                )
+              ) : (
+                <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{answer}</span>
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 };
 
 /**
@@ -133,7 +179,11 @@ const AnswersModal = ({ open, onOpenChange, participant, tasks, answers }: Answe
                 <div className="min-w-0">
                   <h3 id={headingId} className="break-words font-sans text-base font-semibold">{task.title}</h3>
                   <p className="text-xs text-muted-foreground">
-                    {action ? t(`entryActions.${action.key}.name`) : t('campaignBuilder.entries.unknownAction')}
+                    {task.entryType === ENTRY_ACTION_TYPE.SURVEY
+                      ? t('participantList.answers.surveyKind', {
+                        count: task.questionCount ?? taskAnswers[0]?.answers?.length ?? 0,
+                      })
+                      : action ? t(`entryActions.${action.key}.name`) : t('campaignBuilder.entries.unknownAction')}
                   </p>
                 </div>
               </div>
@@ -150,14 +200,16 @@ const AnswersModal = ({ open, onOpenChange, participant, tasks, answers }: Answe
                     key={`${answer.entryId}-${answer.completedAt ?? index}-${index}`}
                     className="flex flex-col gap-1 rounded-md bg-surface px-3 py-2"
                   >
-                    {task.entryType === ENTRY_ACTION_TYPE.CRYPTO_WALLET ? (
+                    {task.entryType === ENTRY_ACTION_TYPE.SURVEY ? (
+                      <SurveyAnswers items={answer.answers ?? []} />
+                    ) : task.entryType === ENTRY_ACTION_TYPE.CRYPTO_WALLET ? (
                       <div className="flex items-start gap-2">
                         <blockquote className="min-w-0 flex-1 break-all font-mono text-sm text-foreground">{answer.value}</blockquote>
                         <Button
                           variant="ghost"
                           size="icon"
                           aria-label={t('participantList.answers.copyWallet')}
-                          onClick={() => { void copyWallet(answer.value); }}
+                          onClick={() => { void copyWallet(answer.value ?? ''); }}
                         >
                           <FontAwesomeIcon icon={faCopy} aria-hidden="true" />
                         </Button>

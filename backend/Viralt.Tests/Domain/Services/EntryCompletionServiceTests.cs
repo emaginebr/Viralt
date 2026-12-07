@@ -255,7 +255,7 @@ public class EntryCompletionServiceTests : IDisposable
     [Fact]
     public void Complete_ShouldReturnEntryTypeUnavailable_WhenTypeIsNotEnabled()
     {
-        var entry = AddEntry(type: EntryActionType.ReferAFriend);
+        var entry = AddEntry(type: EntryActionType.ShopifyPurchase); // level 4 (feature 009: level 3 is enabled)
 
         AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ENTRY_TYPE_UNAVAILABLE);
     }
@@ -291,7 +291,7 @@ public class EntryCompletionServiceTests : IDisposable
     [Fact]
     public void Complete_ShouldNotBlock_WhenPendingMandatoryEntryHasDisabledType()
     {
-        AddEntry(mandatory: true, type: EntryActionType.ReferAFriend);
+        AddEntry(mandatory: true, type: EntryActionType.ShopifyPurchase); // level 4 (feature 009: level 3 is enabled)
         var optional = AddEntry();
 
         Assert.True(_sut.Complete(TokenA, optional.EntryId, null).Sucesso);
@@ -543,9 +543,10 @@ public class EntryCompletionServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(EntryActionType.ReferAFriend)]    // level 3
-    [InlineData(EntryActionType.ShopifyPurchase)] // level 4
-    public void Complete_ShouldReturnEntryTypeUnavailable_WhenTypeIsLevel3Or4(EntryActionType type)
+    // Feature 009: level 3 is enabled; only level 4 stays unavailable.
+    [InlineData(EntryActionType.ShopifyPurchase)]
+    [InlineData(EntryActionType.WooCommercePurchase)]
+    public void Complete_ShouldReturnEntryTypeUnavailable_WhenTypeIsLevel4(EntryActionType type)
     {
         var entry = AddEntry(type: type);
 
@@ -582,7 +583,7 @@ public class EntryCompletionServiceTests : IDisposable
         // Non-link enabled types do not need a link.
         Assert.True(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.SecretCode }));
         Assert.True(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.AddToCalendar }));
-        Assert.False(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.ReferAFriend, TargetUrl = "https://x.com" }));
+        Assert.False(EntryCompletionService.IsCompletable(new CampaignEntry { EntryType = (int)EntryActionType.ShopifyPurchase, TargetUrl = "https://x.com" }));
         Assert.False(EntryCompletionService.IsCompletable(null));
     }
 

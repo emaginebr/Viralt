@@ -7,6 +7,7 @@ import type { LeaderboardEntry } from './publicService';
 import { needsTargetUrl } from './entryMethodValidation';
 import { hasExtraField } from './entryActionCatalog';
 import { wallTimeToUtcIso } from './calendarLinks';
+import { normalizeSurveyForSave } from './entrySurvey';
 import { resolveImageSrc } from './imageUrl';
 import type { ImageValue } from '../types/image';
 
@@ -123,6 +124,12 @@ export const buildPreviewModel = (
       instructions: hasExtraField(item.entryType, 'instructions') ? orNull((item.instructions ?? '').trim()) : null,
       eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, basic.timezone) : null,
       eventEndAt: hasExtraField(item.entryType, 'eventEndAt') ? wallTimeToUtcIso(item.eventEndAt, basic.timezone) : null,
+      // Level 3 (feature 009, components.md §31.8): limit, minimum and the questions as typed.
+      referralLimit: hasExtraField(item.entryType, 'referralLimit') && Number.isFinite(item.referralLimit)
+        ? item.referralLimit : null,
+      minPreviousCampaigns: hasExtraField(item.entryType, 'minPreviousCampaigns') && Number.isFinite(item.minPreviousCampaigns)
+        ? item.minPreviousCampaigns : null,
+      survey: hasExtraField(item.entryType, 'survey') ? normalizeSurveyForSave(item.survey) : null,
     };
   });
 

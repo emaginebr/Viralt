@@ -2,14 +2,19 @@ using Viralt.Domain.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
+using Viralt.DTO.Campaign;
 using Viralt.DTO.Client;
 using Viralt.DTO.Domain;
+using Viralt.DTO.Storage;
 using Viralt.Infra.Interfaces.Repository;
 using AppStartup = Viralt.Application.Startup;
 
@@ -93,14 +98,16 @@ public class PublicController : ControllerBase
 
             var created = _clientService.Insert(clientDto);
 
-            // Process referral: award bonus entries to referrer
+            // Referral (feature 009, research R6): always recorded; the referrer earns points only
+            // through the campaign's refer-a-friend entry, if any and available to the referrer
+            // now (limit, mandatory first, unlock). No fixed bonus, no retroactive credit.
             if (referredByClientId.HasValue)
             {
                 var referrer = _clientService.GetById(referredByClientId.Value);
                 if (referrer != null && referrer.CampaignId == campaign.CampaignId)
                 {
-                    const int bonusEntries = 1;
-                    _referralService.CreateReferral(campaign.CampaignId, referrer.ClientId, created.ClientId, bonusEntries);
+                    var referral = _referralService.CreateReferral(campaign.CampaignId, referrer.ClientId, created.ClientId);
+                    _entryCompletionService.CreditReferral(referrer.ClientId, campaign.CampaignId, referral.ReferralId);
                 }
             }
 
@@ -133,13 +140,72 @@ public class PublicController : ControllerBase
             if (request == null)
                 return Ok(EntryCompletionService.InvalidRequest());
 
-            return Ok(_entryCompletionService.Complete(request.Token, request.EntryId, request.EntryValue));
+            return Ok(_entryCompletionService.CompleteWithInput(request.Token, request.EntryId, new EntryCompletionInput
+            {
+                EntryValue = request.EntryValue,
+                Consent = request.Consent,
+                SurveyAnswers = request.SurveyAnswers
+            }));
         }
         catch (Exception ex)
         {
             return StatusCode(500, ex.Message);
         }
     }
+
+    /// <summary>
+    /// Sends the file of an upload-file (5) or manual-purchase (16) entry for moderation (feature 009,
+    /// contracts/api.md §3). <c>multipart/form-data</c>: <c>token</c>, <c>entryId</c>, <c>file</c>
+    /// (JPG, PNG, WEBP, GIF or PDF detected by the signature, up to 10 MB) and <c>orderNumber</c>
+    /// (optional, up to 100, manual purchase only). The file is stored privately; the row is pending
+    /// and earns 0 points until the organizer approves it. Refusals answer 200 with
+    /// <c>sucesso: false</c> and a <c>code</c>; above 5 requests/min per IP the answer is 429.
+    /// </summary>
+    /// <response code="200"><c>{ sucesso: true, status: 2, entriesEarned: 0, totalEntries, completedAt }</c> or a refusal.</response>
+    /// <response code="413">Request larger than 11 MB.</response>
+    /// <response code="429">Too many submissions from the same IP.</response>
+    /// <response code="502">Storage failure (generic message).</response>
+    [HttpPost("submit-entry")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(SubmissionFileRules.MAX_REQUEST_BYTES)]
+    [RequestFormLimits(MultipartBodyLengthLimit = SubmissionFileRules.MAX_REQUEST_BYTES)]
+    [EnableRateLimiting(AppStartup.ENTRY_UPLOAD_RATE_LIMIT_POLICY)]
+    [ProducesResponseType(typeof(EntryCompletionResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> SubmitEntry(
+        [FromForm] SubmitEntryRequest request,
+        [FromServices] IEntrySubmissionService entrySubmissionService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (request == null)
+                return Ok(EntryCompletionService.InvalidRequest());
+
+            var file = request.File;
+            await using var stream = file != null && file.Length > 0 ? file.OpenReadStream() : null;
+            var result = await entrySubmissionService.SubmitAsync(
+                request.Token, request.EntryId, stream, file?.Length ?? 0, request.OrderNumber, cancellationToken);
+            return Ok(result);
+        }
+        catch (S3StorageException)
+        {
+            // The cause is logged by the storage service; never expose key, bucket or credentials.
+            return StatusCode(StatusCodes.Status502BadGateway, new StatusResult
+            {
+                Sucesso = false,
+                Mensagem = STORAGE_UNAVAILABLE,
+                Erros = Array.Empty<string>()
+            });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, ex.Message);
+        }
+    }
+
+    /// <summary>Generic 502 message of <c>submit-entry</c>.</summary>
+    public const string STORAGE_UNAVAILABLE = "Não foi possível enviar o arquivo agora. Tente novamente em instantes.";
 
     [HttpPost("track-view")]
     public IActionResult TrackView([FromBody] TrackViewRequest request)
@@ -246,6 +312,26 @@ public class CompleteEntryRequest
     public string Token { get; set; }
     public long EntryId { get; set; }
     public string EntryValue { get; set; }
+    /// <summary>Newsletter (4): explicit consent (must be <c>true</c>).</summary>
+    public bool? Consent { get; set; }
+    /// <summary>Survey (46): <c>[{ questionId, text?, optionIds? }]</c>.</summary>
+    public List<EntrySurveyAnswerInput> SurveyAnswers { get; set; }
+}
+
+/// <summary><c>multipart/form-data</c> of <c>POST api/Public/submit-entry</c>.</summary>
+public class SubmitEntryRequest
+{
+    [FromForm(Name = "token")]
+    public string Token { get; set; }
+
+    [FromForm(Name = "entryId")]
+    public long EntryId { get; set; }
+
+    [FromForm(Name = "file")]
+    public IFormFile File { get; set; }
+
+    [FromForm(Name = "orderNumber")]
+    public string OrderNumber { get; set; }
 }
 
 public class TrackViewRequest

@@ -17,6 +17,26 @@ public interface IImageAppService
     /// <exception cref="S3StorageException">Provider failure.</exception>
     Task<ImageUploadResult> UploadAsync(Stream content, string subFolder, CancellationToken ct = default);
 
+    /// <summary>
+    /// Participant file of a moderated entry (feature 009, research R3/R4): detects the type by its
+    /// signature (JPEG, PNG, GIF, WEBP or PDF <c>%PDF-</c>), refuses more than
+    /// <see cref="SubmissionFileRules.MAX_BYTES"/> and stores it as <c>{subFolder}/{guid:N}.{ext}</c>
+    /// with a <b>private</b> ACL (never publicly readable; opened only through
+    /// <see cref="OpenReadAsync"/>). Returns the relative key and the detected Content-Type.
+    /// </summary>
+    /// <exception cref="InvalidSubmissionFileException">Empty, unsupported type or larger than 10 MB.</exception>
+    /// <exception cref="System.ArgumentException">Invalid sub folder.</exception>
+    /// <exception cref="S3StorageException">Provider failure.</exception>
+    Task<ImageUploadResult> UploadSubmissionAsync(Stream content, string subFolder, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reads a stored object (relative key) into memory, with its Content-Type. Used by the
+    /// authenticated proxy of the moderation; the caller disposes the stream.
+    /// </summary>
+    /// <exception cref="System.ArgumentException">Invalid key.</exception>
+    /// <exception cref="S3StorageException">Provider failure (including a missing key).</exception>
+    Task<StoredFileResult> OpenReadAsync(string key, CancellationToken ct = default);
+
     /// <summary>Deletes the object of the relative key. Idempotent: a missing key is not an error.</summary>
     /// <exception cref="S3StorageException">Provider failure.</exception>
     Task DeleteAsync(string key, CancellationToken ct = default);

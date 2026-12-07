@@ -13,6 +13,8 @@ public class CampaignEntryService : ICampaignEntryService
 {
     public const string ENTRY_NOT_FOUND = "Ação não encontrada";
     public const string INVALID_ENTRY = "Método de pontuar inválido";
+    /// <summary>Only one refer-a-friend entry per campaign (<see cref="EntryCompletionCodes.DUPLICATE_REFERRAL_ENTRY"/>).</summary>
+    public const string DUPLICATE_REFERRAL_ENTRY = "entryType: a campanha já tem uma tarefa de indicação";
 
     private readonly ICampaignEntryRepository<CampaignEntry> _repository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
@@ -32,6 +34,8 @@ public class CampaignEntryService : ICampaignEntryService
     {
         // Ownership first: a foreign campaign answers 404 before any validation detail leaks.
         var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        // A new entry has no id yet (also keeps the single refer-a-friend check honest).
+        dto.EntryId = 0;
         Validate(dto, campaign);
 
         var model = WithDefaultIcon(MapToModel(dto));
@@ -56,9 +60,10 @@ public class CampaignEntryService : ICampaignEntryService
     }
 
     /// <summary>
-    /// Trims the free-text fields and applies <see cref="CampaignEntryValidator"/> plus the rules
-    /// that need the campaign (AddToCalendar end). HTTP 400 on failure. <c>entryValue</c> is not
-    /// trimmed: a secret code with surrounding spaces is refused by the validator.
+    /// Trims the free-text fields, clears the level 3 fields that do not apply to the type, and
+    /// applies <see cref="CampaignEntryValidator"/> plus the rules that need the campaign
+    /// (AddToCalendar end, single refer-a-friend entry). HTTP 400 on failure. <c>entryValue</c> is
+    /// not trimmed: a secret code with surrounding spaces is refused by the validator.
     /// </summary>
     private void Validate(CampaignEntryDefinitionInfo dto, Campaign campaign)
     {
@@ -66,14 +71,58 @@ public class CampaignEntryService : ICampaignEntryService
         dto.TargetUrl = NullIfBlank(dto.TargetUrl);
         dto.EntryLabel = NullIfBlank(dto.EntryLabel);
         dto.Instructions = NullIfBlank(dto.Instructions);
+        NormalizeLevel3Fields(dto);
 
         var errors = _validator.Validate(dto).Errors.Select(e => e.ErrorMessage).ToList();
         if (!CampaignEntryValidator.HasCalendarEnd(dto.EntryType, dto.EventEndAt, campaign?.EndTime))
             errors.Add(CampaignEntryValidator.EVENT_END_REQUIRED);
+        if (HasOtherReferralEntry(dto))
+            errors.Add(DUPLICATE_REFERRAL_ENTRY);
 
         if (errors.Count > 0)
             throw new DomainValidationException(INVALID_ENTRY, errors.Distinct());
     }
+
+    /// <summary>
+    /// Level 3 fields (feature 009): kept only for their own type; <c>minPreviousCampaigns</c>
+    /// defaults to 1; survey texts and ids are trimmed.
+    /// </summary>
+    private static void NormalizeLevel3Fields(CampaignEntryDefinitionInfo dto)
+    {
+        if (dto.EntryType != (int)EntryActionType.ReferAFriend)
+            dto.ReferralLimit = null;
+
+        if (dto.EntryType == (int)EntryActionType.LoyaltyBonus)
+            dto.MinPreviousCampaigns ??= 1;
+        else
+            dto.MinPreviousCampaigns = null;
+
+        if (dto.EntryType != (int)EntryActionType.Survey)
+        {
+            dto.Survey = null;
+            return;
+        }
+
+        foreach (var question in dto.Survey?.Questions ?? Enumerable.Empty<EntrySurveyQuestionInfo>())
+        {
+            if (question == null) continue;
+            question.Id = question.Id?.Trim();
+            question.Text = question.Text?.Trim();
+            question.Kind = question.Kind?.Trim().ToLowerInvariant();
+            question.Options ??= new List<EntrySurveyOptionInfo>();
+            foreach (var option in question.Options.Where(o => o != null))
+            {
+                option.Id = option.Id?.Trim();
+                option.Text = option.Text?.Trim();
+            }
+        }
+    }
+
+    /// <summary>True when the campaign already has another refer-a-friend entry (only one allowed).</summary>
+    private bool HasOtherReferralEntry(CampaignEntryDefinitionInfo dto) =>
+        dto.EntryType == (int)EntryActionType.ReferAFriend
+        && (_repository.ListEntries(dto.CampaignId) ?? Enumerable.Empty<CampaignEntry>())
+            .Any(e => e.EntryType == (int)EntryActionType.ReferAFriend && e.EntryId != dto.EntryId);
 
     private static string NullIfBlank(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -143,7 +192,10 @@ public class CampaignEntryService : ICampaignEntryService
             ExternalProvider = model.ExternalProvider,
             ExternalEntryId = model.ExternalEntryId,
             EventStartAt = model.EventStartAt,
-            EventEndAt = model.EventEndAt
+            EventEndAt = model.EventEndAt,
+            ReferralLimit = model.ReferralLimit,
+            MinPreviousCampaigns = model.MinPreviousCampaigns,
+            Survey = EntryJson.ParseSurvey(model.SurveyData)
         };
     }
 
@@ -167,6 +219,9 @@ public class CampaignEntryService : ICampaignEntryService
         ExternalProvider = dto.ExternalProvider,
         ExternalEntryId = dto.ExternalEntryId,
         EventStartAt = dto.EventStartAt.HasValue ? DbClock.ToDb(dto.EventStartAt.Value) : null,
-        EventEndAt = dto.EventEndAt.HasValue ? DbClock.ToDb(dto.EventEndAt.Value) : null
+        EventEndAt = dto.EventEndAt.HasValue ? DbClock.ToDb(dto.EventEndAt.Value) : null,
+        ReferralLimit = dto.ReferralLimit,
+        MinPreviousCampaigns = dto.MinPreviousCampaigns,
+        SurveyData = EntryJson.SerializeSurvey(dto.Survey)
     };
 }

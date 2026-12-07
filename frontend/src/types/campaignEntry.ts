@@ -1,7 +1,56 @@
 /** Campaign entry types — entry actions ("CampaignEntry" on the backend) */
 
+/** Kind of a survey question (46): free text, one option or several options. */
+export type EntrySurveyQuestionKind = 'text' | 'single' | 'multiple';
+
+/** Survey question kinds, in the builder order. */
+export const ENTRY_SURVEY_QUESTION_KINDS: readonly EntrySurveyQuestionKind[] = ['text', 'single', 'multiple'];
+
+/** One option of a `single`/`multiple` question (2 to 10 per question; `text` up to 100). */
+export interface EntrySurveyOption {
+  /** 1–20 characters `[A-Za-z0-9_-]`, unique in the question */
+  id: string;
+  text: string;
+}
+
+/** One survey question (1 to 10 per survey; `text` up to 300). */
+export interface EntrySurveyQuestion {
+  /** 1–20 characters `[A-Za-z0-9_-]`, unique in the survey */
+  id: string;
+  text: string;
+  kind: EntrySurveyQuestionKind;
+  required: boolean;
+  /** Empty for `text` questions */
+  options: EntrySurveyOption[];
+}
+
+/**
+ * Survey definition (46): REST `survey` (`EntrySurveyInfo`) and GraphQL `surveyData` (the
+ * `campaign_entries.survey_data` JSON, parsed by the services).
+ */
+export interface EntrySurvey {
+  questions: EntrySurveyQuestion[];
+}
+
+/** One answer sent to `complete-entry` (`EntrySurveyAnswerInput`): `text` for text questions, `optionIds` otherwise. */
+export interface EntrySurveyAnswerInput {
+  questionId: string;
+  text?: string | null;
+  optionIds?: string[] | null;
+}
+
+/** Fields of the level 3 actions (feature 009, data-model §campaign_entries). */
+export interface EntryMethodLevel3Fields {
+  /** Referral (3): max referrals that earn points (1–1000); `null` = no limit */
+  referralLimit?: number | null;
+  /** Loyalty bonus (47): min previous campaigns of the same organizer (1–10; `null` → 1) */
+  minPreviousCampaigns?: number | null;
+  /** Survey (46) definition */
+  survey?: EntrySurvey | null;
+}
+
 /** Entry action as edited by the panel (admin GraphQL `campaignById { campaignEntries }` / REST). */
-export interface EntryMethod {
+export interface EntryMethod extends EntryMethodLevel3Fields {
   entryId: number;
   campaignId: number;
   /** `EntryActionType` (see `Services/entryActionCatalog.ts`) */
@@ -17,14 +66,17 @@ export interface EntryMethod {
   sortOrder: number;
   targetUrl: string | null;
   icon: string | null;
-  /** Question (7), wallet network (22) or event title (49) */
+  /**
+   * Question (7), wallet network (22), event title (49), consent text (4) or order number label
+   * (16; empty = no order number field)
+   */
   entryLabel?: string | null;
   /**
    * Secret code (8). Private: only the organizer REST `api/CampaignEntry` returns it (never the
    * GraphQL schemas), so it is `null` when the entry was read through GraphQL.
    */
   entryValue?: string | null;
-  /** Instruction (6) or the hint shown above the code field (8) */
+  /** Instruction (6), code hint (8), what to send (5), how to prove (16) or survey intro (46) */
   instructions?: string | null;
   /** Event start (49): UTC `timestamp without time zone` (no `Z`) */
   eventStartAt?: string | null;
@@ -32,8 +84,8 @@ export interface EntryMethod {
   eventEndAt?: string | null;
 }
 
-/** Fields of the answer actions (feature 008, data-model §2), sent with every insert/update. */
-export interface EntryMethodAnswerFields {
+/** Fields of the answer (feature 008) and level 3 (feature 009) actions, sent with every insert/update. */
+export interface EntryMethodAnswerFields extends EntryMethodLevel3Fields {
   entryLabel?: string | null;
   /** Secret code (8): sent as typed (a code with spaces at the ends is refused by the API) */
   entryValue?: string | null;
@@ -97,7 +149,7 @@ export interface EntryMethodStatusResult {
 }
 
 /** Entry action as shown by the public page / widget (mapped from GraphQL `campaignEntries`). */
-export interface EntryMethodData {
+export interface EntryMethodData extends EntryMethodLevel3Fields {
   /** `CampaignEntry.entryId` */
   entryMethodId: number;
   title: string;
@@ -116,9 +168,12 @@ export interface EntryMethodData {
   /** Total points required before the action unlocks (0 = from the start) */
   unlockAfterPoints: number;
   sortOrder: number;
-  /** Question (7), wallet network (22) or event title (49). Never the secret code. */
+  /**
+   * Question (7), wallet network (22), event title (49), consent text (4) or order number label
+   * (16). Never the secret code.
+   */
   entryLabel?: string | null;
-  /** Instruction (6) or code hint (8) */
+  /** Instruction (6), code hint (8), what to send (5), how to prove (16) or survey intro (46) */
   instructions?: string | null;
   /** Event start (49): UTC `timestamp without time zone` (no `Z`) */
   eventStartAt?: string | null;
@@ -143,7 +198,17 @@ export type EntryCompletionCode =
   | 'WRONG_CODE'
   | 'TOO_MANY_ATTEMPTS'
   | 'INVALID_ANSWER'
-  | 'INVALID_WALLET';
+  | 'INVALID_WALLET'
+  // Feature 009 (research R11): level 3 actions (complete-entry and submit-entry).
+  | 'FILE_REQUIRED'
+  | 'INVALID_FILE_TYPE'
+  | 'FILE_TOO_LARGE'
+  | 'SUBMISSION_PENDING'
+  | 'REFERRAL_AUTOMATIC'
+  | 'INVALID_SURVEY'
+  | 'CONSENT_REQUIRED'
+  | 'EMAIL_REQUIRED'
+  | 'LOYALTY_NOT_ELIGIBLE';
 
 /** What the card needs to know after a completion request (success, refusal code or network failure). */
 export interface EntryCompletionOutcome {
@@ -154,12 +219,29 @@ export interface EntryCompletionOutcome {
   retryAfterSeconds?: number | null;
   /** The request failed (network, HTTP 5xx) */
   network?: boolean;
-  /** HTTP 429: rate limit `entry` of complete-entry (30/min per IP) */
+  /** HTTP 429: rate limit `entry` of complete-entry (30/min per IP) or `entry-upload` of submit-entry (5/min) */
   rateLimited?: boolean;
+  /** `INVALID_SURVEY`: one message per question, prefixed by its id (`"q1: mensagem"`) */
+  erros?: string[] | null;
+}
+
+/** Extra body of `complete-entry` for the level 3 actions (newsletter consent and survey answers). */
+export interface EntryCompletionExtra {
+  /** Newsletter (4): the participant checked the consent box */
+  consent?: boolean;
+  /** Survey (46): one answer per answered question (optional questions left empty are omitted) */
+  surveyAnswers?: EntrySurveyAnswerInput[];
+}
+
+/** File sent by the upload (5) / manual purchase (16) cards (`submit-entry`, multipart). */
+export interface EntrySubmissionInput {
+  file: File;
+  /** Purchase (16): order number typed by the participant (optional, up to 100) */
+  orderNumber?: string | null;
 }
 
 /** Entry action being edited in the campaign builder (in memory, data-model §5). */
-export interface EntryMethodFormItem {
+export interface EntryMethodFormItem extends EntryMethodLevel3Fields {
   /** Local id (React key) */
   key: string;
   /** Set when already saved */
@@ -172,11 +254,11 @@ export interface EntryMethodFormItem {
   mandatory: boolean;
   unlockAfterPoints: number;
   targetUrl: string;
-  /** Question (7), network (22) or event title (49); '' = empty */
+  /** Question (7), network (22), event title (49), consent text (4) or order number label (16); '' = empty */
   entryLabel?: string;
   /** Secret code (8), as typed; '' = empty */
   entryValue?: string;
-  /** Instruction (6) or code hint (8); '' = empty */
+  /** Instruction (6), code hint (8), what to send (5), how to prove (16) or survey intro (46); '' = empty */
   instructions?: string;
   /** Event start (49): `datetime-local` value (wall time in the campaign timezone); '' = empty */
   eventStartAt?: string;

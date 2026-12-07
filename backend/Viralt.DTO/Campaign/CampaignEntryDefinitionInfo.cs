@@ -67,6 +67,18 @@ public class CampaignEntryDefinitionInfo
     /// <summary>Event end of <see cref="EntryActionType.AddToCalendar"/> (optional; default = campaign end, which must then exist).</summary>
     [JsonPropertyName("eventEndAt")]
     public DateTime? EventEndAt { get; set; }
+
+    /// <summary>Refer a friend (3): referrals that earn points (1–1000); null = no limit.</summary>
+    [JsonPropertyName("referralLimit")]
+    public int? ReferralLimit { get; set; }
+
+    /// <summary>Loyalty bonus (47): minimum previous campaigns of the same organizer (1–10; null → 1).</summary>
+    [JsonPropertyName("minPreviousCampaigns")]
+    public int? MinPreviousCampaigns { get; set; }
+
+    /// <summary>Survey (46): 1–10 questions (stored as jsonb in <c>campaign_entries.survey_data</c>).</summary>
+    [JsonPropertyName("survey")]
+    public EntrySurveyInfo Survey { get; set; }
 }
 
 public class CampaignEntryReorderInfo

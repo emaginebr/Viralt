@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faCartShopping, faHandPointer, faLock, faMagnifyingGlass, faShapes, faShareNodes,
+  faCartShopping, faCheck, faCircleCheck, faHandPointer, faLock, faMagnifyingGlass, faShapes, faShareNodes,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
-import { Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
+import { Badge, Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
 import { ENTRY_ACTION_CATALOG, entryActionTileStyle, groupByCategory } from '../../Services/entryActionCatalog';
 import type { EntryActionCategory, EntryActionDefinition } from '../../types/entryAction';
 
@@ -43,16 +43,22 @@ export interface EntryActionPickerProps {
   onSelect: (type: number) => void;
   /** Passed to the Modal: `preventDefault()` keeps the focus set by the caller after a choice. */
   onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * Available actions that cannot be added again (the referral: one per campaign). They show
+   * "Já adicionada" and cannot be chosen (docs/design/entry-methods.md §10.7).
+   */
+  alreadyAddedTypes?: readonly number[];
 }
 
 const SOON_NOTE_ID = 'picker-soon-note';
+const ADDED_NOTE_ID = 'picker-added-note';
 const RESULTS_ID = 'picker-results';
 
 /**
  * Icon tile. Available actions get the brand/category color; "coming soon" actions are neutral
  * (gray) with a gray padlock — only active actions are colored (docs/design/entry-picker-redesign.md).
  */
-const ActionTile = ({ action, available }: { action: EntryActionDefinition; available: boolean }) => (
+const ActionTile = ({ action, available, added = false }: { action: EntryActionDefinition; available: boolean; added?: boolean }) => (
   <span
     aria-hidden="true"
     className={cn(
@@ -64,14 +70,16 @@ const ActionTile = ({ action, available }: { action: EntryActionDefinition; avai
     <FontAwesomeIcon icon={action.icon} />
     {!available && (
       <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border border-border bg-surface text-[0.625rem] text-muted-foreground shadow-sm">
-        <FontAwesomeIcon icon={faLock} />
+        <FontAwesomeIcon icon={added ? faCheck : faLock} />
       </span>
     )}
   </span>
 );
 
 /** "Escolher ação" modal: the entry action catalog, colored by brand (docs/design/entry-picker-redesign.md). */
-const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: EntryActionPickerProps) => {
+const EntryActionPicker = ({
+  open, onOpenChange, onSelect, onCloseAutoFocus, alreadyAddedTypes = [],
+}: EntryActionPickerProps) => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const firstAvailableRef = useRef<HTMLButtonElement>(null);
@@ -96,7 +104,9 @@ const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: E
   }, [t, term]);
 
   const totalResults = groups.reduce((sum, group) => sum + group.actions.length, 0);
-  const firstAvailableType = groups.flatMap((group) => group.actions).find((action) => action.available)?.type;
+  const added = new Set(alreadyAddedTypes);
+  const firstAvailableType = groups.flatMap((group) => group.actions)
+    .find((action) => action.available && !added.has(action.type))?.type;
 
   // Reset the search each time the picker opens; focus starts on the available action (not the search).
   useEffect(() => {
@@ -109,7 +119,7 @@ const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: E
   }, [open]);
 
   const choose = (action: EntryActionDefinition) => {
-    if (!action.available) return;
+    if (!action.available || added.has(action.type)) return;
     onSelect(action.type);
     onOpenChange(false);
   };
@@ -173,7 +183,26 @@ const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: E
                 <ul role="list" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {group.actions.map((action) => (
                     <li key={action.type}>
-                      {action.available ? (
+                      {action.available && added.has(action.type) ? (
+                        <button
+                          type="button"
+                          aria-disabled="true"
+                          aria-describedby={ADDED_NOTE_ID}
+                          onClick={() => choose(action)}
+                          className={cn(
+                            'flex min-h-16 w-full cursor-default items-center gap-3 rounded-md border border-border bg-surface p-3 text-left',
+                            focusRing,
+                          )}
+                        >
+                          <ActionTile action={action} available={false} added />
+                          <span className="flex min-w-0 flex-col items-start gap-1">
+                            <span className="break-words text-sm font-semibold text-muted-foreground">{actionName(action)}</span>
+                            <Badge variant="neutral" icon={<FontAwesomeIcon icon={faCircleCheck} />}>
+                              {t('campaignBuilder.entries.picker.alreadyAdded')}
+                            </Badge>
+                          </span>
+                        </button>
+                      ) : action.available ? (
                         <button
                           type="button"
                           ref={action.type === firstAvailableType ? firstAvailableRef : undefined}
@@ -212,6 +241,7 @@ const EntryActionPicker = ({ open, onOpenChange, onSelect, onCloseAutoFocus }: E
         )}
       </div>
       <p id={SOON_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.soonNote')}</p>
+      <p id={ADDED_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.alreadyAddedNote')}</p>
     </Modal>
   );
 };

@@ -1,7 +1,11 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
-import { hasEntryMethodErrors } from '../../Services/entryMethodValidation';
+import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
+import { getEntryActionKind, hasExtraField, isOnceOnlyEntryAction } from '../../Services/entryActionCatalog';
+import { utcIsoToWallTime, wallTimeToUtcIso } from '../../Services/calendarLinks';
+import { cloneSurvey, normalizeSurveyForSave } from '../../Services/entrySurvey';
 import { resolveImageSrc } from '../../Services/imageUrl';
+import type { EntryMethod, EntryMethodFormItem, EntryMethodInsertInfo } from '../../types/campaignEntry';
 import type { ImageValue } from '../../types/image';
 import { DEFAULT_BG_IMAGE_MODE, DEFAULT_BG_OVERLAY } from '../../types/campaign';
 import type {
@@ -100,6 +104,80 @@ export const getReviewPendings = (
     pendings.push({ key: 'prizesMissing', step: 'prizes' });
   }
   return pendings;
+};
+
+/**
+ * Saved entry action → builder item (edit mode). The event dates (UTC) become wall time of the
+ * campaign timezone; the secret code comes as saved (masked by the field); the survey is copied
+ * (the editor changes the copy).
+ */
+export const toEntryFormItem = (entry: EntryMethod, timezone: string | null): EntryMethodFormItem => {
+  const kind = getEntryActionKind(entry.entryType);
+  return {
+    key: `saved-${entry.entryId}`,
+    entryId: entry.entryId,
+    entryType: entry.entryType,
+    title: entry.title,
+    entries: entry.entries,
+    // A once-only action (3, 4, 47) is never daily, and the referral never mandatory (server rules).
+    daily: isOnceOnlyEntryAction(entry.entryType) ? false : entry.daily,
+    mandatory: kind === 'referral' ? false : entry.mandatory,
+    unlockAfterPoints: entry.mandatory ? 0 : entry.unlockAfterPoints,
+    targetUrl: entry.targetUrl ?? '',
+    entryLabel: entry.entryLabel ?? '',
+    entryValue: entry.entryValue ?? '',
+    instructions: entry.instructions ?? '',
+    eventStartAt: utcIsoToWallTime(entry.eventStartAt, timezone),
+    eventEndAt: utcIsoToWallTime(entry.eventEndAt, timezone),
+    referralLimit: entry.referralLimit ?? null,
+    // The API fills 1 when empty; the form shows the same default.
+    minPreviousCampaigns: kind === 'loyalty' ? (entry.minPreviousCampaigns ?? 1) : (entry.minPreviousCampaigns ?? null),
+    survey: cloneSurvey(entry.survey),
+  };
+};
+
+const trimmedOrNull = (value: string | undefined): string | null => {
+  const trimmed = (value ?? '').trim();
+  return trimmed ? trimmed : null;
+};
+
+/**
+ * Builder item → REST body (`sortOrder` = position in the list). Each type sends only its own
+ * fields (the others go as `null`); the secret code goes as typed (validated without spaces at the
+ * ends) and the event dates as UTC. Level 3: referral limit, minimum of campaigns and the survey
+ * (text questions with `options: []`).
+ */
+export const toEntryPayload = (
+  item: EntryMethodFormItem,
+  campaignId: number,
+  sortOrder: number,
+  timezone: string,
+): EntryMethodInsertInfo => {
+  const kind = getEntryActionKind(item.entryType);
+  const mandatory = kind === 'referral' ? false : item.mandatory;
+  return {
+    campaignId,
+    entryType: item.entryType,
+    title: item.title.trim(),
+    entries: item.entries,
+    daily: isOnceOnlyEntryAction(item.entryType) ? false : item.daily,
+    mandatory,
+    unlockAfterPoints: mandatory ? 0 : item.unlockAfterPoints,
+    sortOrder,
+    targetUrl: needsTargetUrl(item.entryType) ? trimmedOrNull(item.targetUrl) : null,
+    // Empty: the API fills the icon of the type (`visit-page`).
+    icon: null,
+    entryLabel: hasExtraField(item.entryType, 'entryLabel') ? trimmedOrNull(item.entryLabel) : null,
+    entryValue: hasExtraField(item.entryType, 'entryValue') && item.entryValue ? item.entryValue : null,
+    instructions: hasExtraField(item.entryType, 'instructions') ? trimmedOrNull(item.instructions) : null,
+    eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, timezone) : null,
+    eventEndAt: hasExtraField(item.entryType, 'eventEndAt') ? wallTimeToUtcIso(item.eventEndAt, timezone) : null,
+    referralLimit: hasExtraField(item.entryType, 'referralLimit') && Number.isFinite(item.referralLimit)
+      ? item.referralLimit : null,
+    minPreviousCampaigns: hasExtraField(item.entryType, 'minPreviousCampaigns') && Number.isFinite(item.minPreviousCampaigns)
+      ? item.minPreviousCampaigns : null,
+    survey: hasExtraField(item.entryType, 'survey') ? normalizeSurveyForSave(item.survey) : null,
+  };
 };
 
 /** Stable setter of one field of a step's values (`setBasic` → `setField('title', 'x')`). */

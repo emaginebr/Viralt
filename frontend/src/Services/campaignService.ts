@@ -6,6 +6,7 @@ import { toBgImageMode, toBgOverlay } from '../types/campaign';
 import type { EntryMethod } from '../types/campaignEntry';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
+import { parseSurveyData } from './entrySurvey';
 
 const API_BASE = `${getApiUrl()}/api/Campaign`;
 
@@ -85,6 +86,9 @@ const CAMPAIGN_ENTRY_FIELDS = `
   instructions
   eventStartAt
   eventEndAt
+  referralLimit
+  minPreviousCampaigns
+  surveyData
 `;
 
 /** Fields of CampaignInfo that the GraphQL schema hides. */
@@ -109,6 +113,10 @@ interface CampaignEntryNode {
   instructions?: string | null;
   eventStartAt?: string | null;
   eventEndAt?: string | null;
+  referralLimit?: number | null;
+  minPreviousCampaigns?: number | null;
+  /** JSON string `{ questions: [...] }` (survey 46) */
+  surveyData?: string | null;
 }
 
 /** `campaignById` item: the campaign plus its entry actions. */
@@ -134,6 +142,10 @@ const toEntryMethod = (node: CampaignEntryNode, campaignId: number): EntryMethod
   instructions: node.instructions ?? undefined,
   eventStartAt: node.eventStartAt ?? undefined,
   eventEndAt: node.eventEndAt ?? undefined,
+  // Feature 009: `surveyData` is the JSON of `survey_data` (parsed here).
+  referralLimit: node.referralLimit ?? undefined,
+  minPreviousCampaigns: node.minPreviousCampaigns ?? undefined,
+  survey: parseSurveyData(node.surveyData) ?? undefined,
 });
 
 /** Entry actions of a `campaignById` node, sorted by `sortOrder` (ties keep the entryId order). */

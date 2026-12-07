@@ -157,6 +157,10 @@ describe('publicService.getCampaign', () => {
       instructions: 'Follow us',
       eventStartAt: null,
       eventEndAt: null,
+      // Feature 009 fields (absent in the node → null).
+      referralLimit: null,
+      minPreviousCampaigns: null,
+      survey: null,
     });
   });
 

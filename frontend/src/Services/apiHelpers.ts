@@ -134,16 +134,19 @@ export const handleUnauthorized = (): void => {
 export class ApiError extends Error {
   readonly status: number;
   readonly erros: string[] | null;
+  /** Machine code of the refusal, when the body has one (e.g. 409 `SUBMISSION_ALREADY_REVIEWED`). */
+  readonly code: string | null;
 
-  constructor(status: number, message: string, erros: string[] | null = null) {
+  constructor(status: number, message: string, erros: string[] | null = null, code: string | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.erros = erros;
+    this.code = code;
   }
 }
 
-/** Builds an ApiError from a failed response, reading `mensagem`/`erros` when the body is JSON. */
+/** Builds an ApiError from a failed response, reading `mensagem`/`erros`/`code` when the body is JSON. */
 export const readApiError = async (response: Response): Promise<ApiError> => {
   let text = '';
   try {
@@ -153,11 +156,12 @@ export const readApiError = async (response: Response): Promise<ApiError> => {
   }
   if (text) {
     try {
-      const body = JSON.parse(text) as Partial<StatusResult>;
-      if (body && typeof body === 'object' && (body.mensagem || body.erros)) {
+      const body = JSON.parse(text) as Partial<StatusResult> & { code?: unknown };
+      if (body && typeof body === 'object' && (body.mensagem || body.erros || typeof body.code === 'string')) {
         const erros = Array.isArray(body.erros) ? body.erros : null;
+        const code = typeof body.code === 'string' && body.code ? body.code : null;
         const message = body.mensagem || (erros && erros.length > 0 ? erros.join(' ') : '');
-        return new ApiError(response.status, message || response.statusText || 'Request failed', erros);
+        return new ApiError(response.status, message || response.statusText || 'Request failed', erros, code);
       }
     } catch {
       /* plain-text body */

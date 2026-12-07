@@ -3,11 +3,11 @@ import { publicService, toLocalClientEntry } from '../Services/publicService';
 import { isEntryShownToParticipant } from '../Services/entryMethodState';
 import { loadParticipantReferralCode, loadParticipantToken, saveParticipantToken } from '../Services/apiHelpers';
 import type { CampaignInfo } from '../types/campaign';
-import type { EntryMethodData } from '../types/campaignEntry';
+import type { EntryCompletionExtra, EntryMethodData, EntrySubmissionInput } from '../types/campaignEntry';
 import type { PrizeInfo } from '../types/prize';
 import type {
   LeaderboardEntry, ClientEntry, RegisterData, CompleteEntryData,
-  RegisterResult, CompleteEntryResult,
+  RegisterResult, CompleteEntryResult, SubmitEntryResult,
 } from '../Services/publicService';
 
 interface PublicCampaignContextType {
@@ -34,7 +34,12 @@ interface PublicCampaignContextType {
    * entryMethodId = CampaignEntry.entryId; `value` = the participant's answer (question, secret
    * code, wallet) as typed, or null. Refusals (`WRONG_CODE`, `TOO_MANY_ATTEMPTS`…) come in the result.
    */
-  completeEntry: (entryMethodId: number, value: string | null) => Promise<CompleteEntryResult>;
+  completeEntry: (entryMethodId: number, value: string | null, extra?: EntryCompletionExtra) => Promise<CompleteEntryResult>;
+  /**
+   * Upload (5) / manual purchase (16): sends the file (multipart). Success adds a local row "em
+   * análise" (status 2, 0 points); refusals come in the result, 429 throws an ApiError.
+   */
+  submitEntry: (entryMethodId: number, submission: EntrySubmissionInput) => Promise<SubmitEntryResult>;
   loadLeaderboard: (slug: string, top?: number) => Promise<void>;
   loadMyEntries: (token: string) => Promise<void>;
   clearError: () => void;
@@ -100,7 +105,11 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
     }
   }, []);
 
-  const completeEntry = useCallback(async (entryMethodId: number, value: string | null): Promise<CompleteEntryResult> => {
+  const completeEntry = useCallback(async (
+    entryMethodId: number,
+    value: string | null,
+    extra?: EntryCompletionExtra,
+  ): Promise<CompleteEntryResult> => {
     try {
       setError(null);
       if (!myToken) throw new Error('Not registered');
@@ -108,12 +117,40 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
         token: myToken,
         entryId: entryMethodId,
         entryValue: value,
+        ...(extra?.consent !== undefined ? { consent: extra.consent } : {}),
+        ...(extra?.surveyAnswers !== undefined ? { surveyAnswers: extra.surveyAnswers } : {}),
       });
       if (result.sucesso) {
         const earned = result.entriesEarned ?? 0;
         // The answer (question, code, wallet) is kept with the completion for the card recap.
         setMyEntries((prev) => [...prev, toLocalClientEntry(entryMethodId, earned, result.completedAt ?? null, value)]);
         setTotalEntries((prev) => (typeof result.totalEntries === 'number' ? result.totalEntries : prev + earned));
+      }
+      return result;
+    } catch (err) {
+      return handleError(err);
+    }
+  }, [myToken]);
+
+  const submitEntry = useCallback(async (
+    entryMethodId: number,
+    submission: EntrySubmissionInput,
+  ): Promise<SubmitEntryResult> => {
+    try {
+      setError(null);
+      if (!myToken) throw new Error('Not registered');
+      const result = await publicService.submitEntry({
+        token: myToken,
+        entryId: entryMethodId,
+        file: submission.file,
+        orderNumber: submission.orderNumber ?? null,
+      });
+      if (result.sucesso) {
+        // "Em análise": no points until the organizer approves it.
+        setMyEntries((prev) => [
+          ...prev,
+          toLocalClientEntry(entryMethodId, 0, result.completedAt ?? null, null, result.status ?? 2),
+        ]);
       }
       return result;
     } catch (err) {
@@ -147,7 +184,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
 
   const value: PublicCampaignContextType = {
     campaign, prizes, entryMethods, entries, leaderboard, myToken, myReferralCode, myEntries, totalEntries, loading, error,
-    loadCampaign, register, completeEntry, loadLeaderboard, loadMyEntries, clearError,
+    loadCampaign, register, completeEntry, submitEntry, loadLeaderboard, loadMyEntries, clearError,
   };
 
   return <PublicCampaignContext.Provider value={value}>{children}</PublicCampaignContext.Provider>;

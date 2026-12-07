@@ -46,6 +46,25 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
     /// </summary>
     public const string EVENT_END_REQUIRED = "eventEndAt: informe o fim do evento ou a data de término da campanha";
 
+    // Level 3 actions (feature 009, contracts/api.md §1).
+    public const int REFERRAL_LIMIT_MIN = 1;
+    public const int REFERRAL_LIMIT_MAX = 1000;
+    public const int CONSENT_MAX_LENGTH = 300;
+    public const int ORDER_LABEL_MAX_LENGTH = 300;
+    public const int MIN_PREVIOUS_CAMPAIGNS_MIN = 1;
+    public const int MIN_PREVIOUS_CAMPAIGNS_MAX = 10;
+    public const int SURVEY_MAX_QUESTIONS = 10;
+
+    public const string DAILY_NOT_ALLOWED = "daily: esta ação não pode ser diária";
+    public const string REFERRAL_NOT_MANDATORY = "mandatory: a ação de indicação não pode ser obrigatória";
+    public const string REFERRAL_LIMIT_RANGE = "referralLimit: o limite deve estar entre 1 e 1000";
+    public const string CONSENT_REQUIRED = "entryLabel: informe o texto de consentimento";
+    public const string CONSENT_TOO_LONG = "entryLabel: o texto de consentimento deve ter no máximo 300 caracteres";
+    public const string UPLOAD_INSTRUCTIONS_REQUIRED = "instructions: informe o que o participante deve enviar";
+    public const string ORDER_LABEL_TOO_LONG = "entryLabel: o rótulo deve ter no máximo 300 caracteres";
+    public const string MIN_PREVIOUS_CAMPAIGNS_RANGE = "minPreviousCampaigns: o mínimo deve estar entre 1 e 10";
+    public const string SURVEY_QUESTIONS_COUNT = "survey: inclua de 1 a 10 perguntas";
+
     public CampaignEntryValidator()
     {
         RuleFor(x => x.EntryType)
@@ -118,6 +137,79 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
         {
             RuleFor(x => x.EntryLabel)
                 .MaximumLength(WALLET_NETWORK_MAX_LENGTH).WithMessage(WALLET_NETWORK_TOO_LONG);
+        });
+
+        // 3, 4, 47: never daily.
+        RuleFor(x => x.Daily)
+            .Equal(false).WithMessage(DAILY_NOT_ALLOWED)
+            .When(x => EntryActionTypes.IsOnceOnly(x.EntryType));
+
+        // 3 Refer a friend: optional limit of referrals that earn points (one entry per campaign:
+        // checked by CampaignEntryService, which knows the campaign).
+        When(x => x.EntryType == (int)EntryActionType.ReferAFriend, () =>
+        {
+            // Credited only by friends' registrations: as a mandatory entry it would block the others.
+            RuleFor(x => x.Mandatory)
+                .Equal(false).WithMessage(REFERRAL_NOT_MANDATORY);
+
+            RuleFor(x => x.ReferralLimit)
+                .InclusiveBetween(REFERRAL_LIMIT_MIN, REFERRAL_LIMIT_MAX).WithMessage(REFERRAL_LIMIT_RANGE)
+                .When(x => x.ReferralLimit.HasValue);
+        });
+
+        // 4 Newsletter: the consent text goes in entryLabel.
+        When(x => x.EntryType == (int)EntryActionType.NewsletterSubscription, () =>
+        {
+            RuleFor(x => x.EntryLabel)
+                .Cascade(CascadeMode.Stop)
+                .Must(text => !string.IsNullOrWhiteSpace(text)).WithMessage(CONSENT_REQUIRED)
+                .MaximumLength(CONSENT_MAX_LENGTH).WithMessage(CONSENT_TOO_LONG);
+        });
+
+        // 5 Upload file: what to send (required).
+        When(x => x.EntryType == (int)EntryActionType.UploadFile, () =>
+        {
+            RuleFor(x => x.Instructions)
+                .Cascade(CascadeMode.Stop)
+                .Must(text => !string.IsNullOrWhiteSpace(text)).WithMessage(UPLOAD_INSTRUCTIONS_REQUIRED)
+                .MaximumLength(INSTRUCTIONS_MAX_LENGTH).WithMessage(INSTRUCTIONS_TOO_LONG);
+        });
+
+        // 16 Manual purchase: optional instructions and optional order number label.
+        When(x => x.EntryType == (int)EntryActionType.ManualPurchase, () =>
+        {
+            RuleFor(x => x.Instructions)
+                .MaximumLength(INSTRUCTIONS_MAX_LENGTH).WithMessage(INSTRUCTIONS_TOO_LONG);
+
+            RuleFor(x => x.EntryLabel)
+                .MaximumLength(ORDER_LABEL_MAX_LENGTH).WithMessage(ORDER_LABEL_TOO_LONG);
+        });
+
+        // 46 Survey: optional introduction and 1–10 questions (child validators per question/option).
+        When(x => x.EntryType == (int)EntryActionType.Survey, () =>
+        {
+            RuleFor(x => x.Instructions)
+                .MaximumLength(INSTRUCTIONS_MAX_LENGTH).WithMessage(INSTRUCTIONS_TOO_LONG);
+
+            RuleFor(x => x.Survey)
+                .Must(survey => survey?.Questions != null
+                                && survey.Questions.Count >= 1
+                                && survey.Questions.Count <= SURVEY_MAX_QUESTIONS
+                                && survey.Questions.All(q => q != null))
+                .WithMessage(SURVEY_QUESTIONS_COUNT);
+
+            RuleForEach(x => x.Survey.Questions)
+                .SetValidator((dto, question) => new EntrySurveyQuestionValidator(
+                    dto.Survey.Questions.IndexOf(question), dto.Survey.Questions))
+                .When(x => x.Survey?.Questions != null);
+        });
+
+        // 47 Loyalty bonus: minimum previous campaigns (null → 1, applied by CampaignEntryService).
+        When(x => x.EntryType == (int)EntryActionType.LoyaltyBonus, () =>
+        {
+            RuleFor(x => x.MinPreviousCampaigns)
+                .InclusiveBetween(MIN_PREVIOUS_CAMPAIGNS_MIN, MIN_PREVIOUS_CAMPAIGNS_MAX).WithMessage(MIN_PREVIOUS_CAMPAIGNS_RANGE)
+                .When(x => x.MinPreviousCampaigns.HasValue);
         });
 
         // 49 Add to calendar: optional title and dates (campaign end rule: see EVENT_END_REQUIRED).

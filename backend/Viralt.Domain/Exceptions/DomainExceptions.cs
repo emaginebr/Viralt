@@ -11,7 +11,13 @@ public class NotFoundException : Exception
 /// <summary>Unique constraint violation, e.g. e-mail already registered (HTTP 409).</summary>
 public class ConflictException : Exception
 {
-    public ConflictException(string message) : base(message) { }
+    /// <summary>Optional machine-readable code returned with the 409 (e.g. <c>SUBMISSION_ALREADY_REVIEWED</c>).</summary>
+    public string Code { get; }
+
+    public ConflictException(string message, string code = null) : base(message)
+    {
+        Code = code;
+    }
 }
 
 /// <summary>Invalid credentials or session (HTTP 401).</summary>

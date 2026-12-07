@@ -127,26 +127,51 @@ export const LINK_TYPES: ReadonlySet<number> = new Set<number>([
   48,
 ]);
 
-/** Level 2 "answer" actions and their completion mechanism (data-model §1). */
+/**
+ * Level 2 "answer" actions (feature 008, data-model §1) and level 3 actions with their own flow
+ * (feature 009, data-model §Conjuntos), with their completion mechanism.
+ */
 const ANSWER_KINDS: ReadonlyMap<number, EntryActionKind> = new Map<number, EntryActionKind>([
+  [ENTRY_ACTION_TYPE.REFER_A_FRIEND, 'referral'],
+  [ENTRY_ACTION_TYPE.NEWSLETTER_SUBSCRIPTION, 'newsletter'],
+  [ENTRY_ACTION_TYPE.UPLOAD_FILE, 'upload'],
   [ENTRY_ACTION_TYPE.CREATE_YOUR_OWN, 'custom'],
   [ENTRY_ACTION_TYPE.BONUS_FORM_FIELD, 'question'],
   [ENTRY_ACTION_TYPE.SECRET_CODE, 'secretCode'],
+  [ENTRY_ACTION_TYPE.MANUAL_PURCHASE, 'purchase'],
   [ENTRY_ACTION_TYPE.CRYPTO_WALLET, 'wallet'],
+  [ENTRY_ACTION_TYPE.SURVEY, 'survey'],
+  [ENTRY_ACTION_TYPE.LOYALTY_BONUS, 'loyalty'],
   [ENTRY_ACTION_TYPE.ADD_TO_CALENDAR, 'calendar'],
 ]);
 
-/** Types whose completion keeps the participant's answer (mirror of backend `EntryActionTypes.AnswerTypes`). */
+/**
+ * Types whose completion keeps the participant's answer, listed in the "Respostas" modal (mirror of
+ * backend `EntryActionTypes.AnswerTypes`: 7, 8, 22 and the survey 46).
+ */
 export const ANSWER_TYPES: ReadonlySet<number> = new Set<number>([
   ENTRY_ACTION_TYPE.BONUS_FORM_FIELD,
   ENTRY_ACTION_TYPE.SECRET_CODE,
   ENTRY_ACTION_TYPE.CRYPTO_WALLET,
+  ENTRY_ACTION_TYPE.SURVEY,
 ]);
 
-/** Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 41 types). */
+/**
+ * Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 47 types). Only the
+ * store integrations (14 Shopify, 15 WooCommerce) stay "Em breve".
+ */
 export const ENABLED_TYPES: ReadonlySet<number> = new Set<number>([...LINK_TYPES, ...ANSWER_KINDS.keys()]);
 
-/** Own fields of each kind in the builder (contracts/frontend-ui.md §Catálogo). */
+/** Kinds whose "Diária" is forbidden (mirror of backend `EntryActionTypes.OnceOnlyTypes`: 3, 4, 47). */
+export const ONCE_ONLY_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>(['referral', 'newsletter', 'loyalty']);
+
+/** Kinds reviewed by the organizer (mirror of backend `EntryActionTypes.ModeratedTypes`: 5, 16). */
+export const MODERATED_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>(['upload', 'purchase']);
+
+/**
+ * Own fields of each kind in the builder (contracts/frontend-ui.md §Catálogo and §Construtor).
+ * `consentText` (4) and `orderNumberLabel` (16) are persisted in `entryLabel` (see `hasExtraField`).
+ */
 const KIND_FIELDS: Record<EntryActionKind, EntryActionExtraField[]> = {
   link: ['targetUrl'],
   custom: ['instructions', 'targetUrl'],
@@ -154,7 +179,16 @@ const KIND_FIELDS: Record<EntryActionKind, EntryActionExtraField[]> = {
   secretCode: ['entryValue', 'instructions'],
   wallet: ['entryLabel'],
   calendar: ['entryLabel', 'eventStartAt', 'eventEndAt'],
+  referral: ['referralLimit'],
+  newsletter: ['consentText'],
+  upload: ['instructions'],
+  purchase: ['instructions', 'orderNumberLabel'],
+  survey: ['instructions', 'survey'],
+  loyalty: ['minPreviousCampaigns'],
 };
+
+/** Builder fields stored in the `entryLabel` column under another name. */
+const ENTRY_LABEL_ALIASES: readonly EntryActionExtraField[] = ['consentText', 'orderNumberLabel'];
 
 const kindOf = (type: number): EntryActionKind | null => {
   if (!ENABLED_TYPES.has(type)) return null;
@@ -173,6 +207,8 @@ const define = (type: number, key: string, category: EntryActionCategory, icon: 
     kind,
     ctaKey: kind ? `entryActions.${key}.cta` : null,
     extraFields: kind ? KIND_FIELDS[kind] : [],
+    onceOnly: kind !== null && ONCE_ONLY_KINDS.has(kind),
+    moderated: kind !== null && MODERATED_KINDS.has(kind),
   };
 };
 
@@ -244,9 +280,22 @@ export const isEntryActionAvailable = (type: number): boolean => getEntryAction(
 /** Completion mechanism of the type (`null` for unknown or not yet available types). */
 export const getEntryActionKind = (type: number): EntryActionKind | null => getEntryAction(type)?.kind ?? null;
 
-/** Whether the type has the builder field (`targetUrl`, `entryLabel`…). */
-export const hasExtraField = (type: number, field: EntryActionExtraField): boolean =>
-  getEntryAction(type)?.extraFields.includes(field) ?? false;
+/**
+ * Whether the type has the builder field (`targetUrl`, `entryLabel`…). `entryLabel` is also true
+ * for the fields persisted in that column (`consentText`, `orderNumberLabel`), so the builder and
+ * the preview keep sending/showing it.
+ */
+export const hasExtraField = (type: number, field: EntryActionExtraField): boolean => {
+  const fields = getEntryAction(type)?.extraFields ?? [];
+  if (fields.includes(field)) return true;
+  return field === 'entryLabel' && fields.some((own) => ENTRY_LABEL_ALIASES.includes(own));
+};
+
+/** Whether "Diária" is forbidden for the type (referral, newsletter, loyalty): the checkbox is disabled. */
+export const isOnceOnlyEntryAction = (type: number): boolean => getEntryAction(type)?.onceOnly ?? false;
+
+/** Whether the completion of the type is reviewed by the organizer (upload, purchase). */
+export const isModeratedEntryAction = (type: number): boolean => getEntryAction(type)?.moderated ?? false;
 
 /**
  * Brand-color tile per platform (docs/design/entry-picker-redesign.md §4.1, entry-methods.md §9.2).

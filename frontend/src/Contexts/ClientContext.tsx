@@ -1,7 +1,7 @@
 import { createContext, useState, useCallback, PropsWithChildren } from 'react';
 import { clientService } from '../Services/clientService';
 import type {
-  ClientInfo, ClientListResult, ClientGetResult, StatusResult, EntryAnswerListResult,
+  ClientInfo, ClientListResult, ClientGetResult, StatusResult, EntryAnswerListResult, EntrySubmissionListResult,
 } from '../types/client';
 
 interface ClientContextType {
@@ -17,6 +17,16 @@ interface ClientContextType {
   getAnswers: (campaignId: number) => Promise<EntryAnswerListResult>;
   disqualifyClient: (id: number) => Promise<StatusResult>;
   deleteClient: (id: number) => Promise<StatusResult>;
+  /** Files/proofs sent to moderated tasks (5, 16); errors are thrown to the caller. */
+  listSubmissions: (campaignId: number, status?: number) => Promise<EntrySubmissionListResult>;
+  /** Private file of a submission as a Blob (revoke the object URL when done). */
+  getSubmissionFile: (clientEntryId: number) => Promise<Blob>;
+  /** Approve (credits the task points); 409 → ApiError with `code`. */
+  approveSubmission: (clientEntryId: number) => Promise<StatusResult>;
+  /** Reject with an optional reason; 409 → ApiError with `code`. */
+  rejectSubmission: (clientEntryId: number, reason: string | null) => Promise<StatusResult>;
+  /** Newsletter subscribers (CSV Blob + file name). */
+  exportNewsletter: (campaignId: number) => Promise<{ blob: Blob; fileName: string }>;
   // State Management
   loadClients: (campaignId: number) => Promise<void>;
   setSelectedClient: (item: ClientInfo | null) => void;
@@ -81,6 +91,33 @@ export const ClientProvider = ({ children }: PropsWithChildren) => {
     } catch (err) { return handleError(err); }
   }, []);
 
+  // --- Moderation and newsletter (feature 009): the page shows its own messages, `error` is not touched. ---
+
+  const listSubmissions = useCallback(
+    (campaignId: number, status?: number): Promise<EntrySubmissionListResult> => clientService.listSubmissions(campaignId, status),
+    [],
+  );
+
+  const getSubmissionFile = useCallback(
+    (clientEntryId: number): Promise<Blob> => clientService.getSubmissionFile(clientEntryId),
+    [],
+  );
+
+  const approveSubmission = useCallback(
+    (clientEntryId: number): Promise<StatusResult> => clientService.approveSubmission(clientEntryId),
+    [],
+  );
+
+  const rejectSubmission = useCallback(
+    (clientEntryId: number, reason: string | null): Promise<StatusResult> => clientService.rejectSubmission(clientEntryId, reason),
+    [],
+  );
+
+  const exportNewsletter = useCallback(
+    (campaignId: number): Promise<{ blob: Blob; fileName: string }> => clientService.exportNewsletter(campaignId),
+    [],
+  );
+
   // --- State Management ---
 
   const loadClients = useCallback(async (campaignId: number): Promise<void> => {
@@ -99,6 +136,7 @@ export const ClientProvider = ({ children }: PropsWithChildren) => {
   const value: ClientContextType = {
     clients, selectedClient, loading, error,
     listByCampaign, getClientById, getAnswers, disqualifyClient, deleteClient,
+    listSubmissions, getSubmissionFile, approveSubmission, rejectSubmission, exportNewsletter,
     loadClients, setSelectedClient, clearError,
   };
 

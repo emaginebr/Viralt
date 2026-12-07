@@ -2,19 +2,30 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowRight, faArrowUpRightFromSquare, faAsterisk, faCalendarPlus, faCheck, faChevronDown, faCircleCheck,
-  faClock, faFileArrowDown, faFlagCheckered, faKey, faLink, faListCheck, faLock, faRotate, faUserPlus,
-  type IconDefinition,
+  faArrowRight, faArrowUpRightFromSquare, faAsterisk, faAt, faAward, faCalendarPlus, faCheck, faChevronDown,
+  faCircleCheck, faCircleInfo, faClock, faFileArrowDown, faFlagCheckered, faHourglassHalf, faKey, faLink,
+  faListCheck, faLock, faRotate, faUserPlus, type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { faGoogle } from '@fortawesome/free-brands-svg-icons';
-import { Badge, DropdownMenu, Spinner, cn, focusRing } from '../ui';
+import { Badge, DropdownMenu, Spinner, cn } from '../ui';
 import { DEFAULT_ENTRY_ACTION_ICON, entryActionTileStyle, getEntryAction } from '../../Services/entryActionCatalog';
-import type { EntryMethodStateName } from '../../Services/entryMethodState';
+import {
+  countReferrals, isPendingCompletion, isRejectedCompletion, latestCompletionOf,
+  type EntryCompletionInput, type EntryMethodStateName,
+} from '../../Services/entryMethodState';
+import { parseUtcDate } from '../../Services/apiHelpers';
 import {
   downloadIcs, formatInstant, googleCalendarUrl, resolveCalendarEvent, type CalendarEvent,
 } from '../../Services/calendarLinks';
-import type { EntryCompletionOutcome, EntryMethodData } from '../../types/campaignEntry';
+import type {
+  EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData, EntrySubmissionInput,
+} from '../../types/campaignEntry';
 import AnswerForm, { type AnswerKind } from './AnswerForm';
+import ConsentForm from './ConsentForm';
+import ReferralCard, { ReferralCounter } from './ReferralCard';
+import SurveyForm from './SurveyForm';
+import UploadForm from './UploadForm';
+import { BUTTON_TONES, buttonBase, messageClasses, type CardTone } from './cardStyles';
 
 export type { EntryMethodData } from '../../types/campaignEntry';
 
@@ -47,37 +58,40 @@ export interface EntryMethodCardProps {
   /** Answer kept by the server for this task (recap of a done question/code/wallet card). */
   completionValue?: string | null;
   /**
-   * Credits the action; called after the target URL was opened in the click itself. The answer
-   * actions pass `entryValue` (as typed) and read the outcome to show the inline error.
+   * Rows of the participant for this task (feature 009): pending/rejected submissions (reason and
+   * date of the notes) and the referrals that earned points.
    */
-  onComplete?: (entryMethodId: number, entryValue?: string | null) => void | Promise<void | EntryCompletionOutcome>;
+  completions?: readonly EntryCompletionInput[];
+  /** Participant's `?ref=` link (referral card). */
+  referralLink?: string | null;
+  /** Participant e-mail, when the page knows it (newsletter note). */
+  participantEmail?: string | null;
+  /** Organizer name (loyalty bonus text); without it, "deste organizador". */
+  organizerName?: string | null;
+  /**
+   * Credits the action; called after the target URL was opened in the click itself. The answer
+   * actions pass `entryValue` (as typed); newsletter, survey and loyalty pass `extra` (consent,
+   * answers). Forms read the outcome to show the inline error.
+   */
+  onComplete?: (
+    entryMethodId: number,
+    entryValue?: string | null,
+    extra?: EntryCompletionExtra,
+  ) => void | Promise<void | EntryCompletionOutcome>;
+  /** Upload (5) / purchase (16): sends the file; resolves with the outcome. */
+  onSubmitFile?: (entryMethodId: number, submission: EntrySubmissionInput) => void | Promise<void | EntryCompletionOutcome>;
   /** Visitor not registered clicked the action: scroll/focus the registration form. */
   onJoinFirst?: () => void;
 }
 
-type Tone = 'active' | 'done' | 'blocked';
-
 interface StateView {
-  tone: Tone;
+  tone: CardTone;
   icon: IconDefinition;
   /** Icon before (left) or after (right) the label. */
   iconSide: 'left' | 'right' | 'none';
   labelKey: string | null;
-  support: { icon: IconDefinition; text: string; className: string } | null;
+  support: { icon: IconDefinition; text: string; className: string; box?: string; iconClassName?: string } | null;
 }
-
-const BUTTON_TONES: Record<Tone, string> = {
-  active: 'bg-accent text-accent-foreground shadow-pop-sm hover:bg-accent-hover cursor-pointer motion-safe:active:translate-y-px',
-  done: 'bg-surface text-success border border-success/40 cursor-default',
-  // No opacity: it would drop the text contrast (components.md §21).
-  blocked: 'bg-surface-2 text-muted-foreground border border-border cursor-default',
-};
-
-const buttonBase = cn(
-  'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-base font-semibold',
-  'whitespace-normal text-balance text-center transition-colors duration-150 aria-disabled:shadow-none',
-  focusRing,
-);
 
 /**
  * CTAs that do not name the platform: the accessible name adds it in parentheses
@@ -90,6 +104,14 @@ const CTA_WITHOUT_PLATFORM: ReadonlySet<string> = new Set([
 
 const ANSWER_KINDS: ReadonlySet<string> = new Set<AnswerKind>(['question', 'secretCode', 'wallet']);
 
+/** Level 3 kinds with a form in the card (feature 009, components.md §31). */
+const LEVEL3_FORM_KINDS: ReadonlySet<string> = new Set(['upload', 'purchase', 'survey', 'newsletter']);
+
+/** Kinds whose preview shows the body "as if registered" (§27.8 and §31.8). */
+const PREVIEW_BODY_KINDS: ReadonlySet<string> = new Set([
+  'question', 'secretCode', 'wallet', 'calendar', 'referral', 'newsletter', 'upload', 'purchase', 'survey', 'loyalty',
+]);
+
 /** Host of a link without `www.` ("Abre {host} em nova aba"). */
 const hostOf = (url: string | null): string | null => {
   if (!url) return null;
@@ -100,9 +122,11 @@ const hostOf = (url: string | null): string | null => {
   }
 };
 
-/** Participant's entry action card (docs/design/entry-methods.md §3 and §9.3, components.md §27). */
+/** Participant's entry action card (docs/design/entry-methods.md §3 and §9.3, components.md §27 and §31). */
 const EntryMethodCard = ({
-  entry, state, pointsToUnlock = 0, joined, mode, loading = false, campaign, completionValue = null, onComplete, onJoinFirst,
+  entry, state, pointsToUnlock = 0, joined, mode, loading = false, campaign, completionValue = null,
+  completions = [], referralLink = null, participantEmail = null, organizerName = null,
+  onComplete, onSubmitFile, onJoinFirst,
 }: EntryMethodCardProps) => {
   const { t, i18n } = useTranslation();
   const action = getEntryAction(entry.entryType);
@@ -113,40 +137,87 @@ const EntryMethodCard = ({
   const ctaLabel = action?.ctaKey ? t(action.ctaKey) : actionLabel;
   const titleId = `em-${entry.entryMethodId}-title`;
   const statusId = `em-${entry.entryMethodId}-status`;
+  const lockedNoteId = `em-${entry.entryMethodId}-locked-note`;
+  const loyaltyMsgId = `em-${entry.entryMethodId}-msg`;
+  const loyaltyIntroId = `em-${entry.entryMethodId}-intro`;
   const isPreview = mode === 'preview';
-  const isDone = state === 'done' || state === 'doneToday';
-  const isAvailable = state === 'available';
+  const isReferral = kind === 'referral';
+  const isModerated = kind === 'upload' || kind === 'purchase';
+
+  /** EMAIL_REQUIRED came back (newsletter, loyalty): the card turns into the "no e-mail" state. */
+  const [noEmail, setNoEmail] = useState(false);
+  /** LOYALTY_NOT_ELIGIBLE: the button stays blocked until the page is reloaded (§31.6). */
+  const [loyaltyRefused, setLoyaltyRefused] = useState(false);
+  const [loyaltyChecking, setLoyaltyChecking] = useState(false);
+  const [loyaltyMessage, setLoyaltyMessage] = useState<string | null>(null);
+
+  const isDone = state === 'done' || state === 'doneToday' || state === 'referralCapped';
+  // A rejected submission is available again (with the reason above the form).
+  const isAvailable = state === 'available' || state === 'rejected';
   const needsJoin = isAvailable && !joined;
-  const isMandatoryStart = isAvailable && joined && entry.mandatory;
+  const isMandatoryStart = state === 'available' && joined && entry.mandatory;
   const answerKind = kind && ANSWER_KINDS.has(kind) ? (kind as AnswerKind) : null;
-  // The preview shows the form/event body "as if registered" (components.md §27.8), so the organizer
-  // sees the question, the hint and the event; the link cards keep the "join first" look.
-  const previewAsJoined = isPreview && (answerKind !== null || kind === 'calendar');
+  const level3FormKind = kind && LEVEL3_FORM_KINDS.has(kind) ? kind : null;
+  const hasForm = answerKind !== null || level3FormKind !== null;
+  // The preview shows the body "as if registered" (components.md §27.8 and §31.8).
+  const previewAsJoined = isPreview && kind !== null && PREVIEW_BODY_KINDS.has(kind);
+  const blockedByEmail = noEmail && (kind === 'newsletter' || kind === 'loyalty');
   // The form keeps its own "Enviando…" state (and its messages) while the page credits it.
-  const showsBody = isAvailable && (joined || previewAsJoined) && (!loading || answerKind !== null);
-  const showsForm = showsBody && answerKind !== null;
+  const showsBody = isAvailable && (joined || previewAsJoined) && (!loading || hasForm) && !blockedByEmail;
+  const showsForm = showsBody && hasForm;
   const showsCalendar = showsBody && kind === 'calendar';
+  const showsReferral = isReferral && ((state === 'available' && (joined || isPreview)) || state === 'referralCapped');
+  const showsLoyalty = showsBody && kind === 'loyalty';
   const opensTab = isAvailable && joined && !!entry.url && kind !== 'calendar';
   const host = kind === 'custom' ? hostOf(entry.url) : null;
 
+  const ownRows = completions.filter((row) => row.entryMethodId === entry.entryMethodId);
+  const referralCount = isReferral ? countReferrals(entry.entryMethodId, ownRows) : 0;
+  const referralLimit = entry.referralLimit ?? null;
+  const latestRow = latestCompletionOf(entry.entryMethodId, ownRows);
+  const rejection = state === 'rejected' && latestRow && isRejectedCompletion(latestRow)
+    ? { reason: latestRow.rejectionReason ?? null }
+    : null;
+
   const buttonRef = useRef<HTMLButtonElement>(null);
-  /** Focus goes to the "Concluída" button once the card turns done after a form/menu choice. */
+  /** Focus goes to the "Concluída"/"Em análise" button once the card changes after a form/menu choice. */
   const focusDoneRef = useRef(false);
 
-  // "+N pontos" pops when the card turns done (not when it is first rendered done).
+  // "+N pontos" pops when the card turns done (not when it is first rendered done, nor "em análise").
   const previousState = useRef(state);
   const [popped, setPopped] = useState(false);
   useEffect(() => {
-    const wasDone = previousState.current === 'done' || previousState.current === 'doneToday';
-    if (isDone && !wasDone) setPopped(true);
-    if (isDone && focusDoneRef.current) {
+    const prev = previousState.current;
+    const wasDone = prev === 'done' || prev === 'doneToday' || prev === 'referralCapped';
+    if (isDone && !wasDone && state !== 'referralCapped') setPopped(true);
+    if ((isDone || state === 'pending') && focusDoneRef.current) {
       focusDoneRef.current = false;
       buttonRef.current?.focus();
     }
     previousState.current = state;
   }, [state, isDone]);
 
+  const timezone = campaign?.timezone ?? null;
+
+  /** "Recebemos seu arquivo em 6/12 às 15:02…" (campaign timezone), §31.3. */
+  const pendingNote = (): string => {
+    const pendingRow = ownRows.filter(isPendingCompletion).pop() ?? null;
+    const instant = parseUtcDate(pendingRow?.completedAt ?? null);
+    if (Number.isNaN(instant)) return t('entryMethod.upload.pendingNoteNoDate', { count: entry.points });
+    return t('entryMethod.upload.pendingNote', {
+      count: entry.points,
+      date: formatInstant(instant, timezone, i18n.language, { day: 'numeric', month: 'numeric' }),
+      time: formatInstant(instant, timezone, i18n.language, { hour: '2-digit', minute: '2-digit' }),
+    });
+  };
+
   const view = ((): StateView => {
+    if (blockedByEmail) {
+      return {
+        tone: 'blocked', icon: faAt, iconSide: 'left', labelKey: null,
+        support: { icon: faAt, text: t('entryMethod.errors.EMAIL_REQUIRED'), className: 'font-semibold text-foreground' },
+      };
+    }
     switch (state) {
       case 'done':
         return { tone: 'done', icon: faCircleCheck, iconSide: 'left', labelKey: 'entryMethod.state.done', support: null };
@@ -154,6 +225,19 @@ const EntryMethodCard = ({
         return {
           tone: 'done', icon: faCircleCheck, iconSide: 'left', labelKey: 'entryMethod.state.doneToday',
           support: { icon: faClock, text: t('entryMethod.state.doneTodayHint'), className: 'text-muted-foreground' },
+        };
+      case 'referralCapped':
+        return { tone: 'done', icon: faFlagCheckered, iconSide: 'left', labelKey: 'entryMethod.referral.capped', support: null };
+      case 'pending':
+        return {
+          tone: 'blocked', icon: faHourglassHalf, iconSide: 'left', labelKey: 'entryMethod.state.pending',
+          support: {
+            icon: faHourglassHalf,
+            text: pendingNote(),
+            className: 'text-foreground',
+            box: 'rounded-md bg-warning-subtle px-3 py-2.5',
+            iconClassName: 'text-warning',
+          },
         };
       case 'locked':
         return {
@@ -195,7 +279,7 @@ const EntryMethodCard = ({
     }
   })();
 
-  const interactive = mode === 'live' && isAvailable && !loading;
+  const interactive = mode === 'live' && isAvailable && !loading && !blockedByEmail;
   const label = loading ? t('entryMethod.state.registering') : view.labelKey ? t(view.labelKey) : ctaLabel;
   const platformSuffix = kind === 'link' && action && CTA_WITHOUT_PLATFORM.has(action.key) ? ` (${actionLabel})` : '';
 
@@ -208,19 +292,23 @@ const EntryMethodCard = ({
       onJoinFirst?.();
       return;
     }
+    // The level 3 actions complete through their own body (referral never calls the endpoint).
+    if (kind === 'referral' || level3FormKind !== null || kind === 'loyalty') return;
     // Opened synchronously in the click gesture (before any await), or it is blocked as a pop-up.
     if (entry.url) window.open(entry.url, '_blank', 'noopener');
     void onComplete?.(entry.entryMethodId);
   };
 
   /**
-   * Answer form submit: the focus goes to "Concluída" when the card turns done, so the flag is set
-   * before the request (the card may re-render before the promise resolves) and cleared on refusal.
+   * Form submit: the focus goes to "Concluída"/"Em análise" when the card changes, so the flag is
+   * set before the request (the card may re-render before the promise resolves) and cleared on refusal.
    */
-  const submitAnswer = async (value: string): Promise<void | EntryCompletionOutcome> => {
+  const withDoneFocus = async (
+    send: () => void | Promise<void | EntryCompletionOutcome>,
+  ): Promise<void | EntryCompletionOutcome> => {
     focusDoneRef.current = true;
     try {
-      const outcome = (await onComplete?.(entry.entryMethodId, value)) as EntryCompletionOutcome | undefined;
+      const outcome = (await send()) as EntryCompletionOutcome | undefined;
       if (outcome && !outcome.ok) focusDoneRef.current = false;
       return outcome;
     } catch (error) {
@@ -229,11 +317,42 @@ const EntryMethodCard = ({
     }
   };
 
+  const submitAnswer = (value: string) => withDoneFocus(() => onComplete?.(entry.entryMethodId, value));
+
+  const handleEmailRequired = () => {
+    focusDoneRef.current = false;
+    setNoEmail(true);
+  };
+
+  // --- "Resgatar bônus" (type 47) ---
+  const claimLoyalty = async () => {
+    if (!interactive || loyaltyChecking || loyaltyRefused) return;
+    setLoyaltyMessage(null);
+    setLoyaltyChecking(true);
+    let outcome: EntryCompletionOutcome | undefined;
+    try {
+      outcome = (await withDoneFocus(() => onComplete?.(entry.entryMethodId, null, {}))) as EntryCompletionOutcome | undefined;
+    } catch {
+      outcome = { ok: false, network: true };
+    }
+    setLoyaltyChecking(false);
+    if (!outcome || outcome.ok) return;
+    if (outcome.code === 'LOYALTY_NOT_ELIGIBLE') {
+      setLoyaltyRefused(true);
+      setLoyaltyMessage(t('entryMethod.errors.LOYALTY_NOT_ELIGIBLE'));
+    } else if (outcome.code === 'EMAIL_REQUIRED') {
+      handleEmailRequired();
+    } else if (outcome.rateLimited) {
+      setLoyaltyMessage(t('entryMethod.errors.rateLimited'));
+    } else if (outcome.network) {
+      setLoyaltyMessage(t('entryMethod.errors.network'));
+    }
+  };
+
   // --- "Adicionar à agenda" (type 49) ---
   const calendarEvent = kind === 'calendar'
     ? resolveCalendarEvent(entry, { title: campaign?.title ?? entry.title, endTime: campaign?.endTime ?? null })
     : null;
-  const timezone = campaign?.timezone ?? null;
 
   const toCalendarEvent = (): CalendarEvent | null => (calendarEvent ? {
     title: calendarEvent.title,
@@ -279,7 +398,19 @@ const EntryMethodCard = ({
     && !!entry.description && entry.description !== entry.title;
 
   const recap = (() => {
-    if (!isDone || !answerKind || !completionValue) return null;
+    if (!isDone) return null;
+    // Level 3 recaps (components.md §31): approval, survey thanks, newsletter subscribed.
+    if (kind === 'upload' || kind === 'purchase') {
+      return (
+        <p className="flex items-center gap-2 text-sm text-foreground">
+          <FontAwesomeIcon icon={faCircleCheck} className="text-success" aria-hidden="true" />
+          {t(kind === 'purchase' ? 'entryMethod.purchase.approved' : 'entryMethod.upload.approved')}
+        </p>
+      );
+    }
+    if (kind === 'survey') return <p className="text-sm text-foreground">{t('entryMethod.survey.done')}</p>;
+    if (kind === 'newsletter') return <p className="text-sm text-foreground">{t('entryMethod.newsletter.done')}</p>;
+    if (!answerKind || !completionValue) return null;
     if (answerKind === 'question') {
       return (
         <p className="break-words text-sm text-foreground">
@@ -359,6 +490,115 @@ const EntryMethodCard = ({
     </span>
   );
 
+  /** Organizer text shown above the button while the form is not offered (custom, upload, purchase, survey). */
+  const howToBlock = (() => {
+    if (isDone || showsForm) return null;
+    const text = entry.instructions?.trim();
+    if (!text) return null;
+    if (kind === 'survey') return <p className="whitespace-pre-line break-words text-sm text-foreground">{text}</p>;
+    const titleKey = kind === 'custom'
+      ? 'entryMethod.custom.howTo'
+      : kind === 'upload'
+        ? 'entryMethod.upload.howTo'
+        : kind === 'purchase'
+          ? 'entryMethod.purchase.howTo'
+          : null;
+    if (!titleKey || (isModerated && state === 'pending')) return null;
+    return (
+      <div className="flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2.5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(titleKey)}</p>
+        <p className="whitespace-pre-line break-words text-sm text-foreground">{text}</p>
+      </div>
+    );
+  })();
+
+  /** Referral link in the preview: an example, never a real code (§31.8). */
+  const previewReferralLink = `${campaign?.url || 'https://…/c/…'}?ref=…`;
+  const shareLink = isPreview ? previewReferralLink : referralLink;
+
+  const form = (() => {
+    if (!showsForm) return null;
+    if (answerKind) {
+      return <AnswerForm kind={answerKind} entry={entry} preview={isPreview} onSubmit={submitAnswer} />;
+    }
+    if (kind === 'upload' || kind === 'purchase') {
+      return (
+        <UploadForm
+          kind={kind}
+          entry={entry}
+          preview={isPreview}
+          rejection={rejection}
+          onSubmit={(submission) => withDoneFocus(() => onSubmitFile?.(entry.entryMethodId, submission))}
+        />
+      );
+    }
+    if (kind === 'survey') {
+      return (
+        <SurveyForm
+          entry={entry}
+          preview={isPreview}
+          onSubmit={(surveyAnswers) => withDoneFocus(() => onComplete?.(entry.entryMethodId, null, { surveyAnswers }))}
+        />
+      );
+    }
+    if (kind === 'newsletter') {
+      return (
+        <ConsentForm
+          entry={entry}
+          email={participantEmail}
+          preview={isPreview}
+          onSubmit={() => withDoneFocus(() => onComplete?.(entry.entryMethodId, null, { consent: true }))}
+          onEmailRequired={handleEmailRequired}
+        />
+      );
+    }
+    return null;
+  })();
+
+  const loyaltyIntro = organizerName?.trim()
+    ? t('entryMethod.loyalty.intro', { organizer: organizerName.trim() })
+    : t('entryMethod.loyalty.introNoName');
+
+  const loyaltyBody = showsLoyalty && (
+    <>
+      <p id={loyaltyIntroId} className="text-sm text-foreground">{loyaltyIntro}</p>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-disabled={(mode === 'live' && (loyaltyRefused || loyaltyChecking)) || undefined}
+        aria-busy={loyaltyChecking || undefined}
+        aria-describedby={`${loyaltyIntroId} ${loyaltyMsgId}`}
+        onClick={() => { void claimLoyalty(); }}
+        className={cn(buttonBase, BUTTON_TONES[loyaltyRefused ? 'blocked' : 'active'], loyaltyChecking && 'cursor-progress')}
+      >
+        {loyaltyChecking ? <Spinner size="sm" decorative /> : <FontAwesomeIcon icon={loyaltyRefused ? faLock : faAward} aria-hidden="true" />}
+        <span>
+          {loyaltyChecking ? t('entryMethod.loyalty.checking') : ctaLabel}
+          {!loyaltyChecking && (
+            <span className="sr-only">
+              {': '}
+              {t('entryMethod.state.actionDetails', { title: entry.title, count: entry.points })}
+            </span>
+          )}
+        </span>
+      </button>
+      {/* `polite`: a refusal here is not the participant's mistake (§31.6). */}
+      <p id={loyaltyMsgId} aria-live="polite" aria-atomic="true" className={messageClasses('info')}>
+        {loyaltyMessage && (
+          <>
+            <FontAwesomeIcon icon={faCircleInfo} className="mt-0.5 text-muted-foreground" aria-hidden="true" />
+            <span>{loyaltyMessage}</span>
+          </>
+        )}
+      </p>
+    </>
+  );
+
+  const referralLocked = isReferral && (state === 'locked' || state === 'waitingMandatory');
+  const mainDescribedBy = [view.support ? statusId : null, referralLocked ? lockedNoteId : null].filter(Boolean).join(' ') || undefined;
+
+  const showsMainButton = !showsForm && !showsCalendar && !showsReferral && !showsLoyalty;
+
   return (
     <article
       aria-labelledby={titleId}
@@ -399,26 +639,17 @@ const EntryMethodCard = ({
           )}
         </div>
         <Badge variant="points" className={cn('shrink-0', popped && 'motion-safe:animate-pop-in')}>
-          {t('entryMethod.points', { count: entry.points })}
+          {isReferral
+            ? t('entryMethod.referral.pointsBadge', { count: entry.points })
+            : t('entryMethod.points', { count: entry.points })}
         </Badge>
       </div>
 
-      {/* Action personalizada: the instruction stays visible until done (§27.6), as plain text. */}
-      {kind === 'custom' && !isDone && entry.instructions?.trim() && (
-        <div className="flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2.5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('entryMethod.custom.howTo')}</p>
-          <p className="whitespace-pre-line break-words text-sm text-foreground">{entry.instructions}</p>
-        </div>
-      )}
+      {howToBlock}
 
-      {showsForm && answerKind ? (
-        <AnswerForm
-          kind={answerKind}
-          entry={entry}
-          preview={isPreview}
-          onSubmit={submitAnswer}
-        />
-      ) : showsCalendar ? (
+      {form}
+
+      {showsCalendar && (
         <>
           {eventBlock}
           {isPreview ? calendarTrigger : (
@@ -443,14 +674,32 @@ const EntryMethodCard = ({
             />
           )}
         </>
-      ) : (
+      )}
+
+      {showsReferral && shareLink && (
+        <ReferralCard
+          id={entry.entryMethodId}
+          points={entry.points}
+          referralLink={shareLink}
+          count={referralCount}
+          limit={referralLimit}
+          capped={state === 'referralCapped'}
+          preview={isPreview}
+          campaignTitle={campaign?.title ?? entry.title}
+          shareText={t('public.share_message', { link: shareLink })}
+        />
+      )}
+
+      {loyaltyBody}
+
+      {(showsMainButton || (showsReferral && !shareLink)) && (
         <button
           ref={buttonRef}
           type="button"
           // Preview: inert through its container (`inert`), so it keeps the live look.
           aria-disabled={mode === 'live' && !interactive ? true : undefined}
           aria-busy={loading || undefined}
-          aria-describedby={view.support ? statusId : undefined}
+          aria-describedby={mainDescribedBy}
           onClick={handleClick}
           className={cn(buttonBase, BUTTON_TONES[view.tone], loading && 'cursor-progress')}
         >
@@ -475,10 +724,10 @@ const EntryMethodCard = ({
 
       {recap}
 
-      {view.support && (!(showsForm || showsCalendar) || isMandatoryStart) && (
+      {view.support && (showsMainButton || isMandatoryStart) && (
         <div id={statusId} className="flex flex-col gap-1">
-          <p className={cn('flex items-center gap-2 text-sm', view.support.className)}>
-            <FontAwesomeIcon icon={view.support.icon} aria-hidden="true" />
+          <p className={cn('flex items-start gap-2 text-sm', view.support.className, view.support.box)}>
+            <FontAwesomeIcon icon={view.support.icon} className={cn('mt-0.5', view.support.iconClassName)} aria-hidden="true" />
             <span>{view.support.text}</span>
           </p>
           {state === 'locked' && unlockAt > 0 && (
@@ -487,6 +736,17 @@ const EntryMethodCard = ({
             </div>
           )}
         </div>
+      )}
+
+      {referralLocked && (
+        <p id={lockedNoteId} className="flex items-start gap-2 rounded-md bg-surface-2 px-3 py-2.5 text-sm text-foreground">
+          <FontAwesomeIcon icon={faCircleInfo} className="mt-0.5 text-muted-foreground" aria-hidden="true" />
+          <span>{t('entryMethod.referral.lockedNote')}</span>
+        </p>
+      )}
+
+      {isReferral && state === 'closed' && referralCount > 0 && (
+        <ReferralCounter count={referralCount} limit={referralLimit} />
       )}
     </article>
   );

@@ -1,9 +1,10 @@
 import { graphqlQuery, GRAPHQL_PUBLIC } from './graphqlClient';
 import { getApiUrl, readApiError } from './apiHelpers';
 import type { CampaignInfo } from '../types/campaign';
-import type { EntryCompletionCode, EntryMethodData } from '../types/campaignEntry';
+import type { EntryCompletionCode, EntryMethodData, EntrySurveyAnswerInput } from '../types/campaignEntry';
 import type { PrizeInfo } from '../types/prize';
 import type { SubmissionInfo } from '../types/submission';
+import { parseSurveyData } from './entrySurvey';
 
 const API_BASE = `${getApiUrl()}/api/Public`;
 
@@ -97,6 +98,9 @@ const CAMPAIGN_ENTRY_FIELDS = `
   targetUrl
   eventStartAt
   eventEndAt
+  referralLimit
+  minPreviousCampaigns
+  surveyData
 `;
 
 /** Leaderboard entry */
@@ -127,7 +131,12 @@ export interface ClientEntry {
   completedAt: string | null;
   /** @deprecated same value as `completedAt` (kept for the current pages) */
   createdAt: string;
+  /** `CLIENT_ENTRY_STATUS` (types/client.ts): 1 approved, 2 pending review, 3 rejected */
   status: number;
+  /** Organizer's reason when `status` is rejected (optional, up to 300; feature 009) */
+  rejectionReason?: string | null;
+  /** When the organizer approved/rejected it (UTC, no `Z`) */
+  reviewedAt?: string | null;
 }
 
 /**
@@ -194,6 +203,37 @@ export interface CompleteEntryData {
    * as typed (the server trims it). `null` for the other actions.
    */
   entryValue: string | null;
+  /** Newsletter (4): consent box checked (feature 009) */
+  consent?: boolean;
+  /** Survey (46): answers, one per answered question (feature 009) */
+  surveyAnswers?: EntrySurveyAnswerInput[];
+}
+
+/** POST /api/Public/submit-entry fields (multipart; feature 009, types 5 and 16). */
+export interface SubmitEntryData {
+  token: string;
+  /** CampaignEntry.entryId */
+  entryId: number;
+  file: File;
+  /** Purchase (16): optional order number (up to 100) */
+  orderNumber?: string | null;
+}
+
+/**
+ * POST /api/Public/submit-entry response: `{ sucesso, status: 2, entriesEarned: 0, totalEntries,
+ * completedAt }`, or `{ sucesso: false, mensagem, code }` (`FILE_REQUIRED`, `INVALID_FILE_TYPE`,
+ * `FILE_TOO_LARGE`, `SUBMISSION_PENDING` and the rules of complete-entry).
+ */
+export interface SubmitEntryResult {
+  sucesso: boolean;
+  mensagem?: string | null;
+  code?: CompleteEntryCode | string | null;
+  /** `CLIENT_ENTRY_STATUS`: 2 (pending review) on success */
+  status?: number;
+  entriesEarned?: number;
+  totalEntries?: number;
+  completedAt?: string | null;
+  pointsMissing?: number | null;
 }
 
 /**
@@ -214,6 +254,10 @@ export interface CompleteEntryResult {
   pointsMissing?: number | null;
   /** Seconds until a new secret-code attempt is accepted (`code: 'TOO_MANY_ATTEMPTS'` only) */
   retryAfterSeconds?: number | null;
+  /** `CLIENT_ENTRY_STATUS` of the row created (1 for every non-moderated action) */
+  status?: number;
+  /** `INVALID_SURVEY`: one message per question, `"{questionId}: mensagem"` */
+  erros?: string[] | null;
 }
 
 /** POST /api/Public/track-view body (TrackViewRequest) */
@@ -277,6 +321,10 @@ interface CampaignEntryNode {
   targetUrl: string | null;
   eventStartAt?: string | null;
   eventEndAt?: string | null;
+  referralLimit?: number | null;
+  minPreviousCampaigns?: number | null;
+  /** JSON string `{ questions: [...] }` (survey 46) */
+  surveyData?: string | null;
 }
 
 /** Fields of CampaignInfo that the public schema hides. */
@@ -304,6 +352,8 @@ interface ClientEntryNode {
   entryValue: string | null;
   completedAt: string | null;
   entriesEarned: number;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
   entry?: { campaignId: number } | null;
 }
 
@@ -334,6 +384,9 @@ const toEntryMethod = (node: CampaignEntryNode): EntryMethodData => ({
   instructions: node.instructions ?? null,
   eventStartAt: node.eventStartAt ?? null,
   eventEndAt: node.eventEndAt ?? null,
+  referralLimit: node.referralLimit ?? null,
+  minPreviousCampaigns: node.minPreviousCampaigns ?? null,
+  survey: parseSurveyData(node.surveyData),
 });
 
 const toCampaignInfo = (node: CampaignNode): CampaignInfo => {
@@ -364,6 +417,7 @@ export const toLocalClientEntry = (
   entriesEarned: number,
   completedAt: string | null = null,
   value: string | null = null,
+  status: number = 1,
 ): ClientEntry => {
   const at = completedAt || utcNowWithoutZone();
   return {
@@ -376,7 +430,8 @@ export const toLocalClientEntry = (
     points: entriesEarned,
     completedAt: at,
     createdAt: at,
-    status: 1,
+    // 2 = "em análise" for a file just sent (upload/purchase); 1 for every other completion.
+    status,
   };
 };
 
@@ -473,6 +528,8 @@ class PublicService {
           entryValue
           completedAt
           entriesEarned
+          rejectionReason
+          reviewedAt
           entry {
             campaignId
           }
@@ -492,6 +549,8 @@ class PublicService {
       completedAt: node.completedAt ?? null,
       createdAt: node.completedAt ?? null,
       status: node.status,
+      rejectionReason: node.rejectionReason ?? null,
+      reviewedAt: node.reviewedAt ?? null,
     }));
   }
 
@@ -549,7 +608,34 @@ class PublicService {
    */
   async completeEntry(data: CompleteEntryData): Promise<CompleteEntryResult> {
     const body: CompleteEntryData = { token: data.token, entryId: data.entryId, entryValue: data.entryValue };
+    // Level 3 fields only when given (the other actions keep the feature 008 body).
+    if (data.consent !== undefined) body.consent = data.consent;
+    if (data.surveyAnswers !== undefined) {
+      body.surveyAnswers = data.surveyAnswers.map((answer) => {
+        const item: EntrySurveyAnswerInput = { questionId: answer.questionId };
+        if (answer.text !== undefined && answer.text !== null) item.text = answer.text;
+        if (answer.optionIds !== undefined && answer.optionIds !== null) item.optionIds = [...answer.optionIds];
+        return item;
+      });
+    }
     return this.post<CompleteEntryResult>('/complete-entry', body);
+  }
+
+  /**
+   * Send the file of an upload (5) or manual purchase (16) task (REST multipart, no auth). The row
+   * is created "em análise" (status 2, 0 points); refusals come as HTTP 200 `sucesso: false` with a
+   * `code`; the rate limit `entry-upload` (5/min per IP) throws an `ApiError` with status 429.
+   */
+  async submitEntry(data: SubmitEntryData): Promise<SubmitEntryResult> {
+    const form = new FormData();
+    form.append('token', data.token);
+    form.append('entryId', String(data.entryId));
+    form.append('file', data.file, data.file.name);
+    const orderNumber = (data.orderNumber ?? '').trim();
+    if (orderNumber) form.append('orderNumber', orderNumber);
+    // No Content-Type: the browser sets the multipart boundary.
+    const response = await fetch(`${API_BASE}/submit-entry`, { method: 'POST', body: form });
+    return this.handleResponse<SubmitEntryResult>(response);
   }
 
   /** Track a campaign page view (REST, no auth) */

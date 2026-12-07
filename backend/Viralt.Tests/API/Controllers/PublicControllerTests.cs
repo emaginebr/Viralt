@@ -84,7 +84,9 @@ public class PublicControllerTests : IDisposable
         Assert.Equal(_db.ClientA.ClientId, referral.ReferrerClientId);
         Assert.Equal(created.ClientId, referral.ReferredClientId);
         Assert.Equal(_db.CampaignX.CampaignId, referral.CampaignId);
-        Assert.Equal(4, ReloadEntries(_db.ClientA)); // 3 + 1 bonus
+        // Feature 009 (clarification Q2): no fixed bonus; campaign X has no refer-a-friend entry.
+        Assert.Equal(0, referral.BonusEntriesAwarded);
+        Assert.Equal(3, ReloadEntries(_db.ClientA));
     }
 
     [Fact]

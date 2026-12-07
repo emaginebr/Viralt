@@ -1,13 +1,18 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faEye, faEyeSlash, faLink } from '@fortawesome/free-solid-svg-icons';
-import { Button, Input, Textarea } from '../../../Components/ui';
+import {
+  faCircleInfo, faEye, faEyeSlash, faFileCsv, faLink, faUserCheck, type IconDefinition,
+} from '@fortawesome/free-solid-svg-icons';
+import { Button, Input, Textarea, textLinkClasses } from '../../../Components/ui';
 import { ENTRY_ACTION_TYPE, getEntryAction } from '../../../Services/entryActionCatalog';
 import {
-  ENTRY_CODE_MAX_LENGTH, ENTRY_EVENT_TITLE_MAX_LENGTH, ENTRY_INSTRUCTIONS_MAX_LENGTH, ENTRY_NETWORK_MAX_LENGTH,
-  ENTRY_QUESTION_MAX_LENGTH, type EntryMethodField,
+  ENTRY_CODE_MAX_LENGTH, ENTRY_CONSENT_MAX_LENGTH, ENTRY_EVENT_TITLE_MAX_LENGTH, ENTRY_INSTRUCTIONS_MAX_LENGTH,
+  ENTRY_NETWORK_MAX_LENGTH, ENTRY_ORDER_LABEL_MAX_LENGTH, ENTRY_QUESTION_MAX_LENGTH, MIN_PREVIOUS_CAMPAIGNS_MAX,
+  MIN_PREVIOUS_CAMPAIGNS_MIN, REFERRAL_LIMIT_MAX, REFERRAL_LIMIT_MIN, type EntryMethodField,
 } from '../../../Services/entryMethodValidation';
+import SurveyEditor from './SurveyEditor';
 import { resolveCampaignTimezone } from '../../../Services/entryMethodState';
 import { formatInstant } from '../../../Services/calendarLinks';
 import { parseUtcDate } from '../../../Services/apiHelpers';
@@ -20,6 +25,8 @@ export interface EntryStepCampaign {
   endTime: string;
   /** `basic.timezone` (IANA id; empty = America/Sao_Paulo) */
   timezone: string;
+  /** Saved campaign id (the moderation note links to its "Envios" tab); null for a new campaign */
+  campaignId?: number | null;
 }
 
 export interface EntryKindFieldsProps {
@@ -29,14 +36,32 @@ export interface EntryKindFieldsProps {
   errorText: (field: EntryMethodField) => string | undefined;
   update: (patch: Partial<EntryMethodFormItem>) => void;
   markTouched: (field: EntryMethodField) => void;
+  /** Polite announcement of the step (survey editor: added, moved, removed). */
+  announce?: (message: string) => void;
 }
+
+/** Number field: empty → `null` (no value), anything else → number (NaN when not a number). */
+const parseOptionalNumber = (value: string): number | null => (value.trim() === '' ? null : Number(value));
+
+const optionalNumberValue = (value: number | null | undefined): number | string =>
+  (typeof value === 'number' && Number.isFinite(value) ? value : '');
+
+/** Information note of the builder (`bg-surface-2` + icon), §10.1. */
+const FieldNote = ({ icon, children }: { icon: IconDefinition; children: ReactNode }) => (
+  <p className="flex items-start gap-2 rounded-md bg-surface-2 px-3 py-2.5 text-sm text-foreground">
+    <FontAwesomeIcon icon={icon} className="mt-0.5 text-muted-foreground" aria-hidden="true" />
+    <span>{children}</span>
+  </p>
+);
 
 /**
  * Type-specific fields of a task in the "Como pontuar" step (docs/design/entry-methods.md §9.4 and
  * components.md §28): the link of the level 1 actions, or the fields of the answer actions (6, 7, 8,
  * 22 and 49). Each one has a label, a hint and its error.
  */
-const EntryKindFields = ({ item, campaign, fieldId, errorText, update, markTouched }: EntryKindFieldsProps) => {
+const EntryKindFields = ({
+  item, campaign, fieldId, errorText, update, markTouched, announce,
+}: EntryKindFieldsProps) => {
   const { t, i18n } = useTranslation();
   /** The secret code always starts hidden, also when editing a saved task (§28.2). */
   const [showCode, setShowCode] = useState(false);
@@ -233,6 +258,155 @@ const EntryKindFields = ({ item, campaign, fieldId, errorText, update, markTouch
             />
           </div>
         </>
+      );
+    }
+
+    case 'referral':
+      return (
+        <>
+          <Input
+            id={fieldId('referralLimit')}
+            type="number"
+            min={REFERRAL_LIMIT_MIN}
+            max={REFERRAL_LIMIT_MAX}
+            step={1}
+            inputMode="numeric"
+            className="tabular-nums"
+            wrapperClassName="@md/form:max-w-72"
+            label={t(`${p}.referralLimit`)}
+            hint={t(`${p}.referralLimitHint`)}
+            placeholder={t(`${p}.referralLimitPlaceholder`)}
+            rightAddon={t(`${p}.referralLimitAddon`)}
+            value={optionalNumberValue(item.referralLimit)}
+            error={errorText('referralLimit')}
+            onChange={(e) => update({ referralLimit: parseOptionalNumber(e.target.value) })}
+            onBlur={() => markTouched('referralLimit')}
+          />
+          <FieldNote icon={faCircleInfo}>{t(`${p}.referralNote`)}</FieldNote>
+        </>
+      );
+
+    case 'newsletter':
+      return (
+        <>
+          <Textarea
+            id={fieldId('entryLabel')}
+            rows={2}
+            maxLength={ENTRY_CONSENT_MAX_LENGTH}
+            showCount
+            required
+            label={t(`${p}.consentText`)}
+            hint={t(`${p}.consentTextHint`)}
+            placeholder={t(`${p}.consentTextPlaceholder`)}
+            value={item.entryLabel ?? ''}
+            error={errorText('entryLabel')}
+            onChange={(e) => update({ entryLabel: e.target.value })}
+            onBlur={() => markTouched('entryLabel')}
+          />
+          <FieldNote icon={faFileCsv}>{t(`${p}.newsletterNote`)}</FieldNote>
+        </>
+      );
+
+    case 'upload':
+    case 'purchase': {
+      const isPurchase = kind === 'purchase';
+      const campaignId = campaign?.campaignId ?? null;
+      // "Participantes › Envios" becomes a link once the campaign exists (§10.1).
+      const moderationNote = (
+        <>
+          {t(`${p}.moderationNote`)}
+          {campaignId && (
+            <>
+              {' '}
+              <Link to={`/campaigns/${campaignId}/participants?tab=envios`} className={textLinkClasses}>
+                {t(`${p}.moderationLink`)}
+              </Link>
+            </>
+          )}
+        </>
+      );
+      return (
+        <>
+          <Textarea
+            id={fieldId('instructions')}
+            rows={isPurchase ? 2 : 3}
+            maxLength={ENTRY_INSTRUCTIONS_MAX_LENGTH}
+            showCount
+            required={!isPurchase}
+            label={t(isPurchase ? `${p}.purchaseInstructions` : `${p}.uploadWhat`)}
+            hint={t(isPurchase ? `${p}.purchaseInstructionsHint` : `${p}.uploadWhatHint`)}
+            placeholder={t(isPurchase ? `${p}.purchaseInstructionsPlaceholder` : `${p}.uploadWhatPlaceholder`)}
+            value={item.instructions ?? ''}
+            error={errorText('instructions')}
+            onChange={(e) => update({ instructions: e.target.value })}
+            onBlur={() => markTouched('instructions')}
+          />
+          {isPurchase && (
+            <Input
+              id={fieldId('entryLabel')}
+              maxLength={ENTRY_ORDER_LABEL_MAX_LENGTH}
+              label={t(`${p}.orderLabel`)}
+              hint={t(`${p}.orderLabelHint`)}
+              placeholder={t(`${p}.orderLabelPlaceholder`)}
+              value={item.entryLabel ?? ''}
+              error={errorText('entryLabel')}
+              onChange={(e) => update({ entryLabel: e.target.value })}
+              onBlur={() => markTouched('entryLabel')}
+            />
+          )}
+          <FieldNote icon={faUserCheck}>{moderationNote}</FieldNote>
+        </>
+      );
+    }
+
+    case 'survey':
+      return (
+        <>
+          <Textarea
+            id={fieldId('instructions')}
+            rows={2}
+            maxLength={ENTRY_INSTRUCTIONS_MAX_LENGTH}
+            showCount
+            label={t(`${p}.surveyIntro`)}
+            hint={t(`${p}.surveyIntroHint`)}
+            value={item.instructions ?? ''}
+            error={errorText('instructions')}
+            onChange={(e) => update({ instructions: e.target.value })}
+            onBlur={() => markTouched('instructions')}
+          />
+          <SurveyEditor
+            idPrefix={fieldId('survey').replace(/-survey-title$/, '-sv')}
+            titleId={fieldId('survey')}
+            survey={item.survey ?? { questions: [] }}
+            showErrors={!!errorText('survey')}
+            saved={!!item.entryId}
+            onChange={(survey) => update({ survey })}
+            announce={announce}
+          />
+        </>
+      );
+
+    case 'loyalty': {
+      const min = item.minPreviousCampaigns;
+      return (
+        <Input
+          id={fieldId('minPreviousCampaigns')}
+          type="number"
+          min={MIN_PREVIOUS_CAMPAIGNS_MIN}
+          max={MIN_PREVIOUS_CAMPAIGNS_MAX}
+          step={1}
+          inputMode="numeric"
+          required
+          className="tabular-nums"
+          wrapperClassName="@md/form:max-w-72"
+          label={t(`${p}.minPreviousCampaigns`)}
+          hint={t(`${p}.minPreviousCampaignsHint`)}
+          rightAddon={t(`${p}.minPreviousCampaignsAddon`, { count: typeof min === 'number' && Number.isFinite(min) ? min : 2 })}
+          value={optionalNumberValue(min)}
+          error={errorText('minPreviousCampaigns')}
+          onChange={(e) => update({ minPreviousCampaigns: parseOptionalNumber(e.target.value) })}
+          onBlur={() => markTouched('minPreviousCampaigns')}
+        />
       );
     }
 

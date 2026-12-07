@@ -1,6 +1,6 @@
 # Métodos de pontuar
 
-> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link e com resposta, mapa de complexidade do catálogo, respostas para o organizador, fluxo de criação em 7 passos e preview.
+> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta e do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
 
 **Created:** 2026-12-01
 **Last Updated:** 2026-12-06
@@ -14,30 +14,32 @@
 3. [Campos de um método de pontuar](#campos-de-um-método-de-pontuar)
 4. [Ações de link](#ações-de-link)
 5. [Ações com resposta](#ações-com-resposta)
-6. [Regras de cumprimento](#regras-de-cumprimento)
-7. [Segurança do código secreto](#segurança-do-código-secreto)
-8. [Respostas para o organizador](#respostas-para-o-organizador)
-9. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
-10. [Catálogo de ações](#catálogo-de-ações)
-11. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
-12. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
-13. [Preview da página da campanha](#preview-da-página-da-campanha)
-14. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+6. [Ações do nível 3](#ações-do-nível-3)
+7. [Regras de cumprimento](#regras-de-cumprimento)
+8. [Segurança do código secreto](#segurança-do-código-secreto)
+9. [Respostas para o organizador](#respostas-para-o-organizador)
+10. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
+11. [Catálogo de ações](#catálogo-de-ações)
+12. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
+13. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
+14. [Preview da página da campanha](#preview-da-página-da-campanha)
+15. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
 ## Conceito
 
-Numa campanha Viralt, o **participante ganha pontos cumprindo tarefas** definidas pelo organizador: visitar uma página, seguir um perfil, responder a uma pergunta, digitar um código etc. Cada tarefa é um **método de pontuar** (no SweepWidget, *entry method*). Ela diz o que o participante precisa fazer e quantos pontos ele ganha ao fazer.
+Numa campanha Viralt, o **participante ganha pontos cumprindo tarefas** definidas pelo organizador: visitar uma página, seguir um perfil, responder a uma pergunta, digitar um código, indicar amigos, enviar um comprovante etc. Cada tarefa é um **método de pontuar** (no SweepWidget, *entry method*). Ela diz o que o participante precisa fazer e quantos pontos ele ganha ao fazer.
 
 **Pontos e entradas são a mesma unidade.** Cada ponto vale uma entrada no sorteio e soma no ranking. Quanto mais pontos, mais chances no sorteio ou melhor posição no ranking, conforme o tipo da campanha.
 
-O catálogo tem 49 ações. Desde a feature 008, **41 estão disponíveis**:
+O catálogo tem 49 ações. Desde a feature 009, **47 estão disponíveis**:
 
 - **36 ações de link** (incluindo Visitar página): o organizador informa um link, o participante abre e ganha os pontos. Veja [Ações de link](#ações-de-link).
 - **5 ações com resposta**: Ação personalizada, Pergunta bônus, Código secreto, Carteira de criptomoedas e Adicionar à agenda. Veja [Ações com resposta](#ações-com-resposta).
+- **6 ações do nível 3**: Indicar amigos, Assinar a newsletter, Enviar arquivo, Compra manual, Pesquisa e Bônus de fidelidade. Veja [Ações do nível 3](#ações-do-nível-3).
 
-As outras 8 continuam com o selo "Em breve" e são recusadas pelo servidor. A estrutura comum (campos e regras de cumprimento) vale para todas as ações e não muda quando uma ação nova é liberada.
+As outras 2 (Compra na Shopify e Compra no WooCommerce) continuam com o selo "Em breve" e são recusadas pelo servidor. A estrutura comum (campos e regras de cumprimento) vale para todas as ações e não muda quando uma ação nova é liberada.
 
 ---
 
@@ -49,16 +51,16 @@ As 49 ações estão classificadas em 4 níveis. O mapa é a referência das pr�
 |---|---|---|---|
 | **1. Link (honra)** | Mesmo mecanismo de Visitar página: o organizador informa um link e o participante abre. Muda só o nome, o ícone, o texto do botão e o texto padrão | Visitar página (1), Seguir no Instagram (2), Facebook (9), YouTube (10), TikTok (11), X (12), Pinterest (13), Threads (17), Twitch (18), LinkedIn (19), Telegram (20), Comentar no blog (21), Discord (23), Baixar o app (24), Deixar avaliação (25), Bluesky (26), Kick (27), Reddit (28), Spotify (29), SoundCloud (30), Tumblr (31), Medium (32), Etsy (33), Eventbrite (34), Feed RSS (35), Patreon (36), Steam (37), Snapchat (38), eBay (39), Podcast (40), Bandcamp (41), Substack (42), Financiamento coletivo (43), Product Hunt (44), Vimeo (45), Goodreads (48) | **Disponível** (36) |
 | **2. Resposta do participante** | Sem integração externa: o participante digita algo e o sistema confere ou guarda | Ação personalizada (6), Pergunta bônus (7), Código secreto (8), Carteira de criptomoedas (22), Adicionar à agenda (49) | **Disponível** (5) |
-| **3. Fluxo próprio, ainda sem integração** | Depende de moderação ou de uma regra nova de pontos | Indicar amigos (3), Assinar a newsletter (4), Enviar arquivo (5), Compra manual (16), Pesquisa (46), Bônus de fidelidade (47) | Em breve |
-| **4. Integração externa** | Exige API de terceiros, OAuth ou webhook | Compra na Shopify (14), Compra no WooCommerce (15) e a verificação real de seguir em redes sociais (versões "verificadas" do nível 1) | Em breve |
+| **3. Fluxo próprio, sem integração** | Depende de moderação do organizador ou de uma regra nova de pontos, sem serviço de terceiros | Indicar amigos (3), Assinar a newsletter (4), Enviar arquivo (5), Compra manual (16), Pesquisa (46), Bônus de fidelidade (47) | **Disponível** (6, feature 009) |
+| **4. Integração externa** | Exige API de terceiros, OAuth ou webhook | Compra na Shopify (14), Compra no WooCommerce (15) e a verificação real de seguir em redes sociais (versões "verificadas" do nível 1), além da integração da newsletter com serviços de e-mail marketing | Em breve |
 
-As ações dos níveis 3 e 4 aparecem no construtor com o selo "Em breve", não podem ser selecionadas e são recusadas pelo servidor: `400` no `insert`/`update` (`entryType: tipo de ação indisponível`) e `entry_type_unavailable` no `complete-entry`.
+As ações do nível 4 aparecem no construtor com o selo "Em breve", não podem ser selecionadas e são recusadas pelo servidor: `400` no `insert`/`update` (`entryType: tipo de ação indisponível`) e `entry_type_unavailable` no `complete-entry`.
 
 ```mermaid
 flowchart LR
     n1["Nível 1: Link (honra)<br/>36 ações"]:::ok
     n2["Nível 2: Resposta do participante<br/>5 ações"]:::ok
-    n3["Nível 3: Fluxo próprio<br/>6 ações"]:::soon
+    n3["Nível 3: Fluxo próprio<br/>6 ações"]:::ok
     n4["Nível 4: Integração externa<br/>2 ações + verificação de redes"]:::soon
     n1 --> n2 --> n3 --> n4
     classDef ok fill:#1f6f43,stroke:#2e9e60,color:#ffffff
@@ -75,30 +77,64 @@ flowchart LR
 |---|---|---|---|
 | **Rótulo** | `title` | `title` | Texto exibido ao participante. Obrigatório, até 300 caracteres. Vem preenchido com o texto padrão da ação (`entryActions.<key>.defaultLabel`, por exemplo "Siga-nos no Instagram") |
 | **Pontos** | `entries` | `entries` | Inteiro ≥ 1. Padrão 1 |
-| **Diária** | `daily` | `daily` | Se marcada, pode ser cumprida uma vez por dia. Se não, uma vez só |
-| **Obrigatória** | `mandatory` | `mandatory` | O participante precisa cumpri-la antes das outras |
+| **Diária** | `daily` | `daily` | Se marcada, pode ser cumprida uma vez por dia. Se não, uma vez só. **Proibida** para Indicar amigos (3), Newsletter (4) e Bônus de fidelidade (47): o checkbox fica desabilitado |
+| **Obrigatória** | `mandatory` | `mandatory` | O participante precisa cumpri-la antes das outras. **Proibida** para Indicar amigos (3) |
 | **Liberar após N pontos** | `unlockAfterPoints` | `unlock_after_points` | Inteiro ≥ 0. `0` = liberada desde o início. Precisa ser `0` se a tarefa for obrigatória |
 
 A **ordem** das tarefas (`sortOrder`, definida pelos botões Subir e Descer e gravada com `POST api/CampaignEntry/reorder`) é a mesma na página pública e no preview.
 
 ### Campos próprios por tipo
 
-Os campos próprios reaproveitam colunas que já existiam em `campaign_entries`. A feature 008 adicionou só `event_start_at` e `event_end_at` (migration `AddEntryEventDates`).
+Os campos próprios reaproveitam colunas que já existiam em `campaign_entries` sempre que possível. Colunas novas:
+
+- feature 008 (migration `AddEntryEventDates`): `event_start_at` e `event_end_at`;
+- feature 009 (migration `AddLevel3EntryMethods`): `referral_limit`, `min_previous_campaigns` e `survey_data` (`jsonb`).
 
 | Tipo | Campo no construtor | API | Coluna | Regra |
 |---|---|---|---|---|
 | Link (36 tipos) | Link | `targetUrl` | `target_url` | Obrigatório, absoluto, `http`/`https`, até 500 caracteres |
+| 3 Indicar amigos | Limite de indicações | `referralLimit` | `referral_limit` | Opcional, de 1 a 1000. Vazio (`null`) = sem limite. Só uma tarefa de indicação por campanha |
+| 4 Assinar a newsletter | Texto de consentimento | `entryLabel` | `entry_label` | Obrigatório, até 300 caracteres (por exemplo "Quero receber novidades da Loja X por e-mail") |
+| 5 Enviar arquivo | O que enviar | `instructions` | `instructions` | Obrigatório, até 500 caracteres |
 | 6 Ação personalizada | Instrução | `instructions` | `instructions` | Obrigatória, até 500 caracteres |
 | 6 Ação personalizada | Link | `targetUrl` | `target_url` | Opcional. Se informado, absoluto, `http`/`https`, até 500 |
 | 7 Pergunta bônus | Pergunta | `entryLabel` | `entry_label` | Obrigatória, até 300 caracteres |
 | 8 Código secreto | Código | `entryValue` | `entry_value` | Obrigatório, até 100 caracteres, sem espaço no início nem no fim. **Privado** (veja [Segurança do código secreto](#segurança-do-código-secreto)) |
 | 8 Código secreto | Dica | `instructions` | `instructions` | Opcional, até 500 caracteres |
+| 16 Compra manual | Instruções | `instructions` | `instructions` | Opcional, até 500 caracteres (como comprovar a compra) |
+| 16 Compra manual | Rótulo do número do pedido | `entryLabel` | `entry_label` | Opcional, até 300 caracteres. Vazio = o cartão não pede número do pedido |
 | 22 Carteira de criptomoedas | Rede (ex.: Ethereum, Bitcoin) | `entryLabel` | `entry_label` | Opcional, só como rótulo, até 60 caracteres |
+| 46 Pesquisa | Introdução | `instructions` | `instructions` | Opcional, até 500 caracteres |
+| 46 Pesquisa | Perguntas | `survey` | `survey_data` (`jsonb`) | De 1 a 10 perguntas (veja abaixo) |
+| 47 Bônus de fidelidade | Mínimo de campanhas anteriores | `minPreviousCampaigns` | `min_previous_campaigns` | De 1 a 10. Vazio (`null`) vira 1 ao salvar |
 | 49 Adicionar à agenda | Título do evento | `entryLabel` | `entry_label` | Opcional, até 300 caracteres. Sem título, vale o título da campanha |
 | 49 Adicionar à agenda | Início do evento | `eventStartAt` | `event_start_at` | Opcional (`timestamp without time zone`, UTC) |
 | 49 Adicionar à agenda | Fim do evento | `eventEndAt` | `event_end_at` | Opcional. Se houver início e fim, o fim precisa ser igual ou posterior ao início. **Sem fim, a campanha precisa ter data de término** |
 
 No construtor, as datas do evento são editadas no fuso da campanha (`datetime-local`) e gravadas em UTC.
+
+Os campos do nível 3 só são mantidos no tipo correspondente: ao salvar, o `CampaignEntryService` limpa `referralLimit` fora do tipo 3 e `minPreviousCampaigns` fora do tipo 47.
+
+#### Pesquisa (`survey` / `survey_data`)
+
+```json
+{
+  "questions": [
+    { "id": "q1", "text": "Qual produto você prefere?", "kind": "single", "required": true,
+      "options": [ { "id": "o1", "text": "Camiseta" }, { "id": "o2", "text": "Boné" } ] },
+    { "id": "q2", "text": "Por quê?", "kind": "text", "required": false, "options": [] }
+  ]
+}
+```
+
+- 1 a 10 perguntas; `id` de 1 a 20 caracteres `[A-Za-z0-9_-]`, únicos na pesquisa (gerados pelo frontend);
+- `text` obrigatório, até 300 caracteres;
+- `kind`: `text` (texto livre), `single` (escolha única) ou `multiple` (múltipla escolha);
+- `single` e `multiple`: de 2 a 10 opções, com `id` únicos na pergunta e `text` obrigatório até 100 caracteres;
+- `text`: sem opções;
+- `required`: se a pergunta é obrigatória.
+
+Na API REST, a pesquisa vai e volta como objeto (`survey`). No GraphQL, o campo é **`surveyData`, uma string JSON** com o mesmo conteúdo, que o frontend converte.
 
 ### Validação no servidor
 
@@ -106,7 +142,7 @@ O `CampaignEntryValidator` (FluentValidation) roda em `insert` e `update` e resp
 
 | Mensagem | Quando |
 |---|---|
-| `entryType: tipo de ação indisponível` | O tipo não está em `EntryActionTypes.Enabled` (níveis 3 e 4) |
+| `entryType: tipo de ação indisponível` | O tipo não está em `EntryActionTypes.Enabled` (nível 4: 14 e 15) |
 | `title: informe o rótulo` / `title: o rótulo deve ter no máximo 300 caracteres` | `title` vazio ou longo demais |
 | `entries: os pontos devem ser no mínimo 1` | `entries < 1` |
 | `unlockAfterPoints: não pode ser negativo` | `unlockAfterPoints < 0` |
@@ -115,7 +151,7 @@ O `CampaignEntryValidator` (FluentValidation) roda em `insert` e `update` e resp
 | `targetUrl: informe uma URL absoluta http ou https` | `targetUrl` não absoluta ou fora de `http`/`https` (link, e ação personalizada com link) |
 | `targetUrl: a URL deve ter no máximo 500 caracteres` | `targetUrl` longa demais |
 | `instructions: informe a instrução` | Ação personalizada (6) sem instrução |
-| `instructions: o texto deve ter no máximo 500 caracteres` | Instrução (6) ou dica (8) longa demais |
+| `instructions: o texto deve ter no máximo 500 caracteres` | Instrução (5, 6, 16), dica (8) ou introdução (46) longa demais |
 | `entryLabel: informe a pergunta` / `entryLabel: a pergunta deve ter no máximo 300 caracteres` | Pergunta bônus (7) |
 | `entryValue: informe o código secreto` | Código secreto (8) sem código |
 | `entryValue: o código deve ter no máximo 100 caracteres` | Código longo demais |
@@ -124,16 +160,38 @@ O `CampaignEntryValidator` (FluentValidation) roda em `insert` e `update` e resp
 | `entryLabel: o título do evento deve ter no máximo 300 caracteres` | Agenda (49) |
 | `eventEndAt: o fim do evento deve ser igual ou posterior ao início` | Agenda (49) com fim antes do início |
 | `eventEndAt: informe o fim do evento ou a data de término da campanha` | Agenda (49) sem `eventEndAt` numa campanha sem `endTime`. O validador não conhece a campanha: a regra é aplicada pelo `CampaignEntryService` (`insert`/`update`) e pelo `CampaignService` (publicação) |
+| `daily: esta ação não pode ser diária` | Indicar amigos (3), Newsletter (4) ou Bônus de fidelidade (47) com `daily: true` |
+| `mandatory: a ação de indicação não pode ser obrigatória` | Indicar amigos (3) com `mandatory: true` (travaria as demais tarefas até um amigo se inscrever) |
+| `referralLimit: o limite deve estar entre 1 e 1000` | Indicar amigos (3) com limite fora da faixa |
+| `entryLabel: informe o texto de consentimento` / `entryLabel: o texto de consentimento deve ter no máximo 300 caracteres` | Newsletter (4) |
+| `instructions: informe o que o participante deve enviar` | Enviar arquivo (5) sem instrução |
+| `entryLabel: o rótulo deve ter no máximo 300 caracteres` | Rótulo do número do pedido (16) longo demais |
+| `survey: inclua de 1 a 10 perguntas` | Pesquisa (46) sem perguntas, com mais de 10 ou com pergunta nula |
+| `survey.questions[i].id: informe um identificador de 1 a 20 caracteres (letras, números, _ ou -)` / `survey.questions[i].id: identificador repetido` | `id` da pergunta inválido ou repetido |
+| `survey.questions[i].text: informe a pergunta` / `survey.questions[i].text: a pergunta deve ter no máximo 300 caracteres` | Texto da pergunta |
+| `survey.questions[i].kind: use text, single ou multiple` | Tipo de pergunta desconhecido |
+| `survey.questions[i].options: inclua de 2 a 10 opções` | Pergunta de escolha com menos de 2 ou mais de 10 opções |
+| `survey.questions[i].options: uma pergunta de texto não tem opções` | Pergunta `text` com opções |
+| `survey.questions[i].options[j].id: …` / `survey.questions[i].options[j].text: informe a opção` / `…: a opção deve ter no máximo 100 caracteres` | Opção inválida, repetida, vazia ou longa demais |
+| `minPreviousCampaigns: o mínimo deve estar entre 1 e 10` | Bônus de fidelidade (47) fora da faixa |
+
+Regras que dependem da campanha ficam no `CampaignEntryService`:
+
+| Mensagem | Quando |
+|---|---|
+| `entryType: a campanha já tem uma tarefa de indicação` | Segunda tarefa Indicar amigos (3) na mesma campanha (`DUPLICATE_REFERRAL_ENTRY`). Sai como **`400`**, com a mensagem em `erros`, como as demais falhas de validação |
 
 Tarefa ou campanha de outro organizador responde `404`.
 
-O construtor também mostra um **aviso** (que não bloqueia) quando o desbloqueio de uma tarefa é maior que a soma dos pontos das demais: essa tarefa nunca seria liberada.
+O construtor também mostra um **aviso** (que não bloqueia) quando o desbloqueio de uma tarefa é maior que a soma dos pontos das demais: essa tarefa nunca seria liberada. No modal "Escolher ação", Indicar amigos aparece desabilitada com "Já adicionada" quando a campanha já tem uma.
 
 ### Alterações depois de publicada
 
-- **Mudar os pontos** de uma tarefa vale só para os cumprimentos novos. Cada cumprimento guarda os pontos ganhos naquele momento (`client_entries.entries_earned`).
+- **Mudar os pontos** de uma tarefa vale só para os cumprimentos novos. Cada cumprimento guarda os pontos ganhos naquele momento (`client_entries.entries_earned`). Nos envios moderados, os pontos valem no momento da **aprovação** (veja [Moderação](#enviar-arquivo-e-compra-manual-moderação)).
 - **Mudar o código secreto** vale só para as tentativas futuras.
-- **Remover** uma tarefa já cumprida mantém os pontos já ganhos. Os registros de cumprimento ficam com o FK nulo, e o total do participante não muda.
+- **Mudar a pesquisa** vale para as respostas novas. As antigas continuam visíveis com o texto da pergunta da época (retrato em `answer_data`).
+- **Mudar o texto de consentimento** vale para os novos consentimentos. Cada consentimento guarda o texto que o participante aceitou.
+- **Remover** uma tarefa já cumprida mantém os pontos já ganhos. Os registros de cumprimento ficam com o FK nulo, e o total do participante não muda. Envios em análise de uma tarefa removida saem da moderação e não pontuam; consentimentos de uma newsletter removida saem da exportação.
 
 ---
 
@@ -201,15 +259,159 @@ Se não houver fim do evento nem data de término da campanha, a tarefa não pod
 
 ---
 
+## Ações do nível 3
+
+São as 6 ações liberadas pela feature 009. Nenhuma depende de serviço externo: a newsletter é só a lista exportável e a compra manual é só o comprovante moderado.
+
+| Ação | Mecanismo | Como pontua | Endpoint do participante |
+|---|---|---|---|
+| **3 Indicar amigos** | Link de indicação `?ref=` do participante | Automaticamente, a cada amigo novo inscrito pelo link | Nenhum (o `complete-entry` responde `REFERRAL_AUTOMATIC`) |
+| **4 Assinar a newsletter** | Caixa de consentimento | Ao confirmar com a caixa marcada | `complete-entry` com `consent: true` |
+| **5 Enviar arquivo** | Envio de arquivo moderado | Só na **aprovação** do organizador | `submit-entry` (multipart) |
+| **16 Compra manual** | Comprovante moderado + número do pedido opcional | Só na **aprovação** do organizador | `submit-entry` (multipart) |
+| **46 Pesquisa** | Formulário de 1 a 10 perguntas | Ao enviar respostas válidas | `complete-entry` com `surveyAnswers` |
+| **47 Bônus de fidelidade** | Participação em outras campanhas do mesmo organizador | Ao resgatar, se elegível | `complete-entry` |
+
+### Indicar amigos
+
+- O cartão mostra o **link de indicação** do participante (com o código público `referral_token`), os botões **Copiar** e **Compartilhar** e o contador de indicações que pontuaram ("N de M" quando há limite). O cartão não tem botão de cumprir.
+- **A indicação é sempre registrada** em `referrals` quando o `?ref=` é válido: código público de um participante da mesma campanha, e-mail do amigo diferente do e-mail de quem indicou e ainda não inscrito na campanha. Autoindicação com o mesmo e-mail e e-mail já inscrito não geram indicação.
+- **Os pontos são creditados automaticamente** na inscrição do amigo (`EntryCompletionService.CreditReferral`), se todas as condições valem **naquele momento**:
+  - a campanha está aberta;
+  - a campanha tem uma tarefa tipo 3 habilitada;
+  - a tarefa está liberada para quem indicou: sem obrigatória cumprível pendente e com o total de pontos ≥ `unlockAfterPoints`;
+  - o limite (`referral_limit`) não foi atingido. Ele conta as linhas da tarefa já creditadas para quem indicou; `null` = sem limite.
+- Passando, grava uma linha em `client_entries` (uma por indicação, `status 1`, com os pontos da tarefa), soma `clients.total_entries` e preenche `referrals.entry_id` e `referrals.bonus_entries_awarded`, tudo num único `SaveChanges`.
+- **Sem crédito retroativo.** Sem tarefa, com a tarefa bloqueada ou com o limite atingido, a indicação fica registrada com `entry_id` nulo e `bonus_entries_awarded = 0`, e não pontua depois, mesmo que a tarefa seja liberada. O cartão bloqueado esconde o link e explica que as indicações pontuam só depois que a tarefa for liberada.
+- **O ponto fixo acabou.** Antes, toda indicação dava 1 ponto, sem tarefa. Agora a indicação só pontua quando a campanha tem a tarefa "Indicar amigos", com os pontos definidos nela.
+- Com o limite atingido, a inscrição do amigo funciona normalmente, mas o cartão mostra "Limite atingido" (estado `referralCapped`).
+- Só uma tarefa de indicação por campanha; ela não pode ser diária nem obrigatória. As linhas de indicação não contam como "já cumprida".
+- **Legado.** As tarefas tipo 3 criadas pelo seed antigo passam a funcionar como "Indicar amigos" sem limite. Uma tarefa tipo 3 antiga marcada como obrigatória **não bloqueia** as demais (o participante não consegue cumpri-la sozinho).
+
+```mermaid
+sequenceDiagram
+    participant A as Amigo
+    participant API as PublicController (register)
+    participant R as ReferralService
+    participant E as EntryCompletionService
+    A->>API: Inscrição com ?ref=referral_token
+    API->>R: Registra a indicação (código válido, e-mail novo e diferente)
+    R-->>API: referral_id
+    API->>E: CreditReferral(quem indicou, campanha, referral_id)
+    alt Campanha aberta, tarefa 3 liberada e abaixo do limite
+        E->>E: Grava client_entries (status 1) + soma total_entries<br/>+ referrals.entry_id e bonus_entries_awarded
+    else Sem tarefa, bloqueada ou limite atingido
+        E-->>API: 0 pontos (sem crédito retroativo)
+    end
+    API-->>A: Inscrição concluída (resposta inalterada)
+```
+
+### Enviar arquivo e Compra manual (moderação)
+
+O participante envia o arquivo pelo cartão (`POST api/Public/submit-entry`, veja [Envio de arquivo](#envio-de-arquivo-submit-entry)). O envio vira uma linha em `client_entries` com estado de moderação (`status`):
+
+| `status` | Estado | `entries_earned` | Soma no total? |
+|---|---|---|---|
+| `1` | Aprovado (padrão; todas as linhas antigas e todas as demais ações) | Pontos da tarefa | Sim |
+| `2` | Em análise | `0` | Não |
+| `3` | Recusado (motivo opcional, até 300 caracteres) | `0` | Não |
+
+- **Os pontos entram só na aprovação**, e valem os **pontos atuais** da tarefa (podem ter mudado desde o envio). A aprovação grava a linha e soma `clients.total_entries` num único `SaveChanges`.
+- Só um envio **Em análise** aceita decisão. Aprovar ou recusar de novo responde `409` (`SUBMISSION_ALREADY_REVIEWED`); envio de tarefa removida responde `409` (`SUBMISSION_ENTRY_DELETED`).
+- A decisão vale **mesmo com a campanha encerrada**, para não prejudicar quem enviou dentro do prazo.
+- Na Compra manual, o número do pedido (opcional, até 100 caracteres, aparado) fica em `client_entries.entry_value`. Na tarefa Enviar arquivo, ele é ignorado.
+
+Como os estados entram nas regras de cumprimento (research R2):
+
+- **Aprovado** conta como cumprido (como antes).
+- **Em análise** bloqueia um novo envio da mesma tarefa (`SUBMISSION_PENDING`) e **conta como cumprido para "obrigatória primeiro"**: o participante não fica travado esperando a análise.
+- **Recusado** é ignorado: o participante pode enviar de novo (uma linha nova).
+- Numa tarefa diária, valem só as linhas aprovadas ou em análise do dia.
+
+```mermaid
+stateDiagram-v2
+    [*] --> EmAnalise: participante envia (5, 16)
+    EmAnalise: Em análise (2), 0 pontos
+    Aprovado: Aprovado (1), pontos atuais da tarefa
+    Recusado: Recusado (3), 0 pontos
+    EmAnalise --> Aprovado: organizador aprova
+    EmAnalise --> Recusado: organizador recusa (motivo opcional)
+    Recusado --> [*]: participante pode reenviar (nova linha)
+    Aprovado --> [*]
+```
+
+Na página pública, o cartão mostra "Em análise" (estado `pending`, que vence até "Campanha encerrada", porque a decisão ainda vem), "Recusado: {motivo}" com a opção de reenviar (estado `rejected`) ou "Concluída". O participante lê o próprio estado e o motivo por `myEntries(token)` (`status` e `rejectionReason`).
+
+### Privacidade dos arquivos
+
+Arquivos de participantes (comprovantes podem ter dados pessoais) seguem o oposto das imagens de campanha, que são públicas e permanentes:
+
+- **ACL privada**: o arquivo vai para o mesmo bucket (`emagine`, prefixo `viralt/`), em `submissions/{campaignId}/{guid}.{ext}`, com `S3CannedACL.Private` (`IImageAppService.UploadSubmissionAsync`). O GUID de 128 bits torna a chave impossível de adivinhar.
+- **A chave nunca é exposta**: o banco guarda só a chave relativa (`client_entries.file_key`) e o tipo detectado (`file_content_type`). Nenhuma resposta pública, do painel ou do GraphQL traz a chave ou a URL.
+- **Proxy autenticado**: o organizador abre o arquivo por `GET api/Client/submission-file/{clientEntryId}`, que confere o dono da campanha, lê o objeto do S3 (`OpenReadAsync`) e devolve o conteúdo com o tipo gravado no envio, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`. Outro dono recebe `404`; falha do S3, `502`.
+- Os arquivos ficam guardados enquanto a campanha existir; não há rotina de expiração nesta versão. Se a gravação do envio falhar depois do upload, o arquivo é apagado (sem órfão).
+
+> **Pendência de produção.** O S3 local de teste (`adobe/s3mock`) não aplica ACL, então a privacidade foi validada pelo desenho e pelo teste unitário (`PutObjectRequest.CannedACL`). Falta confirmar no DigitalOcean Spaces que um objeto `Private` sob `viralt/submissions/` responde `403` pela URL pública (uma bucket policy pode tornar tudo público). Registro em `specs/009-level3-entry-methods/validation.md`.
+
+### Pesquisa
+
+- O organizador monta de 1 a 10 perguntas (texto livre, escolha única ou múltipla escolha) no editor do passo "Métodos de pontuar", com introdução opcional.
+- O participante responde no próprio cartão (um `fieldset` com `legend` por pergunta, "(obrigatória)" em texto, erros por pergunta e resumo de erros em `aria-live`) e envia pelo `complete-entry` com `surveyAnswers`:
+
+```json
+{ "token": "…", "entryId": 60,
+  "surveyAnswers": [ { "questionId": "q1", "optionIds": ["o1"] }, { "questionId": "q2", "text": "Uso todo dia" } ] }
+```
+
+- O servidor confere: obrigatórias respondidas; texto de 1 a 300 caracteres (aparado); opções que existem; `single` com exatamente 1 opção; `multiple` com ao menos 1 opção se obrigatória; pergunta desconhecida ou repetida é recusada. A recusa é `INVALID_SURVEY` com `erros`, uma mensagem por pergunta (`"q1: …"`).
+- Aceitas, as respostas são gravadas em `client_entries.answer_data` (`jsonb`) como **retrato**, com o texto da pergunta e das opções da época:
+
+```json
+[
+  { "questionId": "q1", "question": "Qual produto você prefere?", "answer": ["Camiseta"] },
+  { "questionId": "q2", "question": "Por quê?", "answer": "Uso todo dia" }
+]
+```
+
+### Assinar a newsletter
+
+- O organizador escreve o **texto de consentimento** (obrigatório, até 300 caracteres). No cartão, ele é o `label` da caixa de consentimento.
+- O participante marca a caixa e confirma. O `complete-entry` exige que o participante **tenha e-mail** (`EMAIL_REQUIRED`; o cartão explica que é preciso e-mail) e `consent: true` (`CONSENT_REQUIRED`).
+- O consentimento grava a data (`completed_at`) e o **texto exibido naquele momento** em `client_entries.entry_value`. Uma vez só: a tarefa não pode ser diária.
+- **Exportação CSV**: `GET api/Client/newsletter/{campaignId}` (autenticado, dono; outro dono → `404`) devolve `newsletter-{campaignId}.csv` (`text/csv; charset=utf-8`):
+  - UTF-8 com BOM, linhas terminadas em **CRLF**;
+  - cabeçalho `Nome,E-mail,Data,Consentimento`; data `yyyy-MM-dd HH:mm:ss` (UTC);
+  - uma linha por participante (o primeiro consentimento aprovado);
+  - todo valor entre aspas, com aspas internas dobradas (`""`);
+  - **neutralização de fórmulas**: valores que começam com `=`, `+`, `-`, `@`, tab ou CR ganham um `'` no início, para a planilha nunca executá-los;
+  - consentimentos de uma tarefa de newsletter **removida** não saem no CSV.
+
+```csv
+Nome,E-mail,Data,Consentimento
+"Ana","ana@x.com","2026-12-06 18:00:00","Quero receber novidades da Loja X"
+```
+
+A integração com serviços de e-mail marketing fica para o nível 4.
+
+### Bônus de fidelidade
+
+- O organizador define o **mínimo de campanhas anteriores** (1 a 10, padrão 1). O participante clica em "Resgatar bônus".
+- Elegível quando o **e-mail normalizado** do participante aparece em pelo menos esse número de **outras** campanhas do **mesmo organizador** (`COUNT(DISTINCT campaign_id)` em `clients`, `ClientRepository.CountOtherCampaignsByEmail`). Conta a inscrição em qualquer outra campanha do dono, **publicada ou não**, independentemente de ter pontuado.
+- Recusas: `EMAIL_REQUIRED` (participante sem e-mail) e `LOYALTY_NOT_ELIGIBLE`, com mensagem fixa ("Bônus para quem já participou antes") que **não revela** quais nem quantas campanhas foram encontradas.
+- Uma vez só: a tarefa não pode ser diária.
+- Indicação e fidelidade usam o e-mail informado na inscrição, sem exigir verificação: ainda não existe fluxo de verificação de e-mail do participante.
+
+---
+
 ## Regras de cumprimento
 
-O participante cumpre uma tarefa com `POST api/Public/complete-entry` (anônimo), enviando o **token secreto** dele e, nas ações com resposta, o valor digitado em `entryValue`:
+O participante cumpre uma tarefa com `POST api/Public/complete-entry` (anônimo), enviando o **token secreto** dele e, conforme o tipo, o valor digitado em `entryValue`, o consentimento (`consent`) ou as respostas da pesquisa (`surveyAnswers`):
 
 ```json
 { "token": "<token secreto>", "entryId": 45, "entryValue": "VIRALT2026" }
 ```
 
-Nas ações de link, na ação personalizada e na agenda, `entryValue` é ignorado.
+Nas ações de link, na ação personalizada, na agenda e no bônus de fidelidade, `entryValue` é ignorado. Envio de arquivo e compra manual usam o `submit-entry` (veja [Envio de arquivo](#envio-de-arquivo-submit-entry)).
 
 As regras ficam no servidor (`EntryCompletionService`), não só na interface. São avaliadas **nesta ordem**, e a primeira que falha define a recusa:
 
@@ -218,17 +420,32 @@ As regras ficam no servidor (`EntryCompletionService`), não só na interface. S
 3. **Tarefa da mesma campanha** do participante. Uma tarefa de outra campanha é tratada como inexistente.
 4. **Campanha aberta**: publicada, com `status` diferente de 3 (encerrada), 4 (pausada) e 5 (arquivada), e com o horário atual entre `startTime` e `endTime`.
 5. **Tarefa cumprível**: tipo habilitado (`EntryActionTypes.Enabled`) e, nas ações de link, com `targetUrl` preenchida.
-6. **Obrigatórias primeiro**: se a tarefa não é obrigatória e existe uma obrigatória ainda não cumprida, a tarefa é recusada. Uma obrigatória que ninguém consegue cumprir (tipo desabilitado ou link sem URL) **não bloqueia**.
+6. **Obrigatórias primeiro**: se a tarefa não é obrigatória e existe uma obrigatória ainda não cumprida, a tarefa é recusada. Envio **em análise** conta como cumprido; envio **recusado**, não. Uma obrigatória que ninguém consegue cumprir (tipo desabilitado, link sem URL ou Indicar amigos antiga marcada como obrigatória) **não bloqueia**.
 7. **Desbloqueio**: se o total de pontos do participante é menor que `unlockAfterPoints`, a tarefa está bloqueada. A resposta traz `pointsMissing` (quantos pontos faltam).
-8. **Única ou diária**:
-   - tarefa não diária já cumprida é recusada;
+8. **Única ou diária** (não vale para Indicar amigos, cujas linhas são uma por indicação creditada). Linhas recusadas são ignoradas:
+   - existe envio **em análise** da mesma tarefa: recusa `SUBMISSION_PENDING`;
+   - tarefa não diária já cumprida é recusada. Newsletter e fidelidade são sempre "uma vez só", mesmo que uma tarefa antiga esteja marcada como diária;
    - tarefa diária já cumprida **no mesmo dia-calendário** é recusada. O dia vira à meia-noite no **fuso da campanha** (`campaigns.timezone`, IANA). Sem fuso, ou com fuso desconhecido, vale `America/Sao_Paulo`.
-9. **Resposta por tipo** (feature 008), logo antes de gravar:
+9. **Resposta por tipo**, logo antes de gravar:
    - **8 Código secreto**: primeiro o bloqueio por tentativas (`TOO_MANY_ATTEMPTS`), depois a comparação (`WRONG_CODE`);
    - **7 Pergunta bônus**: resposta de 1 a 300 caracteres (`INVALID_ANSWER`);
-   - **22 Carteira**: formato do endereço (`INVALID_WALLET`).
+   - **22 Carteira**: formato do endereço (`INVALID_WALLET`);
+   - **3 Indicar amigos**: sempre recusado (`REFERRAL_AUTOMATIC`), porque o crédito é automático;
+   - **5 Enviar arquivo e 16 Compra manual**: sempre recusados (`FILE_REQUIRED`); use o `submit-entry`;
+   - **4 Newsletter**: participante com e-mail (`EMAIL_REQUIRED`) e `consent: true` (`CONSENT_REQUIRED`);
+   - **46 Pesquisa**: respostas válidas (`INVALID_SURVEY` com `erros` por pergunta);
+   - **47 Bônus de fidelidade**: participante com e-mail (`EMAIL_REQUIRED`) e ao menos N campanhas anteriores do mesmo dono (`LOYALTY_NOT_ELIGIBLE`).
 
-Se tudo passa, o servidor grava o cumprimento (`client_entries`) e soma os pontos em `clients.total_entries` num único `SaveChanges`. Nos tipos 7, 8 e 22, a resposta aparada (`Trim`) é gravada em `client_entries.entry_value`; nos demais tipos, a coluna fica `null`. Tentativas erradas não são gravadas.
+Se tudo passa, o servidor grava o cumprimento (`client_entries`, `status 1`) e soma os pontos em `clients.total_entries` num único `SaveChanges`. O que é gravado além disso:
+
+| Tipo | Coluna | Valor |
+|---|---|---|
+| 7, 8, 22 | `entry_value` | Resposta aparada (`Trim`) |
+| 4 | `entry_value` | Texto de consentimento atual da tarefa |
+| 46 | `answer_data` | Retrato das respostas |
+| Demais | — | Nada (`null`) |
+
+Tentativas erradas não são gravadas.
 
 ### Limite de tentativas do código secreto
 
@@ -239,7 +456,12 @@ Se tudo passa, o servidor grava o cumprimento (`client_entries`) e soma os ponto
 
 ### Rate limit por IP
 
-O `complete-entry` tem a policy de rate limit **`entry`**: **30 requisições por minuto por IP** (janela fixa). Acima disso, a API responde **`429`**. Vale para todas as tarefas, não só o código secreto.
+| Policy | Endpoint | Limite | Acima do limite |
+|---|---|---|---|
+| **`entry`** | `complete-entry` (todas as tarefas, inclusive pesquisa, newsletter e resgate do bônus) | **30 requisições por minuto por IP** (janela fixa) | `429` |
+| **`entry-upload`** | `submit-entry` | **5 envios por minuto por IP** (janela fixa) | `429` |
+
+As duas policies ficam em `backend/Viralt.Application/Startup.cs`. O limite de envios é mais baixo para proteger armazenamento e banda.
 
 ### Respostas
 
@@ -257,29 +479,85 @@ Recusa (`200` com `sucesso: false` e o campo `code`, que o frontend traduz pela 
 | `client_not_found` | Token inválido (inclui o uso do `referral_token`) |
 | `entry_not_found` | Tarefa inexistente ou de outra campanha |
 | `campaign_closed` | Campanha não publicada, com status 3, 4 ou 5, antes de `startTime` ou depois de `endTime` |
-| `entry_type_unavailable` | Tipo de ação não habilitado, ou ação de link sem URL |
-| `mandatory_pending` | Existe obrigatória cumprível não cumprida e a tarefa não é obrigatória |
+| `entry_type_unavailable` | Tipo de ação não habilitado, ou ação de link sem URL. No `submit-entry`, também tarefa que não é 5 nem 16 |
+| `mandatory_pending` | Existe obrigatória cumprível não cumprida (nem em análise) e a tarefa não é obrigatória |
 | `locked` | Total de pontos menor que `unlockAfterPoints` (com `pointsMissing`) |
-| `already_completed` | Tarefa não diária já cumprida |
+| `SUBMISSION_PENDING` | Já existe envio em análise desta tarefa |
+| `already_completed` | Tarefa não diária (ou "uma vez só") já cumprida |
 | `already_completed_today` | Tarefa diária já cumprida hoje, no fuso da campanha |
 | `TOO_MANY_ATTEMPTS` | Código secreto bloqueado após 5 erros seguidos (com `retryAfterSeconds`) |
 | `WRONG_CODE` | Código secreto diferente do código do organizador |
-| `INVALID_ANSWER` | Pergunta bônus com resposta vazia ou acima de 300 caracteres |
+| `INVALID_ANSWER` | Pergunta bônus com resposta vazia ou acima de 300 caracteres. No `submit-entry`, número do pedido acima de 100 caracteres |
 | `INVALID_WALLET` | Endereço de carteira fora de 26–128 caracteres de `[A-Za-z0-9:_-]` |
+| `REFERRAL_AUTOMATIC` | Indicar amigos: os pontos entram sozinhos quando um amigo se inscreve |
+| `FILE_REQUIRED` | Enviar arquivo ou Compra manual pelo `complete-entry`, ou `submit-entry` sem arquivo |
+| `FILE_TOO_LARGE` | `submit-entry` com arquivo acima de 10 MB |
+| `INVALID_FILE_TYPE` | `submit-entry` com arquivo que não é JPG, PNG, WEBP, GIF ou PDF (pela assinatura) |
+| `CONSENT_REQUIRED` | Newsletter sem `consent: true` |
+| `EMAIL_REQUIRED` | Newsletter ou fidelidade com participante sem e-mail |
+| `INVALID_SURVEY` | Pesquisa com obrigatória sem resposta, opção ou pergunta desconhecida, cardinalidade errada ou texto inválido (com `erros`) |
+| `LOYALTY_NOT_ELIGIBLE` | Bônus de fidelidade sem campanhas anteriores suficientes (mensagem fixa, sem números) |
 
-Os códigos novos (feature 008) estão em maiúsculas; os antigos continuam em minúsculas. Exemplo de bloqueio:
+Os códigos das features 008 e 009 estão em maiúsculas; os antigos continuam em minúsculas. Exemplos:
 
 ```json
 { "sucesso": false, "code": "TOO_MANY_ATTEMPTS", "mensagem": "Too many wrong codes. Try again later", "retryAfterSeconds": 587 }
 ```
 
-Acima de 30 requisições por minuto do mesmo IP, a resposta é `429`, sem corpo `sucesso`.
+```json
+{ "sucesso": false, "code": "INVALID_SURVEY", "mensagem": "Invalid survey answers", "erros": ["q1: …"] }
+```
+
+Acima do rate limit, a resposta é `429`, sem corpo `sucesso`.
+
+### Envio de arquivo (`submit-entry`)
+
+`POST api/Public/submit-entry` (anônimo, `multipart/form-data`, rate limit `entry-upload`), com os campos `token`, `entryId`, `file` (obrigatório) e `orderNumber` (opcional, até 100 caracteres, só na Compra manual). O `RequestSizeLimit` do endpoint é 11 MB.
+
+Ordem das conferências:
+
+1. Regras 1 a 8 do `complete-entry` (mesma ordem, com os estados de moderação);
+2. tipo 5 ou 16, senão `entry_type_unavailable`;
+3. arquivo presente, senão `FILE_REQUIRED`;
+4. tamanho até 10 MB, senão `FILE_TOO_LARGE`;
+5. número do pedido até 100 caracteres (aparado), senão `INVALID_ANSWER`. Ele vem **antes** da assinatura, para que nenhum arquivo seja gravado e depois recusado;
+6. assinatura JPG, PNG, WEBP, GIF ou PDF (`%PDF-`), conferida no upload, senão `INVALID_FILE_TYPE`;
+7. upload privado no S3 e gravação em `client_entries` com `status 2` e `entries_earned 0`.
+
+```mermaid
+flowchart TD
+    s(["Participante envia o arquivo pelo cartão"]) --> rl{"Até 5 envios/min deste IP?"}
+    rl -- não --> r429["HTTP 429"]
+    rl -- sim --> rules{"Regras 1 a 8 do complete-entry<br/>(em análise bloqueia, recusado é ignorado)"}
+    rules -- falha --> rr["Código da regra<br/>(ex.: SUBMISSION_PENDING)"]
+    rules -- passa --> t{"Tarefa 5 ou 16?"}
+    t -- não --> r1["entry_type_unavailable"]
+    t -- sim --> f{"Arquivo presente?"}
+    f -- não --> r2["FILE_REQUIRED"]
+    f -- sim --> size{"Até 10 MB?"}
+    size -- não --> r3["FILE_TOO_LARGE"]
+    size -- sim --> order{"Número do pedido até 100 caracteres?"}
+    order -- não --> r4["INVALID_ANSWER"]
+    order -- sim --> sig{"Assinatura JPG, PNG, WEBP, GIF ou PDF?"}
+    sig -- não --> r5["INVALID_FILE_TYPE"]
+    sig -- sim --> up["Upload privado no S3<br/>submissions/{campaignId}/{guid}.{ext}"]
+    up --> row["Grava client_entries<br/>status 2, entries_earned 0"]
+    row --> ok(["sucesso: status 2, entriesEarned 0"])
+```
+
+Sucesso:
+
+```json
+{ "sucesso": true, "status": 2, "entriesEarned": 0, "totalEntries": 8, "completedAt": "2026-12-06T18:00:00" }
+```
+
+Falha do S3 responde `502` com mensagem genérica (como no upload de imagens). No navegador, o cartão confere tipo e tamanho antes de enviar (`accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"`).
 
 ### Diagrama do cumprimento de tarefa
 
 ```mermaid
 flowchart TD
-    start(["Participante aciona o cartão<br/>(link, Fiz, Enviar ou agenda)"]) --> rl{"Até 30 req/min deste IP?"}
+    start(["Participante aciona o cartão<br/>(link, Fiz, Enviar, agenda, pesquisa, newsletter ou resgate)"]) --> rl{"Até 30 req/min deste IP?"}
     rl -- não --> r429["HTTP 429"]
     rl -- sim --> body{"Corpo presente?"}
     body -- não --> r0["invalid_request"]
@@ -291,13 +569,17 @@ flowchart TD
     openc -- não --> r3["campaign_closed"]
     openc -- sim --> type{"Tipo habilitado e,<br/>se for link, com URL?"}
     type -- não --> r4["entry_type_unavailable"]
-    type -- sim --> mand{"Tarefa não obrigatória e há obrigatória<br/>cumprível pendente?"}
+    type -- sim --> mand{"Tarefa não obrigatória e há obrigatória<br/>cumprível pendente?<br/>(em análise conta como cumprida)"}
     mand -- sim --> r5["mandatory_pending"]
     mand -- não --> lock{"Total de pontos menor que unlockAfterPoints?"}
     lock -- sim --> r6["locked + pointsMissing"]
-    lock -- não --> prev{"Já cumprida antes?"}
+    lock -- não --> isref{"Indicar amigos (3)?"}
+    isref -- sim --> answer
+    isref -- não --> pend{"Envio em análise desta tarefa?"}
+    pend -- sim --> rp["SUBMISSION_PENDING"]
+    pend -- não --> prev{"Já cumprida antes?<br/>(recusadas ignoradas)"}
     prev -- não --> answer
-    prev -- sim --> daily{"É diária?"}
+    prev -- sim --> daily{"É diária e não é<br/>newsletter nem fidelidade?"}
     daily -- não --> r7["already_completed"]
     daily -- sim --> today{"Cumprida hoje no fuso da campanha?<br/>fallback America/Sao_Paulo"}
     today -- sim --> r8["already_completed_today"]
@@ -314,7 +596,18 @@ flowchart TD
     answer -- "22 Carteira" --> w{"26 a 128 caracteres de [A-Za-z0-9:_-]?"}
     w -- não --> r12["INVALID_WALLET"]
     w -- sim --> credit
-    answer -- "Link, 6 e 49 (honra)" --> credit["Grava client_entries (entry_value só em 7, 8 e 22)<br/>e soma clients.total_entries num único SaveChanges"]
+    answer -- "3 Indicar amigos" --> r13["REFERRAL_AUTOMATIC"]
+    answer -- "5 e 16 (envio)" --> r14["FILE_REQUIRED (use submit-entry)"]
+    answer -- "4 Newsletter" --> nl{"Tem e-mail e consent = true?"}
+    nl -- não --> r15["EMAIL_REQUIRED ou CONSENT_REQUIRED"]
+    nl -- sim --> credit
+    answer -- "46 Pesquisa" --> sv{"Respostas válidas?"}
+    sv -- não --> r16["INVALID_SURVEY + erros"]
+    sv -- sim --> credit
+    answer -- "47 Fidelidade" --> ly{"Tem e-mail e N campanhas<br/>anteriores do mesmo dono?"}
+    ly -- não --> r17["EMAIL_REQUIRED ou LOYALTY_NOT_ELIGIBLE"]
+    ly -- sim --> credit
+    answer -- "Link, 6 e 49 (honra)" --> credit["Grava client_entries (status 1; entry_value em 4, 7, 8 e 22;<br/>answer_data em 46) e soma clients.total_entries num único SaveChanges"]
     credit --> ok(["sucesso: entriesEarned, totalEntries, completedAt"])
 ```
 
@@ -324,12 +617,17 @@ O frontend (`frontend/src/Services/entryMethodState.ts`) reflete as mesmas regra
 
 | Estado | Condição | Botão / texto de apoio |
 |---|---|---|
+| `pending` | Envio em análise (5, 16) sem aprovado. Vence até a campanha encerrada, porque a decisão ainda vem | "Em análise" (texto, não só cor), sem novo envio |
 | `closed` | Campanha fora do período ou encerrada | Desabilitado, "Campanha encerrada" |
 | `waitingMandatory` | Tarefa não obrigatória e existe obrigatória não cumprida | Desabilitado, "Conclua as tarefas obrigatórias primeiro" |
-| `locked` | Total de pontos menor que o desbloqueio | Desabilitado com cadeado, "Faltam N pontos para liberar" |
+| `locked` | Total de pontos menor que o desbloqueio | Desabilitado com cadeado, "Faltam N pontos para liberar". Na indicação, o link fica escondido e o cartão explica que as indicações pontuam depois de liberar |
+| `referralCapped` | Indicar amigos com o limite de indicações atingido | "Limite atingido" |
 | `doneToday` | Diária já cumprida hoje (fuso da campanha) | "Concluída hoje", "Disponível de novo amanhã" |
-| `done` | Não diária já cumprida | "Concluída" |
-| `available` | Caso contrário | Botão com o texto da ação (`entryActions.<key>.cta`) ou campo + envio, nas ações com resposta |
+| `done` | Não diária já cumprida (aprovada) | "Concluída" |
+| `rejected` | Último envio recusado | "Recusado: {motivo}" (texto puro), com novo envio |
+| `available` | Caso contrário | Botão com o texto da ação (`entryActions.<key>.cta`), campo + envio, formulário da pesquisa, caixa de consentimento, seletor de arquivo ou link de indicação |
+
+Indicar amigos nunca fica "Concluída": o cartão conta as indicações que pontuaram (linhas aprovadas da tarefa) e fica `available` até o limite.
 
 Um visitante não inscrito que toca numa tarefa é levado ao formulário de inscrição, com a dica "Inscreva-se para ganhar pontos".
 
@@ -350,7 +648,7 @@ Um visitante não inscrito que toca numa tarefa é levado ao formulário de insc
 
 ## Respostas para o organizador
 
-O organizador vê as respostas das tarefas de **Pergunta bônus (7)**, **Código secreto (8)** e **Carteira de criptomoedas (22)** (`EntryActionTypes.AnswerTypes`).
+O organizador vê as respostas das tarefas de **Pergunta bônus (7)**, **Código secreto (8)**, **Carteira de criptomoedas (22)** e **Pesquisa (46)** (`EntryActionTypes.AnswerTypes`).
 
 ### API
 
@@ -359,25 +657,44 @@ O organizador vê as respostas das tarefas de **Pergunta bônus (7)**, **Código
 ```json
 [
   { "clientId": 7, "entryId": 45, "entryType": 7, "entryTitle": "Qual seu sabor favorito?",
-    "value": "Morango", "completedAt": "2026-12-06T15:00:00" }
+    "value": "Morango", "completedAt": "2026-12-06T15:00:00" },
+  { "clientId": 7, "entryId": 60, "entryType": 46, "entryTitle": "Pesquisa rápida", "value": null,
+    "answers": [ { "questionId": "q1", "question": "Qual produto você prefere?", "answer": ["Camiseta"] } ],
+    "completedAt": "2026-12-06T18:00:00" }
 ]
 ```
 
-- Vem de `client_entries` com o join nas tarefas da campanha, filtrado pelos tipos 7, 8 e 22 e com `entry_value` preenchido, ordenado por participante e data (`EntryAnswerService`).
-- Tarefas de outros tipos ficam fora.
+- Vem de `client_entries` com o join nas tarefas da campanha, filtrado pelos tipos 7, 8, 22 (com `entry_value` preenchido) e 46 (com `answer_data`), ordenado por participante e data (`EntryAnswerService`).
+- No tipo 46, `value` é nulo e `answers` traz o retrato de `answer_data` (texto da pergunta da época; `answer` é texto ou lista de opções).
+- Tarefas de outros tipos ficam fora. Envios moderados têm tela própria (veja [Tela de participantes](#tela-de-participantes)); consentimentos da newsletter saem no CSV.
 
 ### Tela de participantes
 
-Na lista de participantes da campanha (`ParticipantListPage`), a coluna **Respostas** mostra a contagem de respostas de cada participante e um botão que abre o modal **Respostas** (`AnswersModal.tsx`):
+Na lista de participantes da campanha (`ParticipantListPage`):
+
+**Coluna Respostas e modal Respostas.** A coluna mostra a contagem de respostas de cada participante e um botão que abre o modal **Respostas** (`AnswersModal.tsx`):
 
 - uma seção por tarefa com resposta, na ordem das tarefas, com o ícone e o nome da ação;
 - a tarefa sem resposta aparece como **"Sem resposta"**;
 - as respostas de uma tarefa diária aparecem da mais recente para a mais antiga, com data e hora;
 - o endereço da carteira tem um botão para copiar; o código secreto aparece como "código aceito";
+- a pesquisa mostra cada pergunta com a resposta (lista para múltipla escolha);
 - **todo valor é exibido como texto puro** (nunca interpretado como HTML), inclusive respostas com `<script>`;
 - em telas pequenas, o modal ocupa a tela inteira.
 
-As respostas são carregadas sob demanda, sem pesar a listagem. Exportação em planilha não faz parte desta versão.
+As respostas são carregadas sob demanda, sem pesar a listagem.
+
+**Aba Envios (moderação).** Quando a campanha tem tarefa Enviar arquivo (5) ou Compra manual (16), ou já tem envios, a página ganha as abas **Participantes** e **Envios** (`?tab=envios`, `SubmissionsPanel.tsx`):
+
+- selo com o número de envios em análise ("N em análise", em texto, não só cor) e filtro por estado (todos, em análise, aprovados, recusados);
+- lista com participante, tarefa, data do envio, número do pedido, pontos e estado, dos mais recentes para os mais antigos;
+- visualizador: a imagem é carregada por `fetch` autenticado (`clientService.getSubmissionFile` → Blob → `URL.createObjectURL`, revogado ao fechar); o PDF abre em nova aba a partir do Blob. O endereço do arquivo nunca aparece;
+- **Aprovar** sem confirmação; **Recusar** abre um modal com o motivo opcional (até 300 caracteres); depois da decisão, o foco vai para o próximo pendente;
+- `409` (já analisado ou tarefa removida) aparece como mensagem na tela.
+
+**Exportar newsletter (CSV).** Quando a campanha tem tarefa Newsletter (4), o botão **Exportar newsletter (CSV)** baixa o arquivo de `GET api/Client/newsletter/{campaignId}`. Sem consentimentos, a tela avisa que a lista está vazia.
+
+A exportação das respostas em planilha ainda não faz parte desta versão.
 
 ---
 
@@ -408,15 +725,15 @@ O erro do campo é `eventEndAt: informe o fim do evento ou a data de término da
 
 Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam gravados como inteiro em `campaign_entries.entry_type`. No modal "Escolher ação" do construtor, as ações aparecem agrupadas por categoria (Redes sociais, Engajamento, Compras, Outros); dentro de cada grupo, as disponíveis vêm primeiro. Só as disponíveis são selecionáveis; as demais aparecem com o selo "Em breve".
 
-**Status nesta versão: 41 disponíveis (níveis 1 e 2), 8 "Em breve" (níveis 3 e 4).**
+**Status nesta versão: 47 disponíveis (níveis 1, 2 e 3), 2 "Em breve" (nível 4).**
 
 | Valor | `EntryActionType` | Nome (pt) | Categoria | Nível | `kind` | Texto do botão (pt) | Status |
 |---|---|---|---|---|---|---|---|
 | 1 | `VisitPage` | Visitar página | Engajamento | 1 | `link` | Visitar página | **Disponível** |
 | 2 | `InstagramFollow` | Seguir no Instagram | Redes sociais | 1 | `link` | Seguir no Instagram | **Disponível** |
-| 3 | `ReferAFriend` | Indicar amigos | Engajamento | 3 | — | — | Em breve |
-| 4 | `NewsletterSubscription` | Assinar a newsletter | Engajamento | 3 | — | — | Em breve |
-| 5 | `UploadFile` | Enviar arquivo | Engajamento | 3 | — | — | Em breve |
+| 3 | `ReferAFriend` | Indicar amigos | Engajamento | 3 | `referral` | Indicar amigos (o cartão mostra o link, sem botão de cumprir) | **Disponível** |
+| 4 | `NewsletterSubscription` | Assinar a newsletter | Engajamento | 3 | `newsletter` | Assinar a newsletter | **Disponível** |
+| 5 | `UploadFile` | Enviar arquivo | Engajamento | 3 | `upload` | Enviar arquivo | **Disponível** |
 | 6 | `CreateYourOwn` | Ação personalizada | Outros | 2 | `custom` | Fiz | **Disponível** |
 | 7 | `BonusFormField` | Pergunta bônus | Engajamento | 2 | `question` | Responder | **Disponível** |
 | 8 | `SecretCode` | Código secreto | Engajamento | 2 | `secretCode` | Enviar código | **Disponível** |
@@ -427,7 +744,7 @@ Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam grava
 | 13 | `Pinterest` | Pinterest | Redes sociais | 1 | `link` | Seguir no Pinterest | **Disponível** |
 | 14 | `ShopifyPurchase` | Compra na Shopify | Compras | 4 | — | — | Em breve |
 | 15 | `WooCommercePurchase` | Compra no WooCommerce | Compras | 4 | — | — | Em breve |
-| 16 | `ManualPurchase` | Compra manual | Compras | 3 | — | — | Em breve |
+| 16 | `ManualPurchase` | Compra manual | Compras | 3 | `purchase` | Enviar comprovante | **Disponível** |
 | 17 | `Threads` | Threads | Redes sociais | 1 | `link` | Seguir no Threads | **Disponível** |
 | 18 | `Twitch` | Twitch | Redes sociais | 1 | `link` | Seguir na Twitch | **Disponível** |
 | 19 | `LinkedIn` | LinkedIn | Redes sociais | 1 | `link` | Seguir no LinkedIn | **Disponível** |
@@ -457,14 +774,14 @@ Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam grava
 | 43 | `Crowdfunding` | Financiamento coletivo | Outros | 1 | `link` | Apoiar o projeto | **Disponível** |
 | 44 | `ProductHunt` | Product Hunt | Outros | 1 | `link` | Votar no Product Hunt | **Disponível** |
 | 45 | `Vimeo` | Vimeo | Redes sociais | 1 | `link` | Seguir no Vimeo | **Disponível** |
-| 46 | `Survey` | Pesquisa | Engajamento | 3 | — | — | Em breve |
-| 47 | `LoyaltyBonus` | Bônus de fidelidade | Outros | 3 | — | — | Em breve |
+| 46 | `Survey` | Pesquisa | Engajamento | 3 | `survey` | Responder pesquisa | **Disponível** |
+| 47 | `LoyaltyBonus` | Bônus de fidelidade | Outros | 3 | `loyalty` | Resgatar bônus | **Disponível** |
 | 48 | `Goodreads` | Goodreads | Redes sociais | 1 | `link` | Seguir no Goodreads | **Disponível** |
 | 49 | `AddToCalendar` | Adicionar à agenda | Engajamento | 2 | `calendar` | Adicionar à agenda | **Disponível** |
 
-Os textos em inglês e espanhol ficam em `frontend/public/locales/{en,es}/translation.json`. O desenho dos botões e cartões está em `docs/design/entry-methods.md` e `docs/design/components.md`.
+Os textos em inglês e espanhol ficam em `frontend/public/locales/{en,es}/translation.json`. O desenho dos botões e cartões está em `docs/design/entry-methods.md` e `docs/design/components.md` (cartões do nível 3 em §31–§33).
 
-O valor 3 (Indicar amigos) coincide com tarefas do seed antigo e continua indisponível. O valor 2 (Instagram) passou a ser de link: tarefas antigas sem link seguem as regras de [tarefa de link sem URL](#ações-de-link).
+O valor 3 (Indicar amigos) coincide com tarefas do seed antigo, que passam a funcionar como Indicar amigos sem limite. O valor 2 (Instagram) passou a ser de link: tarefas antigas sem link seguem as regras de [tarefa de link sem URL](#ações-de-link).
 
 ---
 
@@ -475,15 +792,15 @@ Cada ação nova terá a própria especificação (campos próprios, verificaç�
 | # | Onde | O que fazer | Responsável |
 |---|---|---|---|
 | 1 | `backend/Viralt.DTO/Campaign/EntryActionType.cs` (enum) | Usar o valor que já existe. Nunca renumerar nem reutilizar um valor | `dotnet-developer` |
-| 2 | `EntryActionTypes`, no mesmo arquivo | **Ação de link**: incluir o tipo em `LinkTypes` (ele entra em `Enabled` automaticamente, e passam a valer a URL obrigatória e a honra). **Outra ação**: incluir em `Enabled`; se o cumprimento guardar a resposta do participante, incluir também em `AnswerTypes` (ela passa a ser gravada em `client_entries.entry_value` e a aparecer em `GET api/Client/answers/{campaignId}`). Estar em `Enabled` libera o `insert`/`update` e o `complete-entry` | `dotnet-developer` |
-| 3 | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs` | Ação de link: nada a fazer (o bloco `When(IsLink)` já cobre). Outra ação: adicionar um bloco `When(x => x.EntryType == (int)EntryActionType.<Tipo>, ...)` com as regras dos campos próprios, uma mensagem por campo. Regras que dependem da campanha ficam no `CampaignEntryService` (e no `CampaignService`, se afetarem a publicação) | `dotnet-developer` |
-| 4 | `backend/Viralt.Domain/Services/EntryCompletionService.cs` | Se a ação conferir a resposta do participante, tratar o `entryValue` em `CheckAnswer`, com um `code` de recusa novo em `EntryCompletionCodes` (`EntryCompletionResult.cs`). Ações de honra não precisam de mudança | `dotnet-developer` |
-| 5 | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs` | Se a ação tiver um campo privado, garantir que ele está em `descriptor.Ignore(...)`. Campos novos públicos são expostos explicitamente | `dotnet-developer` |
-| 6 | `frontend/src/Services/entryActionCatalog.ts` | Ação de link: incluir o tipo em `LINK_TYPES` (espelho de `LinkTypes`). Outra ação: incluir em `ANSWER_KINDS` com o `kind` dela e, se guardar resposta, em `ANSWER_TYPES`. `ENABLED_TYPES` é derivado dos dois. O `define()` preenche `kind`, `ctaKey` (`entryActions.<key>.cta`) e `extraFields` (por `KIND_FIELDS`). Um `kind` novo entra em `EntryActionKind` (`frontend/src/types/entryAction.ts`), em `KIND_FIELDS` e no cartão (`Components/EntryMethodCard`). Campos novos entram em `EntryActionExtraField`, na validação (`entryMethodValidation.ts`) e no passo do construtor (`steps/EntriesStep.tsx`). Se for plataforma, incluir a cor em `PLATFORM_TOKEN` | `react-developer` |
-| 7 | `frontend/public/locales/{pt,en,es}/translation.json` | Conferir `entryActions.<key>.name` e `defaultLabel` e adicionar **`entryActions.<key>.cta`** (texto do botão), `urlPlaceholder` (ações de link), os rótulos e dicas dos campos novos e os erros novos em `entryMethod.errors.<code>`, nos três idiomas | `react-developer` |
-| 8 | Testes | Cobrir validador, `EntryCompletionService`, GraphQL (campo privado fora), catálogo (contagem de disponíveis), validação, cartão e estados no frontend | `qa-developer` |
+| 2 | `EntryActionTypes`, no mesmo arquivo | **Ação de link**: incluir o tipo em `LinkTypes` (ele entra em `Enabled` automaticamente, e passam a valer a URL obrigatória e a honra). **Outra ação**: incluir em `Enabled`; se o cumprimento guardar a resposta do participante para o modal Respostas, incluir também em `AnswerTypes`; se os pontos dependerem da aprovação do organizador (envio pelo `submit-entry`, aba Envios), incluir em **`ModeratedTypes`**; se a ação nunca puder ser diária, incluir em **`OnceOnlyTypes`** (o validador recusa `daily: true` e o cumprimento a trata como "uma vez só"). Estar em `Enabled` libera o `insert`/`update` e o cumprimento | `dotnet-developer` |
+| 3 | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs` | Ação de link: nada a fazer (o bloco `When(IsLink)` já cobre). Outra ação: adicionar um bloco `When(x => x.EntryType == (int)EntryActionType.<Tipo>, ...)` com as regras dos campos próprios, uma mensagem por campo (estruturas aninhadas, como a pesquisa, usam validadores filhos, por exemplo `EntrySurveyValidators.cs`). Regras que dependem da campanha ficam no `CampaignEntryService` (e no `CampaignService`, se afetarem a publicação) | `dotnet-developer` |
+| 4 | `backend/Viralt.Domain/Services/EntryCompletionService.cs` | Se a ação conferir a entrada do participante, tratá-la em `CheckAnswer`, com um `code` de recusa novo em `EntryCompletionCodes` (`EntryCompletionResult.cs`). Ações moderadas passam pelo `EntrySubmissionService`. Ações de honra não precisam de mudança | `dotnet-developer` |
+| 5 | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs` e `ClientEntryType.cs` | Se a ação tiver um campo privado, garantir que ele está em `descriptor.Ignore(...)` (como `entryValue`, `fileKey`, `fileContentType` e `answerData`). Campos novos públicos são expostos explicitamente | `dotnet-developer` |
+| 6 | `frontend/src/Services/entryActionCatalog.ts` | Ação de link: incluir o tipo em `LINK_TYPES` (espelho de `LinkTypes`). Outra ação: incluir em `ANSWER_KINDS` com o `kind` dela e, se guardar resposta, em `ANSWER_TYPES`; se for "uma vez só", o `kind` entra em `ONCE_ONLY_KINDS` (checkbox Diária desabilitado); se for moderada, em `MODERATED_KINDS`. `ENABLED_TYPES` é derivado de `LINK_TYPES` e `ANSWER_KINDS`. O `define()` preenche `kind`, `ctaKey` (`entryActions.<key>.cta`), `extraFields` (por `KIND_FIELDS`), `onceOnly` e `moderated`. Um `kind` novo entra em `EntryActionKind` (`frontend/src/types/entryAction.ts`), em `KIND_FIELDS` e no cartão (`Components/EntryMethodCard`). Campos novos entram em `EntryActionExtraField`, na validação (`entryMethodValidation.ts`) e no passo do construtor (`steps/EntriesStep.tsx`). Estados novos do cartão entram em `entryMethodState.ts`. Se for plataforma, incluir a cor em `PLATFORM_TOKEN` | `react-developer` |
+| 7 | `frontend/public/locales/{pt,en,es}/translation.json` | Conferir `entryActions.<key>.name` e `defaultLabel` e adicionar **`entryActions.<key>.cta`** (texto do botão), `urlPlaceholder` (ações de link), os rótulos e dicas dos campos novos, os estados novos e os erros novos em `entryMethod.errors.<code>`, nos três idiomas | `react-developer` |
+| 8 | Testes | Cobrir validador, `EntryCompletionService` (e `EntrySubmissionService`, se moderada), GraphQL (campo privado fora), catálogo (contagem de disponíveis), validação, cartão e estados no frontend | `qa-developer` |
 
-Se a ação precisar de uma coluna nova em `campaign_entries`, ela entra por migration EF Core, seguindo as convenções do banco (`snake_case`, `timestamp without time zone` para datas), como fez a `AddEntryEventDates`.
+Se a ação precisar de uma coluna nova em `campaign_entries` ou `client_entries`, ela entra por migration EF Core, seguindo as convenções do banco (`snake_case`, `timestamp without time zone` para datas, `jsonb` para estruturas lidas e gravadas inteiras), como fizeram a `AddEntryEventDates` e a `AddLevel3EntryMethods`.
 
 ---
 
@@ -512,16 +829,17 @@ flowchart LR
 ```
 
 - Os passos opcionais têm o selo "Opcional" e nunca bloqueiam o botão "Próximo". Se forem pulados, valem os padrões.
-- **Pendências que impedem a publicação**: título vazio, nenhuma tarefa, tarefa inválida (incluindo tarefa de link sem URL e agenda sem fim numa campanha sem término) e nenhum prêmio (em campanha de sorteio). Cada pendência é um link para o passo correspondente.
+- **Pendências que impedem a publicação**: título vazio, nenhuma tarefa, tarefa inválida (incluindo tarefa de link sem URL, agenda sem fim numa campanha sem término, newsletter sem texto de consentimento, envio de arquivo sem instrução e pesquisa inválida) e nenhum prêmio (em campanha de sorteio). Cada pendência é um link para o passo correspondente.
 
 ### Passo "Métodos de pontuar"
 
 1. Sem tarefas, o passo explica que o participante ganha pontos cumprindo tarefas e mostra o botão **Adicionar método de pontuar**.
-2. O botão abre o modal **Escolher ação**, com o catálogo agrupado por categoria, o ícone e a cor de cada plataforma e a busca por nome.
-3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada.
+2. O botão abre o modal **Escolher ação**, com o catálogo agrupado por categoria, o ícone e a cor de cada plataforma e a busca por nome. Com uma tarefa de indicação já adicionada, Indicar amigos aparece desabilitada com "Já adicionada".
+3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada. Diária fica desabilitada em Indicar amigos, Newsletter e Bônus de fidelidade.
 4. O código secreto é um campo de senha com o botão Mostrar/Ocultar.
-5. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link), a pergunta, "Código definido", a rede ou a data do evento.
-6. Erros e avisos aparecem junto do campo: link inválido, campo obrigatório vazio, texto longo demais, fim do evento antes do início, pontos menores que 1 e desbloqueio inalcançável (só aviso).
+5. A Pesquisa tem um editor de perguntas: adicionar, reordenar e remover perguntas e opções, escolher o tipo (texto, escolha única, múltipla escolha) e marcar a pergunta como obrigatória.
+6. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link), a pergunta, "Código definido", a rede, a data do evento, "Sem limite" / "Até N indicações", o início do texto de consentimento ou da instrução de envio, "Comprovante" (+ "com número do pedido"), "N perguntas" ou "Quem participou de N campanha(s)".
+7. Erros e avisos aparecem junto do campo: link inválido, campo obrigatório vazio, texto longo demais, fim do evento antes do início, pontos menores que 1, limite ou mínimo fora da faixa, pergunta ou opção inválida e desbloqueio inalcançável (só aviso).
 
 ---
 
@@ -529,7 +847,7 @@ flowchart LR
 
 Em todos os passos, o organizador vê um preview da página pública, montado a partir dos dados **ainda não salvos** (campanha, prêmios e tarefas na ordem da lista).
 
-- O preview usa o mesmo componente da página pública (`CampaignPageView`) em `mode="preview"`. Os botões e os campos de resposta ficam inertes: o preview não chama a API, não cria inscrições e não credita pontos.
+- O preview usa o mesmo componente da página pública (`CampaignPageView`) em `mode="preview"`. Os botões, os campos de resposta, o formulário da pesquisa, a caixa de consentimento, o seletor de arquivo e o link de indicação ficam inertes: o preview não chama a API, não cria inscrições, não envia arquivos e não credita pontos.
 - Cada cartão mostra o ícone, o nome e o texto do botão da ação. Tarefas de link sem URL aparecem no preview, mas não na página pública.
 - **Telas a partir de 1280 px**: o preview fica numa coluna fixa à direita do formulário, dentro de uma moldura de celular de 375 px.
 - **Telas menores**: o botão **Ver preview** abre o preview num modal em tela cheia. O modal fecha com `Esc` ou com o botão Fechar, e o foco volta ao botão.
@@ -550,7 +868,14 @@ A página pública (`/c/:slug`) é mobile-first: uma coluna centralizada, cartõ
 | POST | `/api/CampaignEntry/update` | Altera uma tarefa |
 | POST | `/api/CampaignEntry/reorder` | Grava a ordem das tarefas |
 | DELETE | `/api/CampaignEntry/delete/{id}` | Remove uma tarefa (os cumprimentos são mantidos) |
-| GET | `/api/Client/answers/{campaignId}` | Respostas dos participantes nas tarefas 7, 8 e 22 |
+| GET | `/api/Client/answers/{campaignId}` | Respostas dos participantes nas tarefas 7, 8, 22 e 46 |
+| GET | `/api/Client/submissions/{campaignId}?status=2` | Envios das tarefas 5 e 16 (`EntrySubmissionInfo[]`, sem a chave do arquivo), mais recentes primeiro; `status` opcional (1, 2 ou 3) |
+| GET | `/api/Client/submission-file/{clientEntryId}` | Conteúdo do arquivo (proxy autenticado do S3), `inline`, `nosniff`, `private, no-store`. Falha do S3 → `502` |
+| POST | `/api/Client/submissions/{clientEntryId}/approve` | Em análise → aprovado; soma os pontos atuais da tarefa. Já decidido ou tarefa removida → `409` |
+| POST | `/api/Client/submissions/{clientEntryId}/reject` | Corpo `{ "reason": "Foto ilegível" }` (opcional, até 300; mais longo → `400`). Em análise → recusado |
+| GET | `/api/Client/newsletter/{campaignId}` | CSV dos consentimentos da newsletter (`newsletter-{campaignId}.csv`) |
+
+Outro dono, em qualquer rota, recebe `404`.
 
 Exemplos de corpo de `insert`/`update`:
 
@@ -583,18 +908,44 @@ Exemplos de corpo de `insert`/`update`:
 }
 ```
 
+```json
+{
+  "entryId": 0, "campaignId": 12, "entryType": 3,
+  "title": "Indique seus amigos", "entries": 3,
+  "daily": false, "mandatory": false, "unlockAfterPoints": 0,
+  "referralLimit": 2, "sortOrder": 3
+}
+```
+
+```json
+{
+  "entryId": 0, "campaignId": 12, "entryType": 46,
+  "title": "Pesquisa rápida", "entries": 2,
+  "daily": false, "mandatory": false, "unlockAfterPoints": 0,
+  "instructions": "Leva menos de um minuto.",
+  "survey": { "questions": [
+    { "id": "q1", "text": "Qual produto você prefere?", "kind": "single", "required": true,
+      "options": [ { "id": "o1", "text": "Camiseta" }, { "id": "o2", "text": "Boné" } ] }
+  ] },
+  "sortOrder": 4
+}
+```
+
 ### API pública
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/Public/complete-entry` | Cumpre uma tarefa (anônimo, com o token secreto). Rate limit `entry`: 30/min por IP, `429` acima disso |
+| POST | `/api/Public/register` | Inscrição. Com `?ref=` válido, registra a indicação e, se houver tarefa 3 liberada para quem indicou, credita os pontos dela. A resposta não muda |
+| POST | `/api/Public/complete-entry` | Cumpre uma tarefa (anônimo, com o token secreto; campos opcionais `entryValue`, `consent`, `surveyAnswers`). Rate limit `entry`: 30/min por IP, `429` acima disso |
+| POST | `/api/Public/submit-entry` | Envia arquivo das tarefas 5 e 16 (anônimo, multipart: `token`, `entryId`, `file`, `orderNumber`). Rate limit `entry-upload`: 5/min por IP, `429` acima disso |
 
 ### GraphQL
 
-- **Admin**: `campaignById(campaignId) { campaignEntries { entryId entryType title entries daily mandatory unlockAfterPoints sortOrder targetUrl icon entryLabel instructions eventStartAt eventEndAt } }`, filtrado pelo dono.
-- **Público**: `campaign(slug) { campaignEntries { entryId entryType title entries daily mandatory unlockAfterPoints sortOrder targetUrl icon entryLabel instructions eventStartAt eventEndAt } }`.
-- **Nunca expostos** (em nenhum schema): `entryValue` (código secreto), `externalProvider` e `externalEntryId`.
-- **Participante**: `myEntries(token)` devolve todas as linhas de cumprimento (`entryId`, `completedAt`, `entriesEarned`, `status`). Uma tarefa diária pode ter várias linhas.
+- **Admin**: `campaignById(campaignId) { campaignEntries { entryId entryType title entries daily mandatory unlockAfterPoints sortOrder targetUrl icon entryLabel instructions eventStartAt eventEndAt referralLimit minPreviousCampaigns surveyData } }`, filtrado pelo dono.
+- **Público**: `campaign(slug) { campaignEntries { … os mesmos campos … } }`.
+- **`surveyData`** é uma **string JSON** com a definição da pesquisa (na API REST, o mesmo conteúdo é o objeto `survey`).
+- **Nunca expostos** (em nenhum schema): `entryValue` (código secreto), `externalProvider` e `externalEntryId` da tarefa; `fileKey`, `fileContentType` e `answerData` do cumprimento.
+- **Participante**: `myEntries(token)` devolve todas as linhas de cumprimento (`entryId`, `completedAt`, `entriesEarned`, `status`, `rejectionReason`). Uma tarefa diária pode ter várias linhas; Indicar amigos tem uma linha por indicação creditada.
 
 ### Dados
 
@@ -604,6 +955,8 @@ erDiagram
     campaigns ||--o{ clients : "tem"
     clients ||--o{ client_entries : "cumpre"
     campaign_entries ||--o{ client_entries : "é cumprida em"
+    clients ||--o{ referrals : "indica"
+    campaign_entries |o--o{ referrals : "pontua"
 
     campaign_entries {
         bigint entry_id PK
@@ -616,45 +969,71 @@ erDiagram
         int unlock_after_points
         int sort_order
         varchar target_url "link (nível 1) ou link opcional (6)"
-        varchar entry_label "pergunta (7), rede (22), título do evento (49)"
+        varchar entry_label "pergunta (7), rede (22), evento (49), consentimento (4), rótulo do pedido (16)"
         varchar entry_value "código secreto (8), privado"
-        varchar instructions "instrução (6), dica do código (8)"
+        varchar instructions "instrução (5, 6, 16), dica (8), introdução (46)"
         timestamp event_start_at "início do evento (49)"
         timestamp event_end_at "fim do evento (49)"
+        int referral_limit "limite de indicações (3), nulo = sem limite"
+        int min_previous_campaigns "mínimo de campanhas anteriores (47)"
+        jsonb survey_data "perguntas da pesquisa (46)"
     }
     client_entries {
         bigint client_entry_id PK
         bigint client_id FK
         bigint entry_id FK
         timestamp completed_at
-        int entries_earned
-        varchar entry_value "resposta (7, 8, 22)"
+        int entries_earned "0 em análise ou recusado"
+        int status "1 aprovado, 2 em análise, 3 recusado"
+        varchar entry_value "resposta (7, 8, 22), consentimento (4), pedido (16)"
+        varchar file_key "chave privada no S3 (5, 16)"
+        varchar file_content_type "tipo detectado (5, 16)"
+        varchar rejection_reason "motivo da recusa"
+        timestamp reviewed_at "data da decisão"
+        jsonb answer_data "retrato das respostas (46)"
+    }
+    referrals {
+        bigint referral_id PK
+        bigint campaign_id FK
+        bigint referrer_client_id FK
+        bigint referred_client_id FK
+        bigint entry_id FK "tarefa 3 que pontuou, nulo se não pontuou"
+        int bonus_entries_awarded "pontos creditados ou 0"
+        timestamp created_at
     }
 ```
 
-- `client_entries` é 1:N com `campaign_entries`: uma tarefa diária gera uma linha por dia cumprido. Há um índice em `(client_id, entry_id)`.
-- `completed_at`, `event_start_at` e `event_end_at` são gravados em UTC (`timestamp without time zone`). A comparação de "mesmo dia" converte para o fuso da campanha.
-- `client_entries.entry_value` guarda a resposta aparada, só nos tipos 7, 8 e 22; nos demais, fica `null`.
+- `client_entries` é 1:N com `campaign_entries`: uma tarefa diária gera uma linha por dia cumprido, e Indicar amigos, uma linha por indicação creditada. Há um índice em `(client_id, entry_id)`.
+- `client_entries.status` já existia (padrão 1); todas as linhas anteriores à feature 009 são "aprovado". Linhas em análise ou recusadas não somam em `clients.total_entries`.
+- `referrals.entry_id` tem o FK `fk_campaign_entry_referral` (`ClientSetNull`).
+- `completed_at`, `reviewed_at`, `event_start_at` e `event_end_at` são gravados em UTC (`timestamp without time zone`). A comparação de "mesmo dia" converte para o fuso da campanha.
 
 ### Arquivos principais
 
 | Camada | Arquivo |
 |---|---|
-| Catálogo e conjuntos (`LinkTypes`, `AnswerTypes`, `Enabled`) | `backend/Viralt.DTO/Campaign/EntryActionType.cs` |
+| Catálogo e conjuntos (`LinkTypes`, `AnswerTypes`, `ModeratedTypes`, `OnceOnlyTypes`, `Enabled`) e `ClientEntryStatus` | `backend/Viralt.DTO/Campaign/EntryActionType.cs` |
 | Códigos de recusa | `backend/Viralt.DTO/Campaign/EntryCompletionResult.cs` |
-| Validação | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs` |
-| Regras de cumprimento, código secreto e tentativas | `backend/Viralt.Domain/Services/EntryCompletionService.cs` |
-| Regras que dependem da campanha (agenda sem fim) | `backend/Viralt.Domain/Services/CampaignEntryService.cs` |
+| Regras de arquivo (10 MB, pasta `submissions/`) | `backend/Viralt.DTO/Storage/SubmissionFileRules.cs` |
+| Validação | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs`, `EntrySurveyValidators.cs` |
+| Regras de cumprimento, código secreto, tentativas, pesquisa, newsletter, fidelidade e crédito de indicação | `backend/Viralt.Domain/Services/EntryCompletionService.cs` |
+| Envio de arquivo e moderação | `backend/Viralt.Domain/Services/EntrySubmissionService.cs` |
+| Exportação da newsletter (CSV) | `backend/Viralt.Domain/Services/NewsletterExportService.cs` |
+| Registro de indicação | `backend/Viralt.Domain/Services/ReferralService.cs` |
+| Regras que dependem da campanha (agenda sem fim, uma indicação por campanha) | `backend/Viralt.Domain/Services/CampaignEntryService.cs` |
 | Respostas para o organizador | `backend/Viralt.Domain/Services/EntryAnswerService.cs` |
 | Publicação | `backend/Viralt.Domain/Services/CampaignService.cs` |
-| Rate limit `entry` e `IMemoryCache` | `backend/Viralt.Application/Startup.cs` |
+| Upload privado e leitura do S3 (`UploadSubmissionAsync`, `OpenReadAsync`) | `backend/Viralt.Infra/AppServices/ImageAppService.cs` |
+| Contagem de campanhas anteriores (fidelidade) | `backend/Viralt.Infra/Repository/ClientRepository.cs` |
+| Rate limits `entry` e `entry-upload` e `IMemoryCache` | `backend/Viralt.Application/Startup.cs` |
 | Endpoints | `backend/Viralt.API/Controllers/PublicController.cs`, `ClientController.cs`, `CampaignEntryController.cs` |
-| GraphQL (campos privados fora) | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs` |
-| Migration das datas do evento | `backend/Viralt.Infra/Migrations/20261206205712_AddEntryEventDates.cs` |
-| Catálogo (frontend: `kind`, `ctaKey`, cores) | `frontend/src/Services/entryActionCatalog.ts` |
+| GraphQL (campos privados fora) | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs`, `ClientEntryType.cs` |
+| Migrations | `backend/Viralt.Infra/Migrations/20261206205712_AddEntryEventDates.cs`, `20261207012520_AddLevel3EntryMethods.cs` |
+| Catálogo (frontend: `kind`, `ctaKey`, `onceOnly`, `moderated`, cores) | `frontend/src/Services/entryActionCatalog.ts` |
 | Estados do cartão e visibilidade de link sem URL | `frontend/src/Services/entryMethodState.ts` |
 | Evento de agenda (`.ics` e Google Agenda) | `frontend/src/Services/calendarLinks.ts` |
 | Validação do construtor | `frontend/src/Services/entryMethodValidation.ts` |
 | Cartão da tarefa e formulário de resposta | `frontend/src/Components/EntryMethodCard/index.tsx`, `AnswerForm.tsx` |
 | Modal de respostas | `frontend/src/Pages/ParticipantListPage/AnswersModal.tsx` |
-| Especificações das features | `specs/005-campaign-entry-methods/`, `specs/008-simple-entry-methods/` |
+| Aba Envios (moderação) | `frontend/src/Pages/ParticipantListPage/SubmissionsPanel.tsx` |
+| Especificações das features | `specs/005-campaign-entry-methods/`, `specs/008-simple-entry-methods/`, `specs/009-level3-entry-methods/` |

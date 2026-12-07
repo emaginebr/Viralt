@@ -17,7 +17,12 @@ public class ReferralService : IReferralService
         _clientRepository = clientRepository;
     }
 
-    public ReferralInfo CreateReferral(long campaignId, long referrerClientId, long referredClientId, int bonusEntries)
+    /// <summary>
+    /// Records who referred whom (feature 009, research R6). No points here: the referrer is
+    /// credited only through the refer-a-friend entry (<see cref="IEntryCompletionService.CreditReferral"/>),
+    /// which then fills <c>entry_id</c> and <c>bonus_entries_awarded</c>.
+    /// </summary>
+    public ReferralInfo CreateReferral(long campaignId, long referrerClientId, long referredClientId)
     {
         var model = new Referral
         {
@@ -25,23 +30,10 @@ public class ReferralService : IReferralService
             ReferrerClientId = referrerClientId,
             ReferredClientId = referredClientId,
             CreatedAt = DbClock.UtcNow(),
-            BonusEntriesAwarded = bonusEntries
+            BonusEntriesAwarded = 0
         };
 
-        var saved = _repository.Insert(model);
-
-        // Credit bonus entries to referrer
-        if (bonusEntries > 0)
-        {
-            var referrer = _clientRepository.GetById(referrerClientId);
-            if (referrer != null)
-            {
-                referrer.TotalEntries += bonusEntries;
-                _clientRepository.Update(referrer);
-            }
-        }
-
-        return MapToDto(saved);
+        return MapToDto(_repository.Insert(model));
     }
 
     public List<ReferralInfo> ListByCampaign(long campaignId)

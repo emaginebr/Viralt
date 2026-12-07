@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Viralt.Domain.Models;
 using Viralt.Infra.Context;
 using Viralt.Infra.Interfaces.Repository;
@@ -47,6 +48,8 @@ public class CampaignEntryRepository : ICampaignEntryRepository<CampaignEntry>
         // ClientSetNull only nulls tracked dependents: load the completions so they are kept with
         // entry_id = NULL (the points already earned stay with the participants).
         _context.Entry(entity).Collection(e => e.ClientEntries).Load();
+        // Same for the referrals credited by a refer-a-friend entry (referrals.entry_id = NULL).
+        _context.Referrals.Where(r => r.EntryId == entryId).Load();
         _context.CampaignEntries.Remove(entity);
         _context.SaveChanges();
     }

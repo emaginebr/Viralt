@@ -1,5 +1,6 @@
 import type {
   ClientInfo, ClientListResult, ClientGetResult, StatusResult, EntryAnswerInfo, EntryAnswerListResult,
+  EntrySubmissionInfo, EntrySubmissionListResult,
 } from '../types/client';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
@@ -82,15 +83,79 @@ class ClientService {
   async getAnswers(campaignId: number): Promise<EntryAnswerListResult> {
     const response = await fetch(`${API_BASE}/answers/${campaignId}`, { headers: getHeaders(true) });
     const body = await this.handleResponse<EntryAnswerInfo[] | null>(response);
-    const answers = (Array.isArray(body) ? body : []).map((item) => ({
+    const answers = (Array.isArray(body) ? body : []).map((item): EntryAnswerInfo => ({
       clientId: item.clientId,
       entryId: item.entryId,
       entryType: item.entryType,
       entryTitle: item.entryTitle ?? '',
-      value: item.value ?? '',
+      // The survey (46) comes with `value: null` and its snapshot in `answers`.
+      value: item.value ?? (Array.isArray(item.answers) ? null : ''),
+      ...(Array.isArray(item.answers) ? { answers: item.answers } : {}),
       completedAt: item.completedAt ?? null,
     }));
     return { sucesso: true, mensagem: null, erros: null, answers };
+  }
+
+  /**
+   * Files and proofs of purchase sent to the moderated tasks (REST GET
+   * /api/Client/submissions/{campaignId}[?status=]). Without `status`, every submission (the page
+   * filters in memory so the counters of every filter are known). Another owner → 404 (ApiError).
+   */
+  async listSubmissions(campaignId: number, status?: number): Promise<EntrySubmissionListResult> {
+    const query = typeof status === 'number' ? `?status=${status}` : '';
+    const response = await fetch(`${API_BASE}/submissions/${campaignId}${query}`, { headers: getHeaders(true) });
+    const body = await this.handleResponse<EntrySubmissionInfo[] | null>(response);
+    return { sucesso: true, mensagem: null, erros: null, submissions: Array.isArray(body) ? body : [] };
+  }
+
+  /**
+   * The private file of a submission (REST GET /api/Client/submission-file/{clientEntryId}), as a
+   * Blob: the caller shows it through `URL.createObjectURL` and revokes it when done. The file never
+   * gets a public address.
+   */
+  async getSubmissionFile(clientEntryId: number): Promise<Blob> {
+    const response = await fetch(`${API_BASE}/submission-file/${clientEntryId}`, { headers: getHeaders(true, false) });
+    if (response.status === 401) {
+      this.config.onUnauthorized?.();
+      throw new Error('Unauthorized');
+    }
+    if (!response.ok) throw await readApiError(response);
+    return response.blob();
+  }
+
+  /**
+   * Approve a pending submission (REST POST /api/Client/submissions/{id}/approve): credits the
+   * current points of the task. 409 → ApiError with `code` `SUBMISSION_ALREADY_REVIEWED` or
+   * `SUBMISSION_ENTRY_DELETED`.
+   */
+  async approveSubmission(clientEntryId: number): Promise<StatusResult> {
+    const response = await fetch(`${API_BASE}/submissions/${clientEntryId}/approve`, {
+      method: 'POST', headers: getHeaders(true),
+    });
+    return this.handleResponse<StatusResult>(response);
+  }
+
+  /** Reject a pending submission with an optional reason (≤ 300, `null` when empty); 409 as in approve. */
+  async rejectSubmission(clientEntryId: number, reason: string | null): Promise<StatusResult> {
+    const trimmed = (reason ?? '').trim();
+    const response = await fetch(`${API_BASE}/submissions/${clientEntryId}/reject`, {
+      method: 'POST', headers: getHeaders(true), body: JSON.stringify({ reason: trimmed ? trimmed : null }),
+    });
+    return this.handleResponse<StatusResult>(response);
+  }
+
+  /**
+   * Newsletter subscribers of a campaign (REST GET /api/Client/newsletter/{campaignId}) as CSV
+   * (UTF-8 with BOM, built by the server). Returns the Blob and the file name to save.
+   */
+  async exportNewsletter(campaignId: number): Promise<{ blob: Blob; fileName: string }> {
+    const response = await fetch(`${API_BASE}/newsletter/${campaignId}`, { headers: getHeaders(true, false) });
+    if (response.status === 401) {
+      this.config.onUnauthorized?.();
+      throw new Error('Unauthorized');
+    }
+    if (!response.ok) throw await readApiError(response);
+    return { blob: await response.blob(), fileName: `newsletter-${campaignId}.csv` };
   }
 
   /** Get a client by ID (GraphQL `clientById` is a list: first item or null; email/phone hidden) */

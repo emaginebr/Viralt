@@ -47,6 +47,23 @@ public class ClientRepository : IClientRepository<Client>
         return _context.Clients.Where(x => x.CampaignId == campaignId).ToList();
     }
 
+    public int CountOtherCampaignsByEmail(long ownerUserId, string email, long excludeCampaignId)
+    {
+        var normalized = Client.NormalizeEmail(email);
+        if (string.IsNullOrEmpty(normalized))
+            return 0;
+
+        return (from client in _context.Clients
+                join campaign in _context.Campaigns on client.CampaignId equals campaign.CampaignId
+                where campaign.UserId == ownerUserId
+                      && client.CampaignId != excludeCampaignId
+                      && client.Email != null
+                      && client.Email.Trim().ToLower() == normalized
+                select client.CampaignId)
+            .Distinct()
+            .Count();
+    }
+
     public Client Insert(Client model)
     {
         _context.Clients.Add(model);

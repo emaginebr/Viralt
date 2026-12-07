@@ -7,7 +7,10 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, useConfirm } from '../../../Components/ui';
 import EntryActionPicker from '../../../Components/EntryActionPicker';
-import { DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction } from '../../../Services/entryActionCatalog';
+import {
+  DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind,
+} from '../../../Services/entryActionCatalog';
+import { createSurvey } from '../../../Services/entrySurvey';
 import {
   ENTRY_TITLE_MAX_LENGTH, maxEntryPoints, unreachableUnlockTotal, validateEntryMethod,
   type EntryMethodErrors, type EntryMethodField, type EntryValidationContext,
@@ -16,6 +19,7 @@ import { formatInstant } from '../../../Services/calendarLinks';
 import { parseUtcDate } from '../../../Services/apiHelpers';
 import type { EntryMethodFormItem } from '../../../types/campaignEntry';
 import EntryKindFields, { type EntryStepCampaign } from './EntryKindFields';
+import { level3SummaryExtra, summaryPointsText } from './entrySummary';
 
 export type { EntryStepCampaign } from './EntryKindFields';
 
@@ -43,11 +47,43 @@ const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 
   const suffix: Record<string, string> = {
     title: 'title', entries: 'points', targetUrl: 'url', unlockAfterPoints: 'unlock', entryType: 'name',
     instructions: 'instructions', entryLabel: 'label', entryValue: 'code', eventStartAt: 'event-start',
-    eventEndAt: 'event-end',
+    eventEndAt: 'event-end', referralLimit: 'referral-limit', minPreviousCampaigns: 'min-previous',
+    // The survey error goes to the "Perguntas" heading of the editor (tabIndex -1).
+    survey: 'survey-title',
     daily: 'daily', mandatory: 'mandatory', name: 'name', up: 'up', down: 'down', edit: 'edit',
   };
   return `entry-${key}-${suffix[field]}`;
 };
+
+/** Kinds whose "Diária" is locked, with the reason key (`fields.dailyLocked.<kind>`, §10.2). */
+const DAILY_LOCKED_KINDS: ReadonlySet<string> = new Set(['referral', 'newsletter', 'loyalty']);
+
+/** Card of a choice the action does not allow: disabled checkbox, lock and the reason in text (§10.2). */
+const LockedChoice = ({ id, label, reason }: { id: string; label: string; reason: string }) => (
+  <div className="flex flex-col gap-1">
+    <label
+      htmlFor={id}
+      className="flex min-h-11 cursor-default items-start gap-3 rounded-md border border-dashed border-border bg-surface-2 p-3"
+    >
+      <input
+        id={id}
+        type="checkbox"
+        checked={false}
+        disabled
+        readOnly
+        aria-describedby={`${id}-reason`}
+        className="mt-0.5 size-5 shrink-0 rounded-sm border-input accent-primary"
+      />
+      <span className="text-base text-foreground">
+        <span className="inline-flex items-center gap-2 font-semibold">
+          <FontAwesomeIcon icon={faLock} aria-hidden="true" />
+          {label}
+        </span>
+        <span id={`${id}-reason`} className="block text-sm text-muted-foreground">{reason}</span>
+      </span>
+    </label>
+  </div>
+);
 
 /** Parses a number input: empty → NaN (reported as an error, never sent). */
 const parseNumber = (value: string): number => (value.trim() === '' ? Number.NaN : Number(value));
@@ -123,10 +159,16 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
         const noCampaignEnd = !!campaign && !campaign.endTime.trim();
         return { headline: title, extra: t(noCampaignEnd ? `${p}.summaryEventMissing` : `${p}.summaryEventCampaignEnd`) };
       }
-      default:
-        return { headline: title, extra: null };
+      default: {
+        // Level 3 (entry-methods.md §10.8): limit, consent, what to send, proof, questions, minimum.
+        const level3 = level3SummaryExtra(item, t);
+        return { headline: title, extra: level3 ? level3.text : null };
+      }
     }
   };
+
+  /** A referral task already exists (the picker shows "Já adicionada", §10.7). */
+  const hasReferral = items.some((item) => getEntryActionKind(item.entryType) === 'referral');
 
   const markTouched = (key: string, field: EntryMethodField) => {
     setTouched((prev) => {
@@ -167,6 +209,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
   const handleSelect = (type: number) => {
     const action = getEntryAction(type);
     if (!action?.available) return;
+    if (action.kind === 'referral' && hasReferral) return;
     const item: EntryMethodFormItem = {
       key: newEntryKey(),
       entryType: type,
@@ -181,6 +224,10 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
       instructions: '',
       eventStartAt: '',
       eventEndAt: '',
+      // Level 3 defaults: no referral limit, 1 previous campaign, a survey with one question.
+      referralLimit: null,
+      minPreviousCampaigns: action.kind === 'loyalty' ? 1 : null,
+      survey: action.kind === 'survey' ? createSurvey() : null,
     };
     // The new task comes in collapsed; focus lands on its heading (the "Editar" button is next to it).
     const nameId = fieldId(item.key, 'name');
@@ -338,9 +385,12 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
               // closing any other). Validation errors (after "Próximo") force the form open.
               const open = expandedKey === item.key || (showAllErrors && hasErrors);
               const { headline, extra } = summaryParts(item);
+              const kind = getEntryActionKind(item.entryType);
+              const isReferral = kind === 'referral';
+              const dailyLocked = kind !== null && DAILY_LOCKED_KINDS.has(kind);
               const summary = [
                 headline,
-                Number.isFinite(item.entries) ? t('campaignBuilder.entries.summaryPoints', { count: item.entries }) : null,
+                Number.isFinite(item.entries) ? summaryPointsText(item, t) : null,
                 item.daily ? t('campaignBuilder.entries.fields.daily') : null,
                 item.mandatory ? t('campaignBuilder.entries.fields.mandatory') : null,
                 extra,
@@ -455,8 +505,12 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                           step={1}
                           inputMode="numeric"
                           className="tabular-nums"
-                          label={t('campaignBuilder.entries.fields.points')}
-                          hint={t('campaignBuilder.entries.fields.pointsHint')}
+                          label={isReferral
+                            ? t('campaignBuilder.entries.fields.pointsPerReferral')
+                            : t('campaignBuilder.entries.fields.points')}
+                          hint={isReferral
+                            ? t('campaignBuilder.entries.fields.pointsPerReferralHint')
+                            : t('campaignBuilder.entries.fields.pointsHint')}
                           required
                           value={numberValue(item.entries)}
                           error={errorText(errors, 'entries')}
@@ -472,36 +526,55 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                         errorText={(field) => errorText(errors, field)}
                         update={(patch) => update(item.key, patch)}
                         markTouched={(field) => markTouched(item.key, field)}
+                        announce={setAnnouncement}
                       />
 
                       <div className="grid gap-3 @xl/form:grid-cols-2 [&>*]:min-w-0">
-                        <Checkbox
-                          id={fieldId(item.key, 'daily')}
-                          variant="card"
-                          label={(
-                            <span className="inline-flex items-center gap-2 font-semibold">
-                              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-                              {t('campaignBuilder.entries.fields.daily')}
-                            </span>
-                          )}
-                          description={t('campaignBuilder.entries.fields.dailyHint')}
-                          checked={item.daily}
-                          onChange={(e) => update(item.key, { daily: e.target.checked })}
-                        />
-                        <Checkbox
-                          id={fieldId(item.key, 'mandatory')}
-                          variant="card"
-                          label={(
-                            <span className="inline-flex items-center gap-2 font-semibold">
-                              <FontAwesomeIcon icon={faAsterisk} aria-hidden="true" />
-                              {t('campaignBuilder.entries.fields.mandatory')}
-                            </span>
-                          )}
-                          description={t('campaignBuilder.entries.fields.mandatoryHint')}
-                          checked={item.mandatory}
-                          // Checking or unchecking always resets the threshold to 0 (not the old value).
-                          onChange={(e) => update(item.key, { mandatory: e.target.checked, unlockAfterPoints: 0 })}
-                        />
+                        {dailyLocked ? (
+                          // Referral, newsletter and loyalty bonus count once (server OnceOnlyTypes, §10.2).
+                          <LockedChoice
+                            id={fieldId(item.key, 'daily')}
+                            label={t('campaignBuilder.entries.fields.daily')}
+                            reason={t(`campaignBuilder.entries.fields.dailyLocked.${kind}`)}
+                          />
+                        ) : (
+                          <Checkbox
+                            id={fieldId(item.key, 'daily')}
+                            variant="card"
+                            label={(
+                              <span className="inline-flex items-center gap-2 font-semibold">
+                                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+                                {t('campaignBuilder.entries.fields.daily')}
+                              </span>
+                            )}
+                            description={t('campaignBuilder.entries.fields.dailyHint')}
+                            checked={item.daily}
+                            onChange={(e) => update(item.key, { daily: e.target.checked })}
+                          />
+                        )}
+                        {isReferral ? (
+                          // The server refuses a mandatory referral: the points come from friends, later.
+                          <LockedChoice
+                            id={fieldId(item.key, 'mandatory')}
+                            label={t('campaignBuilder.entries.fields.mandatory')}
+                            reason={t('campaignBuilder.entries.fields.mandatoryLocked.referral')}
+                          />
+                        ) : (
+                          <Checkbox
+                            id={fieldId(item.key, 'mandatory')}
+                            variant="card"
+                            label={(
+                              <span className="inline-flex items-center gap-2 font-semibold">
+                                <FontAwesomeIcon icon={faAsterisk} aria-hidden="true" />
+                                {t('campaignBuilder.entries.fields.mandatory')}
+                              </span>
+                            )}
+                            description={t('campaignBuilder.entries.fields.mandatoryHint')}
+                            checked={item.mandatory}
+                            // Checking or unchecking always resets the threshold to 0 (not the old value).
+                            onChange={(e) => update(item.key, { mandatory: e.target.checked, unlockAfterPoints: 0 })}
+                          />
+                        )}
                       </div>
 
                       <div className="flex min-w-0 flex-col gap-2 @md/form:max-w-60">
@@ -553,6 +626,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
         onOpenChange={setPickerOpen}
         onSelect={handleSelect}
         onCloseAutoFocus={handlePickerCloseAutoFocus}
+        alreadyAddedTypes={hasReferral ? [ENTRY_ACTION_TYPE.REFER_A_FRIEND] : []}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import type {
   EntryMethodGetResult, EntryMethodStatusResult, EntryMethodListResult,
 } from '../types/campaignEntry';
 import { ApiError, getApiUrl, getHeaders, handleUnauthorized } from './apiHelpers';
+import { normalizeSurveyForSave, parseSurveyData } from './entrySurvey';
 
 const API_BASE = `${getApiUrl()}/api/CampaignEntry`;
 
@@ -32,6 +33,10 @@ interface EntryMethodDto {
   instructions?: string | null;
   eventStartAt?: string | null;
   eventEndAt?: string | null;
+  referralLimit?: number | null;
+  minPreviousCampaigns?: number | null;
+  /** Survey (46) as an object (`EntrySurveyInfo`) */
+  survey?: unknown;
 }
 
 /** REST body (`CampaignEntryDefinitionInfo`, contracts/entry-methods-api.md §1). */
@@ -104,6 +109,9 @@ const fromDto = (dto: EntryMethodDto): EntryMethod => ({
   instructions: dto.instructions ?? null,
   eventStartAt: dto.eventStartAt ?? null,
   eventEndAt: dto.eventEndAt ?? null,
+  referralLimit: dto.referralLimit ?? null,
+  minPreviousCampaigns: dto.minPreviousCampaigns ?? null,
+  survey: parseSurveyData(dto.survey),
 });
 
 const bySortOrder = (a: EntryMethod, b: EntryMethod): number => a.sortOrder - b.sortOrder || a.entryId - b.entryId;
@@ -127,6 +135,10 @@ const toRequestBody = (data: EntryMethodInsertInfo | EntryMethodUpdateInfo, entr
   instructions: data.instructions ?? null,
   eventStartAt: data.eventStartAt ?? null,
   eventEndAt: data.eventEndAt ?? null,
+  // Level 3 (feature 009): `null` when the type does not use the field.
+  referralLimit: data.referralLimit ?? null,
+  minPreviousCampaigns: data.minPreviousCampaigns ?? null,
+  survey: normalizeSurveyForSave(data.survey),
 });
 
 /** CampaignEntry Service — organizer CRUD of a campaign's entry actions ("métodos de pontuar"). */
