@@ -188,8 +188,8 @@ Preencha o `.env`. As principais variáveis são:
 | `FRONTEND_BASE_URL` | `Frontend__BaseUrl` | Base de todos os links dos e-mails (confirmação, redefinição de senha, indicação e convite) |
 | `DB_MIGRATE_ON_STARTUP` | `Database__MigrateOnStartup` | `true` aplica as migrations pendentes ao subir a API |
 | `MAILERSEND_*` | `MailerSend__*` | Envio de e-mail |
-| `S3_BUCKET_NAME`, `S3_PREFIX`, `S3_REGION`, `S3_SERVICE_URL`, `S3_PUBLIC_BASE_URL` | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl` | Armazenamento de imagens (padrão: bucket `emagine`, prefixo `viralt/`) |
-| `VIRALT_S3_ACCESS_KEY`, `VIRALT_S3_SECRET_KEY` | `S3__AccessKey`, `S3__SecretKey` | Credenciais do S3 (secrets, só no `.env`). Os nomes antigos `S3_ACCESS_KEY` / `S3_SECRET_KEY` ainda são aceitos como fallback. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md#configuração) |
+| `S3_BUCKET_NAME`, `S3_PREFIX`, `S3_REGION`, `S3_SERVICE_URL`, `S3_PUBLIC_BASE_URL` | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl` | Armazenamento de imagens no DigitalOcean Spaces. Os padrões já vêm preenchidos (bucket `emagine`, prefixo `viralt/`, região `nyc3`, endpoint `https://nyc3.digitaloceanspaces.com`, URL pública `https://emagine.nyc3.digitaloceanspaces.com`) |
+| `VIRALT_S3_ACCESS_KEY`, `VIRALT_S3_SECRET_KEY` | `S3__AccessKey`, `S3__SecretKey` | Credenciais do S3 (secrets, só no `.env`). Não há S3 falso ou local: o ambiente local grava no bucket real, sob `viralt/`, então as chaves são necessárias para enviar imagens. Os nomes antigos `S3_ACCESS_KEY` / `S3_SECRET_KEY` ainda são aceitos como fallback. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md#configuração) |
 | `API_PORT`, `APP_PORT`, `VITE_API_URL` | — | Portas publicadas e URL da API usada no build do frontend |
 
 ### Configuração da API (`appsettings` ou variáveis de ambiente)
@@ -203,7 +203,7 @@ Preencha o `.env`. As principais variáveis são:
 | `Cors__AllowedOrigins` | Lista de origens liberadas no CORS (`Cors__AllowedOrigins__0`, `__1`...) |
 | `Database__MigrateOnStartup` | Aplica as migrations no startup (padrão `false`; `true` no cluster) |
 | `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` | E-mail. Sem o token, o envio falha no primeiro uso. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md#configuração) |
-| `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento. Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
+| `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento (bucket real do DigitalOcean Spaces em todos os ambientes; só as chaves variam). Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
 
 ⚠️ **Importante**:
 - Nunca versione o `.env` nem um `appsettings` com segredos reais. Só o `.env.example` é versionado.

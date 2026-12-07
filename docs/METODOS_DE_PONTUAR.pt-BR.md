@@ -359,7 +359,7 @@ Arquivos de participantes (comprovantes podem ter dados pessoais) seguem o opost
 - **Proxy autenticado**: o organizador abre o arquivo por `GET api/Client/submission-file/{clientEntryId}`, que confere o dono da campanha, lê o objeto do S3 (`OpenReadAsync`) e devolve o conteúdo com o tipo gravado no envio, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`. Outro dono recebe `404`; falha do S3, `502`.
 - Os arquivos ficam guardados enquanto a campanha existir; não há rotina de expiração nesta versão. Se a gravação do envio falhar depois do upload, o arquivo é apagado (sem órfão).
 
-> **Pendência de produção.** O S3 local de teste (`adobe/s3mock`) não aplica ACL, então a privacidade foi validada pelo desenho e pelo teste unitário (`PutObjectRequest.CannedACL`). Falta confirmar no DigitalOcean Spaces que um objeto `Private` sob `viralt/submissions/` responde `403` pela URL pública (uma bucket policy pode tornar tudo público). Registro em `specs/009-level3-entry-methods/validation.md`.
+> **Pendência de produção.** Na validação da feature 009, a privacidade foi conferida pelo desenho e pelo teste unitário (`PutObjectRequest.CannedACL`), porque o emulador usado na época não aplicava ACL. Hoje o Viralt usa o bucket real em todos os ambientes (sem S3 falso ou local; veja [`IMAGENS.pt-BR.md`](IMAGENS.pt-BR.md#configuração)), então a conferência pode ser feita também a partir de um ambiente local com as chaves preenchidas. Falta confirmar no DigitalOcean Spaces que um objeto `Private` sob `viralt/submissions/` responde `403` pela URL pública (uma bucket policy pode tornar tudo público). Registro em `specs/009-level3-entry-methods/validation.md`.
 
 ### Pesquisa
 

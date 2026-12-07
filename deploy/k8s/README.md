@@ -74,9 +74,11 @@ cliente → Cloudflare (HTTPS, Always Use HTTPS, Redirect Rule do www)
 | `VIRALT_BAZZUCAMEDIA_API_KEY` (opcional) | environment `production` | chave `BazzucaMedia__ApiKey` (header `X-BazzucaMedia-Key` do `ExternalController`) |
 
 A configuração não secreta (Jwt, Frontend, Database, Cors, MailerSend from, S3 bucket/prefixo/região)
-fica em [`viralt/api-configmap.yaml`](viralt/api-configmap.yaml). **Antes do primeiro deploy**,
-preencha ali `S3__Region`, `S3__ServiceUrl` e `S3__PublicBaseUrl` com os valores do bucket de
-produção.
+fica em [`viralt/api-configmap.yaml`](viralt/api-configmap.yaml). O S3 já vem preenchido com o
+bucket real, o mesmo usado em todos os ambientes (DigitalOcean Spaces): `S3__Region=nyc3`,
+`S3__ServiceUrl=https://nyc3.digitaloceanspaces.com`,
+`S3__PublicBaseUrl=https://emagine.nyc3.digitaloceanspaces.com` (origem do Spaces, sem CDN),
+bucket `emagine`, prefixo `viralt/`. Só as chaves de acesso vêm dos secrets acima.
 
 Os secrets do deploy SSH antigo (`PROD_HOST`, `PROD_USER`, `PROD_SSH_KEY`, `PROD_APP_DIR`) deixam
 de ser usados e podem ser removidos do GitHub depois da troca validada.
