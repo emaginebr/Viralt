@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,5 +19,8 @@ namespace Viralt.DTO.MailerSend
         public string Text { get; set; }
         [JsonProperty("html")]
         public string Html { get; set; }
+        /// <summary>Up to 5 tags (each up to 191 characters); the template id, to trace in the MailerSend panel.</summary>
+        [JsonProperty("tags")]
+        public IList<string> Tags { get; set; }
     }
 }

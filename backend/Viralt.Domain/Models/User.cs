@@ -16,6 +16,13 @@ public class User
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }
+    /// <summary>
+    /// Feature 010: when the account e-mail was confirmed; null = not confirmed (nothing is blocked).
+    /// Accounts created before the feature were filled with <c>created_at</c> by the migration.
+    /// </summary>
+    public DateTime? EmailConfirmedAt { get; set; }
+
+    public bool EmailConfirmed => EmailConfirmedAt.HasValue;
 
     public virtual ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = new List<PasswordResetToken>();
 

@@ -19,8 +19,9 @@ public interface IEntryCompletionService
     EntryCompletionResult CompleteWithInput(string token, long entryId, EntryCompletionInput input);
 
     /// <summary>
-    /// Shared rules 1–7 (participant, entry of the same campaign, campaign open, type enabled,
-    /// mandatory first, unlock, once/daily with moderation). Used by <c>submit-entry</c>.
+    /// Shared rules 1–7 (participant, entry of the same campaign, campaign open, confirmed e-mail when
+    /// the campaign requires it (4b, feature 010), type enabled, mandatory first, unlock, once/daily
+    /// with moderation). Used by <c>submit-entry</c> and <c>invite-friends</c>.
     /// </summary>
     EntryCompletionCheck CheckRules(string token, long entryId);
 

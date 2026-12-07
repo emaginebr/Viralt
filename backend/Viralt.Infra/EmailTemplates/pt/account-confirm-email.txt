@@ -1,0 +1,10 @@
+Confirme seu e-mail
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} Recebemos um pedido para confirmar este endereço na sua conta do Viralt.
+
+Abra o link abaixo para confirmar:
+{{confirmLink}}
+
+O link vale por 24 horas e só pode ser usado uma vez. Se você pediu mais de um, só o mais recente funciona.
+
+Não foi você? Ignore este e-mail: sua conta continua como está.

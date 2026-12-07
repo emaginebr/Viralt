@@ -1,0 +1,90 @@
+using Viralt.Domain.Utils;
+using Viralt.Infra.Interfaces.AppServices;
+
+namespace Viralt.Infra.AppServices;
+
+/// <summary>
+/// Sample data of the e-mail templates (<c>EmailTemplates/README.md</c> §5, from
+/// <c>docs/design/email/README.md</c>): used by the Development preview
+/// (<c>GET api/dev/email-preview/{templateId}</c>, research R12) and by the "no <c>{{</c> left" test.
+/// The campaign title with <c>&amp;</c> checks the escape.
+/// </summary>
+public static class EmailTemplateSamples
+{
+    public const string SITE_URL = "https://viralt.emagine.com.br";
+    public const string ORGANIZER_NAME = "Marina Costa";
+    public const string PARTICIPANT_NAME = "Ana Souza";
+    public const string CAMPAIGN_TITLE = "Kit Verão & Praia";
+    public const string ACCOUNT_CONFIRM_LINK = SITE_URL + "/account/confirm-email?code=Hk3pV9sQ1xL7bT2mW5zR8cN4dF6gJ0aYuE1iO3qP9tS";
+    public const string RESET_LINK = SITE_URL + "/account/reset-password?token=Zr8tB2nM6vC1xL4kJ7hG0fD3sA9pQ5wE2rT8yU1iO6";
+    public const string FORGOT_LINK = SITE_URL + "/account/recovery-password";
+    public const string CHANGED_AT = "07/12/2026 às 14:32 (horário de Brasília)";
+    public const string PARTICIPANT_CONFIRM_LINK = SITE_URL + "/c/kit-verao/confirm-email?code=q9X2mB7rTz4Kc1VwH8nL0pYd3sEa6fGj5uRi2oQ7xZk";
+    public const string REFERRAL_LINK = SITE_URL + "/c/kit-verao?ref=K7P2QX";
+    public const string PRIZE_TITLE = "Kit Verão completo (cadeira, guarda-sol e bolsa térmica)";
+
+    private static readonly IReadOnlyDictionary<string, string> WELCOME_TEXT = new Dictionary<string, string>
+    {
+        ["pt"] = "Oi! Que bom ter você com a gente.\nO sorteio será no dia 20/12, ao vivo no nosso Instagram.\nBoa sorte & até lá!",
+        ["en"] = "Hi! Great to have you with us.\nThe draw is on Dec 20, live on our Instagram.\nGood luck & see you there!",
+        ["es"] = "¡Hola! Qué bueno tenerte con nosotros.\nEl sorteo será el 20/12, en vivo en nuestro Instagram.\n¡Buena suerte & hasta pronto!"
+    };
+
+    /// <summary>
+    /// Fields of <paramref name="templateId"/> in <paramref name="language"/>. With
+    /// <paramref name="alternative"/>: the optional parts empty (welcome without the confirmation
+    /// block, invite without the inviter's name). Unknown id → empty dictionary.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> GetFields(string templateId, string language, bool alternative = false)
+    {
+        var bodyText = WELCOME_TEXT.TryGetValue((language ?? "pt").Trim().ToLowerInvariant(), out var text) ? text : WELCOME_TEXT["pt"];
+        return templateId switch
+        {
+            EmailTemplateIds.ACCOUNT_WELCOME or EmailTemplateIds.ACCOUNT_CONFIRM_EMAIL => new Dictionary<string, string>
+            {
+                ["name"] = ORGANIZER_NAME,
+                ["confirmLink"] = ACCOUNT_CONFIRM_LINK
+            },
+            EmailTemplateIds.PASSWORD_RESET => new Dictionary<string, string>
+            {
+                ["name"] = ORGANIZER_NAME,
+                ["resetLink"] = RESET_LINK
+            },
+            EmailTemplateIds.PASSWORD_CHANGED => new Dictionary<string, string>
+            {
+                ["name"] = ORGANIZER_NAME,
+                ["changedAt"] = CHANGED_AT,
+                ["forgotLink"] = FORGOT_LINK
+            },
+            EmailTemplateIds.PARTICIPANT_CONFIRM_EMAIL => new Dictionary<string, string>
+            {
+                ["name"] = PARTICIPANT_NAME,
+                ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["confirmLink"] = PARTICIPANT_CONFIRM_LINK
+            },
+            EmailTemplateIds.PARTICIPANT_WELCOME => new Dictionary<string, string>
+            {
+                ["name"] = PARTICIPANT_NAME,
+                ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["subject"] = string.Empty,
+                ["body"] = HtmlText.EncodeWithLineBreaks(bodyText),
+                ["bodyText"] = bodyText,
+                ["referralLink"] = REFERRAL_LINK,
+                ["confirmLink"] = alternative ? string.Empty : PARTICIPANT_CONFIRM_LINK
+            },
+            EmailTemplateIds.FRIEND_INVITE => new Dictionary<string, string>
+            {
+                ["inviterName"] = alternative ? string.Empty : PARTICIPANT_NAME,
+                ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["campaignLink"] = REFERRAL_LINK
+            },
+            EmailTemplateIds.WINNER_NOTIFICATION => new Dictionary<string, string>
+            {
+                ["name"] = PARTICIPANT_NAME,
+                ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["prizeTitle"] = PRIZE_TITLE
+            },
+            _ => new Dictionary<string, string>()
+        };
+    }
+}

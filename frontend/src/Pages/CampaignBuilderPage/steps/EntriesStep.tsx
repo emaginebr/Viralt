@@ -8,7 +8,8 @@ import {
 import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, useConfirm } from '../../../Components/ui';
 import EntryActionPicker from '../../../Components/EntryActionPicker';
 import {
-  DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind,
+  DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind, isMandatoryForbiddenEntryAction,
+  isOnceOnlyEntryAction, isSinglePerCampaignEntryAction,
 } from '../../../Services/entryActionCatalog';
 import { createSurvey } from '../../../Services/entrySurvey';
 import {
@@ -54,9 +55,6 @@ const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 
   };
   return `entry-${key}-${suffix[field]}`;
 };
-
-/** Kinds whose "Diária" is locked, with the reason key (`fields.dailyLocked.<kind>`, §10.2). */
-const DAILY_LOCKED_KINDS: ReadonlySet<string> = new Set(['referral', 'newsletter', 'loyalty']);
 
 /** Card of a choice the action does not allow: disabled checkbox, lock and the reason in text (§10.2). */
 const LockedChoice = ({ id, label, reason }: { id: string; label: string; reason: string }) => (
@@ -167,8 +165,13 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
     }
   };
 
-  /** A referral task already exists (the picker shows "Já adicionada", §10.7). */
-  const hasReferral = items.some((item) => getEntryActionKind(item.entryType) === 'referral');
+  /**
+   * Types allowed once per campaign already in the list (referral, confirm e-mail, e-mail invite):
+   * the picker shows "Já adicionada" (§10.7).
+   */
+  const singleTypesAdded = [...new Set(
+    items.map((item) => item.entryType).filter(isSinglePerCampaignEntryAction),
+  )];
 
   const markTouched = (key: string, field: EntryMethodField) => {
     setTouched((prev) => {
@@ -209,7 +212,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
   const handleSelect = (type: number) => {
     const action = getEntryAction(type);
     if (!action?.available) return;
-    if (action.kind === 'referral' && hasReferral) return;
+    if (singleTypesAdded.includes(type)) return;
     const item: EntryMethodFormItem = {
       key: newEntryKey(),
       entryType: type,
@@ -387,7 +390,9 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
               const { headline, extra } = summaryParts(item);
               const kind = getEntryActionKind(item.entryType);
               const isReferral = kind === 'referral';
-              const dailyLocked = kind !== null && DAILY_LOCKED_KINDS.has(kind);
+              // Reasons in `fields.dailyLocked.<kind>` / `fields.mandatoryLocked.<kind>` (§10.2).
+              const dailyLocked = isOnceOnlyEntryAction(item.entryType);
+              const mandatoryLocked = isMandatoryForbiddenEntryAction(item.entryType);
               const summary = [
                 headline,
                 Number.isFinite(item.entries) ? summaryPointsText(item, t) : null,
@@ -507,10 +512,14 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                           className="tabular-nums"
                           label={isReferral
                             ? t('campaignBuilder.entries.fields.pointsPerReferral')
-                            : t('campaignBuilder.entries.fields.points')}
+                            : kind === 'emailInvite'
+                              ? t('campaignBuilder.entries.fields.pointsPerInvite')
+                              : t('campaignBuilder.entries.fields.points')}
                           hint={isReferral
                             ? t('campaignBuilder.entries.fields.pointsPerReferralHint')
-                            : t('campaignBuilder.entries.fields.pointsHint')}
+                            : kind === 'emailInvite'
+                              ? t('campaignBuilder.entries.fields.pointsPerInviteHint')
+                              : t('campaignBuilder.entries.fields.pointsHint')}
                           required
                           value={numberValue(item.entries)}
                           error={errorText(errors, 'entries')}
@@ -531,7 +540,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
 
                       <div className="grid gap-3 @xl/form:grid-cols-2 [&>*]:min-w-0">
                         {dailyLocked ? (
-                          // Referral, newsletter and loyalty bonus count once (server OnceOnlyTypes, §10.2).
+                          // Referral, newsletter, loyalty bonus and the e-mail actions count once (server OnceOnlyTypes, §10.2).
                           <LockedChoice
                             id={fieldId(item.key, 'daily')}
                             label={t('campaignBuilder.entries.fields.daily')}
@@ -552,12 +561,12 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                             onChange={(e) => update(item.key, { daily: e.target.checked })}
                           />
                         )}
-                        {isReferral ? (
-                          // The server refuses a mandatory referral: the points come from friends, later.
+                        {mandatoryLocked ? (
+                          // The server refuses a mandatory referral / e-mail invite: the points come from friends, later.
                           <LockedChoice
                             id={fieldId(item.key, 'mandatory')}
                             label={t('campaignBuilder.entries.fields.mandatory')}
-                            reason={t('campaignBuilder.entries.fields.mandatoryLocked.referral')}
+                            reason={t(`campaignBuilder.entries.fields.mandatoryLocked.${kind}`)}
                           />
                         ) : (
                           <Checkbox
@@ -626,7 +635,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
         onOpenChange={setPickerOpen}
         onSelect={handleSelect}
         onCloseAutoFocus={handlePickerCloseAutoFocus}
-        alreadyAddedTypes={hasReferral ? [ENTRY_ACTION_TYPE.REFER_A_FRIEND] : []}
+        alreadyAddedTypes={singleTypesAdded}
       />
     </div>
   );

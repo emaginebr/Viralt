@@ -1,7 +1,9 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
 import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
-import { getEntryActionKind, hasExtraField, isOnceOnlyEntryAction } from '../../Services/entryActionCatalog';
+import {
+  getEntryActionKind, hasExtraField, isMandatoryForbiddenEntryAction, isOnceOnlyEntryAction,
+} from '../../Services/entryActionCatalog';
 import { utcIsoToWallTime, wallTimeToUtcIso } from '../../Services/calendarLinks';
 import { cloneSurvey, normalizeSurveyForSave } from '../../Services/entrySurvey';
 import { resolveImageSrc } from '../../Services/imageUrl';
@@ -119,9 +121,10 @@ export const toEntryFormItem = (entry: EntryMethod, timezone: string | null): En
     entryType: entry.entryType,
     title: entry.title,
     entries: entry.entries,
-    // A once-only action (3, 4, 47) is never daily, and the referral never mandatory (server rules).
+    // A once-only action (3, 4, 47, 50, 51) is never daily, and the referral / e-mail invite never
+    // mandatory (server rules).
     daily: isOnceOnlyEntryAction(entry.entryType) ? false : entry.daily,
-    mandatory: kind === 'referral' ? false : entry.mandatory,
+    mandatory: isMandatoryForbiddenEntryAction(entry.entryType) ? false : entry.mandatory,
     unlockAfterPoints: entry.mandatory ? 0 : entry.unlockAfterPoints,
     targetUrl: entry.targetUrl ?? '',
     entryLabel: entry.entryLabel ?? '',
@@ -153,8 +156,7 @@ export const toEntryPayload = (
   sortOrder: number,
   timezone: string,
 ): EntryMethodInsertInfo => {
-  const kind = getEntryActionKind(item.entryType);
-  const mandatory = kind === 'referral' ? false : item.mandatory;
+  const mandatory = isMandatoryForbiddenEntryAction(item.entryType) ? false : item.mandatory;
   return {
     campaignId,
     entryType: item.entryType,

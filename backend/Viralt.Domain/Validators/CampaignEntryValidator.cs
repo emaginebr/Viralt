@@ -65,6 +65,12 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
     public const string MIN_PREVIOUS_CAMPAIGNS_RANGE = "minPreviousCampaigns: o mínimo deve estar entre 1 e 10";
     public const string SURVEY_QUESTIONS_COUNT = "survey: inclua de 1 a 10 perguntas";
 
+    // E-mail actions (feature 010, contracts/api.md §4).
+    public const int INVITE_LIMIT_MIN = 1;
+    public const int INVITE_LIMIT_MAX = 20;
+    public const string INVITE_NOT_MANDATORY = "mandatory: a ação de convite não pode ser obrigatória";
+    public const string INVITE_LIMIT_RANGE = "referralLimit: o limite de convites deve estar entre 1 e 20";
+
     public CampaignEntryValidator()
     {
         RuleFor(x => x.EntryType)
@@ -139,7 +145,7 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
                 .MaximumLength(WALLET_NETWORK_MAX_LENGTH).WithMessage(WALLET_NETWORK_TOO_LONG);
         });
 
-        // 3, 4, 47: never daily.
+        // 3, 4, 47, 50, 51: never daily.
         RuleFor(x => x.Daily)
             .Equal(false).WithMessage(DAILY_NOT_ALLOWED)
             .When(x => EntryActionTypes.IsOnceOnly(x.EntryType));
@@ -154,6 +160,19 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
 
             RuleFor(x => x.ReferralLimit)
                 .InclusiveBetween(REFERRAL_LIMIT_MIN, REFERRAL_LIMIT_MAX).WithMessage(REFERRAL_LIMIT_RANGE)
+                .When(x => x.ReferralLimit.HasValue);
+        });
+
+        // 51 Invite by e-mail: points per invite sent; optional "invites that score" (referralLimit,
+        // 1–20, null = 20). One entry per campaign: checked by CampaignEntryService.
+        When(x => x.EntryType == (int)EntryActionType.EmailInvite, () =>
+        {
+            // Completed only through the invite form: as a mandatory entry it would block the others.
+            RuleFor(x => x.Mandatory)
+                .Equal(false).WithMessage(INVITE_NOT_MANDATORY);
+
+            RuleFor(x => x.ReferralLimit)
+                .InclusiveBetween(INVITE_LIMIT_MIN, INVITE_LIMIT_MAX).WithMessage(INVITE_LIMIT_RANGE)
                 .When(x => x.ReferralLimit.HasValue);
         });
 

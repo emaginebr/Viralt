@@ -138,4 +138,28 @@ public static class EntryCompletionCodes
     public const string SUBMISSION_ENTRY_DELETED = "SUBMISSION_ENTRY_DELETED";
     /// <summary>Builder: the campaign already has a refer-a-friend entry (HTTP 400).</summary>
     public const string DUPLICATE_REFERRAL_ENTRY = "DUPLICATE_REFERRAL_ENTRY";
+
+    // E-mail confirmation and invites (feature 010, research R13).
+    /// <summary>The campaign requires a confirmed e-mail (rule 4b), or confirm-email (50) before the link was opened.</summary>
+    public const string EMAIL_NOT_CONFIRMED = "EMAIL_NOT_CONFIRMED";
+    /// <summary>Send/resend of the confirmation link when the e-mail is already confirmed.</summary>
+    public const string EMAIL_ALREADY_CONFIRMED = "EMAIL_ALREADY_CONFIRMED";
+    /// <summary>Confirmation link unknown, tampered or for another e-mail.</summary>
+    public const string INVALID_CONFIRMATION_LINK = "INVALID_CONFIRMATION_LINK";
+    /// <summary>Confirmation link older than 24 hours.</summary>
+    public const string CONFIRMATION_LINK_EXPIRED = "CONFIRMATION_LINK_EXPIRED";
+    /// <summary>Confirmation link already used (or replaced by a newer one).</summary>
+    public const string CONFIRMATION_LINK_USED = "CONFIRMATION_LINK_USED";
+    /// <summary>Too many confirmation requests for the same owner; see <c>retryAfterSeconds</c>.</summary>
+    public const string CONFIRMATION_RATE_LIMITED = "CONFIRMATION_RATE_LIMITED";
+    /// <summary>Invite by e-mail (51): completed only through <c>invite-friends</c>.</summary>
+    public const string USE_INVITE_FORM = "USE_INVITE_FORM";
+    /// <summary><c>invite-friends</c>: none of the e-mails was sent; see <c>results</c>.</summary>
+    public const string NO_INVITE_SENT = "NO_INVITE_SENT";
+    /// <summary>Builder: the campaign already has an invite-by-e-mail entry (HTTP 400).</summary>
+    public const string DUPLICATE_INVITE_ENTRY = "DUPLICATE_INVITE_ENTRY";
+    /// <summary>Builder: the campaign already has a confirm-e-mail entry (HTTP 400).</summary>
+    public const string DUPLICATE_CONFIRM_EMAIL_ENTRY = "DUPLICATE_CONFIRM_EMAIL_ENTRY";
+    /// <summary>The e-mail provider refused or failed (send-confirmation / resend-confirmation).</summary>
+    public const string SEND_FAILED = "SEND_FAILED";
 }

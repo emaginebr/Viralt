@@ -5,10 +5,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using AppStartup = Viralt.Application.Startup;
+using Viralt.Application;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Services;
 using Viralt.DTO.Auth;
+using Viralt.DTO.Campaign;
 using Viralt.DTO.Domain;
+using Viralt.DTO.Email;
 using Viralt.DTO.Users;
 
 namespace Viralt.API.Controllers;
@@ -116,6 +119,7 @@ public class AuthController : ViraltControllerBase
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting(AppStartup.AUTH_RATE_LIMIT_POLICY)]
+    [EmailRateLimit]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status200OK)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordInfo info)
     {
@@ -142,6 +146,60 @@ public class AuthController : ViraltControllerBase
         {
             await _authService.ResetPasswordAsync(info);
             return NoContent();
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
+    /// <summary>
+    /// Confirms the account e-mail with the code of the link (feature 010). Anonymous: the link may be
+    /// opened on another device. 400 with <c>code</c> <c>INVALID_CONFIRMATION_LINK</c>,
+    /// <c>CONFIRMATION_LINK_EXPIRED</c> or <c>CONFIRMATION_LINK_USED</c>.
+    /// </summary>
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AppStartup.AUTH_RATE_LIMIT_POLICY)]
+    [ProducesResponseType(typeof(ConfirmEmailResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ConfirmEmailResult), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ConfirmEmail([FromBody] ConfirmEmailRequest request)
+    {
+        try
+        {
+            var result = await _authService.ConfirmEmailAsync(request?.Code);
+            return result.Sucesso ? Ok(result) : BadRequest(result);
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
+    /// <summary>
+    /// Sends a new confirmation link to the current organizer (feature 010): 1 per minute and 5 per
+    /// hour per account (429 with <c>CONFIRMATION_RATE_LIMITED</c> and <c>retryAfterSeconds</c>), plus
+    /// the <c>email</c> limit per IP. Already confirmed → 400 <c>EMAIL_ALREADY_CONFIRMED</c>; provider
+    /// failure → 502 <c>SEND_FAILED</c>.
+    /// </summary>
+    [HttpPost("resend-confirmation")]
+    [EmailRateLimit]
+    [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> ResendConfirmation()
+    {
+        try
+        {
+            var result = await _authService.ResendConfirmationAsync(CurrentUserId);
+            return result.Code switch
+            {
+                null when result.Sucesso => Ok(result),
+                EntryCompletionCodes.CONFIRMATION_RATE_LIMITED => StatusCode(StatusCodes.Status429TooManyRequests, result),
+                EntryCompletionCodes.SEND_FAILED => StatusCode(StatusCodes.Status502BadGateway, result),
+                _ => BadRequest(result)
+            };
         }
         catch (Exception ex)
         {

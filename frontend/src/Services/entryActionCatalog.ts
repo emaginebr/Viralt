@@ -1,10 +1,12 @@
-/** Entry action catalog: the 49 `EntryActionType` values (data-model §3), fixed and never reused. */
+/** Entry action catalog: the 51 `EntryActionType` values (data-model §3), fixed and never reused. */
 import {
   faArrowUpRightFromSquare,
   faAward,
   faCalendarPlus,
   faCommentDots,
+  faEnvelopeCircleCheck,
   faEnvelopeOpenText,
+  faPaperPlane,
   faFileArrowUp,
   faHandHoldingDollar,
   faKey,
@@ -112,6 +114,9 @@ export const ENTRY_ACTION_TYPE = {
   LOYALTY_BONUS: 47,
   GOODREADS: 48,
   ADD_TO_CALENDAR: 49,
+  // Feature 010: e-mail actions.
+  CONFIRM_EMAIL: 50,
+  EMAIL_INVITE: 51,
 } as const;
 
 /** Display order of the categories in the picker (docs/design/entry-methods.md §2.1). */
@@ -143,6 +148,9 @@ const ANSWER_KINDS: ReadonlyMap<number, EntryActionKind> = new Map<number, Entry
   [ENTRY_ACTION_TYPE.SURVEY, 'survey'],
   [ENTRY_ACTION_TYPE.LOYALTY_BONUS, 'loyalty'],
   [ENTRY_ACTION_TYPE.ADD_TO_CALENDAR, 'calendar'],
+  // Feature 010 (data-model §Tipos de ação).
+  [ENTRY_ACTION_TYPE.CONFIRM_EMAIL, 'confirmEmail'],
+  [ENTRY_ACTION_TYPE.EMAIL_INVITE, 'emailInvite'],
 ]);
 
 /**
@@ -157,16 +165,41 @@ export const ANSWER_TYPES: ReadonlySet<number> = new Set<number>([
 ]);
 
 /**
- * Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 47 types). Only the
+ * Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 49 types). Only the
  * store integrations (14 Shopify, 15 WooCommerce) stay "Em breve".
  */
 export const ENABLED_TYPES: ReadonlySet<number> = new Set<number>([...LINK_TYPES, ...ANSWER_KINDS.keys()]);
 
-/** Kinds whose "Diária" is forbidden (mirror of backend `EntryActionTypes.OnceOnlyTypes`: 3, 4, 47). */
-export const ONCE_ONLY_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>(['referral', 'newsletter', 'loyalty']);
+/**
+ * Kinds whose "Diária" is forbidden (mirror of backend `EntryActionTypes.OnceOnlyTypes`: 3, 4, 47,
+ * 50, 51).
+ */
+export const ONCE_ONLY_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>([
+  'referral', 'newsletter', 'loyalty', 'confirmEmail', 'emailInvite',
+]);
+
+/**
+ * Kinds that can never be mandatory (server rules: the points of the referral 3 and of the e-mail
+ * invite 51 come later, from friends).
+ */
+export const NO_MANDATORY_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>(['referral', 'emailInvite']);
+
+/**
+ * Types allowed once per campaign (`CampaignEntryService`: referral 3, confirm e-mail 50, e-mail
+ * invite 51); the picker shows "Já adicionada" for a second one.
+ */
+export const SINGLE_PER_CAMPAIGN_TYPES: ReadonlySet<number> = new Set<number>([
+  ENTRY_ACTION_TYPE.REFER_A_FRIEND,
+  ENTRY_ACTION_TYPE.CONFIRM_EMAIL,
+  ENTRY_ACTION_TYPE.EMAIL_INVITE,
+]);
 
 /** Kinds reviewed by the organizer (mirror of backend `EntryActionTypes.ModeratedTypes`: 5, 16). */
 export const MODERATED_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>(['upload', 'purchase']);
+
+/** "Convites que pontuam" of the e-mail invite (51), stored in `referralLimit`: 1–20, empty = 20. */
+export const EMAIL_INVITE_LIMIT_MIN = 1;
+export const EMAIL_INVITE_LIMIT_MAX = 20;
 
 /**
  * Own fields of each kind in the builder (contracts/frontend-ui.md §Catálogo and §Construtor).
@@ -185,6 +218,8 @@ const KIND_FIELDS: Record<EntryActionKind, EntryActionExtraField[]> = {
   purchase: ['instructions', 'orderNumberLabel'],
   survey: ['instructions', 'survey'],
   loyalty: ['minPreviousCampaigns'],
+  confirmEmail: [],
+  emailInvite: ['referralLimit'],
 };
 
 /** Builder fields stored in the `entryLabel` column under another name. */
@@ -208,6 +243,7 @@ const define = (type: number, key: string, category: EntryActionCategory, icon: 
     ctaKey: kind ? `entryActions.${key}.cta` : null,
     extraFields: kind ? KIND_FIELDS[kind] : [],
     onceOnly: kind !== null && ONCE_ONLY_KINDS.has(kind),
+    mandatoryForbidden: kind !== null && NO_MANDATORY_KINDS.has(kind),
     moderated: kind !== null && MODERATED_KINDS.has(kind),
   };
 };
@@ -265,6 +301,8 @@ export const ENTRY_ACTION_CATALOG: EntryActionDefinition[] = [
   define(T.LOYALTY_BONUS, 'loyaltyBonus', 'other', faAward),
   define(T.GOODREADS, 'goodreads', 'social', faGoodreads),
   define(T.ADD_TO_CALENDAR, 'addToCalendar', 'engagement', faCalendarPlus),
+  define(T.CONFIRM_EMAIL, 'confirmEmail', 'engagement', faEnvelopeCircleCheck),
+  define(T.EMAIL_INVITE, 'emailInvite', 'engagement', faPaperPlane),
 ];
 
 const BY_TYPE: ReadonlyMap<number, EntryActionDefinition> = new Map(
@@ -291,8 +329,17 @@ export const hasExtraField = (type: number, field: EntryActionExtraField): boole
   return field === 'entryLabel' && fields.some((own) => ENTRY_LABEL_ALIASES.includes(own));
 };
 
-/** Whether "Diária" is forbidden for the type (referral, newsletter, loyalty): the checkbox is disabled. */
+/**
+ * Whether "Diária" is forbidden for the type (referral, newsletter, loyalty, confirm e-mail, e-mail
+ * invite): the checkbox is disabled.
+ */
 export const isOnceOnlyEntryAction = (type: number): boolean => getEntryAction(type)?.onceOnly ?? false;
+
+/** Whether "Obrigatória" is forbidden for the type (referral, e-mail invite): the checkbox is disabled. */
+export const isMandatoryForbiddenEntryAction = (type: number): boolean => getEntryAction(type)?.mandatoryForbidden ?? false;
+
+/** Whether the campaign can have only one task of the type (referral, confirm e-mail, e-mail invite). */
+export const isSinglePerCampaignEntryAction = (type: number): boolean => SINGLE_PER_CAMPAIGN_TYPES.has(type);
 
 /** Whether the completion of the type is reviewed by the organizer (upload, purchase). */
 export const isModeratedEntryAction = (type: number): boolean => getEntryAction(type)?.moderated ?? false;

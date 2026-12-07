@@ -132,6 +132,8 @@ public class ClientService : IClientService
             UserAgent = model.UserAgent,
             TotalEntries = model.TotalEntries,
             EmailVerified = model.EmailVerified,
+            EmailVerifiedAt = model.EmailVerifiedAt,
+            Language = model.Language,
             IsWinner = model.IsWinner,
             IsDisqualified = model.IsDisqualified
         };
@@ -155,6 +157,8 @@ public class ClientService : IClientService
         UserAgent = dto.UserAgent,
         TotalEntries = dto.TotalEntries,
         EmailVerified = dto.EmailVerified,
+        EmailVerifiedAt = dto.EmailVerifiedAt.HasValue ? DbClock.ToDb(dto.EmailVerifiedAt.Value) : null,
+        Language = EmailLanguage.NormalizeOrNull(dto.Language),
         IsWinner = dto.IsWinner,
         IsDisqualified = dto.IsDisqualified
     };

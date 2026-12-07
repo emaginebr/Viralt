@@ -1,8 +1,11 @@
+using Microsoft.Extensions.Options;
 using Moq;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.MailerSend;
+using Viralt.DTO.Settings;
+using Viralt.Infra.AppServices;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -39,14 +42,16 @@ public class WinnerServiceTests
 
         _mailerSendAppServiceMock
             .Setup(m => m.SendMail(It.IsAny<MailerInfo>()))
-            .ReturnsAsync(true);
+            .ReturnsAsync(new MailerSendResult());
 
         _sut = new WinnerService(
             _winnerRepositoryMock.Object,
             _clientRepositoryMock.Object,
             _campaignRepositoryMock.Object,
             _prizeRepositoryMock.Object,
-            _mailerSendAppServiceMock.Object);
+            // Feature 010: the winner e-mail comes from the template winner-notification.
+            new EmailNotificationService(new EmailTemplateService(), _mailerSendAppServiceMock.Object,
+                Options.Create(new FrontendSetting { BaseUrl = "https://app.viralt.test" })));
     }
 
     private Winner ArrangeWinner(long winnerId, long clientId, string name, string email, bool notified = false)
@@ -73,13 +78,13 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyWinner_ShouldMarkNotifiedAndUpdateOnce_WhenSendMailSucceeds()
+    public async Task NotifyWinner_ShouldMarkNotifiedAndUpdateOnce_WhenSendMailSucceeds()
     {
         // Arrange
         var winner = ArrangeWinner(1, 100, "Ana", "ana@example.com");
 
         // Act
-        _sut.NotifyWinner(1, OwnerId);
+        await _sut.NotifyWinnerAsync(1, OwnerId);
 
         // Assert
         Assert.True(winner.Notified);
@@ -89,7 +94,7 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyWinner_ShouldPropagateExceptionAndNeverUpdate_WhenSendMailThrows()
+    public async Task NotifyWinner_ShouldPropagateExceptionAndNeverUpdate_WhenSendMailThrows()
     {
         // Arrange
         var winner = ArrangeWinner(1, 100, "Ana", "ana@example.com");
@@ -98,7 +103,7 @@ public class WinnerServiceTests
             .ThrowsAsync(new InvalidOperationException(ProviderErrorMessage));
 
         // Act
-        var ex = Assert.Throws<InvalidOperationException>(() => _sut.NotifyWinner(1, OwnerId));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.NotifyWinnerAsync(1, OwnerId));
 
         // Assert
         Assert.Contains(ProviderErrorMessage, ex.Message);
@@ -107,7 +112,7 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyWinner_ShouldLeaveFromNull_WhenSendingMail()
+    public async Task NotifyWinner_ShouldLeaveFromNull_WhenSendingMail()
     {
         // Arrange
         ArrangeWinner(1, 100, "Ana", "ana@example.com");
@@ -115,10 +120,10 @@ public class WinnerServiceTests
         _mailerSendAppServiceMock
             .Setup(m => m.SendMail(It.IsAny<MailerInfo>()))
             .Callback<MailerInfo>(m => sent = m)
-            .ReturnsAsync(true);
+            .ReturnsAsync(new MailerSendResult());
 
         // Act
-        _sut.NotifyWinner(1, OwnerId);
+        await _sut.NotifyWinnerAsync(1, OwnerId);
 
         // Assert
         Assert.NotNull(sent);
@@ -128,7 +133,7 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyWinner_ShouldHtmlEncodeCampaignTitle_WhenTitleContainsHtml()
+    public async Task NotifyWinner_ShouldHtmlEncodeCampaignTitle_WhenTitleContainsHtml()
     {
         // Arrange
         ArrangeWinner(1, 100, "Ana", "ana@example.com");
@@ -139,10 +144,10 @@ public class WinnerServiceTests
         _mailerSendAppServiceMock
             .Setup(m => m.SendMail(It.IsAny<MailerInfo>()))
             .Callback<MailerInfo>(m => sent = m)
-            .ReturnsAsync(true);
+            .ReturnsAsync(new MailerSendResult());
 
         // Act
-        _sut.NotifyWinner(1, OwnerId);
+        await _sut.NotifyWinnerAsync(1, OwnerId);
 
         // Assert
         Assert.NotNull(sent);
@@ -151,7 +156,7 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyAll_ShouldSummarizePartialFailures_WhenOneHasNoEmailAndOneProviderFails()
+    public async Task NotifyAll_ShouldSummarizePartialFailures_WhenOneHasNoEmailAndOneProviderFails()
     {
         // Arrange
         var ok = ArrangeWinner(1, 100, "Ana", "ana@example.com");
@@ -167,7 +172,7 @@ public class WinnerServiceTests
             .ThrowsAsync(new InvalidOperationException(ProviderErrorMessage));
 
         // Act
-        NotifyAllResult result = _sut.NotifyAll(CampaignId, OwnerId);
+        NotifyAllResult result = await _sut.NotifyAllAsync(CampaignId, OwnerId);
 
         // Assert
         Assert.Equal(3, result.Total);
@@ -192,7 +197,7 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyAll_ShouldReturnSuccessWithZeroTotal_WhenThereAreNoPendingWinners()
+    public async Task NotifyAll_ShouldReturnSuccessWithZeroTotal_WhenThereAreNoPendingWinners()
     {
         // Arrange
         _winnerRepositoryMock
@@ -200,7 +205,7 @@ public class WinnerServiceTests
             .Returns(new List<Winner>());
 
         // Act
-        var result = _sut.NotifyAll(CampaignId, OwnerId);
+        var result = await _sut.NotifyAllAsync(CampaignId, OwnerId);
 
         // Assert
         Assert.True(result.Sucesso);
@@ -232,7 +237,7 @@ public class WinnerServiceTests
     }
 
     [Fact]
-    public void NotifyAll_ShouldIgnoreAlreadyNotifiedWinners_WhenListingPending()
+    public async Task NotifyAll_ShouldIgnoreAlreadyNotifiedWinners_WhenListingPending()
     {
         // Arrange
         var alreadyNotified = ArrangeWinner(1, 100, "Ana", "ana@example.com", notified: true);
@@ -243,7 +248,7 @@ public class WinnerServiceTests
             .Returns(new List<Winner> { alreadyNotified, pending });
 
         // Act
-        var result = _sut.NotifyAll(CampaignId, OwnerId);
+        var result = await _sut.NotifyAllAsync(CampaignId, OwnerId);
 
         // Assert
         Assert.Equal(1, result.Total);

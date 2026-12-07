@@ -21,6 +21,7 @@ import CampaignJoinForm from '../CampaignJoinForm';
 import { CampaignStatusBadge } from '../CampaignStatusBadge';
 import { getYoutubeEmbedUrl } from '../campaignTheme';
 import BrandLogo from '../BrandLogo';
+import { BOLD_MARK, EmailNoticeBanner, withBoldValue } from '../EmailConfirmationBanner';
 import { Alert, Button, Input, buttonClasses, cn } from '../ui';
 
 export type CampaignPageViewMode = 'live' | 'preview';
@@ -63,7 +64,8 @@ export interface CampaignPageViewProps {
   completionValues?: ReadonlyMap<number, string>;
   /** Public page link of the campaign (goes in the "Adicionar à agenda" event). */
   campaignUrl?: string | null;
-  onRegistered?: (token: string, referralCode: string | null) => void;
+  /** `email` = the address typed at sign-up (in memory only), or null when left empty. */
+  onRegistered?: (token: string, referralCode: string | null, email: string | null) => void;
   /** Credits a task; the answer actions pass `entryValue` and read the outcome (inline errors). */
   onCompleteEntry?: EntryMethodCardProps['onComplete'];
   /** Upload (5) / purchase (16): sends the file (feature 009). */
@@ -74,6 +76,17 @@ export interface CampaignPageViewProps {
   participantEmail?: string | null;
   onJoinFirst?: () => void;
   onCopyLink?: (link: string) => void;
+  // --- Feature 010: e-mail confirmation and invites (components.md §34–§35.4) ---
+  /** False when the participant registered without e-mail. */
+  participantHasEmail?: boolean;
+  /** `myParticipant.emailVerified`; null while unknown */
+  emailVerified?: boolean | null;
+  /** `myInvites` (e-mail invite card) */
+  invites?: EntryMethodCardProps['invites'];
+  onSendConfirmation?: EntryMethodCardProps['onSendConfirmation'];
+  onEmailConfirmedElsewhere?: () => void;
+  onEmailRequired?: () => void;
+  onInviteFriends?: EntryMethodCardProps['onInviteFriends'];
 }
 
 const noop = (): void => undefined;
@@ -112,11 +125,22 @@ const CampaignPageView = ({
   participantEmail = null,
   onJoinFirst,
   onCopyLink,
+  participantHasEmail = true,
+  emailVerified = null,
+  invites,
+  onSendConfirmation,
+  onEmailConfirmedElsewhere,
+  onEmailRequired,
+  onInviteFriends,
 }: CampaignPageViewProps) => {
   const { t } = useTranslation();
   const isPreview = mode === 'preview';
   const id = (name: string): string => `${idPrefix}${name}`;
   const { registered, totalPoints, completedCount, referralLink } = participant;
+  // §35.4: notice for a registered participant with e-mail, not confirmed yet, in a campaign that
+  // requires it (without e-mail the cards explain EMAIL_REQUIRED instead).
+  const showsEmailNotice = !isPreview && registered && !!campaign.requireEmailVerification
+    && emailVerified === false && participantHasEmail;
 
   const youtubeEmbed = getYoutubeEmbedUrl(campaign.youtubeUrl);
   // Cover by its resolved URL (`topImageUrl`); a legacy link still works, a bare key never is a src.
@@ -310,7 +334,36 @@ const CampaignPageView = ({
               </p>
             )}
           </div>
-          {registered && pendingMandatory && campaignOpen && (
+          {showsEmailNotice && (
+            <EmailNoticeBanner
+              idPrefix={id('email-notice')}
+              variant="public"
+              className="mt-4"
+              title={t('confirmEmail.publicBannerTitle')}
+              text={participantEmail
+                ? withBoldValue(t('confirmEmail.publicBannerText', { email: BOLD_MARK }), participantEmail)
+                : t('confirmEmail.publicBannerTextNoValue')}
+              texts={{
+                resend: t('confirmEmail.publicResend'),
+                resending: t('entryMethod.confirmEmail.sending'),
+                resent: participantEmail
+                  ? t('confirmEmail.publicResent', { email: participantEmail })
+                  : t('confirmEmail.publicResentNoValue'),
+                wait: (count) => t('entryMethod.confirmEmail.wait', { count }),
+                availableIn: (time) => t('auth.confirmEmail.availableIn', { time }),
+                ready: t('entryMethod.confirmEmail.ready'),
+                limited: (time) => t('entryMethod.errors.CONFIRMATION_RATE_LIMITED', { time }),
+                failed: t('entryMethod.errors.network'),
+                announceSent: t('entryMethod.confirmEmail.announceResent', {
+                  email: participantEmail ?? t('entryMethod.confirmEmail.yourEmail'),
+                }),
+                announceWait: (count) => t('entryMethod.confirmEmail.announceWait', { count }),
+              }}
+              onResend={onSendConfirmation}
+              onAlreadyConfirmed={onEmailConfirmedElsewhere}
+            />
+          )}
+          {registered && pendingMandatory && campaignOpen && !showsEmailNotice && (
             <Alert variant="info" className="mt-4">{t('entryMethod.mandatoryFirst')}</Alert>
           )}
           {entryMethods.length === 0 ? (
@@ -342,6 +395,14 @@ const CampaignPageView = ({
                       onComplete={isPreview ? undefined : onCompleteEntry}
                       onSubmitFile={isPreview ? undefined : onSubmitEntryFile}
                       onJoinFirst={isPreview ? undefined : onJoinFirst}
+                      participantHasEmail={isPreview ? true : participantHasEmail}
+                      emailVerified={isPreview ? null : emailVerified}
+                      requireEmailVerification={!!campaign.requireEmailVerification}
+                      invites={isPreview ? undefined : invites}
+                      onSendConfirmation={isPreview ? undefined : onSendConfirmation}
+                      onEmailConfirmedElsewhere={isPreview ? undefined : onEmailConfirmedElsewhere}
+                      onEmailRequired={isPreview ? undefined : onEmailRequired}
+                      onInviteFriends={isPreview ? undefined : onInviteFriends}
                     />
                   </li>
                 );

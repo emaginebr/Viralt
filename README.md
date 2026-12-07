@@ -36,14 +36,15 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 ## 🚀 Funcionalidades
 
 - 🎯 **Construtor de campanhas em 7 passos** - Informações básicas → Métodos de pontuar → Prêmios → Login (opcional) → Aparência (opcional) → Configurações (opcional) → Revisar e publicar, com preview da página pública ao lado do formulário (ou em tela cheia no celular)
-- ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Das 49 ações do catálogo, 47 estão disponíveis: 36 de link (Visitar página, Instagram, YouTube, TikTok, Discord, Spotify e outras redes e plataformas, por sistema de honra), 5 com resposta (código secreto conferido no servidor, pergunta bônus, ação personalizada, carteira de criptomoedas e adicionar à agenda) e 6 do nível 3 (indicar amigos com pontos automáticos e limite opcional, assinar a newsletter com consentimento, enviar arquivo e compra manual com moderação do organizador, pesquisa de até 10 perguntas e bônus de fidelidade). Só Shopify e WooCommerce continuam "Em breve". Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
+- ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Das 51 ações do catálogo, 49 estão disponíveis: 36 de link (Visitar página, Instagram, YouTube, TikTok, Discord, Spotify e outras redes e plataformas, por sistema de honra), 5 com resposta (código secreto conferido no servidor, pergunta bônus, ação personalizada, carteira de criptomoedas e adicionar à agenda), 6 do nível 3 (indicar amigos com pontos automáticos e limite opcional, assinar a newsletter com consentimento, enviar arquivo e compra manual com moderação do organizador, pesquisa de até 10 perguntas e bônus de fidelidade) e 2 de e-mail (confirmar e-mail por link e convidar amigos por e-mail, com pontos por convite enviado). Só Shopify e WooCommerce continuam "Em breve". Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
 - 🖼️ **Upload de imagens** - logo, capa (também usada como `og:image`), imagem de fundo e imagem de cada prêmio são enviadas como arquivo (JPG, PNG, GIF ou WEBP, até 5 MB, tipo detectado pelo conteúdo), sem campo de link. O fundo tem modo (Cobrir, Repetir em mosaico, Fixa ao rolar) e camada (Nenhuma, Leve, Média, Forte), com o conteúdo sempre sobre superfícies sólidas. Arquivos trocados ou removidos são apagados do S3 ao salvar. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
 - 📱 **Página pública mobile-first** - `/c/:slug` em coluna única, com cartões de tarefa e o estado de cada uma (disponível, concluída, bloqueada, aguardando obrigatória, em análise, recusada). O ícone de olho no painel abre a página
 - 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante (a indicação só pontua pela tarefa "Indicar amigos"; não há mais ponto fixo). Na lista de participantes, o organizador vê as respostas de cada um (pergunta bônus, código secreto, carteira e pesquisa) e exporta em CSV quem assinou a newsletter
 - 🛡️ **Moderação** - aba Envios na lista de participantes: o organizador abre o arquivo ou comprovante (guardado com ACL privada e servido só por proxy autenticado), aprova ou recusa com motivo; os pontos entram só na aprovação
 - 🏆 **Sorteio de ganhadores** - seleção e notificação por e-mail (MailerSend)
+- ✉️ **E-mails transacionais** - 8 e-mails montados a partir de modelos versionados (`backend/Viralt.Infra/EmailTemplates/`, HTML + texto, pt/en/es): boas-vindas e confirmação da conta, redefinição de senha, aviso de senha alterada, confirmação de e-mail e boas-vindas do participante, convite de amigo e aviso ao ganhador. Links de confirmação de 24 h e uso único (só o hash fica no banco). A conta não confirmada não bloqueia nada no painel (só mostra o aviso com reenvio). A opção "Exigir confirmação de e-mail" da campanha recusa tarefas até o participante confirmar e adia a indicação até o amigo confirmar. Limites de envio por IP, por participante e por conta; falha do provedor nunca derruba cadastro, inscrição nem troca de senha. Pré-visualização dos modelos só em Development. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md)
 - 📊 **Painel** - dashboard com métricas das campanhas
-- 🔐 **Contas de organizador** - cadastro, login, edição de perfil, troca e recuperação de senha, com JWT Bearer. Cada organizador vê só as próprias campanhas
+- 🔐 **Contas de organizador** - cadastro com confirmação de e-mail, login, edição de perfil, troca e recuperação de senha, com JWT Bearer. Cada organizador vê só as próprias campanhas
 - 🌐 **Idiomas** - português, inglês e espanhol (pt, en, es)
 - ♿ **Acessibilidade** - painel auditado com axe (WCAG 2.1 AA), registro em [`specs/004-constitution-transition/a11y.md`](specs/004-constitution-transition/a11y.md)
 
@@ -63,7 +64,7 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 - **Fredoka** (títulos) e **Figtree** (texto), auto-hospedadas via `@fontsource-variable`
 
 ### Integrações
-- **MailerSend** - e-mail (ganhadores e redefinição de senha)
+- **MailerSend** - e-mails transacionais (conta, senha, participante, convites e ganhadores), detalhados em [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md)
 - **S3** - armazenamento de imagens (bucket `emagine`, prefixo `viralt/`, chaves `campaigns/{userId}/{guid}.{ext}`), detalhado em [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
 
 ### Testes
@@ -161,7 +162,8 @@ O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/gr
 |---|---|
 | [`frontend/README.md`](frontend/README.md) | Detalhes do frontend: scripts, variáveis, estrutura e build |
 | [`docs/design/README.md`](docs/design/README.md) | Design system "Viralt — noite em ascensão" (tema escuro, paleta da logo, Fredoka + Figtree) |
-| [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, ações de link, com resposta e do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade), regras de cumprimento, mapa de complexidade do catálogo, respostas, envios e exportação para o organizador e fluxo de criação em 7 passos |
+| [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) e de e-mail (confirmar e-mail e convidar amigos), regras de cumprimento, mapa de complexidade do catálogo, respostas, envios e exportação para o organizador e fluxo de criação em 7 passos |
+| [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md) | E-mails transacionais: os 8 modelos, pasta de modelos e como editar, links e validade, confirmação da conta e do participante, campanha que exige confirmação, convites por e-mail, limites de envio, falhas do provedor e configuração |
 | [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md) | Upload de imagens da campanha: formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, modo e camada do fundo |
 | [`docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md`](docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md) | Especificação funcional da plataforma |
 | [`deploy/k8s/README.md`](deploy/k8s/README.md) | Deploy e operação no cluster Kubernetes |
@@ -183,7 +185,7 @@ Preencha o `.env`. As principais variáveis são:
 |---|---|---|
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT` | `ConnectionStrings__ViraltContext` | Banco PostgreSQL do compose |
 | `JWT_SECRET` | `Jwt__Secret` | Chave do JWT, com **32 bytes ou mais**. A API não sobe sem ela. Gere com `openssl rand -base64 48` |
-| `FRONTEND_BASE_URL` | `Frontend__BaseUrl` | Base do link de redefinição de senha enviado por e-mail |
+| `FRONTEND_BASE_URL` | `Frontend__BaseUrl` | Base de todos os links dos e-mails (confirmação, redefinição de senha, indicação e convite) |
 | `DB_MIGRATE_ON_STARTUP` | `Database__MigrateOnStartup` | `true` aplica as migrations pendentes ao subir a API |
 | `MAILERSEND_*` | `MailerSend__*` | Envio de e-mail |
 | `S3_BUCKET_NAME`, `S3_PREFIX`, `S3_REGION`, `S3_SERVICE_URL`, `S3_PUBLIC_BASE_URL` | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl` | Armazenamento de imagens (padrão: bucket `emagine`, prefixo `viralt/`) |
@@ -197,10 +199,10 @@ Preencha o `.env`. As principais variáveis são:
 | `ConnectionStrings__ViraltContext` | Connection string do PostgreSQL |
 | `Jwt__Secret` | Obrigatória, com 32 bytes ou mais |
 | `Jwt__ExpirationDays` | Validade do token, em dias (padrão `90`) |
-| `Frontend__BaseUrl` | Origem do frontend, usada no link de redefinição de senha |
+| `Frontend__BaseUrl` | Origem do frontend, usada em todos os links dos e-mails. Sem ela, os e-mails falham (a ação principal segue) |
 | `Cors__AllowedOrigins` | Lista de origens liberadas no CORS (`Cors__AllowedOrigins__0`, `__1`...) |
 | `Database__MigrateOnStartup` | Aplica as migrations no startup (padrão `false`; `true` no cluster) |
-| `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName` | E-mail. Sem o token, o envio falha no primeiro uso |
+| `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` | E-mail. Sem o token, o envio falha no primeiro uso. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md#configuração) |
 | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento. Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
 
 ⚠️ **Importante**:
@@ -311,13 +313,15 @@ sequenceDiagram
 
 | Método | Rota | Descrição | Auth |
 |---|---|---|---|
-| POST | `/api/auth/register` | Cria a conta e já devolve o token | Não |
-| POST | `/api/auth/login` | Login por e-mail e senha | Não |
-| GET | `/api/auth/me` | Dados do usuário logado | Sim |
-| PUT | `/api/auth/me` | Atualiza nome e e-mail | Sim |
-| POST | `/api/auth/change-password` | Troca a senha | Sim |
+| POST | `/api/auth/register` | Cria a conta, já devolve o token e envia as boas-vindas com o link de confirmação | Não |
+| POST | `/api/auth/login` | Login por e-mail e senha (`user.emailConfirmed`) | Não |
+| GET | `/api/auth/me` | Dados do usuário logado, com `emailConfirmed` | Sim |
+| PUT | `/api/auth/me` | Atualiza nome e e-mail. E-mail novo volta a ficar não confirmado e recebe um link | Sim |
+| POST | `/api/auth/change-password` | Troca a senha e envia o aviso de senha alterada | Sim |
 | POST | `/api/auth/forgot-password` | Envia o link de redefinição. A resposta é sempre a mesma | Não |
-| POST | `/api/auth/reset-password` | Define a senha nova a partir do token do link | Não |
+| POST | `/api/auth/reset-password` | Define a senha nova a partir do token do link e envia o aviso de senha alterada | Não |
+| POST | `/api/auth/confirm-email` | Confirma o e-mail da conta com o código do link (`200` / `400`) | Não |
+| POST | `/api/auth/resend-confirmation` | Reenvia o link de confirmação (1/min e 5/h por conta) | Sim |
 
 As demais rotas autenticadas (campanhas, ações, campos, prêmios, ganhadores, participantes, envios e o GraphQL admin) só retornam recursos do organizador logado. Um recurso de outro dono responde `404`.
 
@@ -331,7 +335,8 @@ O link de indicação é `/c/{slug}?ref={código}`, em que o código é o **cód
 
 - **Senhas** com hash PBKDF2.
 - **Bloqueio de conta**: 5 falhas de login seguidas bloqueiam a conta por 15 minutos.
-- **Rate limit**: 10 requisições por minuto por IP nas rotas anônimas de autenticação (register, login, forgot-password e reset-password) e 30 por minuto por IP no cumprimento de tarefas (`POST /api/Public/complete-entry`). Acima disso, a resposta é `429`.
+- **Rate limit**: 10 requisições por minuto por IP nas rotas anônimas de autenticação (register, login, forgot-password, reset-password e os dois confirm-email), 10 por minuto por IP somando as rotas que enviam e-mail a pedido (send-confirmation, invite-friends, resend-confirmation e forgot-password) e 30 por minuto por IP no cumprimento de tarefas (`POST /api/Public/complete-entry`). Acima disso, a resposta é `429`.
+- **Links de e-mail**: códigos de confirmação e de redefinição com uso único e validade (24 h e 1 h); o banco guarda só o hash. Nenhum código, link, senha ou e-mail de convidado vai para o log.
 - **Código secreto** das tarefas: conferido só no servidor e nunca enviado à página pública nem ao GraphQL. Após 5 erros seguidos, o participante espera 10 minutos.
 - **Mensagens genéricas** no login e na recuperação de senha, sem revelar se o e-mail existe.
 - **Isolamento por organizador** em todas as rotas autenticadas.

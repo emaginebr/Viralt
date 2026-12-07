@@ -30,6 +30,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- E-mail templates (feature 010): embedded as "EmailTemplates/{lang}/{file}" (EmailTemplateService). -->
+    <EmbeddedResource Include="EmailTemplates\**\*.html;EmailTemplates\**\*.txt" LogicalName="EmailTemplates/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="EmailTemplates\**\*.md" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Viralt.Domain\Viralt.Domain.csproj" />
     <ProjectReference Include="..\Viralt.Infra.Interfaces\Viralt.Infra.Interfaces.csproj" />
   </ItemGroup>

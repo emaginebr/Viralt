@@ -57,7 +57,11 @@ public enum EntryActionType
     Survey = 46,
     LoyaltyBonus = 47,
     Goodreads = 48,
-    AddToCalendar = 49
+    AddToCalendar = 49,
+    /// <summary>Feature 010: confirm the participant's e-mail through a link (24 h, single use).</summary>
+    ConfirmEmail = 50,
+    /// <summary>Feature 010: invite friends by e-mail; points per invite sent.</summary>
+    EmailInvite = 51
 }
 
 /// <summary>Entry action types that can be configured and completed in this release.</summary>
@@ -137,19 +141,22 @@ public static class EntryActionTypes
 
     /// <summary>
     /// Actions that can never be daily (feature 009): refer a friend (3), newsletter (4) and
-    /// loyalty bonus (47). The validator refuses <c>daily: true</c> for them.
+    /// loyalty bonus (47); feature 010: confirm e-mail (50) and invite by e-mail (51). The validator
+    /// refuses <c>daily: true</c> for them.
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> OnceOnlyTypes = new HashSet<EntryActionType>
     {
         EntryActionType.ReferAFriend,
         EntryActionType.NewsletterSubscription,
-        EntryActionType.LoyaltyBonus
+        EntryActionType.LoyaltyBonus,
+        EntryActionType.ConfirmEmail,
+        EntryActionType.EmailInvite
     };
 
     /// <summary>
-    /// <see cref="LinkTypes"/> plus the level 2 actions (6, 7, 8, 22, 49) and the level 3 actions
-    /// (3, 4, 5, 16, 46, 47): 47 types. Level 4 (14 Shopify, 15 WooCommerce) stays unavailable
-    /// (refused by the validator and by <c>complete-entry</c>).
+    /// <see cref="LinkTypes"/> plus the level 2 actions (6, 7, 8, 22, 49), the level 3 actions
+    /// (3, 4, 5, 16, 46, 47) and the e-mail actions of feature 010 (50, 51): 49 types. Level 4
+    /// (14 Shopify, 15 WooCommerce) stays unavailable (refused by the validator and by <c>complete-entry</c>).
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> Enabled = new HashSet<EntryActionType>(LinkTypes)
     {
@@ -163,7 +170,9 @@ public static class EntryActionTypes
         EntryActionType.UploadFile,
         EntryActionType.ManualPurchase,
         EntryActionType.Survey,
-        EntryActionType.LoyaltyBonus
+        EntryActionType.LoyaltyBonus,
+        EntryActionType.ConfirmEmail,
+        EntryActionType.EmailInvite
     };
 
     public static bool IsEnabled(int entryType) => Enabled.Contains((EntryActionType)entryType);

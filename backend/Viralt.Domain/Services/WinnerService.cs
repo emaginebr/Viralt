@@ -1,11 +1,8 @@
 using Viralt.Domain.Utils;
-using System.Net;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.DTO.Campaign;
-using Viralt.DTO.MailerSend;
-using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 
 namespace Viralt.Domain.Services;
@@ -16,20 +13,20 @@ public class WinnerService : IWinnerService
     private readonly IClientRepository<Client> _clientRepository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IPrizeRepository<Prize> _prizeRepository;
-    private readonly IMailerSendAppService _mailerSendAppService;
+    private readonly IEmailNotificationService _notificationService;
 
     public WinnerService(
         IWinnerRepository<Winner> winnerRepository,
         IClientRepository<Client> clientRepository,
         ICampaignRepository<Campaign> campaignRepository,
         IPrizeRepository<Prize> prizeRepository,
-        IMailerSendAppService mailerSendAppService)
+        IEmailNotificationService notificationService)
     {
         _winnerRepository = winnerRepository;
         _clientRepository = clientRepository;
         _campaignRepository = campaignRepository;
         _prizeRepository = prizeRepository;
-        _mailerSendAppService = mailerSendAppService;
+        _notificationService = notificationService;
     }
 
     public const string WINNER_NOT_FOUND = "Ganhador não encontrado";
@@ -96,7 +93,7 @@ public class WinnerService : IWinnerService
         return _winnerRepository.ListByCampaign(campaignId).Select(MapToDto).ToList();
     }
 
-    public void NotifyWinner(long winnerId, long userId)
+    public async Task NotifyWinnerAsync(long winnerId, long userId)
     {
         var winner = _winnerRepository.GetById(winnerId);
         if (winner == null || !_campaignRepository.IsOwnedBy(winner.CampaignId, userId))
@@ -105,10 +102,10 @@ public class WinnerService : IWinnerService
         var client = _clientRepository.GetById(winner.ClientId)
             ?? throw new KeyNotFoundException($"Client {winner.ClientId} not found.");
 
-        SendWinnerMail(winner, client);
+        await SendWinnerMailAsync(winner, client);
     }
 
-    public NotifyAllResult NotifyAll(long campaignId, long userId)
+    public async Task<NotifyAllResult> NotifyAllAsync(long campaignId, long userId)
     {
         _campaignRepository.GetOwnedCampaign(campaignId, userId);
 
@@ -133,7 +130,7 @@ public class WinnerService : IWinnerService
                     continue;
                 }
 
-                SendWinnerMail(winner, client);
+                await SendWinnerMailAsync(winner, client);
                 notified++;
             }
             catch (Exception ex)
@@ -158,34 +155,20 @@ public class WinnerService : IWinnerService
     private const string NoEmailReason = "Participante sem e-mail";
 
     /// <summary>
-    /// Sends the winner e-mail and marks the winner as notified only after the provider accepted it
-    /// (FR-003). Any exception from the provider propagates and the winner is left untouched.
+    /// Sends the winner e-mail (template <c>winner-notification</c>, feature 010) and marks the winner
+    /// as notified only after the provider accepted it (FR-003). Any exception from the provider
+    /// propagates and the winner is left untouched.
     /// </summary>
-    private void SendWinnerMail(Winner winner, Client client)
+    private async Task SendWinnerMailAsync(Winner winner, Client client)
     {
         if (string.IsNullOrWhiteSpace(client.Email))
             throw new InvalidOperationException($"Client {client.ClientId} has no email address.");
 
         var campaign = _campaignRepository.GetById(winner.CampaignId)
             ?? throw new KeyNotFoundException($"Campaign {winner.CampaignId} not found.");
+        var prize = winner.PrizeId.HasValue ? _prizeRepository.GetById(winner.PrizeId.Value) : null;
 
-        var encodedName = WebUtility.HtmlEncode(client.Name ?? "there");
-        var encodedTitle = WebUtility.HtmlEncode(campaign.Title);
-
-        var email = new MailerInfo
-        {
-            From = null, // sender comes from MailerSend__FromEmail / MailerSend__FromName (Infra)
-            To = new List<MailerRecipientInfo>
-            {
-                new MailerRecipientInfo { Email = client.Email, Name = client.Name ?? client.Email }
-            },
-            Subject = $"Congratulations! You won in {campaign.Title}",
-            Html = $"<p>Hi {encodedName},</p>" +
-                   $"<p>Congratulations! You have been selected as a winner in <strong>{encodedTitle}</strong>.</p>" +
-                   $"<p>Please check the campaign page for more details on how to claim your prize.</p>"
-        };
-
-        _mailerSendAppService.SendMail(email).GetAwaiter().GetResult();
+        await _notificationService.SendWinnerNotificationAsync(client, campaign, prize);
 
         winner.Notified = true;
         _winnerRepository.Update(winner);

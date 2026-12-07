@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: páginas de confirmação de e-mail e avisos “Confirme seu e-mail” | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: cada um expande exatamente as classes de components.md §35. */
+@layer components {
+  .m-card { @apply flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm; }
+  .m-tile { @apply grid size-11 shrink-0 place-items-center rounded-md text-xl ring-1 ring-inset ring-foreground/10; }
+  .m-title { @apply break-words font-sans text-base font-semibold; }
+  .m-points { @apply inline-flex shrink-0 items-center rounded-full bg-accent px-2.5 py-1 font-display text-xs font-semibold tabular-nums whitespace-nowrap text-accent-foreground shadow-pop-sm; }
+  .m-btn { @apply inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-base font-semibold whitespace-normal text-balance transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-btn-accent { @apply cursor-pointer bg-accent text-accent-foreground shadow-pop-sm hover:bg-accent-hover; }
+  .m-btn-primary { @apply cursor-pointer bg-primary text-primary-foreground hover:bg-primary-hover; }
+  .m-btn-blocked { @apply cursor-default border border-border bg-surface-2 text-muted-foreground; }
+  .m-btn-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-surface px-4 text-base font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default aria-disabled:border-border aria-disabled:bg-surface-2 aria-disabled:text-muted-foreground; }
+  .m-hint { @apply text-sm text-muted-foreground; }
+  .m-note { @apply flex items-start gap-2 rounded-md px-3 py-2 text-sm text-foreground; }
+  .m-state { @apply mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-result-icon { @apply grid size-16 place-items-center rounded-full text-3xl; }
+  .m-banner { @apply flex flex-col gap-3 rounded-lg border border-l-4 border-warning/40 border-l-warning bg-warning-subtle p-4 text-foreground @lg/banner:flex-row @lg/banner:items-center; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 010 · D3 + D4 (T005)</p>
+  <h1 class="font-display text-3xl font-bold">Confirmação de e-mail: páginas e avisos</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Páginas <code class="font-mono text-sm">/c/:slug/confirm-email</code> e <code class="font-mono text-sm">/account/confirm-email</code> (carregando, sucesso, vencido, usado, inválido), aviso do painel “Confirme seu e-mail” e aviso público da campanha que exige verificação, com os cartões aguardando (<a class="text-link underline" href="../components.md#35-confirmação-de-e-mail-páginas-e-avisos-feature-010-d3-e-d4">components.md §35</a>, textos em §36). Os quadros encolhem com a tela: nada rola na horizontal de 375 a 1280 px. Etiquetas em caixa alta são anotações do mockup.</p>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Interativo: <b class="text-foreground">Reenviar</b> nos avisos entra no estado enviado com a contagem; <b class="text-foreground">Pedir novo link</b> na página pública mostra “Enviamos um novo link”.</p>
+</header>
+
+<main class="flex flex-col gap-14 px-4 pb-16 sm:px-10">
+
+  <!-- ===================== D3 · página pública ===================== -->
+  <section aria-labelledby="s1" class="flex flex-col gap-4">
+    <h2 id="s1" class="font-display text-2xl font-bold">D3 · <code class="font-mono text-xl">/c/:slug/confirm-email?code=…</code></h2>
+    <div class="flex flex-wrap items-start gap-10">
+      <section class="w-full min-w-0 max-w-[375px]"><h3 class="mb-3 text-sm font-semibold text-muted-foreground">A · campanha de tom claro · até 375 px</h3>
+        <div data-states="public" data-tone="light" class="flex flex-col gap-6 rounded-lg bg-background p-3 ring-1 ring-border"></div></section>
+      <section class="w-full min-w-0 max-w-[560px]"><h3 class="mb-3 text-sm font-semibold text-muted-foreground">B · campanha de tom escuro · até 560 px</h3>
+        <div data-states="public" data-tone="dark" class="flex flex-col gap-6 rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+    </div>
+  </section>
+
+  <!-- ===================== D3 · conta do organizador ===================== -->
+  <section aria-labelledby="s2" class="flex flex-col gap-4">
+    <h2 id="s2" class="font-display text-2xl font-bold">D3 · <code class="font-mono text-xl">/account/confirm-email?code=…</code></h2>
+    <div class="flex flex-wrap items-start gap-10">
+      <section class="w-full min-w-0 max-w-[375px]"><h3 class="mb-3 text-sm font-semibold text-muted-foreground">C · site (claro) · até 375 px</h3>
+        <div data-states="account" data-tone="light" class="flex flex-col gap-6 rounded-lg bg-background p-3 ring-1 ring-border"></div></section>
+      <section class="w-full min-w-0 max-w-[560px]"><h3 class="mb-3 text-sm font-semibold text-muted-foreground">D · site (claro) · até 560 px</h3>
+        <div data-states="account" data-tone="light" class="flex flex-col gap-6 rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+    </div>
+  </section>
+
+  <!-- ===================== D4 · aviso do painel ===================== -->
+  <section aria-labelledby="s3" class="flex flex-col gap-4">
+    <h2 id="s3" class="font-display text-2xl font-bold">D4 · Aviso do painel “Confirme seu e-mail”</h2>
+    <div class="w-full min-w-0 max-w-[1100px] overflow-hidden rounded-lg ring-1 ring-border">
+      <h3 class="sr-only">E · painel até 1100 px</h3>
+      <div class="flex min-w-0">
+        <nav data-tone="dark" aria-label="Menu do painel (mockup)" class="hidden w-56 shrink-0 flex-col gap-1 bg-background p-4 text-foreground md:flex">
+          <img src="../brand/viralt-logo.png" srcset="../brand/viralt-logo@2x.png 2x" width="134" height="40" alt="Viralt" class="mb-4 h-8 w-auto self-start">
+          <a href="#" class="flex min-h-11 items-center gap-3 rounded-md bg-accent px-3 text-sm font-semibold text-accent-foreground"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i>Campanhas</a>
+          <a href="#" class="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-surface-2"><i class="fa-solid fa-user" aria-hidden="true"></i>Minha conta</a>
+        </nav>
+        <div class="@container/banner flex min-w-0 flex-1 flex-col gap-6 bg-background p-4 sm:p-6">
+          <div class="flex flex-col gap-1">
+            <p class="m-state">Aviso · padrão (enquanto emailConfirmed = false)</p>
+            <div data-panel-banner data-variant="idle"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p class="m-state">Aviso · reenviando</p>
+            <div data-panel-banner data-variant="sending"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p class="m-state">Aviso · reenviado (contagem de 60 s)</p>
+            <div data-panel-banner data-variant="sent"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p class="m-state">Aviso · limite (429 CONFIRMATION_RATE_LIMITED, retryAfterSeconds = 720)</p>
+            <div data-panel-banner data-variant="limited"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p class="m-state">Aviso · falha de rede</p>
+            <div data-panel-banner data-variant="error"></div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p class="m-state">Editar conta · e-mail trocado (toast / alerta de sucesso)</p>
+            <div role="status" class="flex items-start gap-3 rounded-md border border-l-4 border-success/30 border-l-success bg-success-subtle p-4 text-sm text-foreground"><i class="fa-solid fa-circle-check mt-0.5 text-success" aria-hidden="true"></i><p><b>Dados salvos.</b> Enviamos um link para o novo e-mail, <b class="break-all">marina@lojaverao.com.br</b>. Confirme por ele; até lá, o aviso “Confirme seu e-mail” aparece no painel.</p></div>
+          </div>
+          <h4 class="font-display text-2xl font-semibold">Campanhas</h4>
+          <p class="m-hint">(conteúdo da página continua abaixo do aviso)</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== D4 · aviso público ===================== -->
+  <section aria-labelledby="s4" class="flex flex-col gap-4">
+    <h2 id="s4" class="font-display text-2xl font-bold">D4 · Aviso público “Confirme seu e-mail para começar a ganhar pontos”</h2>
+    <div class="flex flex-wrap items-start gap-10">
+      <section class="w-full min-w-0 max-w-[375px]"><h3 class="mb-3 text-sm font-semibold text-muted-foreground">F · tom claro · até 375 px</h3>
+        <div data-tasks data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border"></div></section>
+      <section class="w-full min-w-0 max-w-[560px]"><h3 class="mb-3 text-sm font-semibold text-muted-foreground">G · tom escuro · até 560 px</h3>
+        <div data-tasks data-tone="dark" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+    </div>
+  </section>
+</main>
+
+<script>
+  let uid = 0;
+  const nid = (p) => p + (++uid);
+  const spinner = '<span class="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" aria-hidden="true"></span>';
+
+  // ---------- D3: resultado da confirmação ----------
+  const ICON = {
+    ok: '<span class="m-result-icon bg-success-subtle text-success" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>',
+    expired: '<span class="m-result-icon bg-warning-subtle text-warning" aria-hidden="true"><i class="fa-solid fa-hourglass-end"></i></span>',
+    used: '<span class="m-result-icon bg-muted text-muted-foreground" aria-hidden="true"><i class="fa-solid fa-link"></i></span>',
+    invalid: '<span class="m-result-icon bg-danger-subtle text-danger" aria-hidden="true"><i class="fa-solid fa-link-slash"></i></span>',
+  };
+  const btn = (kind, icon, label, extra = '') => kind === 'outline'
+    ? `<button type="button" ${extra} class="m-btn-outline min-h-12 w-full"><i class="fa-solid ${icon}" aria-hidden="true"></i>${label}</button>`
+    : `<button type="button" ${extra} class="m-btn ${kind === 'primary' ? 'm-btn-primary' : 'm-btn-accent'}"><i class="fa-solid ${icon}" aria-hidden="true"></i>${label}</button>`;
+
+  const PUBLIC = [
+    { tag: 'Carregando', loading: 'Confirmando seu e-mail…' },
+    { tag: 'Sucesso com pontos (entriesEarned 5, totalEntries 23)', icon: ICON.ok, title: 'E-mail confirmado!', body: '<p class="text-base">Você ganhou <b class="tabular-nums">+5 pontos</b>. Agora você tem <b class="tabular-nums">23 pontos</b> em Kit Verão &amp; Praia.</p>', actions: [btn('accent', 'fa-arrow-left', 'Voltar para a campanha')] },
+    { tag: 'Sucesso sem pontos (campanha sem a tarefa, ou encerrada)', icon: ICON.ok, title: 'E-mail confirmado!', body: '<p class="text-base">Pronto: sua participação em Kit Verão &amp; Praia está confirmada.</p>', actions: [btn('accent', 'fa-arrow-left', 'Voltar para a campanha')] },
+    { tag: 'CONFIRMATION_LINK_EXPIRED', icon: ICON.expired, title: 'Este link venceu', body: '<p class="text-base">Os links de confirmação valem por 24 horas. Peça um novo e use-o em seguida.</p>', actions: [btn('accent', 'fa-paper-plane', 'Pedir novo link', 'data-new-link'), btn('outline', 'fa-arrow-left', 'Voltar para a campanha')] },
+    { tag: 'CONFIRMATION_LINK_USED', icon: ICON.used, title: 'Este link já foi usado', body: '<p class="text-base">Se você já confirmou seu e-mail, está tudo certo. Se pediu outro link depois deste, use o mais recente.</p>', actions: [btn('accent', 'fa-arrow-left', 'Voltar para a campanha'), btn('outline', 'fa-paper-plane', 'Pedir novo link', 'data-new-link')] },
+    { tag: 'INVALID_CONFIRMATION_LINK', icon: ICON.invalid, title: 'Link inválido', body: '<p class="text-base">O endereço pode ter sido copiado pela metade. Abra o link direto do e-mail ou peça um novo.</p>', actions: [btn('accent', 'fa-paper-plane', 'Pedir novo link', 'data-new-link'), btn('outline', 'fa-arrow-left', 'Voltar para a campanha')] },
+  ];
+  const ACCOUNT = [
+    { tag: 'Carregando', loading: 'Confirmando seu e-mail…' },
+    { tag: 'Sucesso · logado', icon: ICON.ok, title: 'E-mail confirmado!', body: '<p class="text-base">Sua conta está confirmada. O aviso do painel não aparece mais.</p>', actions: [btn('primary', 'fa-arrow-right', 'Ir para o painel')] },
+    { tag: 'Sucesso · sem sessão', icon: ICON.ok, title: 'E-mail confirmado!', body: '<p class="text-base">Sua conta está confirmada. Entre para continuar.</p>', actions: [btn('primary', 'fa-right-to-bracket', 'Entrar')] },
+    { tag: 'CONFIRMATION_LINK_EXPIRED · logado', icon: ICON.expired, title: 'Este link venceu', body: '<p class="text-base">Os links de confirmação valem por 24 horas. Peça um novo e use-o em seguida.</p>', actions: [btn('primary', 'fa-paper-plane', 'Pedir novo link', 'data-new-link'), btn('outline', 'fa-arrow-right', 'Ir para o painel')] },
+    { tag: 'CONFIRMATION_LINK_USED', icon: ICON.used, title: 'Este link já foi usado', body: '<p class="text-base">Se você já confirmou seu e-mail, está tudo certo. Se pediu outro link depois deste, use o mais recente.</p>', actions: [btn('primary', 'fa-arrow-right', 'Ir para o painel')] },
+    { tag: 'INVALID_CONFIRMATION_LINK · sem sessão', icon: ICON.invalid, title: 'Link inválido', body: '<p class="text-base">O endereço pode ter sido copiado pela metade. Abra o link direto do e-mail ou entre na sua conta para pedir um novo.</p>', actions: [btn('primary', 'fa-right-to-bracket', 'Entrar para pedir um novo link')] },
+  ];
+
+  function resultPage(s, where) {
+    const id = nid('r');
+    const chrome = where === 'public'
+      ? `<div class="flex items-center gap-3 border-b border-border pb-3"><span aria-hidden="true" class="grid size-10 place-items-center rounded-md bg-primary text-primary-foreground"><i class="fa-solid fa-umbrella-beach"></i></span><p class="min-w-0 truncate font-display text-lg font-semibold">Kit Verão &amp; Praia</p></div>`
+      : `<div class="flex items-center justify-center border-b border-border pb-3"><img src="../brand/viralt-logo-light.png" srcset="../brand/viralt-logo-light@2x.png 2x" width="134" height="40" alt="Viralt" class="h-8 w-auto"></div>`;
+    const inner = s.loading
+      ? `<div role="status" aria-live="polite" class="flex flex-col items-center gap-3 py-8 text-center"><span class="size-10 rounded-full border-4 border-primary border-r-transparent motion-safe:animate-spin" aria-hidden="true"></span><p class="text-base font-semibold">${s.loading}</p></div>`
+      : `<div class="flex flex-col items-center gap-3 text-center">${s.icon}<p id="${id}-h" tabindex="-1" class="font-display text-2xl font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">${s.title}</p>${s.body}</div>
+         <div class="flex flex-col gap-2" data-actions>${s.actions.join('')}</div>
+         <div data-new-link-msg class="empty:hidden" aria-live="polite"></div>`;
+    return `<div><p class="m-state">${s.tag}</p>
+      <div class="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6">${chrome}${inner}</div></div>`;
+  }
+  document.querySelectorAll('[data-states]').forEach((box) => {
+    const list = box.dataset.states === 'public' ? PUBLIC : ACCOUNT;
+    box.innerHTML = list.map((s) => resultPage(s, box.dataset.states)).join('');
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-new-link]');
+    if (!b) return;
+    const msg = b.closest('[data-actions]').nextElementSibling;
+    b.setAttribute('aria-disabled', 'true');
+    msg.innerHTML = '';
+    setTimeout(() => { msg.innerHTML = '<p class="m-note bg-success-subtle"><i class="fa-solid fa-envelope-circle-check mt-0.5 text-success" aria-hidden="true"></i><span class="min-w-0"><b class="break-all">Enviamos um novo link para ana.souza@gmail.com.</b> Ele vale por 24 horas.</span></p>'; }, 50);
+  });
+
+  // ---------- Contagem de reenvio (60 s): número visível não é live; anúncios em 60, 30, 10 e ao liberar ----------
+  function countdown(root, seconds, fmt, done) {
+    const wait = root.querySelector('[data-wait]');
+    const live = root.querySelector('[data-live]');
+    const b = root.querySelector('[data-resend]');
+    const say = (m) => { live.textContent = ''; setTimeout(() => { live.textContent = m; }, 50); };
+    let left = seconds;
+    b.setAttribute('aria-disabled', 'true');
+    wait.textContent = fmt(left);
+    const t = setInterval(() => {
+      left -= 1;
+      if (left > 0) { wait.textContent = fmt(left); if (left === 30 || left === 10) say(fmt(left).replace(' s.', ' segundos.')); return; }
+      clearInterval(t);
+      b.removeAttribute('aria-disabled');
+      wait.textContent = done;
+      say(done);
+    }, 1000);
+  }
+
+  // ---------- D4: aviso do painel ----------
+  function panelBanner(variant) {
+    const id = nid('pb');
+    const base = (action, after) => `<div role="region" aria-labelledby="${id}-h" class="m-banner">
+      <div class="flex min-w-0 flex-1 items-start gap-3">
+        <i class="fa-solid fa-envelope-circle-check mt-0.5 text-xl text-warning" aria-hidden="true"></i>
+        <div class="min-w-0">
+          <p id="${id}-h" class="font-semibold">Confirme seu e-mail</p>
+          <p id="${id}-d" class="text-sm">Enviamos um link para <b class="break-all">marina@lojaverao.com.br</b>. Confirme para garantir que você consiga recuperar o acesso à conta.</p>
+          ${after}
+        </div>
+      </div>
+      <div class="flex shrink-0 flex-col gap-1 @lg/banner:items-end">${action}</div>
+    </div>`;
+    const resend = (attrs = '', label = 'Reenviar e-mail de confirmação', icon = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i>') => `<button type="button" data-resend ${attrs} aria-describedby="${id}-d ${id}-w" class="m-btn-outline">${icon}${label}</button>`;
+    const live = `<p class="sr-only" aria-live="polite" data-live></p>`;
+    if (variant === 'idle') return base(resend('data-panel-resend') + `<p id="${id}-w" data-wait class="m-hint empty:hidden"></p>` + live, '');
+    if (variant === 'sending') return base(resend('aria-disabled="true" aria-busy="true"', 'Reenviando…', spinner) + `<p id="${id}-w" class="m-hint empty:hidden"></p>`, '');
+    if (variant === 'sent') return base(resend() + `<p id="${id}-w" data-wait class="m-hint tabular-nums">Você poderá reenviar em 60 s.</p>` + live, `<p class="mt-2 flex items-start gap-2 text-sm font-semibold"><i class="fa-solid fa-circle-check mt-0.5 text-success" aria-hidden="true"></i>Enviamos um novo link. Ele vale por 24 horas.</p>`);
+    if (variant === 'limited') return base(resend('aria-disabled="true"') + `<p id="${id}-w" class="m-hint tabular-nums">Disponível em 12 min.</p>`, `<p class="mt-2 flex items-start gap-2 text-sm font-semibold"><i class="fa-solid fa-clock mt-0.5 text-warning" aria-hidden="true"></i>Você já pediu vários links. Tente de novo em 12 minutos.</p>`);
+    if (variant === 'error') return base(resend() + `<p id="${id}-w" class="m-hint empty:hidden"></p>`, `<p class="mt-2 flex items-start gap-2 text-sm font-semibold text-danger"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Não foi possível reenviar. Verifique a conexão e tente de novo.</p>`);
+  }
+  document.querySelectorAll('[data-panel-banner]').forEach((el) => {
+    el.innerHTML = panelBanner(el.dataset.variant);
+    if (el.dataset.variant === 'sent') countdown(el, 60, (n) => 'Você poderá reenviar em ' + n + ' s.', 'Você já pode reenviar o e-mail.');
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-panel-resend]');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    const root = b.closest('[data-panel-banner]');
+    countdown(root, 60, (n) => 'Você poderá reenviar em ' + n + ' s.', 'Você já pode reenviar o e-mail.');
+    const live = root.querySelector('[data-live]');
+    setTimeout(() => { live.textContent = 'Enviamos um novo link para marina@lojaverao.com.br. Você poderá reenviar em 60 segundos.'; }, 60);
+  });
+
+  // ---------- D4: aviso público + cartões aguardando ----------
+  function tasks() {
+    const id = nid('pt');
+    return `<div class="@container/page flex flex-col gap-4">
+      <h3 class="font-display text-2xl font-semibold">Tarefas</h3>
+      <div role="region" aria-labelledby="${id}-h" data-public-banner class="flex flex-col gap-3 rounded-lg border border-l-4 border-warning/40 border-l-warning bg-warning-subtle p-4 text-foreground">
+        <div class="flex items-start gap-3">
+          <i class="fa-solid fa-envelope-circle-check mt-0.5 text-xl text-warning" aria-hidden="true"></i>
+          <div class="min-w-0">
+            <p id="${id}-h" class="font-semibold">Confirme seu e-mail para começar a ganhar pontos</p>
+            <p id="${id}-d" class="text-sm">Esta campanha só conta pontos de quem confirmou o e-mail. Enviamos um link para <b class="break-all">ana.souza@gmail.com</b> quando você se inscreveu. Ele vale por 24 horas.</p>
+          </div>
+        </div>
+        <button type="button" data-resend data-public-resend aria-describedby="${id}-d ${id}-w" class="m-btn-outline min-h-12 w-full @sm/page:w-auto @sm/page:self-start"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i>Reenviar link</button>
+        <p id="${id}-w" data-wait class="m-hint tabular-nums empty:hidden"></p>
+        <p class="sr-only" aria-live="polite" data-live></p>
+      </div>
+      <ul class="flex flex-col gap-5">
+        <li><p class="m-state">Cartão de link · aguardando e-mail (waitingEmail)</p>
+          <article class="m-card" aria-labelledby="${id}-c1">
+            <div class="flex items-start gap-3">
+              <span aria-hidden="true" class="m-tile" style="background:var(--color-platform-instagram);color:var(--color-platform-instagram-ink)"><i class="fa-brands fa-instagram"></i></span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h4 id="${id}-c1" class="m-title">Siga @lojaverao no Instagram</h4></div>
+              <span class="m-points">+3 pontos</span>
+            </div>
+            <button type="button" aria-disabled="true" aria-describedby="${id}-w1" class="m-btn m-btn-blocked"><i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>Seguir no Instagram</button>
+            <p id="${id}-w1" class="text-sm font-semibold text-foreground">Confirme seu e-mail para liberar esta tarefa.</p>
+          </article></li>
+        <li><p class="m-state">Cartão de pergunta · aguardando e-mail (sem formulário)</p>
+          <article class="m-card" aria-labelledby="${id}-c2">
+            <div class="flex items-start gap-3">
+              <span aria-hidden="true" class="m-tile" style="background:var(--color-secondary);color:var(--color-secondary-foreground)"><i class="fa-solid fa-circle-question"></i></span>
+              <div class="flex min-w-0 flex-1 flex-col gap-1.5"><h4 id="${id}-c2" class="m-title">Qual é a sua praia favorita?</h4></div>
+              <span class="m-points">+2 pontos</span>
+            </div>
+            <button type="button" aria-disabled="true" aria-describedby="${id}-w2" class="m-btn m-btn-blocked"><i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>Responder</button>
+            <p id="${id}-w2" class="text-sm font-semibold text-foreground">Confirme seu e-mail para liberar esta tarefa.</p>
+          </article></li>
+      </ul>
+    </div>`;
+  }
+  document.querySelectorAll('[data-tasks]').forEach((el) => { el.innerHTML = tasks(); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-public-resend]');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    const root = b.closest('[data-public-banner]');
+    countdown(root, 60, (n) => 'Você poderá reenviar em ' + n + ' s.', 'Você já pode reenviar o link.');
+    const live = root.querySelector('[data-live]');
+    setTimeout(() => { live.textContent = 'Enviamos um novo link para ana.souza@gmail.com. Você poderá reenviar em 60 segundos.'; }, 60);
+  });
+</script>
+</body>
+</html>

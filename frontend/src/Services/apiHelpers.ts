@@ -136,17 +136,47 @@ export class ApiError extends Error {
   readonly erros: string[] | null;
   /** Machine code of the refusal, when the body has one (e.g. 409 `SUBMISSION_ALREADY_REVIEWED`). */
   readonly code: string | null;
+  /**
+   * Seconds to wait before trying again (feature 010: 429 `CONFIRMATION_RATE_LIMITED`), from the
+   * body `retryAfterSeconds` or the `Retry-After` header; null when the answer has none.
+   */
+  readonly retryAfterSeconds: number | null;
 
-  constructor(status: number, message: string, erros: string[] | null = null, code: string | null = null) {
+  constructor(
+    status: number,
+    message: string,
+    erros: string[] | null = null,
+    code: string | null = null,
+    retryAfterSeconds: number | null = null,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.erros = erros;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
-/** Builds an ApiError from a failed response, reading `mensagem`/`erros`/`code` when the body is JSON. */
+/** Positive whole seconds, or null. */
+const toRetrySeconds = (value: unknown): number | null => {
+  const seconds = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+};
+
+/** `Retry-After` in seconds (the HTTP-date form is ignored). */
+const retryAfterHeader = (response: Response): number | null => {
+  try {
+    return toRetrySeconds(response.headers?.get?.('Retry-After') ?? null);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Builds an ApiError from a failed response, reading `mensagem`/`erros`/`code`/`retryAfterSeconds`
+ * when the body is JSON.
+ */
 export const readApiError = async (response: Response): Promise<ApiError> => {
   let text = '';
   try {
@@ -154,20 +184,22 @@ export const readApiError = async (response: Response): Promise<ApiError> => {
   } catch {
     /* no body */
   }
+  const headerRetry = retryAfterHeader(response);
   if (text) {
     try {
-      const body = JSON.parse(text) as Partial<StatusResult> & { code?: unknown };
+      const body = JSON.parse(text) as Partial<StatusResult> & { code?: unknown; retryAfterSeconds?: unknown };
       if (body && typeof body === 'object' && (body.mensagem || body.erros || typeof body.code === 'string')) {
         const erros = Array.isArray(body.erros) ? body.erros : null;
         const code = typeof body.code === 'string' && body.code ? body.code : null;
         const message = body.mensagem || (erros && erros.length > 0 ? erros.join(' ') : '');
-        return new ApiError(response.status, message || response.statusText || 'Request failed', erros, code);
+        const retry = toRetrySeconds(body.retryAfterSeconds) ?? headerRetry;
+        return new ApiError(response.status, message || response.statusText || 'Request failed', erros, code, retry);
       }
     } catch {
       /* plain-text body */
     }
   }
-  return new ApiError(response.status, text || response.statusText || 'Request failed');
+  return new ApiError(response.status, text || response.statusText || 'Request failed', null, null, headerRetry);
 };
 
 /**
@@ -206,11 +238,39 @@ export const loadParticipantReferralCode = (slug: string): string | null => {
   }
 };
 
+/** Suffix of the flag "registered without e-mail" (feature 010): only a boolean, never the address. */
+const PARTICIPANT_NO_EMAIL_SUFFIX = ':noemail';
+
+/**
+ * Remembers whether the participant registered with an e-mail (feature 010): a mandatory "Confirmar
+ * e-mail" task does not block the others for a participant without e-mail (server rule), and the
+ * page needs to know it after a reload. Only the flag is kept, never the address.
+ */
+export const saveParticipantHasEmail = (slug: string, hasEmail: boolean): void => {
+  try {
+    const key = `${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_NO_EMAIL_SUFFIX}`;
+    if (hasEmail) localStorage.removeItem(key);
+    else localStorage.setItem(key, '1');
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+/** False when the participant of the slug is known to have registered without e-mail; true otherwise. */
+export const loadParticipantHasEmail = (slug: string): boolean => {
+  try {
+    return localStorage.getItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_NO_EMAIL_SUFFIX}`) !== '1';
+  } catch {
+    return true;
+  }
+};
+
 /** Forget the participant token (and referral code) of a campaign slug. */
 export const clearParticipantToken = (slug: string): void => {
   try {
     localStorage.removeItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}`);
     localStorage.removeItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_REFERRAL_SUFFIX}`);
+    localStorage.removeItem(`${PARTICIPANT_TOKEN_PREFIX}${slug}${PARTICIPANT_NO_EMAIL_SUFFIX}`);
   } catch {
     /* storage unavailable */
   }

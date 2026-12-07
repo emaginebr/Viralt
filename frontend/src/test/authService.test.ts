@@ -10,7 +10,7 @@ import {
   AUTH_STORAGE_KEY, AUTH_UNAUTHORIZED_EVENT, ApiError, getHeaders, loadSession, removeLegacySession,
   saveSession,
 } from '../Services/apiHelpers';
-import type { AuthSession } from '../types/auth';
+import { isEmailConfirmed, type AuthSession } from '../types/auth';
 
 // Built in two parts so the repository grep for the legacy key only finds the line that removes it.
 const LEGACY_AUTH_KEY = `login-with-${'metamask'}:auth`;
@@ -41,6 +41,28 @@ const sessionPayload = (token: string = 'jwt-abc'): AuthSession => ({
   token,
   expiresAt: futureIso(),
   user: { userId: 7, name: 'Ana', email: 'ana@example.com' },
+});
+
+describe('isEmailConfirmed (T010, feature 010)', () => {
+  it('reads emailConfirmed; a user saved before feature 010 (no field) counts as confirmed', () => {
+    expect(isEmailConfirmed({ emailConfirmed: false })).toBe(false);
+    expect(isEmailConfirmed({ emailConfirmed: true })).toBe(true);
+    expect(isEmailConfirmed(sessionPayload().user)).toBe(true);
+    expect(isEmailConfirmed(null)).toBe(true);
+  });
+
+  it('keeps emailConfirmed of the login response in the stored session', async () => {
+    localStorage.clear();
+    const payload: AuthSession = { ...sessionPayload(), user: { ...sessionPayload().user, emailConfirmed: false } };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(payload)));
+    try {
+      await authService.login({ email: 'ana@example.com', password: 'secret123' });
+      expect(loadSession()?.user.emailConfirmed).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    }
+  });
 });
 
 describe('authService', () => {

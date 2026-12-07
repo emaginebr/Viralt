@@ -1,9 +1,9 @@
 # Métodos de pontuar
 
-> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta e do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
+> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) e de e-mail (confirmar e-mail e convidar amigos por e-mail), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
 
 **Created:** 2026-12-01
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 
 ---
 
@@ -15,15 +15,16 @@
 4. [Ações de link](#ações-de-link)
 5. [Ações com resposta](#ações-com-resposta)
 6. [Ações do nível 3](#ações-do-nível-3)
-7. [Regras de cumprimento](#regras-de-cumprimento)
-8. [Segurança do código secreto](#segurança-do-código-secreto)
-9. [Respostas para o organizador](#respostas-para-o-organizador)
-10. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
-11. [Catálogo de ações](#catálogo-de-ações)
-12. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
-13. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
-14. [Preview da página da campanha](#preview-da-página-da-campanha)
-15. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+7. [Ações de e-mail](#ações-de-e-mail)
+8. [Regras de cumprimento](#regras-de-cumprimento)
+9. [Segurança do código secreto](#segurança-do-código-secreto)
+10. [Respostas para o organizador](#respostas-para-o-organizador)
+11. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
+12. [Catálogo de ações](#catálogo-de-ações)
+13. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
+14. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
+15. [Preview da página da campanha](#preview-da-página-da-campanha)
+16. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -33,11 +34,12 @@ Numa campanha Viralt, o **participante ganha pontos cumprindo tarefas** definida
 
 **Pontos e entradas são a mesma unidade.** Cada ponto vale uma entrada no sorteio e soma no ranking. Quanto mais pontos, mais chances no sorteio ou melhor posição no ranking, conforme o tipo da campanha.
 
-O catálogo tem 49 ações. Desde a feature 009, **47 estão disponíveis**:
+O catálogo tem 51 ações. Desde a feature 010, **49 estão disponíveis**:
 
 - **36 ações de link** (incluindo Visitar página): o organizador informa um link, o participante abre e ganha os pontos. Veja [Ações de link](#ações-de-link).
 - **5 ações com resposta**: Ação personalizada, Pergunta bônus, Código secreto, Carteira de criptomoedas e Adicionar à agenda. Veja [Ações com resposta](#ações-com-resposta).
 - **6 ações do nível 3**: Indicar amigos, Assinar a newsletter, Enviar arquivo, Compra manual, Pesquisa e Bônus de fidelidade. Veja [Ações do nível 3](#ações-do-nível-3).
+- **2 ações de e-mail** (feature 010, também do nível 3): Confirmar e-mail e Convidar amigos por e-mail. Veja [Ações de e-mail](#ações-de-e-mail) e [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md).
 
 As outras 2 (Compra na Shopify e Compra no WooCommerce) continuam com o selo "Em breve" e são recusadas pelo servidor. A estrutura comum (campos e regras de cumprimento) vale para todas as ações e não muda quando uma ação nova é liberada.
 
@@ -45,13 +47,13 @@ As outras 2 (Compra na Shopify e Compra no WooCommerce) continuam com o selo "Em
 
 ## Mapa de complexidade
 
-As 49 ações estão classificadas em 4 níveis. O mapa é a referência das próximas liberações.
+As 51 ações estão classificadas em 4 níveis. O mapa é a referência das próximas liberações.
 
 | Nível | Critério | Ações | Status |
 |---|---|---|---|
 | **1. Link (honra)** | Mesmo mecanismo de Visitar página: o organizador informa um link e o participante abre. Muda só o nome, o ícone, o texto do botão e o texto padrão | Visitar página (1), Seguir no Instagram (2), Facebook (9), YouTube (10), TikTok (11), X (12), Pinterest (13), Threads (17), Twitch (18), LinkedIn (19), Telegram (20), Comentar no blog (21), Discord (23), Baixar o app (24), Deixar avaliação (25), Bluesky (26), Kick (27), Reddit (28), Spotify (29), SoundCloud (30), Tumblr (31), Medium (32), Etsy (33), Eventbrite (34), Feed RSS (35), Patreon (36), Steam (37), Snapchat (38), eBay (39), Podcast (40), Bandcamp (41), Substack (42), Financiamento coletivo (43), Product Hunt (44), Vimeo (45), Goodreads (48) | **Disponível** (36) |
 | **2. Resposta do participante** | Sem integração externa: o participante digita algo e o sistema confere ou guarda | Ação personalizada (6), Pergunta bônus (7), Código secreto (8), Carteira de criptomoedas (22), Adicionar à agenda (49) | **Disponível** (5) |
-| **3. Fluxo próprio, sem integração** | Depende de moderação do organizador ou de uma regra nova de pontos, sem serviço de terceiros | Indicar amigos (3), Assinar a newsletter (4), Enviar arquivo (5), Compra manual (16), Pesquisa (46), Bônus de fidelidade (47) | **Disponível** (6, feature 009) |
+| **3. Fluxo próprio, sem integração** | Depende de moderação do organizador ou de uma regra nova de pontos, sem serviço de terceiros | Indicar amigos (3), Assinar a newsletter (4), Enviar arquivo (5), Compra manual (16), Pesquisa (46), Bônus de fidelidade (47), Confirmar e-mail (50), Convidar amigos por e-mail (51) | **Disponível** (8: 6 da feature 009 e 2 da feature 010, que usam o envio de e-mail já integrado) |
 | **4. Integração externa** | Exige API de terceiros, OAuth ou webhook | Compra na Shopify (14), Compra no WooCommerce (15) e a verificação real de seguir em redes sociais (versões "verificadas" do nível 1), além da integração da newsletter com serviços de e-mail marketing | Em breve |
 
 As ações do nível 4 aparecem no construtor com o selo "Em breve", não podem ser selecionadas e são recusadas pelo servidor: `400` no `insert`/`update` (`entryType: tipo de ação indisponível`) e `entry_type_unavailable` no `complete-entry`.
@@ -60,7 +62,7 @@ As ações do nível 4 aparecem no construtor com o selo "Em breve", não podem 
 flowchart LR
     n1["Nível 1: Link (honra)<br/>36 ações"]:::ok
     n2["Nível 2: Resposta do participante<br/>5 ações"]:::ok
-    n3["Nível 3: Fluxo próprio<br/>6 ações"]:::ok
+    n3["Nível 3: Fluxo próprio<br/>8 ações"]:::ok
     n4["Nível 4: Integração externa<br/>2 ações + verificação de redes"]:::soon
     n1 --> n2 --> n3 --> n4
     classDef ok fill:#1f6f43,stroke:#2e9e60,color:#ffffff
@@ -77,8 +79,8 @@ flowchart LR
 |---|---|---|---|
 | **Rótulo** | `title` | `title` | Texto exibido ao participante. Obrigatório, até 300 caracteres. Vem preenchido com o texto padrão da ação (`entryActions.<key>.defaultLabel`, por exemplo "Siga-nos no Instagram") |
 | **Pontos** | `entries` | `entries` | Inteiro ≥ 1. Padrão 1 |
-| **Diária** | `daily` | `daily` | Se marcada, pode ser cumprida uma vez por dia. Se não, uma vez só. **Proibida** para Indicar amigos (3), Newsletter (4) e Bônus de fidelidade (47): o checkbox fica desabilitado |
-| **Obrigatória** | `mandatory` | `mandatory` | O participante precisa cumpri-la antes das outras. **Proibida** para Indicar amigos (3) |
+| **Diária** | `daily` | `daily` | Se marcada, pode ser cumprida uma vez por dia. Se não, uma vez só. **Proibida** para Indicar amigos (3), Newsletter (4), Bônus de fidelidade (47), Confirmar e-mail (50) e Convidar amigos por e-mail (51): o checkbox fica desabilitado |
+| **Obrigatória** | `mandatory` | `mandatory` | O participante precisa cumpri-la antes das outras. **Proibida** para Indicar amigos (3) e Convidar amigos por e-mail (51) |
 | **Liberar após N pontos** | `unlockAfterPoints` | `unlock_after_points` | Inteiro ≥ 0. `0` = liberada desde o início. Precisa ser `0` se a tarefa for obrigatória |
 
 A **ordem** das tarefas (`sortOrder`, definida pelos botões Subir e Descer e gravada com `POST api/CampaignEntry/reorder`) é a mesma na página pública e no preview.
@@ -110,10 +112,12 @@ Os campos próprios reaproveitam colunas que já existiam em `campaign_entries` 
 | 49 Adicionar à agenda | Título do evento | `entryLabel` | `entry_label` | Opcional, até 300 caracteres. Sem título, vale o título da campanha |
 | 49 Adicionar à agenda | Início do evento | `eventStartAt` | `event_start_at` | Opcional (`timestamp without time zone`, UTC) |
 | 49 Adicionar à agenda | Fim do evento | `eventEndAt` | `event_end_at` | Opcional. Se houver início e fim, o fim precisa ser igual ou posterior ao início. **Sem fim, a campanha precisa ter data de término** |
+| 50 Confirmar e-mail | — | — | — | Sem campo próprio: o construtor mostra só a explicação. Só uma por campanha |
+| 51 Convidar amigos por e-mail | Convites que pontuam | `referralLimit` | `referral_limit` | Opcional, de 1 a 20. Vazio (`null`) = 20. Só uma por campanha |
 
 No construtor, as datas do evento são editadas no fuso da campanha (`datetime-local`) e gravadas em UTC.
 
-Os campos do nível 3 só são mantidos no tipo correspondente: ao salvar, o `CampaignEntryService` limpa `referralLimit` fora do tipo 3 e `minPreviousCampaigns` fora do tipo 47.
+Os campos do nível 3 só são mantidos no tipo correspondente: ao salvar, o `CampaignEntryService` limpa `referralLimit` fora dos tipos 3 e 51 e `minPreviousCampaigns` fora do tipo 47.
 
 #### Pesquisa (`survey` / `survey_data`)
 
@@ -160,7 +164,7 @@ O `CampaignEntryValidator` (FluentValidation) roda em `insert` e `update` e resp
 | `entryLabel: o título do evento deve ter no máximo 300 caracteres` | Agenda (49) |
 | `eventEndAt: o fim do evento deve ser igual ou posterior ao início` | Agenda (49) com fim antes do início |
 | `eventEndAt: informe o fim do evento ou a data de término da campanha` | Agenda (49) sem `eventEndAt` numa campanha sem `endTime`. O validador não conhece a campanha: a regra é aplicada pelo `CampaignEntryService` (`insert`/`update`) e pelo `CampaignService` (publicação) |
-| `daily: esta ação não pode ser diária` | Indicar amigos (3), Newsletter (4) ou Bônus de fidelidade (47) com `daily: true` |
+| `daily: esta ação não pode ser diária` | Indicar amigos (3), Newsletter (4), Bônus de fidelidade (47), Confirmar e-mail (50) ou Convidar amigos por e-mail (51) com `daily: true` (`EntryActionTypes.OnceOnlyTypes`) |
 | `mandatory: a ação de indicação não pode ser obrigatória` | Indicar amigos (3) com `mandatory: true` (travaria as demais tarefas até um amigo se inscrever) |
 | `referralLimit: o limite deve estar entre 1 e 1000` | Indicar amigos (3) com limite fora da faixa |
 | `entryLabel: informe o texto de consentimento` / `entryLabel: o texto de consentimento deve ter no máximo 300 caracteres` | Newsletter (4) |
@@ -174,16 +178,20 @@ O `CampaignEntryValidator` (FluentValidation) roda em `insert` e `update` e resp
 | `survey.questions[i].options: uma pergunta de texto não tem opções` | Pergunta `text` com opções |
 | `survey.questions[i].options[j].id: …` / `survey.questions[i].options[j].text: informe a opção` / `…: a opção deve ter no máximo 100 caracteres` | Opção inválida, repetida, vazia ou longa demais |
 | `minPreviousCampaigns: o mínimo deve estar entre 1 e 10` | Bônus de fidelidade (47) fora da faixa |
+| `mandatory: a ação de convite não pode ser obrigatória` | Convidar amigos por e-mail (51) com `mandatory: true` (só se cumpre pelo formulário de convite; travaria as demais tarefas) |
+| `referralLimit: o limite de convites deve estar entre 1 e 20` | Convidar amigos por e-mail (51) com "Convites que pontuam" fora da faixa |
 
 Regras que dependem da campanha ficam no `CampaignEntryService`:
 
 | Mensagem | Quando |
 |---|---|
 | `entryType: a campanha já tem uma tarefa de indicação` | Segunda tarefa Indicar amigos (3) na mesma campanha (`DUPLICATE_REFERRAL_ENTRY`). Sai como **`400`**, com a mensagem em `erros`, como as demais falhas de validação |
+| `entryType: a campanha já tem uma tarefa de confirmação de e-mail` | Segunda tarefa Confirmar e-mail (50) (`DUPLICATE_CONFIRM_EMAIL_ENTRY`), `400` |
+| `entryType: a campanha já tem uma tarefa de convite por e-mail` | Segunda tarefa Convidar amigos por e-mail (51) (`DUPLICATE_INVITE_ENTRY`), `400` |
 
 Tarefa ou campanha de outro organizador responde `404`.
 
-O construtor também mostra um **aviso** (que não bloqueia) quando o desbloqueio de uma tarefa é maior que a soma dos pontos das demais: essa tarefa nunca seria liberada. No modal "Escolher ação", Indicar amigos aparece desabilitada com "Já adicionada" quando a campanha já tem uma.
+O construtor também mostra um **aviso** (que não bloqueia) quando o desbloqueio de uma tarefa é maior que a soma dos pontos das demais: essa tarefa nunca seria liberada. No modal "Escolher ação", Indicar amigos, Confirmar e-mail e Convidar amigos por e-mail aparecem desabilitadas com "Já adicionada" quando a campanha já tem uma.
 
 ### Alterações depois de publicada
 
@@ -399,7 +407,43 @@ A integração com serviços de e-mail marketing fica para o nível 4.
 - Elegível quando o **e-mail normalizado** do participante aparece em pelo menos esse número de **outras** campanhas do **mesmo organizador** (`COUNT(DISTINCT campaign_id)` em `clients`, `ClientRepository.CountOtherCampaignsByEmail`). Conta a inscrição em qualquer outra campanha do dono, **publicada ou não**, independentemente de ter pontuado.
 - Recusas: `EMAIL_REQUIRED` (participante sem e-mail) e `LOYALTY_NOT_ELIGIBLE`, com mensagem fixa ("Bônus para quem já participou antes") que **não revela** quais nem quantas campanhas foram encontradas.
 - Uma vez só: a tarefa não pode ser diária.
-- Indicação e fidelidade usam o e-mail informado na inscrição, sem exigir verificação: ainda não existe fluxo de verificação de e-mail do participante.
+- Indicação e fidelidade usam o e-mail informado na inscrição. A confirmação só é exigida quando a campanha liga "Exigir confirmação de e-mail" (veja [Ações de e-mail](#ações-de-e-mail)).
+
+---
+
+## Ações de e-mail
+
+São as 2 ações da feature 010. Elas usam o envio de e-mail do Viralt (MailerSend, já integrado) e os modelos de `backend/Viralt.Infra/EmailTemplates/`. O funcionamento completo dos e-mails, dos links e dos limites está em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md).
+
+| Ação | Mecanismo | Como pontua | Endpoint do participante |
+|---|---|---|---|
+| **50 Confirmar e-mail** | Link de confirmação enviado ao e-mail da inscrição (24 h, uso único) | Ao abrir o link, uma vez só | `send-confirmation` (pede o link) e `confirm-email` (abre o link). O `complete-entry` credita só se o participante já estiver confirmado |
+| **51 Convidar amigos por e-mail** | O participante digita até 5 e-mails; o Viralt envia o convite com o link de indicação dele | **No envio**: os pontos da tarefa a cada convite enviado com sucesso | `invite-friends` (o `complete-entry` responde `USE_INVITE_FORM`) |
+
+### Confirmar e-mail (50)
+
+- O cartão tem o botão **Enviar link de confirmação**. O participante recebe `participant-confirm-email` e, ao abrir o link (`/c/:slug/confirm-email?code=`), o e-mail fica confirmado e os pontos são creditados **na mesma chamada**, pelas regras de cumprimento (campanha aberta, obrigatórias primeiro, desbloqueio, uma vez só).
+- **A confirmação vale para a campanha toda**, não só para a tarefa: confirmado uma vez, o participante fica confirmado nessa campanha. Se a tarefa for adicionada depois da confirmação, o cartão mostra "Seu e-mail já está confirmado" com o botão **Receber os pontos**, que credita pelo `complete-entry` (o tipo 50 é aceito de participante já confirmado, uma vez só).
+- **Participante sem e-mail** (campanha que não pede e-mail): a tarefa não pode ser cumprida (`EMAIL_REQUIRED`; o cartão explica o motivo). Uma tarefa 50 **obrigatória não bloqueia** as demais para esse participante (como uma obrigatória que ninguém consegue cumprir); para quem tem e-mail, bloqueia normalmente.
+- Confirmar depois de a campanha encerrar confirma o e-mail, mas não dá os pontos.
+- Uma por campanha; não pode ser diária; pode ser obrigatória.
+
+### Convidar amigos por e-mail (51)
+
+- O organizador define os **pontos por convite** e, se quiser, **Convites que pontuam** (`referralLimit`, 1 a 20; vazio = 20).
+- O participante informa de 1 a 5 e-mails por envio. Cada e-mail recebe um status (`sent`, `INVALID_EMAIL`, `SELF`, `DUPLICATE`, `ALREADY_INVITED`, `ALREADY_REGISTERED`, `LIMIT_REACHED` ou `SEND_FAILED`); só os `sent` dão pontos. Limites: 20 convites por participante por campanha (ou o `referralLimit`) e **um convite por e-mail de destino por campanha**, de qualquer participante.
+- Os pontos entram **no envio** (cada convite enviado grava uma linha em `client_entries`, como uma linha por indicação em "Indicar amigos"). Se o envio de um e-mail falhar, o convite e os pontos dele são desfeitos.
+- O cartão lista os convites já enviados com o e-mail **parcialmente oculto** (`f1***@x.com`) e "inscreveu-se" quando o amigo se inscreve, os pontos ganhos e o contador "N de M convites". No limite, o cartão fica `inviteCapped`.
+- Se o amigo se inscrever pelo link do convite, vale também a tarefa **Indicar amigos (3)**, quando a campanha tiver essa tarefa.
+- Uma por campanha; não pode ser diária nem obrigatória. O convite não tem texto livre do participante.
+
+### Campanha que exige confirmação de e-mail
+
+Com **"Exigir confirmação de e-mail"** ligada (passo Login; "E-mail obrigatório" fica ligado e travado):
+
+- a inscrição envia o link sem pedido (dentro das boas-vindas, se ligadas);
+- **regra 4b**: até confirmar, toda tarefa é recusada com `EMAIL_NOT_CONFIRMED`, exceto a 50. Na página, os cartões ficam `waitingEmail` e um aviso no topo oferece "Reenviar link";
+- **indicação adiada**: o amigo indicado (por `?ref=` ou pelo convite) só faz quem indicou pontuar em "Indicar amigos" depois de **confirmar o e-mail**, e só se quem indicou também estiver confirmado. As regras do crédito são avaliadas no momento da confirmação, sem crédito retroativo.
 
 ---
 
@@ -419,10 +463,11 @@ As regras ficam no servidor (`EntryCompletionService`), não só na interface. S
 2. **Participante válido**, achado só pelo token secreto. O código público de indicação (`referral_token`) não é aceito.
 3. **Tarefa da mesma campanha** do participante. Uma tarefa de outra campanha é tratada como inexistente.
 4. **Campanha aberta**: publicada, com `status` diferente de 3 (encerrada), 4 (pausada) e 5 (arquivada), e com o horário atual entre `startTime` e `endTime`.
+   - **4b. E-mail confirmado** (feature 010): se a campanha exige confirmação de e-mail (`requireEmailVerification`) e o participante ainda não confirmou, a tarefa é recusada com `EMAIL_NOT_CONFIRMED`, **exceto Confirmar e-mail (50)**, que segue a regra dela no passo 9. Vale também para o `submit-entry` e o `invite-friends`.
 5. **Tarefa cumprível**: tipo habilitado (`EntryActionTypes.Enabled`) e, nas ações de link, com `targetUrl` preenchida.
-6. **Obrigatórias primeiro**: se a tarefa não é obrigatória e existe uma obrigatória ainda não cumprida, a tarefa é recusada. Envio **em análise** conta como cumprido; envio **recusado**, não. Uma obrigatória que ninguém consegue cumprir (tipo desabilitado, link sem URL ou Indicar amigos antiga marcada como obrigatória) **não bloqueia**.
+6. **Obrigatórias primeiro**: se a tarefa não é obrigatória e existe uma obrigatória ainda não cumprida, a tarefa é recusada. Envio **em análise** conta como cumprido; envio **recusado**, não. Uma obrigatória que ninguém consegue cumprir (tipo desabilitado, link sem URL ou Indicar amigos antiga marcada como obrigatória) **não bloqueia**. Uma Confirmar e-mail (50) obrigatória não bloqueia o participante **sem e-mail**.
 7. **Desbloqueio**: se o total de pontos do participante é menor que `unlockAfterPoints`, a tarefa está bloqueada. A resposta traz `pointsMissing` (quantos pontos faltam).
-8. **Única ou diária** (não vale para Indicar amigos, cujas linhas são uma por indicação creditada). Linhas recusadas são ignoradas:
+8. **Única ou diária** (não vale para Indicar amigos nem para Convidar amigos por e-mail, cujas linhas são uma por indicação creditada ou por convite enviado). Linhas recusadas são ignoradas:
    - existe envio **em análise** da mesma tarefa: recusa `SUBMISSION_PENDING`;
    - tarefa não diária já cumprida é recusada. Newsletter e fidelidade são sempre "uma vez só", mesmo que uma tarefa antiga esteja marcada como diária;
    - tarefa diária já cumprida **no mesmo dia-calendário** é recusada. O dia vira à meia-noite no **fuso da campanha** (`campaigns.timezone`, IANA). Sem fuso, ou com fuso desconhecido, vale `America/Sao_Paulo`.
@@ -434,7 +479,9 @@ As regras ficam no servidor (`EntryCompletionService`), não só na interface. S
    - **5 Enviar arquivo e 16 Compra manual**: sempre recusados (`FILE_REQUIRED`); use o `submit-entry`;
    - **4 Newsletter**: participante com e-mail (`EMAIL_REQUIRED`) e `consent: true` (`CONSENT_REQUIRED`);
    - **46 Pesquisa**: respostas válidas (`INVALID_SURVEY` com `erros` por pergunta);
-   - **47 Bônus de fidelidade**: participante com e-mail (`EMAIL_REQUIRED`) e ao menos N campanhas anteriores do mesmo dono (`LOYALTY_NOT_ELIGIBLE`).
+   - **47 Bônus de fidelidade**: participante com e-mail (`EMAIL_REQUIRED`) e ao menos N campanhas anteriores do mesmo dono (`LOYALTY_NOT_ELIGIBLE`);
+   - **50 Confirmar e-mail**: participante sem e-mail → `EMAIL_REQUIRED`; e-mail não confirmado → `EMAIL_NOT_CONFIRMED` (o cartão oferece "Enviar link de confirmação"); confirmado → credita (uma vez);
+   - **51 Convidar amigos por e-mail**: sempre recusado (`USE_INVITE_FORM`); os pontos entram pelo `invite-friends`.
 
 Se tudo passa, o servidor grava o cumprimento (`client_entries`, `status 1`) e soma os pontos em `clients.total_entries` num único `SaveChanges`. O que é gravado além disso:
 
@@ -460,8 +507,10 @@ Tentativas erradas não são gravadas.
 |---|---|---|---|
 | **`entry`** | `complete-entry` (todas as tarefas, inclusive pesquisa, newsletter e resgate do bônus) | **30 requisições por minuto por IP** (janela fixa) | `429` |
 | **`entry-upload`** | `submit-entry` | **5 envios por minuto por IP** (janela fixa) | `429` |
+| **`email`** | `send-confirmation`, `invite-friends` (e, na conta do organizador, `resend-confirmation` e `forgot-password`) | **10 por minuto por IP** (janela fixa), **um contador único** para as quatro rotas | `429` |
+| **`auth`** | `confirm-email` (público e da conta) | 10 por minuto por IP | `429` |
 
-As duas policies ficam em `backend/Viralt.Application/Startup.cs`. O limite de envios é mais baixo para proteger armazenamento e banda.
+As policies ficam em `backend/Viralt.Application/Startup.cs`. O limite de envios é mais baixo para proteger armazenamento e banda. A `email` é um limitador global que só conta as rotas marcadas com `[EmailRateLimit]`, por isso se soma à policy própria da rota. Os limites por participante (1 link por minuto) e por convite estão em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#limites-de-envio).
 
 ### Respostas
 
@@ -494,11 +543,15 @@ Recusa (`200` com `sucesso: false` e o campo `code`, que o frontend traduz pela 
 | `FILE_TOO_LARGE` | `submit-entry` com arquivo acima de 10 MB |
 | `INVALID_FILE_TYPE` | `submit-entry` com arquivo que não é JPG, PNG, WEBP, GIF ou PDF (pela assinatura) |
 | `CONSENT_REQUIRED` | Newsletter sem `consent: true` |
-| `EMAIL_REQUIRED` | Newsletter ou fidelidade com participante sem e-mail |
+| `EMAIL_REQUIRED` | Newsletter, fidelidade ou Confirmar e-mail com participante sem e-mail |
+| `EMAIL_NOT_CONFIRMED` | Regra 4b (campanha que exige confirmação e participante não confirmado), ou Confirmar e-mail (50) antes de abrir o link |
+| `USE_INVITE_FORM` | Convidar amigos por e-mail (51) pelo `complete-entry`: use o `invite-friends` |
 | `INVALID_SURVEY` | Pesquisa com obrigatória sem resposta, opção ou pergunta desconhecida, cardinalidade errada ou texto inválido (com `erros`) |
 | `LOYALTY_NOT_ELIGIBLE` | Bônus de fidelidade sem campanhas anteriores suficientes (mensagem fixa, sem números) |
 
-Os códigos das features 008 e 009 estão em maiúsculas; os antigos continuam em minúsculas. Exemplos:
+Os códigos das rotas de e-mail (`send-confirmation`, `confirm-email`, `invite-friends`: `EMAIL_ALREADY_CONFIRMED`, `CONFIRMATION_RATE_LIMITED`, `INVALID_CONFIRMATION_LINK`, `CONFIRMATION_LINK_EXPIRED`, `CONFIRMATION_LINK_USED`, `SEND_FAILED`, `NO_INVITE_SENT` e os status por e-mail do convite) estão em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md).
+
+Os códigos das features 008, 009 e 010 estão em maiúsculas; os antigos continuam em minúsculas. Exemplos:
 
 ```json
 { "sucesso": false, "code": "TOO_MANY_ATTEMPTS", "mensagem": "Too many wrong codes. Try again later", "retryAfterSeconds": 587 }
@@ -567,13 +620,15 @@ flowchart TD
     entry -- não --> r2["entry_not_found"]
     entry -- sim --> openc{"Campanha aberta?<br/>publicada, status fora de 3/4/5, dentro do período"}
     openc -- não --> r3["campaign_closed"]
-    openc -- sim --> type{"Tipo habilitado e,<br/>se for link, com URL?"}
+    openc -- sim --> verif{"4b. Campanha exige e-mail confirmado,<br/>participante não confirmado<br/>e a tarefa não é a 50?"}
+    verif -- sim --> r3b["EMAIL_NOT_CONFIRMED"]
+    verif -- não --> type{"Tipo habilitado e,<br/>se for link, com URL?"}
     type -- não --> r4["entry_type_unavailable"]
     type -- sim --> mand{"Tarefa não obrigatória e há obrigatória<br/>cumprível pendente?<br/>(em análise conta como cumprida)"}
     mand -- sim --> r5["mandatory_pending"]
     mand -- não --> lock{"Total de pontos menor que unlockAfterPoints?"}
     lock -- sim --> r6["locked + pointsMissing"]
-    lock -- não --> isref{"Indicar amigos (3)?"}
+    lock -- não --> isref{"Indicar amigos (3) ou<br/>Convidar por e-mail (51)?"}
     isref -- sim --> answer
     isref -- não --> pend{"Envio em análise desta tarefa?"}
     pend -- sim --> rp["SUBMISSION_PENDING"]
@@ -607,6 +662,10 @@ flowchart TD
     answer -- "47 Fidelidade" --> ly{"Tem e-mail e N campanhas<br/>anteriores do mesmo dono?"}
     ly -- não --> r17["EMAIL_REQUIRED ou LOYALTY_NOT_ELIGIBLE"]
     ly -- sim --> credit
+    answer -- "50 Confirmar e-mail" --> ce{"Tem e-mail e já confirmou?"}
+    ce -- não --> r18["EMAIL_REQUIRED ou EMAIL_NOT_CONFIRMED"]
+    ce -- sim --> credit
+    answer -- "51 Convidar por e-mail" --> r19["USE_INVITE_FORM (use invite-friends)"]
     answer -- "Link, 6 e 49 (honra)" --> credit["Grava client_entries (status 1; entry_value em 4, 7, 8 e 22;<br/>answer_data em 46) e soma clients.total_entries num único SaveChanges"]
     credit --> ok(["sucesso: entriesEarned, totalEntries, completedAt"])
 ```
@@ -619,15 +678,19 @@ O frontend (`frontend/src/Services/entryMethodState.ts`) reflete as mesmas regra
 |---|---|---|
 | `pending` | Envio em análise (5, 16) sem aprovado. Vence até a campanha encerrada, porque a decisão ainda vem | "Em análise" (texto, não só cor), sem novo envio |
 | `closed` | Campanha fora do período ou encerrada | Desabilitado, "Campanha encerrada" |
+| `waitingEmail` | Campanha que exige confirmação, participante não confirmado e a tarefa não é a 50 (regra 4b) | Desabilitado com o motivo; aviso no topo com "Reenviar link" |
 | `waitingMandatory` | Tarefa não obrigatória e existe obrigatória não cumprida | Desabilitado, "Conclua as tarefas obrigatórias primeiro" |
 | `locked` | Total de pontos menor que o desbloqueio | Desabilitado com cadeado, "Faltam N pontos para liberar". Na indicação, o link fica escondido e o cartão explica que as indicações pontuam depois de liberar |
 | `referralCapped` | Indicar amigos com o limite de indicações atingido | "Limite atingido" |
+| `inviteCapped` | Convidar amigos por e-mail com o limite de convites atingido | Formulário fechado, lista de convites e contador |
 | `doneToday` | Diária já cumprida hoje (fuso da campanha) | "Concluída hoje", "Disponível de novo amanhã" |
 | `done` | Não diária já cumprida (aprovada) | "Concluída" |
 | `rejected` | Último envio recusado | "Recusado: {motivo}" (texto puro), com novo envio |
 | `available` | Caso contrário | Botão com o texto da ação (`entryActions.<key>.cta`), campo + envio, formulário da pesquisa, caixa de consentimento, seletor de arquivo ou link de indicação |
 
-Indicar amigos nunca fica "Concluída": o cartão conta as indicações que pontuaram (linhas aprovadas da tarefa) e fica `available` até o limite.
+Indicar amigos nunca fica "Concluída": o cartão conta as indicações que pontuaram (linhas aprovadas da tarefa) e fica `available` até o limite. Convidar amigos por e-mail funciona igual, contando os convites enviados.
+
+O cartão Confirmar e-mail tem estados internos além de `available` e `done`: "link enviado" (reenviar após 60 s) e "sem e-mail" (não pode ser cumprida). Veja [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#confirmação-do-participante).
 
 Um visitante não inscrito que toca numa tarefa é levado ao formulário de inscrição, com a dica "Inscreva-se para ganhar pontos".
 
@@ -725,7 +788,7 @@ O erro do campo é `eventEndAt: informe o fim do evento ou a data de término da
 
 Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam gravados como inteiro em `campaign_entries.entry_type`. No modal "Escolher ação" do construtor, as ações aparecem agrupadas por categoria (Redes sociais, Engajamento, Compras, Outros); dentro de cada grupo, as disponíveis vêm primeiro. Só as disponíveis são selecionáveis; as demais aparecem com o selo "Em breve".
 
-**Status nesta versão: 47 disponíveis (níveis 1, 2 e 3), 2 "Em breve" (nível 4).**
+**Status nesta versão: 49 disponíveis (níveis 1, 2 e 3), 2 "Em breve" (nível 4).**
 
 | Valor | `EntryActionType` | Nome (pt) | Categoria | Nível | `kind` | Texto do botão (pt) | Status |
 |---|---|---|---|---|---|---|---|
@@ -778,8 +841,10 @@ Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam grava
 | 47 | `LoyaltyBonus` | Bônus de fidelidade | Outros | 3 | `loyalty` | Resgatar bônus | **Disponível** |
 | 48 | `Goodreads` | Goodreads | Redes sociais | 1 | `link` | Seguir no Goodreads | **Disponível** |
 | 49 | `AddToCalendar` | Adicionar à agenda | Engajamento | 2 | `calendar` | Adicionar à agenda | **Disponível** |
+| 50 | `ConfirmEmail` | Confirmar e-mail | Engajamento | 3 | `confirmEmail` | Confirmar e-mail (o cartão mostra "Enviar link de confirmação") | **Disponível** |
+| 51 | `EmailInvite` | Convidar amigos por e-mail | Engajamento | 3 | `emailInvite` | Convidar amigos (formulário de até 5 e-mails) | **Disponível** |
 
-Os textos em inglês e espanhol ficam em `frontend/public/locales/{en,es}/translation.json`. O desenho dos botões e cartões está em `docs/design/entry-methods.md` e `docs/design/components.md` (cartões do nível 3 em §31–§33).
+Os textos em inglês e espanhol ficam em `frontend/public/locales/{en,es}/translation.json`. O desenho dos botões e cartões está em `docs/design/entry-methods.md` (ações de e-mail em §11) e `docs/design/components.md` (cartões do nível 3 em §31–§33; cartões de e-mail, páginas de confirmação e aviso do painel em §34–§36).
 
 O valor 3 (Indicar amigos) coincide com tarefas do seed antigo, que passam a funcionar como Indicar amigos sem limite. O valor 2 (Instagram) passou a ser de link: tarefas antigas sem link seguem as regras de [tarefa de link sem URL](#ações-de-link).
 
@@ -813,7 +878,7 @@ O construtor de campanhas (`CampaignBuilderPage`) segue esta ordem:
 | 1 | Informações básicas | Não | Título, slug, descrição, imagem, tipo da campanha, datas e fuso, senha |
 | 2 | **Métodos de pontuar** | Não | Lista de tarefas (veja abaixo) |
 | 3 | Prêmios | Não | Lista de prêmios |
-| 4 | Login | Sim | Campos pedidos na inscrição (nome, e-mail, telefone) e verificação de e-mail. Padrão: nome e e-mail obrigatórios, sem verificação |
+| 4 | Login | Sim | Campos pedidos na inscrição (nome, e-mail, telefone) e "Exigir confirmação de e-mail" (com ela ligada, "E-mail obrigatório" fica ligado e travado). Padrão: nome e e-mail obrigatórios, sem verificação |
 | 5 | Aparência | Sim | Cores, tema e demais campos visuais |
 | 6 | Configurações | Sim | Rastreamento, e-mail de boas-vindas, proteção (VPN e países), termos, redirecionamento |
 | 7 | Revisar e publicar | — | Resumo de cada passo com o atalho "Editar", pendências e o botão Publicar |
@@ -834,8 +899,8 @@ flowchart LR
 ### Passo "Métodos de pontuar"
 
 1. Sem tarefas, o passo explica que o participante ganha pontos cumprindo tarefas e mostra o botão **Adicionar método de pontuar**.
-2. O botão abre o modal **Escolher ação**, com o catálogo agrupado por categoria, o ícone e a cor de cada plataforma e a busca por nome. Com uma tarefa de indicação já adicionada, Indicar amigos aparece desabilitada com "Já adicionada".
-3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada. Diária fica desabilitada em Indicar amigos, Newsletter e Bônus de fidelidade.
+2. O botão abre o modal **Escolher ação**, com o catálogo agrupado por categoria, o ícone e a cor de cada plataforma e a busca por nome. Com uma tarefa de indicação, de confirmação de e-mail ou de convite por e-mail já adicionada, a ação correspondente aparece desabilitada com "Já adicionada".
+3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada. Diária fica desabilitada em Indicar amigos, Newsletter, Bônus de fidelidade, Confirmar e-mail e Convidar amigos por e-mail; Obrigatória, em Indicar amigos e Convidar amigos por e-mail.
 4. O código secreto é um campo de senha com o botão Mostrar/Ocultar.
 5. A Pesquisa tem um editor de perguntas: adicionar, reordenar e remover perguntas e opções, escolher o tipo (texto, escolha única, múltipla escolha) e marcar a pergunta como obrigatória.
 6. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link), a pergunta, "Código definido", a rede, a data do evento, "Sem limite" / "Até N indicações", o início do texto de consentimento ou da instrução de envio, "Comprovante" (+ "com número do pedido"), "N perguntas" ou "Quem participou de N campanha(s)".
@@ -935,9 +1000,25 @@ Exemplos de corpo de `insert`/`update`:
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/api/Public/register` | Inscrição. Com `?ref=` válido, registra a indicação e, se houver tarefa 3 liberada para quem indicou, credita os pontos dela. A resposta não muda |
+| POST | `/api/Public/register` | Inscrição (aceita `language`: `pt`, `en` ou `es`, idioma dos e-mails). Com `?ref=` válido, registra a indicação e, se houver tarefa 3 liberada para quem indicou, credita os pontos dela; numa campanha que exige confirmação, o crédito espera o `confirm-email` do amigo. Envia boas-vindas e/ou o link de confirmação e marca o convite por e-mail como inscrito. A resposta não muda |
 | POST | `/api/Public/complete-entry` | Cumpre uma tarefa (anônimo, com o token secreto; campos opcionais `entryValue`, `consent`, `surveyAnswers`). Rate limit `entry`: 30/min por IP, `429` acima disso |
 | POST | `/api/Public/submit-entry` | Envia arquivo das tarefas 5 e 16 (anônimo, multipart: `token`, `entryId`, `file`, `orderNumber`). Rate limit `entry-upload`: 5/min por IP, `429` acima disso |
+| POST | `/api/Public/send-confirmation` | `{ token }`: envia o link de confirmação (1/min por participante). Rate limit `email` |
+| POST | `/api/Public/confirm-email` | `{ code }`: confirma o e-mail, credita a tarefa 50 e a indicação adiada. Sempre `200`. Rate limit `auth` |
+| POST | `/api/Public/invite-friends` | `{ token, entryId, emails[] }` (1 a 5): convites da tarefa 51, com status por e-mail. Rate limit `email` |
+
+Contratos e respostas das três rotas de e-mail: [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#referência-para-desenvolvimento).
+
+Exemplo de corpo de `insert` da tarefa 51:
+
+```json
+{
+  "entryId": 0, "campaignId": 12, "entryType": 51,
+  "title": "Convide seus amigos por e-mail", "entries": 2,
+  "daily": false, "mandatory": false, "unlockAfterPoints": 0,
+  "referralLimit": 10, "sortOrder": 5
+}
+```
 
 ### GraphQL
 
@@ -945,7 +1026,9 @@ Exemplos de corpo de `insert`/`update`:
 - **Público**: `campaign(slug) { campaignEntries { … os mesmos campos … } }`.
 - **`surveyData`** é uma **string JSON** com a definição da pesquisa (na API REST, o mesmo conteúdo é o objeto `survey`).
 - **Nunca expostos** (em nenhum schema): `entryValue` (código secreto), `externalProvider` e `externalEntryId` da tarefa; `fileKey`, `fileContentType` e `answerData` do cumprimento.
-- **Participante**: `myEntries(token)` devolve todas as linhas de cumprimento (`entryId`, `completedAt`, `entriesEarned`, `status`, `rejectionReason`). Uma tarefa diária pode ter várias linhas; Indicar amigos tem uma linha por indicação creditada.
+- **Participante**: `myEntries(token)` devolve todas as linhas de cumprimento (`entryId`, `completedAt`, `entriesEarned`, `status`, `rejectionReason`). Uma tarefa diária pode ter várias linhas; Indicar amigos tem uma linha por indicação creditada e Convidar amigos por e-mail, uma por convite enviado.
+- **`myParticipant(token) { emailVerified }`** (feature 010): se o participante já confirmou o e-mail nesta campanha. Carregado junto de `myEntries`.
+- **`myInvites(token) { maskedEmail createdAt registered }`** (feature 010): convites enviados pelo participante, com o e-mail **parcialmente oculto** (`f1***@x.com`); o e-mail completo do convidado nunca sai.
 
 ### Dados
 
@@ -957,6 +1040,11 @@ erDiagram
     campaign_entries ||--o{ client_entries : "é cumprida em"
     clients ||--o{ referrals : "indica"
     campaign_entries |o--o{ referrals : "pontua"
+    clients ||--o{ email_confirmation_tokens : "confirma"
+    users ||--o{ email_confirmation_tokens : "confirma"
+    clients ||--o{ email_invites : "convida"
+    campaigns ||--o{ email_invites : "tem"
+    campaign_entries |o--o{ email_invites : "pontua"
 
     campaign_entries {
         bigint entry_id PK
@@ -974,7 +1062,7 @@ erDiagram
         varchar instructions "instrução (5, 6, 16), dica (8), introdução (46)"
         timestamp event_start_at "início do evento (49)"
         timestamp event_end_at "fim do evento (49)"
-        int referral_limit "limite de indicações (3), nulo = sem limite"
+        int referral_limit "limite de indicações (3) ou convites que pontuam (51)"
         int min_previous_campaigns "mínimo de campanhas anteriores (47)"
         jsonb survey_data "perguntas da pesquisa (46)"
     }
@@ -1001,12 +1089,33 @@ erDiagram
         int bonus_entries_awarded "pontos creditados ou 0"
         timestamp created_at
     }
+    email_confirmation_tokens {
+        bigint token_id PK
+        int purpose "1 conta, 2 participante"
+        bigint user_id FK "quando purpose = 1"
+        bigint client_id FK "quando purpose = 2"
+        varchar email "normalizado no pedido"
+        varchar token_hash "SHA-256 do código, único"
+        timestamp created_at
+        timestamp expires_at "created_at + 24 h"
+        timestamp used_at "uso único ou substituído"
+    }
+    email_invites {
+        bigint invite_id PK
+        bigint campaign_id FK
+        bigint client_id FK "quem convidou"
+        bigint entry_id FK "tarefa 51"
+        varchar email "normalizado, único por campanha"
+        timestamp created_at
+        bigint registered_client_id "amigo inscrito, nulo até lá"
+    }
 ```
 
 - `client_entries` é 1:N com `campaign_entries`: uma tarefa diária gera uma linha por dia cumprido, e Indicar amigos, uma linha por indicação creditada. Há um índice em `(client_id, entry_id)`.
 - `client_entries.status` já existia (padrão 1); todas as linhas anteriores à feature 009 são "aprovado". Linhas em análise ou recusadas não somam em `clients.total_entries`.
 - `referrals.entry_id` tem o FK `fk_campaign_entry_referral` (`ClientSetNull`).
 - `completed_at`, `reviewed_at`, `event_start_at` e `event_end_at` são gravados em UTC (`timestamp without time zone`). A comparação de "mesmo dia" converte para o fuso da campanha.
+- Feature 010 (migration `AddTransactionalEmails`): `email_confirmation_tokens` guarda só o hash do código do link; `email_invites` tem índice único `ux_email_invites_campaign_email` em `(campaign_id, email)` (um convite por e-mail por campanha). Colunas novas: `clients.email_verified_at`, `clients.language` e `users.email_confirmed_at` (preenchida com `created_at` nas contas que já existiam). `clients.email_verified` já existia e passou a ser usada.
 
 ### Arquivos principais
 
@@ -1025,15 +1134,20 @@ erDiagram
 | Publicação | `backend/Viralt.Domain/Services/CampaignService.cs` |
 | Upload privado e leitura do S3 (`UploadSubmissionAsync`, `OpenReadAsync`) | `backend/Viralt.Infra/AppServices/ImageAppService.cs` |
 | Contagem de campanhas anteriores (fidelidade) | `backend/Viralt.Infra/Repository/ClientRepository.cs` |
-| Rate limits `entry` e `entry-upload` e `IMemoryCache` | `backend/Viralt.Application/Startup.cs` |
+| Confirmação de e-mail do participante e e-mails da inscrição | `backend/Viralt.Domain/Services/EmailConfirmationService.cs` |
+| Convites por e-mail (tipo 51) e máscara do e-mail | `backend/Viralt.Domain/Services/EmailInviteService.cs`, `backend/Viralt.Domain/Utils/EmailMasker.cs` |
+| Rate limits `entry`, `entry-upload` e `email` (`[EmailRateLimit]`) e `IMemoryCache` | `backend/Viralt.Application/Startup.cs`, `EmailRateLimitAttribute.cs` |
 | Endpoints | `backend/Viralt.API/Controllers/PublicController.cs`, `ClientController.cs`, `CampaignEntryController.cs` |
-| GraphQL (campos privados fora) | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs`, `ClientEntryType.cs` |
-| Migrations | `backend/Viralt.Infra/Migrations/20261206205712_AddEntryEventDates.cs`, `20261207012520_AddLevel3EntryMethods.cs` |
+| GraphQL (campos privados fora; `myParticipant`, `myInvites`) | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs`, `ClientEntryType.cs`, `backend/Viralt.GraphQL/Public/PublicQuery.cs` |
+| Migrations | `backend/Viralt.Infra/Migrations/20261206205712_AddEntryEventDates.cs`, `20261207012520_AddLevel3EntryMethods.cs`, `20261207042152_AddTransactionalEmails.cs` |
 | Catálogo (frontend: `kind`, `ctaKey`, `onceOnly`, `moderated`, cores) | `frontend/src/Services/entryActionCatalog.ts` |
 | Estados do cartão e visibilidade de link sem URL | `frontend/src/Services/entryMethodState.ts` |
 | Evento de agenda (`.ics` e Google Agenda) | `frontend/src/Services/calendarLinks.ts` |
 | Validação do construtor | `frontend/src/Services/entryMethodValidation.ts` |
 | Cartão da tarefa e formulário de resposta | `frontend/src/Components/EntryMethodCard/index.tsx`, `AnswerForm.tsx` |
+| Cartões de e-mail (50 e 51) | `frontend/src/Components/EntryMethodCard/ConfirmEmailCard.tsx`, `InviteFriendsForm.tsx` |
+| Página de confirmação do participante | `frontend/src/Pages/ConfirmParticipantEmailPage` |
 | Modal de respostas | `frontend/src/Pages/ParticipantListPage/AnswersModal.tsx` |
 | Aba Envios (moderação) | `frontend/src/Pages/ParticipantListPage/SubmissionsPanel.tsx` |
-| Especificações das features | `specs/005-campaign-entry-methods/`, `specs/008-simple-entry-methods/`, `specs/009-level3-entry-methods/` |
+| Especificações das features | `specs/005-campaign-entry-methods/`, `specs/008-simple-entry-methods/`, `specs/009-level3-entry-methods/`, `specs/010-transactional-emails/` |
+| E-mails, modelos, links e limites | [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md) |

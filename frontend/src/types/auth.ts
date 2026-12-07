@@ -6,13 +6,28 @@ export interface AuthUser {
   userId: number;
   name: string;
   email: string;
+  /**
+   * The account e-mail was confirmed (feature 010; register answers `false`, `PUT /me` with a new
+   * e-mail turns it `false`). Optional only for sessions saved before feature 010: read it with
+   * `isEmailConfirmed`, which treats a missing value as confirmed until `GET /me` refreshes it.
+   */
+  emailConfirmed?: boolean;
 }
 
 /** Organizer returned by `GET /me` */
 export interface UserProfile extends AuthUser {
   /** Account creation date (ISO-8601) */
   createdAt: string;
+  /** Always sent by `GET /me` (feature 010) */
+  emailConfirmed: boolean;
 }
+
+/**
+ * Whether the organizer's e-mail is confirmed. A user without the field (session saved before
+ * feature 010) counts as confirmed, so the panel does not warn before `GET /me` answers.
+ */
+export const isEmailConfirmed = (user: Pick<AuthUser, 'emailConfirmed'> | null | undefined): boolean =>
+  user?.emailConfirmed !== false;
 
 /**
  * Session returned by register and login, stored as-is in localStorage (`viralt:auth`,
@@ -75,7 +90,12 @@ export interface StatusResult {
  */
 export interface AuthActionResult extends StatusResult {
   status: number;
+  /** Machine code of a refusal (feature 010: `CONFIRMATION_LINK_EXPIRED`…), when the API sent one */
+  code?: string | null;
 }
+
+/** Codes of `POST api/auth/confirm-email` refusals (HTTP 400, feature 010). */
+export type ConfirmEmailCode = 'INVALID_CONFIRMATION_LINK' | 'CONFIRMATION_LINK_EXPIRED' | 'CONFIRMATION_LINK_USED';
 
 /** Password rules of the backend (AuthService.ValidatePassword) */
 export const PASSWORD_MIN_LENGTH = 8;

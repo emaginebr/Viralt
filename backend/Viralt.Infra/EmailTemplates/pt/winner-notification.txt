@@ -1,0 +1,9 @@
+{{#name}}Parabéns, {{name}}!{{/name}}{{^name}}Parabéns!{{/name}}
+
+Você está entre os ganhadores da campanha {{campaignTitle}}.
+
+Seu prêmio: {{prizeTitle}}
+
+Quem organiza a campanha vai falar com você pelos dados da sua inscrição para combinar a entrega. Fique de olho no seu e-mail e no telefone que você informou.
+
+Nem o Viralt nem quem organiza a campanha pedem pagamento, senha ou código para liberar um prêmio. Desconfie de mensagens assim.

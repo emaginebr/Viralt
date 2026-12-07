@@ -53,6 +53,14 @@ namespace Viralt.DTO.Client
         [JsonPropertyName("emailVerified")]
         public bool EmailVerified { get; set; }
 
+        /// <summary>Feature 010: UTC date of the e-mail confirmation.</summary>
+        [JsonPropertyName("emailVerifiedAt")]
+        public DateTime? EmailVerifiedAt { get; set; }
+
+        /// <summary>Feature 010: language of the participant's e-mails (<c>pt</c>, <c>en</c> or <c>es</c>).</summary>
+        [JsonPropertyName("language")]
+        public string Language { get; set; }
+
         [JsonPropertyName("isWinner")]
         public bool IsWinner { get; set; }
 

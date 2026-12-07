@@ -163,6 +163,18 @@ export interface PublicCampaignDetails {
 // REST contract of backend/Viralt.API/Controllers/PublicController.cs (camelCase JSON)
 // ---------------------------------------------------------------------------------------------
 
+/** Language of the participant's e-mails (`clients.language`, feature 010): one of the app languages. */
+export type ParticipantLanguage = 'pt' | 'en' | 'es';
+
+/**
+ * i18next language code (`pt-BR`, `en-US`, `es`…) → `ParticipantLanguage`. Anything else (or no
+ * code) falls back to `pt`, the app default.
+ */
+export const toParticipantLanguage = (code: string | null | undefined): ParticipantLanguage => {
+  const base = (code ?? '').trim().toLowerCase().split(/[-_]/)[0];
+  return base === 'en' || base === 'es' ? base : 'pt';
+};
+
 /** POST /api/Public/register body (RegisterRequest) */
 export interface RegisterData {
   campaignSlug: string;
@@ -177,6 +189,11 @@ export interface RegisterData {
    */
   referralToken: string | null;
   customFields?: Record<string, string> | null;
+  /**
+   * Active i18next language at sign-up (feature 010): the participant's e-mails go in it. The
+   * PublicCampaignContext fills it from the active language; sent only when given.
+   */
+  language?: ParticipantLanguage;
 }
 
 /** POST /api/Public/register response: `{ sucesso, token, referralLink, totalEntries }` or `{ sucesso: false, mensagem }` */
@@ -258,6 +275,84 @@ export interface CompleteEntryResult {
   status?: number;
   /** `INVALID_SURVEY`: one message per question, `"{questionId}: mensagem"` */
   erros?: string[] | null;
+}
+
+// --- Feature 010: e-mail confirmation (50) and e-mail invite (51), contracts/api.md §2–§3 ---
+
+/**
+ * POST /api/Public/send-confirmation response (HTTP 200): `{ sucesso }` or `{ sucesso: false, code,
+ * mensagem, retryAfterSeconds? }` (`EMAIL_REQUIRED`, `EMAIL_ALREADY_CONFIRMED`,
+ * `CONFIRMATION_RATE_LIMITED`, `SEND_FAILED`, `client_not_found`). The policy `email` (10/min per
+ * IP) throws an `ApiError` 429.
+ */
+export interface SendConfirmationResult {
+  sucesso: boolean;
+  mensagem?: string | null;
+  code?: string | null;
+  /** `CONFIRMATION_RATE_LIMITED`: seconds until a new link can be asked */
+  retryAfterSeconds?: number | null;
+}
+
+/**
+ * POST /api/Public/confirm-email response (always HTTP 200): success with the points credited by the
+ * confirm-e-mail task (0 when the campaign has none or it is closed), or `code`
+ * (`INVALID_CONFIRMATION_LINK`, `CONFIRMATION_LINK_EXPIRED`, `CONFIRMATION_LINK_USED`). The slug comes
+ * also on expired/used links, so the page can offer a new one.
+ */
+export interface ConfirmParticipantEmailResult {
+  sucesso: boolean;
+  mensagem?: string | null;
+  code?: string | null;
+  campaignSlug?: string | null;
+  entriesEarned?: number | null;
+  totalEntries?: number | null;
+}
+
+/** Status of one e-mail of `invite-friends` (contracts/api.md §3, in the order the server checks). */
+export type InviteEmailStatus =
+  | 'sent'
+  | 'INVALID_EMAIL'
+  | 'SELF'
+  | 'DUPLICATE'
+  | 'ALREADY_INVITED'
+  | 'ALREADY_REGISTERED'
+  | 'LIMIT_REACHED'
+  | 'SEND_FAILED';
+
+export interface InviteEmailResult {
+  email: string;
+  status: InviteEmailStatus | string;
+}
+
+/** POST /api/Public/invite-friends body: 1 to 5 e-mails (outside that, HTTP 400). */
+export interface InviteFriendsData {
+  token: string;
+  /** `CampaignEntry.entryId` of the e-mail invite task (51) */
+  entryId: number;
+  emails: string[];
+}
+
+/**
+ * POST /api/Public/invite-friends response: the `complete-entry` shape (refusals of the completion
+ * rules keep their `code`) plus one result per e-mail; `NO_INVITE_SENT` when none went out.
+ */
+export interface InviteFriendsResult extends CompleteEntryResult {
+  results?: InviteEmailResult[] | null;
+}
+
+/** `myParticipant(token)` (public GraphQL): state of the participant of the secret token. */
+export interface MyParticipantInfo {
+  emailVerified: boolean;
+}
+
+/** `myInvites(token)`: one invite sent by the participant, most recent first, e-mail masked. */
+export interface MyInviteInfo {
+  /** e.g. `an***@gmail.com` (never the full address) */
+  maskedEmail: string;
+  /** UTC `timestamp without time zone` (no `Z`) */
+  createdAt: string | null;
+  /** The friend signed up in the campaign */
+  registered: boolean;
 }
 
 /** POST /api/Public/track-view body (TrackViewRequest) */
@@ -599,6 +694,7 @@ class PublicService {
       referralToken: data.referralToken,
     };
     if (data.customFields) body.customFields = data.customFields;
+    if (data.language) body.language = toParticipantLanguage(data.language);
     return this.post<RegisterResult>('/register', body);
   }
 
@@ -636,6 +732,68 @@ class PublicService {
     // No Content-Type: the browser sets the multipart boundary.
     const response = await fetch(`${API_BASE}/submit-entry`, { method: 'POST', body: form });
     return this.handleResponse<SubmitEntryResult>(response);
+  }
+
+  /**
+   * Feature 010: participant state of the secret token (`myParticipant`, GraphQL, no auth); null
+   * when the token is unknown.
+   */
+  async getMyParticipant(token: string): Promise<MyParticipantInfo | null> {
+    const query = `
+      query GetMyParticipant($token: String!) {
+        myParticipant(token: $token) {
+          emailVerified
+        }
+      }
+    `;
+    const data = await graphqlQuery<{ myParticipant: MyParticipantInfo | null }>(
+      GRAPHQL_PUBLIC, query, { token }, false
+    );
+    const node = data?.myParticipant;
+    return node ? { emailVerified: !!node.emailVerified } : null;
+  }
+
+  /** Feature 010: invites by e-mail sent by the participant (`myInvites`, most recent first, masked). */
+  async getMyInvites(token: string): Promise<MyInviteInfo[]> {
+    const query = `
+      query GetMyInvites($token: String!) {
+        myInvites(token: $token) {
+          maskedEmail
+          createdAt
+          registered
+        }
+      }
+    `;
+    const data = await graphqlQuery<{ myInvites: MyInviteInfo[] | null }>(
+      GRAPHQL_PUBLIC, query, { token }, false
+    );
+    return (data?.myInvites ?? []).map((node) => ({
+      maskedEmail: node.maskedEmail ?? '',
+      createdAt: node.createdAt ?? null,
+      registered: !!node.registered,
+    }));
+  }
+
+  /**
+   * Feature 010: sends (or re-sends) the confirmation link to the participant's e-mail (REST, no
+   * auth). Refusals come as HTTP 200 with a `code`; the policy `email` throws an ApiError 429.
+   */
+  async sendConfirmation(token: string): Promise<SendConfirmationResult> {
+    return this.post<SendConfirmationResult>('/send-confirmation', { token });
+  }
+
+  /** Feature 010: confirms the participant's e-mail with the code of the link (`?code=`). */
+  async confirmParticipantEmail(code: string): Promise<ConfirmParticipantEmailResult> {
+    return this.post<ConfirmParticipantEmailResult>('/confirm-email', { code });
+  }
+
+  /**
+   * Feature 010: invites 1 to 5 friends by e-mail for the task 51 (REST, no auth). The result has one
+   * status per e-mail; 400 (count outside 1–5) and 429 throw an ApiError.
+   */
+  async inviteFriends(data: InviteFriendsData): Promise<InviteFriendsResult> {
+    const body: InviteFriendsData = { token: data.token, entryId: data.entryId, emails: [...data.emails] };
+    return this.post<InviteFriendsResult>('/invite-friends', body);
   }
 
   /** Track a campaign page view (REST, no auth) */

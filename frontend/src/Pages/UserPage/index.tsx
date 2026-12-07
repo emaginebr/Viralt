@@ -15,6 +15,7 @@ import PasswordInput from "../../Components/PasswordInput";
 import BrandLogo from "../../Components/BrandLogo";
 import { EMAIL_PATTERN, authErrorMessage } from "../../Components/accountMessages";
 import { Alert, Avatar, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
+import { BOLD_MARK, withBoldValue } from "../../Components/EmailConfirmationBanner";
 
 type UserField = 'name' | 'email' | 'password' | 'confirmPassword';
 type UserErrors = Partial<Record<UserField, string>>;
@@ -44,6 +45,8 @@ const UserPage = () => {
     const [serverError, setServerError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState<boolean>(false);
     const [showImageModal, setShowImageModal] = useState<boolean>(false);
+    /** New e-mail just saved (feature 010): "Enviamos um link para o novo e-mail…" */
+    const [emailChangedTo, setEmailChangedTo] = useState<string | null>(null);
 
     const refs: Record<UserField, RefObject<HTMLInputElement>> = {
         name: useRef<HTMLInputElement>(null),
@@ -107,7 +110,11 @@ const UserPage = () => {
         }
 
         setSubmitting(true);
+        setEmailChangedTo(null);
         const data = { name: name.trim(), email: email.trim() };
+        // Feature 010: a new e-mail must be confirmed again (the API sends the link).
+        const previousEmail = (profile?.email ?? user?.email ?? '').trim().toLowerCase();
+        const emailChanged = !insertMode && previousEmail !== '' && previousEmail !== data.email.toLowerCase();
         const result = insertMode
             ? await register({ ...data, password })
             : await updateProfile(data);
@@ -120,7 +127,12 @@ const UserPage = () => {
         }
         setSubmitting(false);
         if (result.sucesso) {
-            toast.success(t('account.profile.success'));
+            if (emailChanged) {
+                // Inline (not a toast): the organizer needs time to read where the link went.
+                setEmailChangedTo(data.email);
+            } else {
+                toast.success(t('account.profile.success'));
+            }
             return;
         }
         if (result.status === 409) {
@@ -142,6 +154,17 @@ const UserPage = () => {
 
     const form = (
         <form noValidate onSubmit={handleSubmit} aria-labelledby="user-title" className="flex flex-col gap-4">
+            {emailChangedTo && (
+                <Alert
+                    variant="success"
+                    title={t('auth.confirmEmail.savedTitle')}
+                    dismissible
+                    dismissLabel={t('shared.dismissAlert')}
+                    onDismiss={() => setEmailChangedTo(null)}
+                >
+                    {withBoldValue(t('auth.confirmEmail.emailChanged', { email: BOLD_MARK }), emailChangedTo)}
+                </Alert>
+            )}
             {serverError && (
                 <Alert
                     variant="danger"

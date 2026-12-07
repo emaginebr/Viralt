@@ -1,17 +1,18 @@
-// T017 (US1, feature 008) + T009 (feature 009): entry action catalog — 47 available actions
-// (36 links + 5 answers + 6 level 3), only the store integrations (14, 15) still "Em breve", the CTA
-// texts in the three languages and the link validation.
+// T017 (US1, feature 008) + T009 (feature 009) + T010 (feature 010): entry action catalog — 49
+// available actions (36 links + 5 answers + 6 level 3 + 2 e-mail actions), only the store
+// integrations (14, 15) still "Em breve", the CTA texts in the three languages and the link validation.
 import pt from '../../public/locales/pt/translation.json';
 import en from '../../public/locales/en/translation.json';
 import es from '../../public/locales/es/translation.json';
 import {
-  ANSWER_TYPES, ENABLED_TYPES, ENTRY_ACTION_CATALOG, ENTRY_ACTION_TYPE, LINK_TYPES, entryActionTileStyle,
-  getEntryAction, getEntryActionKind, hasExtraField, isEntryActionAvailable, isModeratedEntryAction,
-  isOnceOnlyEntryAction,
+  ANSWER_TYPES, ENABLED_TYPES, ENTRY_ACTION_CATALOG, ENTRY_ACTION_TYPE, LINK_TYPES, SINGLE_PER_CAMPAIGN_TYPES,
+  entryActionTileStyle, getEntryAction, getEntryActionKind, hasExtraField, isEntryActionAvailable,
+  isMandatoryForbiddenEntryAction, isModeratedEntryAction, isOnceOnlyEntryAction, isSinglePerCampaignEntryAction,
 } from '../Services/entryActionCatalog';
+import { toEntryFormItem, toEntryPayload } from '../Pages/CampaignBuilderPage/formState';
 import { validateEntryMethod } from '../Services/entryMethodValidation';
 import { isEntryShownToParticipant } from '../Services/entryMethodState';
-import type { EntryMethodFormItem } from '../types/campaignEntry';
+import type { EntryMethod, EntryMethodFormItem } from '../types/campaignEntry';
 
 /** Mirror of backend `EntryActionTypes.LinkTypes`. */
 const BACKEND_LINK_TYPES = [
@@ -27,9 +28,16 @@ const LEVEL3_ERROR_CODES = [
   'FILE_REQUIRED', 'INVALID_FILE_TYPE', 'FILE_TOO_LARGE', 'SUBMISSION_PENDING', 'REFERRAL_AUTOMATIC',
   'INVALID_SURVEY', 'CONSENT_REQUIRED', 'EMAIL_REQUIRED', 'LOYALTY_NOT_ELIGIBLE',
 ];
+/** E-mail actions (feature 010): confirm e-mail and e-mail invite. */
+const EMAIL_TYPES = [50, 51];
+/** The refusal codes of feature 010 (contracts/api.md §2–§3). */
+const EMAIL_ERROR_CODES = [
+  'EMAIL_NOT_CONFIRMED', 'EMAIL_ALREADY_CONFIRMED', 'INVALID_CONFIRMATION_LINK', 'CONFIRMATION_LINK_EXPIRED',
+  'CONFIRMATION_LINK_USED', 'CONFIRMATION_RATE_LIMITED', 'USE_INVITE_FORM', 'NO_INVITE_SENT',
+];
 
 type Locale = {
-  entryActions: Record<string, { cta?: string; urlPlaceholder?: string; name: string }>;
+  entryActions: Record<string, { cta?: string; urlPlaceholder?: string; name: string; defaultLabel?: string }>;
   entryMethod: { errors: Record<string, string> };
 };
 const LOCALES: Array<[string, Locale]> = [['pt', pt as unknown as Locale], ['en', en as unknown as Locale], ['es', es as unknown as Locale]];
@@ -47,12 +55,12 @@ const item = (overrides: Partial<EntryMethodFormItem> = {}): EntryMethodFormItem
 });
 
 describe('entry action catalog (feature 008)', () => {
-  it('has 47 available actions, mirroring the backend Enabled set', () => {
+  it('has 49 available actions, mirroring the backend Enabled set', () => {
     const available = ENTRY_ACTION_CATALOG.filter((action) => action.available).map((action) => action.type);
-    expect(available).toHaveLength(47);
-    expect(ENABLED_TYPES.size).toBe(47);
+    expect(available).toHaveLength(49);
+    expect(ENABLED_TYPES.size).toBe(49);
     expect([...ENABLED_TYPES].sort((a, b) => a - b))
-      .toEqual([...BACKEND_LINK_TYPES, 6, 7, 8, 22, 49, ...LEVEL3_TYPES].sort((a, b) => a - b));
+      .toEqual([...BACKEND_LINK_TYPES, 6, 7, 8, 22, 49, ...LEVEL3_TYPES, ...EMAIL_TYPES].sort((a, b) => a - b));
     expect([...LINK_TYPES].sort((a, b) => a - b)).toEqual(BACKEND_LINK_TYPES);
     expect([...ANSWER_TYPES].sort((a, b) => a - b)).toEqual([7, 8, 22, 46]);
     expect(ENTRY_ACTION_CATALOG.filter((action) => !action.available).map((action) => action.type)).toEqual(UNAVAILABLE_TYPES);
@@ -65,8 +73,64 @@ describe('entry action catalog (feature 008)', () => {
     expect(action?.ctaKey).toBeNull();
     expect(action?.extraFields).toEqual([]);
     expect(action?.onceOnly).toBe(false);
+    expect(action?.mandatoryForbidden).toBe(false);
     expect(action?.moderated).toBe(false);
     expect(isEntryActionAvailable(type)).toBe(false);
+  });
+
+  it('maps the e-mail actions (feature 010): 50 without own field, 51 with the invite limit', () => {
+    expect(ENTRY_ACTION_TYPE.CONFIRM_EMAIL).toBe(50);
+    expect(ENTRY_ACTION_TYPE.EMAIL_INVITE).toBe(51);
+
+    const confirm = getEntryAction(50)!;
+    expect(confirm).toMatchObject({
+      key: 'confirmEmail', kind: 'confirmEmail', available: true, extraFields: [],
+      onceOnly: true, mandatoryForbidden: false, moderated: false, ctaKey: 'entryActions.confirmEmail.cta',
+    });
+
+    const invite = getEntryAction(51)!;
+    expect(invite).toMatchObject({
+      key: 'emailInvite', kind: 'emailInvite', available: true, extraFields: ['referralLimit'],
+      onceOnly: true, mandatoryForbidden: true, moderated: false, ctaKey: 'entryActions.emailInvite.cta',
+    });
+    expect(hasExtraField(51, 'referralLimit')).toBe(true);
+    expect(hasExtraField(50, 'referralLimit')).toBe(false);
+    expect(hasExtraField(51, 'entryLabel')).toBe(false);
+  });
+
+  it('allows one referral, confirm e-mail and e-mail invite per campaign', () => {
+    expect([...SINGLE_PER_CAMPAIGN_TYPES].sort((a, b) => a - b)).toEqual([3, 50, 51]);
+    expect(isSinglePerCampaignEntryAction(50)).toBe(true);
+    expect(isSinglePerCampaignEntryAction(ENTRY_ACTION_TYPE.SURVEY)).toBe(false);
+  });
+
+  it('forbids "Obrigatória" only for the referral and the e-mail invite', () => {
+    const forbidden = ENTRY_ACTION_CATALOG.filter((action) => action.mandatoryForbidden).map((action) => action.type);
+    expect(forbidden).toEqual([3, 51]);
+    expect(isMandatoryForbiddenEntryAction(ENTRY_ACTION_TYPE.CONFIRM_EMAIL)).toBe(false);
+    expect(isMandatoryForbiddenEntryAction(999)).toBe(false);
+  });
+
+  it('never saves the e-mail actions as daily, nor the e-mail invite as mandatory', () => {
+    const base: Omit<EntryMethod, 'entryType'> = {
+      entryId: 1, campaignId: 9, title: 'Tarefa', entries: 2, daily: true, mandatory: true,
+      unlockAfterPoints: 0, sortOrder: 0, targetUrl: null, icon: null,
+    };
+    const confirm = toEntryPayload(toEntryFormItem({ ...base, entryType: 50 }, null), 9, 0, '');
+    expect(confirm).toMatchObject({ daily: false, mandatory: true, referralLimit: null });
+    const invite = toEntryPayload(toEntryFormItem({ ...base, entryType: 51, referralLimit: 7 }, null), 9, 0, '');
+    expect(invite).toMatchObject({ daily: false, mandatory: false, referralLimit: 7 });
+  });
+
+  it('validates the e-mail invite limit from 1 to 20 (empty = 20)', () => {
+    const invite = item({ entryType: 51, targetUrl: '' });
+    expect(validateEntryMethod({ ...invite, referralLimit: null })).toEqual({});
+    expect(validateEntryMethod({ ...invite, referralLimit: 1 })).toEqual({});
+    expect(validateEntryMethod({ ...invite, referralLimit: 20 })).toEqual({});
+    expect(validateEntryMethod({ ...invite, referralLimit: 0 }).referralLimit).toBe('inviteLimitRange');
+    expect(validateEntryMethod({ ...invite, referralLimit: 21 }).referralLimit).toBe('inviteLimitRange');
+    expect(validateEntryMethod({ ...invite, referralLimit: 2.5 }).referralLimit).toBe('inviteLimitRange');
+    expect(validateEntryMethod(item({ entryType: 50, targetUrl: '' }))).toEqual({});
   });
 
   it('maps the level 3 actions to their kind and own fields (feature 009)', () => {
@@ -98,9 +162,9 @@ describe('entry action catalog (feature 008)', () => {
     expect(hasExtraField(47, 'entryLabel')).toBe(false);
   });
 
-  it('forbids "Diária" only for referral, newsletter and loyalty (OnceOnlyTypes)', () => {
+  it('forbids "Diária" only for referral, newsletter, loyalty and the e-mail actions (OnceOnlyTypes)', () => {
     const onceOnly = ENTRY_ACTION_CATALOG.filter((action) => action.onceOnly).map((action) => action.type);
-    expect(onceOnly).toEqual([3, 4, 47]);
+    expect(onceOnly).toEqual([3, 4, 47, 50, 51]);
     expect(isOnceOnlyEntryAction(ENTRY_ACTION_TYPE.REFER_A_FRIEND)).toBe(true);
     expect(isOnceOnlyEntryAction(ENTRY_ACTION_TYPE.SURVEY)).toBe(false);
     expect(isOnceOnlyEntryAction(999)).toBe(false);
@@ -166,6 +230,28 @@ describe('entry action catalog (feature 008)', () => {
       expect(locale.entryActions.survey.cta).toBe('Responder pesquisa');
       expect(locale.entryActions.loyaltyBonus.cta).toBe('Resgatar bônus');
     }
+  });
+
+  it.each(LOCALES)('has the e-mail actions texts and refusal messages in %s (feature 010)', (language, locale) => {
+    EMAIL_TYPES.forEach((type) => {
+      const key = getEntryAction(type)!.key;
+      expect(locale.entryActions[key]?.name, `${key}.name`).toBeTruthy();
+      expect(locale.entryActions[key]?.defaultLabel, `${key}.defaultLabel`).toBeTruthy();
+      expect(locale.entryActions[key]?.cta, `${key}.cta`).toBeTruthy();
+    });
+    EMAIL_ERROR_CODES.forEach((code) => {
+      expect(locale.entryMethod.errors[code], `entryMethod.errors.${code}`).toBeTruthy();
+    });
+    // Final CTAs of the approved design (components.md §34.1, T041).
+    const ctas: Record<string, [string, string]> = {
+      pt: ['Confirmar e-mail', 'Convidar amigos'],
+      en: ['Confirm email', 'Invite friends'],
+      es: ['Confirmar correo', 'Invitar amigos'],
+    };
+    expect(locale.entryActions.confirmEmail.cta).toBe(ctas[language][0]);
+    expect(locale.entryActions.emailInvite.cta).toBe(ctas[language][1]);
+    expect(locale.entryMethod.errors.SEND_FAILED, 'entryMethod.errors.SEND_FAILED').toBeTruthy();
+    expect(locale.entryMethod.errors.CONFIRMATION_RATE_LIMITED).toContain('{{time}}');
   });
 
   it('uses the platform color for brand tiles and the category token otherwise', () => {

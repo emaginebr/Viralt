@@ -50,7 +50,7 @@ public class MailerSendAppServiceTests
     };
 
     [Fact]
-    public async Task SendMail_ShouldReturnTrue_WhenProviderReturns202()
+    public async Task SendMail_ShouldReturnResult_WhenProviderReturns202()
     {
         // Arrange
         _handler.Respond(HttpStatusCode.Accepted);
@@ -59,8 +59,8 @@ public class MailerSendAppServiceTests
         // Act
         var result = await sut.SendMail(CreateMail(new MailerRecipientInfo { Email = "a@b.com", Name = "A" }));
 
-        // Assert
-        Assert.True(result);
+        // Assert (feature 010: MailerSendResult instead of bool, skill dotnet-mailersend)
+        Assert.NotNull(result);
         Assert.Equal(1, _handler.CallCount);
         Assert.Equal(HttpMethod.Post, _handler.LastRequest.Method);
         Assert.Equal(new Uri(ApiUrl + "email"), _handler.LastRequest.RequestUri);
@@ -98,7 +98,7 @@ public class MailerSendAppServiceTests
         var sut = CreateSut();
 
         // Act
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SendMail(CreateMail()));
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
 
         // Assert
         Assert.Contains("MailerSend__ApiToken", ex.Message);
@@ -115,7 +115,7 @@ public class MailerSendAppServiceTests
         var sut = CreateSut();
 
         // Act
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SendMail(CreateMail()));
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
 
         // Assert
         Assert.Contains("MailerSend__ApiToken", ex.Message);
@@ -132,7 +132,7 @@ public class MailerSendAppServiceTests
         var sut = CreateSut();
 
         // Act
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SendMail(CreateMail()));
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
 
         // Assert
         Assert.Contains("MailerSend:", ex.Message);
@@ -147,10 +147,93 @@ public class MailerSendAppServiceTests
         var sut = CreateSut();
 
         // Act
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SendMail(CreateMail()));
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
 
         // Assert
         Assert.Contains("MailerSend indisponível", ex.Message);
+    }
+
+    // ---------- feature 010 (T040): 401/403/422/429/timeout always become MailerSendException ----------
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData((HttpStatusCode)422)]
+    [InlineData((HttpStatusCode)429)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task SendMail_ShouldThrowMailerSendExceptionWithStatus_WhenProviderRefuses(HttpStatusCode status)
+    {
+        _handler.Respond(status, "{\"message\":\"refused\"}");
+        var sut = CreateSut();
+
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
+
+        Assert.Equal(status, ex.StatusCode);
+        Assert.DoesNotContain("test-token", ex.Message);
+        Assert.DoesNotContain("<p>Hi</p>", ex.Message);
+    }
+
+    [Fact]
+    public async Task SendMail_ShouldThrowRateLimitWithRetryAfter_WhenProviderReturns429()
+    {
+        _handler.Respond((HttpStatusCode)429, "{\"message\":\"Too Many Attempts. #MS42903\"}",
+            r => r.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30)));
+        var sut = CreateSut();
+
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
+
+        Assert.Equal((HttpStatusCode)429, ex.StatusCode);
+        Assert.Equal(30, ex.RetryAfterSeconds);
+        Assert.True(ex.IsTransient);
+        Assert.Contains("limite de requisições por minuto", ex.Message);
+    }
+
+    [Fact]
+    public async Task SendMail_ShouldReportDailyQuota_WhenProviderReturns429WithMS42901()
+    {
+        _handler.Respond((HttpStatusCode)429, "{\"message\":\"Daily request quota exceeded. #MS42901\"}");
+        var sut = CreateSut();
+
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
+
+        Assert.Contains("cota diária", ex.Message);
+    }
+
+    [Fact]
+    public async Task SendMail_ShouldThrowUnavailable_WhenNetworkFails()
+    {
+        _handler.Throw(new HttpRequestException("connection refused"));
+        var sut = CreateSut();
+
+        var ex = await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
+
+        Assert.Null(ex.StatusCode);
+        Assert.True(ex.IsTransient);
+        Assert.IsType<HttpRequestException>(ex.InnerException);
+    }
+
+    [Fact]
+    public async Task SendMail_ShouldThrow_WhenEveryRecipientIsSuppressed()
+    {
+        _handler.Respond(HttpStatusCode.Accepted,
+            "{\"warnings\":[{\"type\":\"ALL_SUPPRESSED\",\"recipients\":[{\"email\":\"winner@example.com\"}]}]}");
+        var sut = CreateSut();
+
+        await Assert.ThrowsAsync<MailerSendException>(() => sut.SendMail(CreateMail()));
+    }
+
+    [Fact]
+    public async Task SendMail_ShouldSendTheTemplateIdAsTag()
+    {
+        _handler.Respond(HttpStatusCode.Accepted);
+        var sut = CreateSut();
+        var mail = CreateMail();
+        mail.Tags = new List<string> { "winner-notification", " ", "winner-notification" };
+
+        await sut.SendMail(mail);
+
+        var json = JObject.Parse(_handler.LastRequestBody);
+        Assert.Equal(new[] { "winner-notification" }, json["tags"]!.Select(t => t.ToString()));
     }
 
     private sealed class FakeHttpMessageHandler : HttpMessageHandler
@@ -158,16 +241,18 @@ public class MailerSendAppServiceTests
         private HttpStatusCode _status = HttpStatusCode.Accepted;
         private string _responseBody = string.Empty;
         private Exception _exception;
+        private Action<HttpResponseMessage> _configure;
 
         public int CallCount { get; private set; }
         public HttpRequestMessage LastRequest { get; private set; }
         public string LastRequestBody { get; private set; }
 
-        public void Respond(HttpStatusCode status, string body = "")
+        public void Respond(HttpStatusCode status, string body = "", Action<HttpResponseMessage> configure = null)
         {
             _status = status;
             _responseBody = body;
             _exception = null;
+            _configure = configure;
         }
 
         public void Throw(Exception exception) => _exception = exception;
@@ -184,11 +269,13 @@ public class MailerSendAppServiceTests
             if (_exception != null)
                 throw _exception;
 
-            return new HttpResponseMessage(_status)
+            var response = new HttpResponseMessage(_status)
             {
                 Content = new StringContent(_responseBody, Encoding.UTF8, "application/json"),
                 RequestMessage = request
             };
+            _configure?.Invoke(response);
+            return response;
         }
     }
 }

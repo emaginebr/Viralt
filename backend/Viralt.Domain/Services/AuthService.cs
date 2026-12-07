@@ -1,15 +1,15 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
 using Viralt.DTO.Auth;
-using Viralt.DTO.MailerSend;
-using Viralt.DTO.Settings;
+using Viralt.DTO.Campaign;
+using Viralt.DTO.Email;
 using Viralt.DTO.Users;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
@@ -18,7 +18,10 @@ namespace Viralt.Domain.Services;
 
 /// <summary>
 /// Organizer authentication (skill dotnet-auth): register, login with per-account lockout, profile,
-/// password change and single-use password reset by e-mail.
+/// password change and single-use password reset by e-mail. Feature 010: e-mail confirmation of the
+/// account (welcome e-mail with the link, resend limited to 1/min and 5/h, new confirmation when the
+/// e-mail changes, nothing blocked while unconfirmed) and the "password changed" notice. Every e-mail
+/// goes through <see cref="IEmailNotificationService"/> and never makes the main action fail.
 /// </summary>
 public class AuthService : IAuthService
 {
@@ -29,7 +32,15 @@ public class AuthService : IAuthService
     public const string INVALID_DATA = "Dados inválidos";
     public const string FORGOT_PASSWORD_MESSAGE =
         "Se o e-mail estiver cadastrado, você receberá um link para redefinir a senha.";
-    public const string RESET_PASSWORD_PATH = "/account/reset-password";
+    public const string RESET_PASSWORD_PATH = EmailNotificationService.RESET_PASSWORD_PATH;
+    public const string MSG_EMAIL_CONFIRMED = "E-mail confirmado";
+    public const string MSG_EMAIL_ALREADY_CONFIRMED = "Seu e-mail já está confirmado";
+    public const string MSG_CONFIRMATION_SENT = "Enviamos um novo link de confirmação para o seu e-mail";
+    public const string MSG_CONFIRMATION_RATE_LIMITED = "Aguarde antes de pedir um novo link de confirmação";
+    public const string MSG_CONFIRMATION_SEND_FAILED = "Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos";
+    public const string MSG_INVALID_CONFIRMATION_LINK = "Link de confirmação inválido";
+    public const string MSG_CONFIRMATION_LINK_EXPIRED = "O link de confirmação venceu";
+    public const string MSG_CONFIRMATION_LINK_USED = "Este link de confirmação já foi usado";
 
     public const int NAME_MIN_LENGTH = 2;
     public const int NAME_MAX_LENGTH = 120;
@@ -44,29 +55,33 @@ public class AuthService : IAuthService
     private readonly IPasswordResetTokenRepository<PasswordResetToken> _resetTokenRepository;
     private readonly IPasswordHashAppService _passwordHash;
     private readonly ITokenService _tokenService;
-    private readonly IMailerSendAppService _mailerSendAppService;
-    private readonly FrontendSetting _frontendSetting;
+    private readonly IEmailNotificationService _notificationService;
+    private readonly IEmailConfirmationService _confirmationService;
     private readonly ILogger<AuthService> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly IMemoryCache _memoryCache;
 
+    /// <param name="memoryCache">Resend limits (singleton in DI). When omitted (unit tests), each instance gets its own.</param>
     public AuthService(
         IUserRepository<User> userRepository,
         IPasswordResetTokenRepository<PasswordResetToken> resetTokenRepository,
         IPasswordHashAppService passwordHash,
         ITokenService tokenService,
-        IMailerSendAppService mailerSendAppService,
-        IOptions<FrontendSetting> frontendSetting,
+        IEmailNotificationService notificationService,
+        IEmailConfirmationService confirmationService,
         ILogger<AuthService> logger,
-        TimeProvider timeProvider = null)
+        TimeProvider timeProvider = null,
+        IMemoryCache memoryCache = null)
     {
         _userRepository = userRepository;
         _resetTokenRepository = resetTokenRepository;
         _passwordHash = passwordHash;
         _tokenService = tokenService;
-        _mailerSendAppService = mailerSendAppService;
-        _frontendSetting = frontendSetting?.Value ?? new FrontendSetting();
-        _logger = logger;
+        _notificationService = notificationService;
+        _confirmationService = confirmationService;
+        _logger = logger ?? NullLogger<AuthService>.Instance;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _memoryCache = memoryCache ?? new MemoryCache(new MemoryCacheOptions());
     }
 
     public async Task<AuthResult> RegisterAsync(RegisterInfo info)
@@ -95,9 +110,16 @@ public class AuthService : IAuthService
             FailedLoginCount = 0,
             CreatedAt = now,
             UpdatedAt = now,
-            LastLoginAt = now
+            LastLoginAt = now,
+            EmailConfirmedAt = null
         };
         var saved = await _userRepository.InsertAsync(user);
+
+        // One welcome e-mail with the confirmation link (FR-003); never fails the registration.
+        EmailSendLimiter.TryAcquire(_memoryCache, EmailSendLimiter.AccountKey(saved.UserId),
+            EmailSendLimiter.ACCOUNT_LIMITS, _timeProvider.GetUtcNow(), out _);
+        await SendAccountConfirmationSafeAsync(saved, welcome: true);
+
         return BuildResult(saved);
     }
 
@@ -144,6 +166,7 @@ public class AuthService : IAuthService
             UserId = user.UserId,
             Name = user.Name,
             Email = user.Email,
+            EmailConfirmed = user.EmailConfirmed,
             CreatedAt = user.CreatedAt
         };
     }
@@ -164,10 +187,21 @@ public class AuthService : IAuthService
         if (email != user.Email && await _userRepository.ExistsEmailAsync(email, user.UserId))
             throw new ConflictException(EMAIL_IN_USE);
 
+        // A new e-mail must be confirmed again (FR-005); the old tokens no longer match it.
+        var emailChanged = email != user.Email;
         user.Name = info.Name.Trim();
         user.Email = email;
+        if (emailChanged)
+            user.EmailConfirmedAt = null;
         user.UpdatedAt = Now();
         var saved = await _userRepository.UpdateAsync(user);
+
+        if (emailChanged)
+        {
+            EmailSendLimiter.TryAcquire(_memoryCache, EmailSendLimiter.AccountKey(saved.UserId),
+                EmailSendLimiter.ACCOUNT_LIMITS, _timeProvider.GetUtcNow(), out _);
+            await SendAccountConfirmationSafeAsync(saved, welcome: false);
+        }
         return ToInfo(saved);
     }
 
@@ -187,9 +221,13 @@ public class AuthService : IAuthService
         if (errors.Count > 0)
             throw new DomainValidationException(INVALID_DATA, errors);
 
+        var now = Now();
         user.PasswordHash = _passwordHash.Hash(info.NewPassword);
-        user.UpdatedAt = Now();
+        user.UpdatedAt = now;
         await _userRepository.UpdateAsync(user);
+
+        // Security notice (FR-007), without the password nor any direct access link.
+        await _notificationService.SendPasswordChangedAsync(user, now);
     }
 
     public async Task ForgotPasswordAsync(ForgotPasswordInfo info)
@@ -217,16 +255,9 @@ public class AuthService : IAuthService
             ExpiresAt = now.Add(PasswordResetToken.VALIDITY)
         });
 
-        try
-        {
-            await _mailerSendAppService.SendMail(BuildResetMail(user, BuildResetLink(token)));
-        }
-        catch (Exception ex)
-        {
-            // The answer to the caller must not change (FR-010: do not reveal whether the e-mail
-            // exists), so the failure is logged instead. The token is never logged.
-            _logger?.LogError(ex, "Falha ao enviar o e-mail de redefinição de senha para o usuário {UserId}", user.UserId);
-        }
+        // The answer to the caller must not change (do not reveal whether the e-mail exists): a
+        // failure is logged by the notification service (never the token) and ignored here.
+        await _notificationService.SendPasswordResetAsync(user, token);
     }
 
     public async Task ResetPasswordAsync(ResetPasswordInfo info)
@@ -254,6 +285,73 @@ public class AuthService : IAuthService
         user.PasswordHash = _passwordHash.Hash(info.NewPassword);
         user.ClearLockout(now);
         await _userRepository.UpdateAsync(user);
+
+        await _notificationService.SendPasswordChangedAsync(user, now);
+    }
+
+    public async Task<ConfirmEmailResult> ConfirmEmailAsync(string code)
+    {
+        var lookup = await _confirmationService.ConsumeAsync(EmailConfirmationPurpose.Account, code);
+        switch (lookup.Status)
+        {
+            case EmailConfirmationStatus.Used:
+                return ConfirmEmailResult.Fail(EntryCompletionCodes.CONFIRMATION_LINK_USED, MSG_CONFIRMATION_LINK_USED);
+            case EmailConfirmationStatus.Expired:
+                return ConfirmEmailResult.Fail(EntryCompletionCodes.CONFIRMATION_LINK_EXPIRED, MSG_CONFIRMATION_LINK_EXPIRED);
+            case EmailConfirmationStatus.Invalid:
+                return ConfirmEmailResult.Fail(EntryCompletionCodes.INVALID_CONFIRMATION_LINK, MSG_INVALID_CONFIRMATION_LINK);
+        }
+
+        var user = lookup.Token.UserId is long userId ? await _userRepository.GetByIdAsync(userId) : null;
+        // A link sent to a previous e-mail of the account does not confirm the current one.
+        if (user == null || !user.IsActive || user.Email != lookup.Token.Email)
+            return ConfirmEmailResult.Fail(EntryCompletionCodes.INVALID_CONFIRMATION_LINK, MSG_INVALID_CONFIRMATION_LINK);
+
+        if (!user.EmailConfirmed)
+        {
+            var now = Now();
+            user.EmailConfirmedAt = now;
+            user.UpdatedAt = now;
+            await _userRepository.UpdateAsync(user);
+        }
+        return new ConfirmEmailResult { Sucesso = true, Mensagem = MSG_EMAIL_CONFIRMED };
+    }
+
+    public async Task<EmailSendResult> ResendConfirmationAsync(long userId)
+    {
+        var user = await GetActiveUserAsync(userId);
+        if (user.EmailConfirmed)
+            return EmailSendResult.Fail(EntryCompletionCodes.EMAIL_ALREADY_CONFIRMED, MSG_EMAIL_ALREADY_CONFIRMED);
+
+        if (!EmailSendLimiter.TryAcquire(_memoryCache, EmailSendLimiter.AccountKey(user.UserId),
+                EmailSendLimiter.ACCOUNT_LIMITS, _timeProvider.GetUtcNow(), out var retryAfter))
+            return EmailSendResult.Fail(EntryCompletionCodes.CONFIRMATION_RATE_LIMITED, MSG_CONFIRMATION_RATE_LIMITED, retryAfter);
+
+        return await SendAccountConfirmationSafeAsync(user, welcome: false)
+            ? EmailSendResult.Sent(MSG_CONFIRMATION_SENT)
+            : EmailSendResult.Fail(EntryCompletionCodes.SEND_FAILED, MSG_CONFIRMATION_SEND_FAILED);
+    }
+
+    /// <summary>
+    /// New confirmation token (the previous ones are invalidated) and <c>account-welcome</c> or
+    /// <c>account-confirm-email</c>. Never throws: false when the token or the e-mail failed.
+    /// </summary>
+    private async Task<bool> SendAccountConfirmationSafeAsync(User user, bool welcome)
+    {
+        string code;
+        try
+        {
+            code = await _confirmationService.CreateTokenAsync(EmailConfirmationPurpose.Account, user.UserId, user.Email);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Falha ao criar o link de confirmação de e-mail do usuário {UserId}", user.UserId);
+            return false;
+        }
+
+        return welcome
+            ? await _notificationService.SendAccountWelcomeAsync(user, code)
+            : await _notificationService.SendAccountConfirmationAsync(user, code);
     }
 
     /// <summary>SHA-256 (lower-case hex, 64 chars) of the token sent by e-mail; only this is stored.</summary>
@@ -264,34 +362,6 @@ public class AuthService : IAuthService
     {
         var bytes = RandomNumberGenerator.GetBytes(RESET_TOKEN_BYTES);
         return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    }
-
-    private string BuildResetLink(string token)
-    {
-        var baseUrl = (_frontendSetting.BaseUrl ?? string.Empty).Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(baseUrl))
-            throw new InvalidOperationException("Frontend__BaseUrl não configurado: não é possível montar o link de redefinição de senha.");
-        return $"{baseUrl}{RESET_PASSWORD_PATH}?token={Uri.EscapeDataString(token)}";
-    }
-
-    private static MailerInfo BuildResetMail(User user, string link)
-    {
-        var encodedName = WebUtility.HtmlEncode(user.Name ?? string.Empty);
-        var encodedLink = WebUtility.HtmlEncode(link);
-        return new MailerInfo
-        {
-            From = null, // sender comes from MailerSend__FromEmail / MailerSend__FromName (Infra)
-            To = new List<MailerRecipientInfo>
-            {
-                new MailerRecipientInfo { Email = user.Email, Name = user.Name ?? user.Email }
-            },
-            Subject = "Redefinição de senha do Viralt",
-            Text = $"Olá, {user.Name}.\n\nPara criar uma nova senha, acesse o link abaixo. Ele vale por 1 hora e só pode ser usado uma vez.\n\n{link}\n\nSe você não pediu a redefinição, ignore este e-mail.",
-            Html = $"<p>Olá, {encodedName}.</p>" +
-                   "<p>Para criar uma nova senha, clique no link abaixo. Ele vale por 1 hora e só pode ser usado uma vez.</p>" +
-                   $"<p><a href=\"{encodedLink}\">Redefinir minha senha</a></p>" +
-                   "<p>Se você não pediu a redefinição, ignore este e-mail.</p>"
-        };
     }
 
     private async Task<User> GetActiveUserAsync(long userId)
@@ -312,7 +382,8 @@ public class AuthService : IAuthService
     {
         UserId = user.UserId,
         Name = user.Name,
-        Email = user.Email
+        Email = user.Email,
+        EmailConfirmed = user.EmailConfirmed
     };
 
     private string GetDummyPasswordHash() =>

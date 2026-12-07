@@ -4,7 +4,10 @@
  * the API stays the authority.
  */
 import type { EntryMethodFormItem, EntrySurvey } from '../types/campaignEntry';
-import { ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind, isEntryActionAvailable } from './entryActionCatalog';
+import {
+  EMAIL_INVITE_LIMIT_MAX, EMAIL_INVITE_LIMIT_MIN, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind,
+  isEntryActionAvailable,
+} from './entryActionCatalog';
 import {
   SURVEY_MAX_OPTIONS, SURVEY_MAX_QUESTIONS, SURVEY_MIN_OPTIONS, SURVEY_OPTION_MAX_LENGTH, SURVEY_QUESTION_MAX_LENGTH,
 } from './entrySurvey';
@@ -75,6 +78,8 @@ export type EntryMethodErrorCode =
   | 'uploadWhatRequired'
   | 'orderLabelTooLong'
   | 'referralLimitRange'
+  // Feature 010: "Convites que pontuam" of the e-mail invite (51)
+  | 'inviteLimitRange'
   | 'minPreviousRange'
   | 'surveyEmpty'
   | 'surveyInvalid';
@@ -211,6 +216,15 @@ export const validateEntryMethod = (item: EntryMethodFormItem, context: EntryVal
       if (limit !== null && limit !== undefined
         && (!Number.isInteger(limit) || limit < REFERRAL_LIMIT_MIN || limit > REFERRAL_LIMIT_MAX)) {
         errors.referralLimit = 'referralLimitRange';
+      }
+      break;
+    }
+    case 'emailInvite': {
+      const limit = item.referralLimit;
+      // Empty = 20 (the server default); NaN (typed but not a number) is an error.
+      if (limit !== null && limit !== undefined
+        && (!Number.isInteger(limit) || limit < EMAIL_INVITE_LIMIT_MIN || limit > EMAIL_INVITE_LIMIT_MAX)) {
+        errors.referralLimit = 'inviteLimitRange';
       }
       break;
     }

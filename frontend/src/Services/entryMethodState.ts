@@ -16,7 +16,20 @@ export type EntryMethodStateName =
   // Feature 009 (components.md §31.7): moderated tasks and the referral limit.
   | 'pending'
   | 'rejected'
-  | 'referralCapped';
+  | 'referralCapped'
+  // Feature 010 (components.md §34.4): campaign that requires a confirmed e-mail, and the e-mail
+  // invite (51) limit.
+  | 'waitingEmail'
+  | 'inviteCapped';
+
+/** Default "Convites que pontuam" of the e-mail invite (51) when `referralLimit` is empty. */
+export const DEFAULT_EMAIL_INVITE_LIMIT = 20;
+
+/** Invites that still earn points: the task limit (`referralLimit`, empty = 20) minus the ones sent. */
+export const emailInviteLimit = (referralLimit: number | null | undefined): number =>
+  typeof referralLimit === 'number' && Number.isFinite(referralLimit) && referralLimit > 0
+    ? Math.trunc(referralLimit)
+    : DEFAULT_EMAIL_INVITE_LIMIT;
 
 /** `client_entries.status` (mirror of `CLIENT_ENTRY_STATUS` in types/client.ts). */
 const STATUS_APPROVED = 1;
@@ -76,6 +89,11 @@ export interface EntryMethodStateInput {
   timezone: string | null | undefined;
   /** Current instant (injected for testability). */
   now: Date | number;
+  /**
+   * Feature 010 (rule 4b): the campaign requires a confirmed e-mail and the registered participant
+   * has not confirmed it. Every task but "Confirmar e-mail" (50) waits (`waitingEmail`).
+   */
+  emailNotConfirmed?: boolean;
 }
 
 export interface EntryMethodStateResult {
@@ -128,18 +146,31 @@ const isCompletionOf = (completion: EntryCompletionInput, entryMethodId: number)
 /** Entry fields read by `hasPendingMandatory`; `entryType` (when given) filters out disabled types. */
 export type MandatoryRuleInput = Pick<EntryMethodRuleInput, 'entryMethodId' | 'mandatory'> & { entryType?: number };
 
+/** Options of `hasPendingMandatory`. */
+export interface PendingMandatoryOptions {
+  /**
+   * Feature 010: false when the participant registered without e-mail. A mandatory "Confirmar
+   * e-mail" (50) can never be done by them, so it does not block the others (server rule).
+   */
+  participantHasEmail?: boolean;
+}
+
 /**
  * True when some mandatory action has no completion yet (research R7: while this holds, only the
  * mandatory actions are available). A mandatory action of a type not enabled in this release
- * (e.g. legacy Instagram rows) never blocks the others, as on the server.
+ * (e.g. legacy Instagram rows) never blocks the others, as on the server; neither does a mandatory
+ * "Confirmar e-mail" for a participant without e-mail (feature 010).
  */
 export const hasPendingMandatory = (
   entries: readonly MandatoryRuleInput[],
   completions: readonly EntryCompletionInput[],
+  options: PendingMandatoryOptions = {},
 ): boolean =>
   entries.some((entry) =>
     entry.mandatory
     && (entry.entryType === undefined || isEntryActionAvailable(entry.entryType))
+    && !(options.participantHasEmail === false && entry.entryType !== undefined
+      && getEntryActionKind(entry.entryType) === 'confirmEmail')
     // A submission "em análise" already counts (R2); a rejected one does not.
     && !completions.some((c) => isCompletionOf(c, entry.entryMethodId) && countsForRules(c)));
 
@@ -171,14 +202,18 @@ export const isCampaignOpen = (campaign: CampaignOpenInput, now: Date | number):
 
 /**
  * State of an entry action for the participant. Rules are evaluated in the order of data-model §6;
- * the first that applies wins: closed → waitingMandatory → locked → doneToday → done → available.
- * "Today" is the calendar day in the campaign timezone; `completedAt` without zone is read as UTC.
+ * the first that applies wins: closed → waitingEmail → waitingMandatory → locked → doneToday → done
+ * → available. "Today" is the calendar day in the campaign timezone; `completedAt` without zone is
+ * read as UTC.
  */
 export const getEntryMethodState = ({
   entry, completions, totalPoints, hasPendingMandatory: pendingMandatory, campaignOpen, timezone, now,
+  emailNotConfirmed = false,
 }: EntryMethodStateInput): EntryMethodStateResult => {
   const own = completions.filter((c) => isCompletionOf(c, entry.entryMethodId));
-  const isReferral = entry.entryType !== undefined && getEntryActionKind(entry.entryType) === 'referral';
+  const kind = entry.entryType !== undefined ? getEntryActionKind(entry.entryType) : null;
+  const isReferral = kind === 'referral';
+  const isEmailInvite = kind === 'emailInvite';
 
   const today = entry.daily ? toCampaignLocalDate(now, timezone) : null;
   const isToday = (c: EntryCompletionInput): boolean => {
@@ -190,17 +225,26 @@ export const getEntryMethodState = ({
   const relevant = entry.daily ? own.filter(isToday) : own;
 
   // "Em análise" wins over "Campanha encerrada": the decision still comes (§31.7).
-  if (!isReferral && !relevant.some(isApprovedCompletion) && relevant.some(isPendingCompletion)) {
+  if (!isReferral && !isEmailInvite && !relevant.some(isApprovedCompletion) && relevant.some(isPendingCompletion)) {
     return { state: 'pending', pointsMissing: 0 };
   }
 
   if (!campaignOpen) return { state: 'closed', pointsMissing: 0 };
+
+  // Rule 4b (feature 010): only the "Confirmar e-mail" task stays open until the e-mail is confirmed.
+  if (emailNotConfirmed && kind !== 'confirmEmail') return { state: 'waitingEmail', pointsMissing: 0 };
 
   if (!entry.mandatory && pendingMandatory) return { state: 'waitingMandatory', pointsMissing: 0 };
 
   const threshold = Math.max(0, entry.unlockAfterPoints || 0);
   const points = Number.isFinite(totalPoints) ? totalPoints : 0;
   if (points < threshold) return { state: 'locked', pointsMissing: threshold - points };
+
+  if (isEmailInvite) {
+    // One approved row per invite sent; the task is never "done", it is capped by the limit.
+    const count = own.filter(isApprovedCompletion).length;
+    return { state: count >= emailInviteLimit(entry.referralLimit) ? 'inviteCapped' : 'available', pointsMissing: 0 };
+  }
 
   if (isReferral) {
     // One approved row per friend who signed up; the task itself is never "done".
@@ -304,9 +348,25 @@ export const LEVEL3_INLINE_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'LOYALTY_NOT_ELIGIBLE',
 ]);
 
-/** Whether the card shows the refusal itself (answer actions and level 3 forms). */
+/**
+ * Refusals of feature 010 answered by the page state, not by a toast: `EMAIL_NOT_CONFIRMED` moves the
+ * cards to `waitingEmail` (components.md §36.3).
+ */
+export const EMAIL_INLINE_REFUSAL_CODES: ReadonlySet<string> = new Set(['EMAIL_NOT_CONFIRMED']);
+
+/** Whether the card shows the refusal itself (answer actions, level 3 forms and the e-mail rule). */
 export const isInlineRefusal = (code: string | null | undefined): boolean =>
-  isAnswerRefusal(code) || (!!code && LEVEL3_INLINE_REFUSAL_CODES.has(code));
+  isAnswerRefusal(code)
+  || (!!code && (LEVEL3_INLINE_REFUSAL_CODES.has(code) || EMAIL_INLINE_REFUSAL_CODES.has(code)));
+
+/** States shown as "done" (counted in "N de M concluídas"). */
+export const DONE_STATES: ReadonlySet<EntryMethodStateName> = new Set<EntryMethodStateName>([
+  'done', 'doneToday', 'referralCapped', 'inviteCapped',
+]);
+
+/** Invites sent by e-mail that earned points (one approved row of the task 51 per invite). */
+export const countEmailInvites = (entryMethodId: number, completions: readonly EntryCompletionInput[]): number =>
+  completions.filter((c) => isCompletionOf(c, entryMethodId) && isApprovedCompletion(c)).length;
 
 /**
  * `INVALID_SURVEY` messages of the server (`"q1: mensagem"`) by question id. Messages without a

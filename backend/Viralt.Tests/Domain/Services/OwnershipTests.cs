@@ -69,7 +69,9 @@ public class OwnershipTests
     private CampaignEntryService EntryService() => new(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator());
     private CampaignFieldService FieldService() => new(_fieldRepo.Object, _campaignRepo.Object);
     private PrizeService PrizeService() => new(_prizeRepo.Object, _campaignRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object);
-    private WinnerService WinnerService() => new(_winnerRepo.Object, _clientRepo.Object, _campaignRepo.Object, _prizeRepo.Object, _mailer.Object);
+    private WinnerService WinnerService() => new(_winnerRepo.Object, _clientRepo.Object, _campaignRepo.Object, _prizeRepo.Object,
+        new EmailNotificationService(new Viralt.Infra.AppServices.EmailTemplateService(), _mailer.Object,
+            Microsoft.Extensions.Options.Options.Create(new Viralt.DTO.Settings.FrontendSetting())));
     private ClientService ClientService() => new(_clientRepo.Object, _campaignRepo.Object);
     private SubmissionService SubmissionService() => new(_submissionRepo.Object, _voteRepo.Object, _campaignRepo.Object);
 
@@ -361,18 +363,18 @@ public class OwnershipTests
     // ---------- Winner ----------
 
     [Fact]
-    public void WinnerNotify_ShouldThrowNotFoundAndNotSendMail_WhenWinnerIsOfAnotherOwner()
+    public async Task WinnerNotify_ShouldThrowNotFoundAndNotSendMail_WhenWinnerIsOfAnotherOwner()
     {
-        Assert.Throws<NotFoundException>(() => WinnerService().NotifyWinner(WinnerOfA, OwnerB));
+        await Assert.ThrowsAsync<NotFoundException>(() => WinnerService().NotifyWinnerAsync(WinnerOfA, OwnerB));
 
         _mailer.Verify(m => m.SendMail(It.IsAny<Viralt.DTO.MailerSend.MailerInfo>()), Times.Never);
         _winnerRepo.Verify(r => r.Update(It.IsAny<Winner>()), Times.Never);
     }
 
     [Fact]
-    public void WinnerNotifyAllAndList_ShouldThrowNotFound_WhenCampaignIsOfAnotherOwner()
+    public async Task WinnerNotifyAllAndList_ShouldThrowNotFound_WhenCampaignIsOfAnotherOwner()
     {
-        Assert.Throws<NotFoundException>(() => WinnerService().NotifyAll(CampaignOfA, OwnerB));
+        await Assert.ThrowsAsync<NotFoundException>(() => WinnerService().NotifyAllAsync(CampaignOfA, OwnerB));
         Assert.Throws<NotFoundException>(() => WinnerService().ListByCampaign(CampaignOfA, OwnerB));
 
         _mailer.Verify(m => m.SendMail(It.IsAny<Viralt.DTO.MailerSend.MailerInfo>()), Times.Never);

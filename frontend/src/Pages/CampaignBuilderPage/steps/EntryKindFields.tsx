@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faCircleInfo, faEye, faEyeSlash, faFileCsv, faLink, faUserCheck, type IconDefinition,
+  faCircleInfo, faEnvelopeCircleCheck, faEye, faEyeSlash, faFileCsv, faLink, faPaperPlane, faTriangleExclamation,
+  faUserCheck, type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { Button, Input, Textarea, textLinkClasses } from '../../../Components/ui';
-import { ENTRY_ACTION_TYPE, getEntryAction } from '../../../Services/entryActionCatalog';
+import {
+  EMAIL_INVITE_LIMIT_MAX, EMAIL_INVITE_LIMIT_MIN, ENTRY_ACTION_TYPE, getEntryAction,
+} from '../../../Services/entryActionCatalog';
 import {
   ENTRY_CODE_MAX_LENGTH, ENTRY_CONSENT_MAX_LENGTH, ENTRY_EVENT_TITLE_MAX_LENGTH, ENTRY_INSTRUCTIONS_MAX_LENGTH,
   ENTRY_NETWORK_MAX_LENGTH, ENTRY_ORDER_LABEL_MAX_LENGTH, ENTRY_QUESTION_MAX_LENGTH, MIN_PREVIOUS_CAMPAIGNS_MAX,
@@ -27,6 +30,11 @@ export interface EntryStepCampaign {
   timezone: string;
   /** Saved campaign id (the moderation note links to its "Envios" tab); null for a new campaign */
   campaignId?: number | null;
+  /**
+   * "E-mail obrigatório" of the Login step (feature 010): off → the "Confirmar e-mail" task warns
+   * that participants without e-mail cannot do it. Unknown (undefined) → no warning.
+   */
+  emailRequired?: boolean;
 }
 
 export interface EntryKindFieldsProps {
@@ -283,6 +291,46 @@ const EntryKindFields = ({
             onBlur={() => markTouched('referralLimit')}
           />
           <FieldNote icon={faCircleInfo}>{t(`${p}.referralNote`)}</FieldNote>
+        </>
+      );
+
+    case 'emailInvite':
+      // Feature 010: `referralLimit` reused as "Convites que pontuam" (1–20, empty = 20).
+      return (
+        <>
+          <Input
+            id={fieldId('referralLimit')}
+            type="number"
+            min={EMAIL_INVITE_LIMIT_MIN}
+            max={EMAIL_INVITE_LIMIT_MAX}
+            step={1}
+            inputMode="numeric"
+            className="tabular-nums"
+            wrapperClassName="@md/form:max-w-72"
+            label={t(`${p}.inviteLimit`)}
+            hint={t(`${p}.inviteLimitHint`)}
+            placeholder={String(EMAIL_INVITE_LIMIT_MAX)}
+            rightAddon={t(`${p}.inviteLimitAddon`, { count: item.referralLimit === 1 ? 1 : 2 })}
+            value={optionalNumberValue(item.referralLimit)}
+            error={errorText('referralLimit')}
+            onChange={(e) => update({ referralLimit: parseOptionalNumber(e.target.value) })}
+            onBlur={() => markTouched('referralLimit')}
+          />
+          <FieldNote icon={faPaperPlane}>{t(`${p}.emailInviteNote`)}</FieldNote>
+        </>
+      );
+
+    case 'confirmEmail':
+      // Feature 010: no own field, only the explanation (+ the warning when the e-mail is optional).
+      return (
+        <>
+          <FieldNote icon={faEnvelopeCircleCheck}>{t(`${p}.confirmEmailNote`)}</FieldNote>
+          {campaign?.emailRequired === false && (
+            <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2.5 text-sm text-foreground">
+              <FontAwesomeIcon icon={faTriangleExclamation} className="mt-0.5 text-warning" aria-hidden="true" />
+              <span>{t(`${p}.confirmEmailNeedsEmail`)}</span>
+            </p>
+          )}
         </>
       );
 

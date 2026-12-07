@@ -32,6 +32,8 @@ const SubmissionModerationPage = lazy(() => import('./Pages/SubmissionModeration
 const WinnerSelectionPage = lazy(() => import('./Pages/WinnerSelectionPage'));
 const WidgetPage = lazy(() => import('./Pages/WidgetPage'));
 const PublicCampaignPage = lazy(() => import('./Pages/PublicCampaignPage'));
+const ConfirmParticipantEmailPage = lazy(() => import('./Pages/ConfirmParticipantEmailPage'));
+const ConfirmAccountEmailPage = lazy(() => import('./Pages/ConfirmAccountEmailPage'));
 
 /**
  * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Campaign →
@@ -76,9 +78,13 @@ function App() {
                               <Route path="new-account" element={<UserPage />} />
                               <Route path="recovery-password" element={<RecoveryPage />} />
                               <Route path="reset-password" element={<ResetPasswordPage />} />
+                              {/* Feature 010: link of the account e-mail (public: signed in or not) */}
+                              <Route path="confirm-email" element={<ConfirmAccountEmailPage />} />
                             </Route>
                           </Route>
                           <Route path="c/:slug" element={<PublicCampaignPage />} />
+                          {/* Feature 010: link of the participant e-mail (inside the campaign theme) */}
+                          <Route path="c/:slug/confirm-email" element={<ConfirmParticipantEmailPage />} />
                           <Route path="widget/:slug" element={<WidgetPage />} />
                           <Route path="*" element={<Error404Page />} />
                         </Routes>

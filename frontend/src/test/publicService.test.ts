@@ -1,9 +1,12 @@
 // publicService.getCampaign: anonymous query against the public `campaign(slug)` field.
 // T031: the `?ref=` link uses the public referral code (`referralLink`), never the secret token.
-import { createElement } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+// T010 (feature 010): the participant sign-up sends the active i18next language.
+import { createElement, type PropsWithChildren } from 'react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { publicService, toLocalClientEntry } from '../Services/publicService';
+import { publicService, toLocalClientEntry, toParticipantLanguage } from '../Services/publicService';
+import { PublicCampaignProvider } from '../Contexts/PublicCampaignContext';
+import usePublicCampaign from '../hooks/usePublicCampaign';
 import {
   ApiError, buildReferralLink, clearParticipantToken, loadParticipantReferralCode, loadParticipantToken,
   saveParticipantToken,
@@ -11,11 +14,14 @@ import {
 import CampaignJoinForm from '../Components/CampaignJoinForm';
 import type { CampaignInfo } from '../types/campaign';
 
+/** Active i18next language of the mock (the context reads `resolvedLanguage`). */
+const i18nState = vi.hoisted(() => ({ language: 'pt' }));
+
 // react-i18next: t() returns the key (the form only needs labels).
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string): string => key,
-    i18n: { language: 'pt', resolvedLanguage: 'pt', changeLanguage: () => Promise.resolve() },
+    i18n: { language: i18nState.language, resolvedLanguage: i18nState.language, changeLanguage: () => Promise.resolve() },
     ready: true,
   }),
 }));
@@ -240,6 +246,52 @@ describe('publicService REST (PublicController)', () => {
     expect(result.totalEntries).toBe(0);
   });
 
+  it('register sends the participant language when given (feature 010)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ sucesso: true, token: 'tok-1', referralLink: 'R', totalEntries: 0 }));
+
+    await publicService.register({
+      campaignSlug: 'summer', name: 'Ana', email: 'ana@example.com', phone: '', birthday: null, referralToken: null,
+      language: 'es',
+    });
+
+    expect(lastCall().body).toMatchObject({ campaignSlug: 'summer', language: 'es' });
+  });
+
+  it('toParticipantLanguage maps i18next codes to pt/en/es, anything else to pt', () => {
+    expect(toParticipantLanguage('pt-BR')).toBe('pt');
+    expect(toParticipantLanguage('en-US')).toBe('en');
+    expect(toParticipantLanguage('es')).toBe('es');
+    expect(toParticipantLanguage('ES_ar')).toBe('es');
+    expect(toParticipantLanguage('fr')).toBe('pt');
+    expect(toParticipantLanguage('')).toBe('pt');
+    expect(toParticipantLanguage(null)).toBe('pt');
+    expect(toParticipantLanguage(undefined)).toBe('pt');
+  });
+
+  describe('PublicCampaignContext.register sends the active i18next language (feature 010)', () => {
+    const wrapper = ({ children }: PropsWithChildren) => createElement(PublicCampaignProvider, null, children);
+
+    afterEach(() => {
+      i18nState.language = 'pt';
+      clearParticipantToken('summer');
+    });
+
+    it.each([['pt', 'pt'], ['en', 'en'], ['es', 'es']])('active %s → language %s', async (active, expected) => {
+      i18nState.language = active;
+      fetchMock.mockResolvedValue(jsonResponse({ sucesso: true, token: 'tok-ctx', referralLink: 'R', totalEntries: 0 }));
+      const { result } = renderHook(() => usePublicCampaign(), { wrapper });
+
+      await act(async () => {
+        await result.current.register({
+          campaignSlug: 'summer', name: 'Ana', email: 'ana@example.com', phone: '', birthday: null, referralToken: null,
+        });
+      });
+
+      expect(lastCall().url).toMatch(/\/api\/Public\/register$/);
+      expect(lastCall().body.language).toBe(expected);
+    });
+  });
+
   it('register surfaces { sucesso: false, mensagem }', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ sucesso: false, mensagem: 'Campaign is not active' }));
 
@@ -407,8 +459,10 @@ describe('referral link (T031, contracts/referral.md)', () => {
     await userEvent.type(screen.getByLabelText(/public\.email_label/), 'ana@example.com');
     await userEvent.click(screen.getByRole('button', { name: 'public.join_button' }));
 
-    await waitFor(() => expect(onRegistered).toHaveBeenCalledWith('secret-tok', 'PUBLIC1'));
+    // Feature 010: the e-mail goes back to the page (in memory) and the active language is sent.
+    await waitFor(() => expect(onRegistered).toHaveBeenCalledWith('secret-tok', 'PUBLIC1', 'ana@example.com'));
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(JSON.parse(init.body as string)).toMatchObject({ campaignSlug: 'summer', referralToken: 'FRIENDCODE' });
+    expect(['pt', 'en', 'es']).toContain(JSON.parse(init.body as string).language);
   });
 });

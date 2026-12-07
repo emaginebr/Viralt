@@ -996,3 +996,88 @@ O passo **Revisar e publicar** usa o mesmo extra.
 | `summarySurvey_one` / `_other` / `summarySurveyEmpty` / `summarySurveyErrors` | 1 pergunta / {{count}} perguntas / Nenhuma pergunta / {{count}} perguntas, com erros |
 | `summaryLoyalty_one` / `_other` | Quem participou de 1 campanha / Quem participou de {{count}} campanhas |
 | `picker.alreadyAdded` / `alreadyAddedNote` | Já adicionada / A campanha já tem uma tarefa de indicação. |
+
+
+## 11. Métodos de pontuar por e-mail: construtor (feature 010, D2)
+
+> Feature `specs/010-transactional-emails` (T004). Fonte: `spec.md` US1–US3, FR-018,
+> `contracts/frontend-ui.md` §"Catálogo e construtor" e `data-model.md` §"Tipos de ação". Cartões
+> públicos: [`components.md` §34](./components.md#34-cartões-públicos-confirmar-e-mail-e-convidar-amigos-por-e-mail-feature-010-d2).
+> Sem token novo. **Status: aguardando o gate T011.**
+
+Os tipos 50 e 51 entram no catálogo (49 disponíveis, só Shopify e WooCommerce continuam "Em
+breve"), na categoria `engagement` (tile `accent`, ícones `faEnvelopeCircleCheck` e `faPaperPlane` do
+components.md §34.1). O item de tarefa segue o §10: linhas **Rótulo | Pontos** e **Diária |
+Obrigatória | Liberar após**, com os campos do `kind` entre elas.
+
+### 11.1 Campos por ação
+
+| Tipo / `kind` | Campo (`prop`) | Componente | Rótulo (pt) | Hint (pt) | Regras / erro (pt) |
+|---|---|---|---|---|---|
+| 50 `confirmEmail` | Pontos (`entries`) | o de sempre | Pontos | — | ≥ 1 |
+| 50 `confirmEmail` | (explicação) | nota `bg-surface-2` `fa-envelope-circle-check` | — | "O participante recebe um link no e-mail da inscrição. Ao abrir o link, o e-mail é confirmado e os pontos entram. Vale uma vez por participante." | — |
+| 50 `confirmEmail` | (aviso condicional) | nota `bg-warning-subtle` `fa-triangle-exclamation text-warning`, só quando "E-mail obrigatório" está desligado no passo Login | — | "Participantes sem e-mail não conseguem fazer esta tarefa. Para todos poderem, ligue “E-mail obrigatório” no passo Login." (link para o passo) | — |
+| 51 `emailInvite` | Pontos (`entries`) | o de sempre | **Pontos por convite** (troca o rótulo) | "Quantos pontos o participante ganha a cada amigo convidado por e-mail." | ≥ 1 |
+| 51 `emailInvite` | Convites que pontuam (`referralLimit`) | `Input type="number" min=1 max=20 inputMode="numeric" tabular-nums` + `rightAddon` "convites" (1: "convite"), placeholder "20", `@md/step:max-w-72` | Convites que pontuam (opcional) | "Quantos amigos cada participante pode convidar, de 1 a 20. Cada convite enviado vale os pontos da tarefa. Vazio = 20." | Fora de 1–20 ou não inteiro: "Use um número de 1 a 20, ou deixe vazio." Vazio → `null` |
+| 51 `emailInvite` | (explicação) | nota `bg-surface-2` `fa-paper-plane` | — | "O participante digita até 5 e-mails por vez. Cada amigo recebe um convite do Viralt com o nome de quem convidou e o link da campanha, sem texto livre. Cada e-mail recebe um convite por campanha. Os pontos entram no envio." | — |
+
+### 11.2 Diária e Obrigatória
+
+- **Diária** desabilitada nos dois (padrão do §10.2): 50 "A confirmação vale uma vez só: esta
+  tarefa não pode ser diária."; 51 "Convites valem uma vez por amigo: esta tarefa não pode ser
+  diária."
+- **Obrigatória** desabilitada só no 51, mesmo visual: "Convidar amigos não pode ser obrigatório:
+  nem todo participante tem amigos para convidar." O 50 pode ser obrigatória.
+- Valor herdado inválido (seed, troca de ação): vira `false` e o passo anuncia "Esta ação não pode
+  ser diária. A opção foi desmarcada." / "Esta ação não pode ser obrigatória. A opção foi
+  desmarcada."
+
+### 11.3 Relação com "Exigir confirmação de e-mail" (passo Configurações)
+
+- Com "Exigir confirmação de e-mail" ligada, o passo **Login** liga e trava "E-mail obrigatório"
+  (checkbox `disabled` com o motivo "Obrigatório porque a campanha exige confirmação de e-mail.",
+  ligado por `aria-describedby`). Sem isso, um participante sem e-mail ficaria preso sem tarefas.
+- A dica de "Exigir confirmação de e-mail" passa a ser: "Os pontos só contam depois que o
+  participante confirmar o e-mail. Enviamos o link na inscrição." Os dois recursos convivem: a
+  campanha pode exigir a confirmação **e** dar pontos por ela (tarefa 50).
+- "E-mail de boas-vindas": abaixo do campo Mensagem, a dica "Texto puro, sem formatação. O e-mail
+  inclui seu assunto e sua mensagem, o link de indicação do participante e, se a campanha exige
+  confirmação, o botão de confirmar." Assunto vazio usa o padrão "Inscrição feita na campanha
+  {título}".
+
+### 11.4 Seletor "Escolher ação"
+
+- Tipos 50 e 51 com card disponível; segunda tarefa do mesmo tipo → "Já adicionada" (padrão do
+  §10.7), com `sr-only` "A campanha já tem uma tarefa de confirmação de e-mail." / "A campanha já tem
+  uma tarefa de convite por e-mail.".
+- Contagem do modal: **49 disponíveis**, 2 "Em breve".
+
+### 11.5 Resumo recolhido e Revisar
+
+| Tipo | Resumo "{rótulo} · {pontos} · {extra}" |
+|---|---|
+| 50 | "{N} pontos" · "Link por e-mail" |
+| 51 | "{N} pontos por convite" · "Até 20 convites" / "Até {N} convites" (1: "Até 1 convite") |
+
+### 11.6 Textos (pt) do construtor (`campaignBuilder.entries.*`)
+
+| Chave | Texto |
+|---|---|
+| `fields.confirmEmailNote` | O participante recebe um link no e-mail da inscrição. Ao abrir o link, o e-mail é confirmado e os pontos entram. Vale uma vez por participante. |
+| `fields.confirmEmailNeedsEmail` | Participantes sem e-mail não conseguem fazer esta tarefa. Para todos poderem, ligue “E-mail obrigatório” no passo Login. |
+| `fields.pointsPerInvite` / `pointsPerInviteHint` | Pontos por convite / Quantos pontos o participante ganha a cada amigo convidado por e-mail. |
+| `fields.inviteLimit` / `inviteLimitHint` / `inviteLimitPlaceholder` | Convites que pontuam (opcional) / Quantos amigos cada participante pode convidar, de 1 a 20. Cada convite enviado vale os pontos da tarefa. Vazio = 20. / 20 |
+| `fields.inviteLimitAddon_one` / `_other` | convite / convites |
+| `fields.emailInviteNote` | O participante digita até 5 e-mails por vez. Cada amigo recebe um convite do Viralt com o nome de quem convidou e o link da campanha, sem texto livre. Cada e-mail recebe um convite por campanha. Os pontos entram no envio. |
+| `fields.dailyLocked.confirmEmail` / `emailInvite` | A confirmação vale uma vez só: esta tarefa não pode ser diária. / Convites valem uma vez por amigo: esta tarefa não pode ser diária. |
+| `fields.mandatoryLocked.emailInvite` | Convidar amigos não pode ser obrigatório: nem todo participante tem amigos para convidar. |
+| `fields.mandatoryUnset` | Esta ação não pode ser obrigatória. A opção foi desmarcada. |
+| `errors.inviteLimitRange` | Use um número de 1 a 20, ou deixe vazio. |
+| `errors.duplicateConfirmEmail` / `duplicateEmailInvite` (`DUPLICATE_INVITE_ENTRY`) | A campanha já tem uma tarefa de confirmação de e-mail. / A campanha já tem uma tarefa de convite por e-mail. |
+| `summaryConfirmEmail` | Link por e-mail |
+| `summaryPointsPerInvite_one` / `_other` | 1 ponto por convite / {{count}} pontos por convite |
+| `summaryInviteLimit_one` / `_other` | Até 1 convite / Até {{count}} convites |
+| `picker.alreadyAddedConfirmEmail` / `alreadyAddedEmailInvite` | A campanha já tem uma tarefa de confirmação de e-mail. / A campanha já tem uma tarefa de convite por e-mail. |
+| `campaignBuilder.login.emailLockedByVerification` | Obrigatório porque a campanha exige confirmação de e-mail. |
+| `campaignBuilder.settings.requireEmailVerificationHint` (troca) | Os pontos só contam depois que o participante confirmar o e-mail. Enviamos o link na inscrição. |
+| `campaignBuilder.settings.welcomeBodyHint` | Texto puro, sem formatação. O e-mail inclui seu assunto e sua mensagem, o link de indicação do participante e, se a campanha exige confirmação, o botão de confirmar. |

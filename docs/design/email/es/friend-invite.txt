@@ -1,0 +1,8 @@
+¡Tienes una invitación!
+
+{{#inviterName}}{{inviterName}} te invitó a participar en la campaña {{campaignTitle}}, hecha con Viralt.{{/inviterName}}{{^inviterName}}Un participante te invitó a la campaña {{campaignTitle}}, hecha con Viralt.{{/inviterName}}
+
+Para participar, abre la campaña e inscríbete. Enlace de la campaña:
+{{campaignLink}}
+
+¿No conoces a quien te invitó o no te interesa? Solo ignora este correo: no recibirás otra invitación para esta campaña.

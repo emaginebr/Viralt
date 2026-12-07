@@ -1,5 +1,6 @@
 import { createContext, useState, useCallback, PropsWithChildren } from 'react';
-import { publicService, toLocalClientEntry } from '../Services/publicService';
+import { useTranslation } from 'react-i18next';
+import { publicService, toLocalClientEntry, toParticipantLanguage } from '../Services/publicService';
 import { isEntryShownToParticipant } from '../Services/entryMethodState';
 import { loadParticipantReferralCode, loadParticipantToken, saveParticipantToken } from '../Services/apiHelpers';
 import type { CampaignInfo } from '../types/campaign';
@@ -8,6 +9,7 @@ import type { PrizeInfo } from '../types/prize';
 import type {
   LeaderboardEntry, ClientEntry, RegisterData, CompleteEntryData,
   RegisterResult, CompleteEntryResult, SubmitEntryResult,
+  ConfirmParticipantEmailResult, InviteFriendsResult, MyInviteInfo, SendConfirmationResult,
 } from '../Services/publicService';
 
 interface PublicCampaignContextType {
@@ -42,12 +44,28 @@ interface PublicCampaignContextType {
   submitEntry: (entryMethodId: number, submission: EntrySubmissionInput) => Promise<SubmitEntryResult>;
   loadLeaderboard: (slug: string, top?: number) => Promise<void>;
   loadMyEntries: (token: string) => Promise<void>;
+  // Feature 010: e-mail confirmation (50, campaigns that require it) and e-mail invites (51)
+  /** `myParticipant.emailVerified` of the stored token; null while unknown */
+  emailVerified: boolean | null;
+  /** Invites sent by the participant (`myInvites`, masked, most recent first) */
+  myInvites: MyInviteInfo[];
+  loadMyParticipant: (token: string) => Promise<void>;
+  loadMyInvites: (token: string) => Promise<void>;
+  /** Sends the confirmation link to the participant's e-mail (refusals come with `code`). */
+  sendConfirmation: () => Promise<SendConfirmationResult>;
+  /** Confirms the e-mail with the code of the link (`/c/:slug/confirm-email?code=`). */
+  confirmParticipantEmail: (code: string) => Promise<ConfirmParticipantEmailResult>;
+  /** Invites 1 to 5 friends for the task 51; reloads entries and invites after it. */
+  inviteFriends: (entryMethodId: number, emails: string[]) => Promise<InviteFriendsResult>;
   clearError: () => void;
 }
 
 const PublicCampaignContext = createContext<PublicCampaignContextType | undefined>(undefined);
 
 export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
+  const { i18n } = useTranslation();
+  /** Active i18next language (pt/en/es): sent at sign-up so the participant's e-mails use it (feature 010). */
+  const activeLanguage = toParticipantLanguage(i18n?.resolvedLanguage || i18n?.language);
   const [campaign, setCampaign] = useState<CampaignInfo | null>(null);
   const [prizes, setPrizes] = useState<PrizeInfo[]>([]);
   const [entryMethods, setEntryMethods] = useState<EntryMethodData[]>([]);
@@ -57,6 +75,8 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
   const [myReferralCode, setMyReferralCode] = useState<string | null>(null);
   const [myEntries, setMyEntries] = useState<ClientEntry[]>([]);
   const [totalEntries, setTotalEntries] = useState<number>(0);
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  const [myInvites, setMyInvites] = useState<MyInviteInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +98,8 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
       // Returning participant: reuse the token saved at registration
       setMyToken(result ? loadParticipantToken(slug) : null);
       setMyReferralCode(result ? loadParticipantReferralCode(slug) : null);
+      setEmailVerified(null);
+      setMyInvites([]);
     } catch (err) {
       handleError(err);
     } finally {
@@ -89,7 +111,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
     try {
       setError(null);
       setLoading(true);
-      const result = await publicService.register(data);
+      const result = await publicService.register({ ...data, language: data.language ?? activeLanguage });
       if (result.sucesso && result.token) {
         const referralCode = result.referralLink || null;
         saveParticipantToken(data.campaignSlug, result.token, referralCode);
@@ -103,7 +125,7 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeLanguage]);
 
   const completeEntry = useCallback(async (
     entryMethodId: number,
@@ -180,11 +202,74 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
     }
   }, []);
 
+  const loadMyParticipant = useCallback(async (token: string): Promise<void> => {
+    try {
+      setError(null);
+      const result = await publicService.getMyParticipant(token);
+      setEmailVerified(result ? result.emailVerified : null);
+    } catch (err) {
+      handleError(err);
+    }
+  }, []);
+
+  const loadMyInvites = useCallback(async (token: string): Promise<void> => {
+    try {
+      setError(null);
+      setMyInvites(await publicService.getMyInvites(token));
+    } catch (err) {
+      handleError(err);
+    }
+  }, []);
+
+  const sendConfirmation = useCallback(async (): Promise<SendConfirmationResult> => {
+    try {
+      setError(null);
+      if (!myToken) throw new Error('Not registered');
+      const result = await publicService.sendConfirmation(myToken);
+      // Confirmed in another tab: the state catches up.
+      if (!result.sucesso && result.code === 'EMAIL_ALREADY_CONFIRMED') setEmailVerified(true);
+      return result;
+    } catch (err) {
+      return handleError(err);
+    }
+  }, [myToken]);
+
+  const confirmParticipantEmail = useCallback(async (code: string): Promise<ConfirmParticipantEmailResult> => {
+    try {
+      setError(null);
+      const result = await publicService.confirmParticipantEmail(code);
+      if (result.sucesso) {
+        setEmailVerified(true);
+        if (typeof result.totalEntries === 'number') setTotalEntries(result.totalEntries);
+      }
+      return result;
+    } catch (err) {
+      return handleError(err);
+    }
+  }, []);
+
+  const inviteFriends = useCallback(async (entryMethodId: number, emails: string[]): Promise<InviteFriendsResult> => {
+    try {
+      setError(null);
+      if (!myToken) throw new Error('Not registered');
+      const result = await publicService.inviteFriends({ token: myToken, entryId: entryMethodId, emails });
+      if (typeof result.totalEntries === 'number') setTotalEntries(result.totalEntries);
+      // Each invite sent is a row of the task: the server is the source of truth.
+      publicService.getMyEntries(myToken).then(setMyEntries).catch(() => { /* keeps the current rows */ });
+      publicService.getMyInvites(myToken).then(setMyInvites).catch(() => { /* keeps the current list */ });
+      return result;
+    } catch (err) {
+      return handleError(err);
+    }
+  }, [myToken]);
+
   const clearError = useCallback(() => { setError(null); }, []);
 
   const value: PublicCampaignContextType = {
     campaign, prizes, entryMethods, entries, leaderboard, myToken, myReferralCode, myEntries, totalEntries, loading, error,
-    loadCampaign, register, completeEntry, submitEntry, loadLeaderboard, loadMyEntries, clearError,
+    emailVerified, myInvites,
+    loadCampaign, register, completeEntry, submitEntry, loadLeaderboard, loadMyEntries,
+    loadMyParticipant, loadMyInvites, sendConfirmation, confirmParticipantEmail, inviteFriends, clearError,
   };
 
   return <PublicCampaignContext.Provider value={value}>{children}</PublicCampaignContext.Provider>;

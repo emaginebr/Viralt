@@ -50,6 +50,16 @@ public static class Startup
     public const int ENTRY_UPLOAD_RATE_LIMIT_PERMITS = 5;
     public static readonly TimeSpan ENTRY_UPLOAD_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// Rate limit "email" of the routes that send e-mail on request (feature 010, research R10):
+    /// <c>api/Public/send-confirmation</c>, <c>api/Public/invite-friends</c>,
+    /// <c>api/auth/resend-confirmation</c> and <c>api/auth/forgot-password</c>: 10/min per IP, one
+    /// counter for all of them. Applied with <see cref="EmailRateLimitAttribute"/> (global limiter).
+    /// </summary>
+    public const string EMAIL_RATE_LIMIT_POLICY = "email";
+    public const int EMAIL_RATE_LIMIT_PERMITS = 10;
+    public static readonly TimeSpan EMAIL_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
+
     public static IServiceCollection ConfigureServices(
         this IServiceCollection services,
         string connectionString,
@@ -70,16 +80,16 @@ public static class Startup
         services.Configure<MailerSendSetting>(configuration.GetSection("MailerSend"));
         services.Configure<S3Setting>(configuration.GetSection("S3"));
 
-        services.AddHttpClient("MailerSend", (sp, client) =>
+        services.AddHttpClient(MailerSendAppService.HttpClientName, (sp, client) =>
         {
             var setting = sp.GetRequiredService<IOptions<MailerSendSetting>>().Value;
             var apiUrl = string.IsNullOrWhiteSpace(setting.ApiUrl)
-                ? "https://api.mailersend.com/v1/"
+                ? MailerSendSetting.DEFAULT_API_URL
                 : setting.ApiUrl.Trim();
             if (!apiUrl.EndsWith("/"))
                 apiUrl += "/";
             client.BaseAddress = new Uri(apiUrl);
-            client.Timeout = TimeSpan.FromSeconds(30);
+            client.Timeout = TimeSpan.FromSeconds(setting.TimeoutSeconds > 0 ? setting.TimeoutSeconds : 30);
         });
 
         services.AddSingleton<IAmazonS3>(sp => CreateS3Client(sp.GetRequiredService<IOptions<S3Setting>>().Value));
@@ -115,12 +125,17 @@ public static class Startup
         services.AddScoped<IClientRewardRepository<ClientReward>, ClientRewardRepository>();
         services.AddScoped<IUserRepository<User>, UserRepository>();
         services.AddScoped<IPasswordResetTokenRepository<PasswordResetToken>, PasswordResetTokenRepository>();
+        services.AddScoped<IEmailConfirmationTokenRepository<EmailConfirmationToken>, EmailConfirmationTokenRepository>();
+        services.AddScoped<IEmailInviteRepository<EmailInvite>, EmailInviteRepository>();
         #endregion
 
         #region AppServices
         services.AddScoped<IImageAppService, ImageAppService>();
         services.AddScoped<IMailerSendAppService, MailerSendAppService>();
         services.AddScoped<IPasswordHashAppService, PasswordHashAppService>();
+        // E-mail templates (feature 010): embedded files read once.
+        services.AddSingleton<IEmailTemplateService>(sp =>
+            new EmailTemplateService(sp.GetRequiredService<IOptions<FrontendSetting>>()));
         #endregion
 
         #region Domain Services
@@ -139,6 +154,10 @@ public static class Startup
         services.AddScoped<IWebhookService, WebhookService>();
         services.AddScoped<IBrandService, BrandService>();
         services.AddScoped<ICampaignImageCleanupService, CampaignImageCleanupService>();
+        // Transactional e-mails, e-mail confirmation and invites (feature 010).
+        services.AddScoped<IEmailNotificationService, EmailNotificationService>();
+        services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
+        services.AddScoped<IEmailInviteService, EmailInviteService>();
         // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
         services.AddScoped<IDevSeedService, DevSeedService>();
         #endregion
@@ -157,7 +176,7 @@ public static class Startup
     /// <summary>
     /// Organizer authentication (skill dotnet-auth): JWT Bearer HS256, token issuing, AuthService
     /// and the <see cref="AUTH_RATE_LIMIT_POLICY"/> / <see cref="ENTRY_RATE_LIMIT_POLICY"/> /
-    /// <see cref="ENTRY_UPLOAD_RATE_LIMIT_POLICY"/> rate limit policies. Only the HTTP API calls it,
+    /// <see cref="ENTRY_UPLOAD_RATE_LIMIT_POLICY"/> / <see cref="EMAIL_RATE_LIMIT_POLICY"/> rate limit policies. Only the HTTP API calls it,
     /// so the background worker does not need <c>Jwt:Secret</c>.
     /// Fails fast (throws at startup) when <c>Jwt:Secret</c> is missing or shorter than 32 bytes.
     /// </summary>
@@ -226,6 +245,20 @@ public static class Startup
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));
+            // "email" (feature 010): global limiter that only counts the endpoints marked with
+            // [EmailRateLimit], so it stacks with their own policy (forgot-password: auth + email).
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+                httpContext.GetEndpoint()?.Metadata.GetMetadata<EmailRateLimitAttribute>() == null
+                    ? RateLimitPartition.GetNoLimiter(string.Empty)
+                    : RateLimitPartition.GetFixedWindowLimiter(
+                        $"{EMAIL_RATE_LIMIT_POLICY}:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = EMAIL_RATE_LIMIT_PERMITS,
+                            Window = EMAIL_RATE_LIMIT_WINDOW,
+                            QueueLimit = 0,
+                            AutoReplenishment = true
+                        }));
             options.OnRejected = async (context, cancellationToken) =>
             {
                 context.HttpContext.Response.ContentType = "application/json";

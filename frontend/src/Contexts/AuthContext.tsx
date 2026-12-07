@@ -5,10 +5,12 @@ import {
   ApiError, AUTH_STORAGE_KEY, AUTH_UNAUTHORIZED_EVENT, LOGIN_PATH,
   loadSession, saveSession, removeLegacySession, parseUtcDate,
 } from '../Services/apiHelpers';
+import { isEmailConfirmed } from '../types/auth';
 import type {
   AuthSession, AuthUser, UserProfile, AuthActionResult, RegisterInfo, LoginInfo,
   UpdateProfileInfo, ChangePasswordInfo, ForgotPasswordInfo, ResetPasswordInfo,
 } from '../types/auth';
+import type { EmailSendOutcome } from '../types/campaignEntry';
 
 interface AuthContextType {
   // State
@@ -19,8 +21,17 @@ interface AuthContextType {
   /** Full profile from `GET /me` (with createdAt), loaded on demand */
   profile: UserProfile | null;
   isAuthenticated: boolean;
+  /**
+   * Feature 010: the organizer's e-mail is confirmed (true when signed out or for a session saved
+   * before the feature, until `GET /me` answers). False shows the panel notice.
+   */
+  emailConfirmed: boolean;
   loading: boolean;
   error: string | null;
+  /** Feature 010: confirms the account e-mail with the link code (anonymous); refusals keep `code`. */
+  confirmEmail: (code: string) => Promise<AuthActionResult>;
+  /** Feature 010: new confirmation link (Bearer); 429 comes as `CONFIRMATION_RATE_LIMITED` + seconds. */
+  resendConfirmation: () => Promise<EmailSendOutcome>;
   // Methods (return a result for the caller to check `sucesso`)
   login: (info: LoginInfo) => Promise<AuthActionResult>;
   register: (info: RegisterInfo) => Promise<AuthActionResult>;
@@ -45,7 +56,7 @@ const success = (mensagem: string | null = null): AuthActionResult => ({
 
 const toFailure = (err: unknown): AuthActionResult => {
   if (err instanceof ApiError) {
-    return { sucesso: false, mensagem: err.message, erros: err.erros, status: err.status };
+    return { sucesso: false, mensagem: err.message, erros: err.erros, status: err.status, code: err.code };
   }
   return {
     sucesso: false,
@@ -111,7 +122,10 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
       setProfile(me);
       setSession((prev): AuthSession | null => {
         if (!prev) return prev;
-        const next: AuthSession = { ...prev, user: { userId: me.userId, name: me.name, email: me.email } };
+        const next: AuthSession = {
+          ...prev,
+          user: { userId: me.userId, name: me.name, email: me.email, emailConfirmed: me.emailConfirmed },
+        };
         saveSession(next);
         return next;
       });
@@ -121,9 +135,19 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
 
   const updateProfile = useCallback(
     (info: UpdateProfileInfo) => run(async () => {
-      const updated = await authService.updateMe(info);
-      if (!updated || typeof updated.userId !== 'number') throw new Error('Invalid profile response');
-      setProfile((prev): UserProfile | null => (prev ? { ...prev, ...updated } : prev));
+      const answer = await authService.updateMe(info);
+      if (!answer || typeof answer.userId !== 'number') throw new Error('Invalid profile response');
+      // A new e-mail is not confirmed (feature 010), also if an older API omits the field.
+      const stored = loadSession();
+      const normalize = (value: string | undefined): string => (value ?? '').trim().toLowerCase();
+      const emailChanged = !!stored && normalize(stored.user.email) !== normalize(answer.email);
+      const updated: AuthUser = {
+        ...answer,
+        emailConfirmed: answer.emailConfirmed ?? (emailChanged ? false : stored?.user.emailConfirmed),
+      };
+      setProfile((current): UserProfile | null => (
+        current ? { ...current, ...updated, emailConfirmed: updated.emailConfirmed !== false } : current
+      ));
       setSession((prev): AuthSession | null => {
         if (!prev) return prev;
         const next: AuthSession = { ...prev, user: updated };
@@ -133,6 +157,65 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
     }),
     [run],
   );
+
+  /** Marks the signed-in organizer's e-mail as confirmed (session + profile). */
+  const markEmailConfirmed = useCallback(() => {
+    setSession((prev): AuthSession | null => {
+      if (!prev) return prev;
+      const next: AuthSession = { ...prev, user: { ...prev.user, emailConfirmed: true } };
+      saveSession(next);
+      return next;
+    });
+    setProfile((current): UserProfile | null => (current ? { ...current, emailConfirmed: true } : current));
+  }, []);
+
+  const confirmEmail = useCallback(async (code: string): Promise<AuthActionResult> => {
+    try {
+      const result = await authService.confirmEmail(code);
+      // The link may belong to another account: the session state comes from GET /me when signed in.
+      if (loadSession()) {
+        try {
+          const me = await authService.getMe();
+          if (me && typeof me.userId === 'number') {
+            setProfile(me);
+            setSession((prev): AuthSession | null => {
+              if (!prev) return prev;
+              const next: AuthSession = {
+                ...prev,
+                user: { userId: me.userId, name: me.name, email: me.email, emailConfirmed: me.emailConfirmed },
+              };
+              saveSession(next);
+              return next;
+            });
+          }
+        } catch {
+          markEmailConfirmed();
+        }
+      }
+      return { ...success(result?.mensagem ?? null), code: null };
+    } catch (err) {
+      return toFailure(err);
+    }
+  }, [markEmailConfirmed]);
+
+  const resendConfirmation = useCallback(async (): Promise<EmailSendOutcome> => {
+    try {
+      await authService.resendConfirmation();
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === 'EMAIL_ALREADY_CONFIRMED') {
+          markEmailConfirmed();
+          return { ok: false, code: err.code };
+        }
+        if (err.status === 429 || err.code === 'CONFIRMATION_RATE_LIMITED') {
+          return { ok: false, code: 'CONFIRMATION_RATE_LIMITED', retryAfterSeconds: err.retryAfterSeconds };
+        }
+        if (err.code) return { ok: false, code: err.code, network: err.status >= 500 };
+      }
+      return { ok: false, network: true };
+    }
+  }, [markEmailConfirmed]);
 
   const changePassword = useCallback(
     (info: ChangePasswordInfo) => run(async () => { await authService.changePassword(info); }),
@@ -196,13 +279,16 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
     user: session ? session.user : null,
     profile,
     isAuthenticated: !!session,
+    emailConfirmed: isEmailConfirmed(session?.user),
     loading,
     error,
     login, register, loadProfile, updateProfile, changePassword, forgotPassword, resetPassword,
+    confirmEmail, resendConfirmation,
     logout, clearError,
   }), [
     session, profile, loading, error,
     login, register, loadProfile, updateProfile, changePassword, forgotPassword, resetPassword,
+    confirmEmail, resendConfirmation,
     logout, clearError,
   ]);
 

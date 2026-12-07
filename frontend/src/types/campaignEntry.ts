@@ -208,7 +208,16 @@ export type EntryCompletionCode =
   | 'INVALID_SURVEY'
   | 'CONSENT_REQUIRED'
   | 'EMAIL_REQUIRED'
-  | 'LOYALTY_NOT_ELIGIBLE';
+  | 'LOYALTY_NOT_ELIGIBLE'
+  // Feature 010 (contracts/api.md §2–§3): e-mail confirmation (50, rule 4b) and e-mail invite (51).
+  | 'EMAIL_NOT_CONFIRMED'
+  | 'EMAIL_ALREADY_CONFIRMED'
+  | 'INVALID_CONFIRMATION_LINK'
+  | 'CONFIRMATION_LINK_EXPIRED'
+  | 'CONFIRMATION_LINK_USED'
+  | 'CONFIRMATION_RATE_LIMITED'
+  | 'USE_INVITE_FORM'
+  | 'NO_INVITE_SENT';
 
 /** What the card needs to know after a completion request (success, refusal code or network failure). */
 export interface EntryCompletionOutcome {
@@ -223,6 +232,41 @@ export interface EntryCompletionOutcome {
   rateLimited?: boolean;
   /** `INVALID_SURVEY`: one message per question, prefixed by its id (`"q1: mensagem"`) */
   erros?: string[] | null;
+}
+
+/** What the "Confirmar e-mail" card/banner needs after `send-confirmation` (feature 010). */
+export interface EmailSendOutcome {
+  ok: boolean;
+  /** `EMAIL_REQUIRED`, `EMAIL_ALREADY_CONFIRMED`, `CONFIRMATION_RATE_LIMITED`, `SEND_FAILED`… */
+  code?: string | null;
+  /** `CONFIRMATION_RATE_LIMITED` (or HTTP 429): seconds until a new link can be asked */
+  retryAfterSeconds?: number | null;
+  /** The request failed (network, HTTP 5xx) */
+  network?: boolean;
+  /** HTTP 429 of the policy `email` (per IP) */
+  rateLimited?: boolean;
+}
+
+/** One e-mail of an `invite-friends` answer. */
+export interface EmailInviteResultItem {
+  email: string;
+  /** `sent`, `INVALID_EMAIL`, `SELF`, `DUPLICATE`, `ALREADY_INVITED`, `ALREADY_REGISTERED`, `LIMIT_REACHED`, `SEND_FAILED` */
+  status: string;
+}
+
+/** What the "Convidar amigos por e-mail" form needs after `invite-friends` (feature 010). */
+export interface EmailInviteOutcome {
+  /** `sucesso` of the answer (false also for `NO_INVITE_SENT`, which still has `results`) */
+  ok: boolean;
+  code?: string | null;
+  /** One item per e-mail sent to the server (empty for a refusal of the completion rules) */
+  results: EmailInviteResultItem[];
+  /** Points earned by this send */
+  entriesEarned: number;
+  network?: boolean;
+  rateLimited?: boolean;
+  /** HTTP 400 (no e-mail or more than 5) */
+  invalidRequest?: boolean;
 }
 
 /** Extra body of `complete-entry` for the level 3 actions (newsletter consent and survey answers). */

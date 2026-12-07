@@ -19,6 +19,12 @@ export type EntryActionCategory = 'social' | 'engagement' | 'purchase' | 'other'
  * - `purchase` (16): proof of purchase file + optional order number (moderated);
  * - `survey` (46): questionnaire (`survey`);
  * - `loyalty` (47): bonus for who took part in `minPreviousCampaigns` earlier campaigns.
+ *
+ * E-mail actions (feature 010, data-model §Tipos de ação):
+ * - `confirmEmail` (50): the participant confirms the e-mail through the link sent to it (no own
+ *   field; once only; may be mandatory);
+ * - `emailInvite` (51): the participant invites friends by e-mail (up to 5 per send); `referralLimit`
+ *   is reused as "Convites que pontuam" (1–20, empty = 20); once only and never mandatory.
  */
 export type EntryActionKind =
   | 'link'
@@ -32,7 +38,9 @@ export type EntryActionKind =
   | 'upload'
   | 'purchase'
   | 'survey'
-  | 'loyalty';
+  | 'loyalty'
+  | 'confirmEmail'
+  | 'emailInvite';
 
 /**
  * Type-specific form fields, beyond label/points/daily/mandatory/unlock. `consentText` (4) and
@@ -65,8 +73,10 @@ export interface EntryActionDefinition {
   /** i18n key of the button text (`entryActions.<key>.cta`); `null` when not available. */
   ctaKey: string | null;
   extraFields: EntryActionExtraField[];
-  /** "Diária" is forbidden (backend `EntryActionTypes.OnceOnlyTypes`: 3, 4, 47); the checkbox is disabled. */
+  /** "Diária" is forbidden (backend `EntryActionTypes.OnceOnlyTypes`: 3, 4, 47, 50, 51); the checkbox is disabled. */
   onceOnly: boolean;
+  /** "Obrigatória" is forbidden (server rules: referral 3 and e-mail invite 51); the checkbox is disabled. */
+  mandatoryForbidden: boolean;
   /** Completion is reviewed by the organizer (backend `EntryActionTypes.ModeratedTypes`: 5, 16). */
   moderated: boolean;
 }

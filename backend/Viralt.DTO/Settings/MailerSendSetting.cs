@@ -5,6 +5,10 @@ namespace Viralt.DTO.Settings
         public string ApiToken { get; set; } = string.Empty;
         public string FromEmail { get; set; } = "noreply@viralt.com";
         public string FromName { get; set; } = "Viralt";
-        public string ApiUrl { get; set; } = "https://api.mailersend.com/v1/";
+        public const string DEFAULT_API_URL = "https://api.mailersend.com/v1/";
+
+        public string ApiUrl { get; set; } = DEFAULT_API_URL;
+        /// <summary>HttpClient timeout of the MailerSend calls (<c>MailerSend__TimeoutSeconds</c>).</summary>
+        public int TimeoutSeconds { get; set; } = 30;
     }
 }

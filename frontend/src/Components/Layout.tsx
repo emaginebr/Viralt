@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header, { type HeaderVariant } from './Header';
 import RouteFallback from './RouteFallback';
+import EmailConfirmationBanner from './EmailConfirmationBanner';
 import { cn } from './ui/cn';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
@@ -54,6 +55,13 @@ const Layout = () => {
     <div className={shellClasses}>
       <Header variant={variant} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar} />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+        {variant === 'panel' && (
+          // Feature 010 (components.md §35.3): above the page h1 while the e-mail is not confirmed.
+          // Same width and padding as PageContainer; empty (hidden) once the e-mail is confirmed.
+          <div className="mx-auto w-full max-w-7xl px-4 pt-6 empty:hidden sm:px-6 lg:px-8 lg:pt-8">
+            <EmailConfirmationBanner />
+          </div>
+        )}
         <Suspense fallback={<RouteFallback inline />}>
           <Outlet />
           <RouteFocus pathname={pathname} />

@@ -75,15 +75,17 @@ const ROUTES = [
   '/account/change-password',
   '/account/reset-password',
   '/account/reset-password?token=abc',
+  '/account/confirm-email?code=abc',
   '/admin',
   '/admin/dashboard',
   '/c/abc',
+  '/c/abc/confirm-email?code=abc',
   '/widget/abc',
   '/rota-inexistente',
 ];
 
 /** Routes rendered without the Layout shell (no <main id="main">). */
-const STANDALONE = ['/c/abc', '/widget/abc', '/rota-inexistente'];
+const STANDALONE = ['/c/abc', '/c/abc/confirm-email?code=abc', '/widget/abc', '/rota-inexistente'];
 
 /** Routes of the removed legacy screens (research R8): they must fall through to the 404 page. */
 const REMOVED_ROUTES = [
