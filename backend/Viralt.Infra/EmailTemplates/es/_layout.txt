@@ -1,0 +1,6 @@
+{{{content}}}
+
+--
+{{reason}}
+Viralt: campañas virales con sorteos, concursos y tareas.
+{{siteUrl}}

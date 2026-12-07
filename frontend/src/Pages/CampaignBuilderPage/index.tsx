@@ -148,7 +148,7 @@ const CampaignBuilderPage = () => {
           });
           setLogin({
             nameRequired: c.nameRequired,
-            emailRequired: c.emailRequired,
+            emailRequired: c.emailRequired || c.requireEmailVerification,
             phoneRequired: c.phoneRequired,
             requireEmailVerification: c.requireEmailVerification,
           });
@@ -322,7 +322,8 @@ const CampaignBuilderPage = () => {
         status: 2,
         // Step "Login" (optional): default name and e-mail required, no verification.
         nameRequired: login.nameRequired,
-        emailRequired: login.emailRequired,
+        // "Exigir confirmação de e-mail" turns "E-mail obrigatório" on (entry-methods.md §11.3).
+        emailRequired: login.emailRequired || login.requireEmailVerification,
         phoneRequired: login.phoneRequired,
         minAge: null,
         // Images: only the key (or the unchanged legacy link); '' removes it (feature 007).
@@ -574,6 +575,7 @@ const CampaignBuilderPage = () => {
           endTime: basic.endTime,
           timezone: basic.timezone,
           campaignId: createdCampaignRef.current?.campaignId ?? loadedCampaign?.campaignId ?? null,
+          emailRequired: login.emailRequired || login.requireEmailVerification,
         }}
       />
     )),

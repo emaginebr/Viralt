@@ -260,11 +260,12 @@ public class CampaignEntryValidatorTests
         EntryActionTypes.LinkTypes.Select(t => new object[] { (int)t });
 
     [Fact]
-    public void LinkTypes_ShouldHave36TypesAndEnabledShouldHave47()
+    public void LinkTypes_ShouldHave36TypesAndEnabledShouldHave49()
     {
         // Feature 009: the 6 level 3 actions are enabled (41 → 47) and the survey joins the answer types.
         Assert.Equal(36, EntryActionTypes.LinkTypes.Count);
-        Assert.Equal(47, EntryActionTypes.Enabled.Count);
+        // Feature 010: confirm e-mail (50) and invite by e-mail (51) are enabled (47 → 49).
+        Assert.Equal(49, EntryActionTypes.Enabled.Count);
         Assert.Equal(
             new[] { EntryActionType.BonusFormField, EntryActionType.SecretCode, EntryActionType.CryptoWallet, EntryActionType.Survey },
             EntryActionTypes.AnswerTypes.OrderBy(t => t));

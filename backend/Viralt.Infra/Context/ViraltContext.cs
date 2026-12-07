@@ -33,6 +33,8 @@ public partial class ViraltContext : DbContext
     public virtual DbSet<ClientReward> ClientRewards { get; set; }
     public virtual DbSet<User> Users { get; set; }
     public virtual DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+    public virtual DbSet<EmailConfirmationToken> EmailConfirmationTokens { get; set; }
+    public virtual DbSet<EmailInvite> EmailInvites { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -218,6 +220,8 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.UserAgent).HasMaxLength(500).HasColumnName("user_agent");
             entity.Property(e => e.TotalEntries).HasDefaultValue(0).HasColumnName("total_entries");
             entity.Property(e => e.EmailVerified).HasDefaultValue(false).HasColumnName("email_verified");
+            entity.Property(e => e.EmailVerifiedAt).HasColumnType("timestamp without time zone").HasColumnName("email_verified_at");
+            entity.Property(e => e.Language).HasMaxLength(5).HasColumnName("language");
             entity.Property(e => e.IsWinner).HasDefaultValue(false).HasColumnName("is_winner");
             entity.Property(e => e.IsDisqualified).HasDefaultValue(false).HasColumnName("is_disqualified");
 
@@ -511,6 +515,8 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
             entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
             entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone").HasColumnName("last_login_at");
+            entity.Property(e => e.EmailConfirmedAt).HasColumnType("timestamp without time zone").HasColumnName("email_confirmed_at");
+            entity.Ignore(e => e.EmailConfirmed);
 
             entity.HasIndex(e => e.Email).IsUnique().HasDatabaseName("ix_users_email");
         });
@@ -533,6 +539,74 @@ public partial class ViraltContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_user_password_reset_token");
+        });
+
+        // Feature 010 (data-model): e-mail confirmation tokens of organizers and participants.
+        modelBuilder.Entity<EmailConfirmationToken>(entity =>
+        {
+            entity.HasKey(e => e.TokenId).HasName("email_confirmation_tokens_pkey");
+            entity.ToTable("email_confirmation_tokens");
+
+            entity.Property(e => e.TokenId).HasColumnName("token_id");
+            entity.Property(e => e.Purpose).HasColumnName("purpose");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.ClientId).HasColumnName("client_id");
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(180).HasColumnName("email");
+            entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(64).HasColumnName("token_hash");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone").HasColumnName("expires_at");
+            entity.Property(e => e.UsedAt).HasColumnType("timestamp without time zone").HasColumnName("used_at");
+            entity.Ignore(e => e.IsUsed);
+
+            entity.HasIndex(e => e.TokenHash).IsUnique().HasDatabaseName("ix_email_confirmation_tokens_token_hash");
+            entity.HasIndex(e => e.UserId).HasDatabaseName("ix_email_confirmation_tokens_user_id");
+            entity.HasIndex(e => e.ClientId).HasDatabaseName("ix_email_confirmation_tokens_client_id");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_email_confirmation_token");
+
+            entity.HasOne(d => d.Client).WithMany()
+                .HasForeignKey(d => d.ClientId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_client_email_confirmation_token");
+        });
+
+        // Feature 010 (data-model): invites by e-mail, one per e-mail per campaign.
+        modelBuilder.Entity<EmailInvite>(entity =>
+        {
+            entity.HasKey(e => e.InviteId).HasName("email_invites_pkey");
+            entity.ToTable("email_invites");
+
+            entity.Property(e => e.InviteId).HasColumnName("invite_id");
+            entity.Property(e => e.CampaignId).HasColumnName("campaign_id");
+            entity.Property(e => e.ClientId).HasColumnName("client_id");
+            entity.Property(e => e.EntryId).HasColumnName("entry_id");
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(180).HasColumnName("email");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.RegisteredClientId).HasColumnName("registered_client_id");
+
+            entity.HasIndex(e => new { e.CampaignId, e.Email })
+                .IsUnique()
+                .HasDatabaseName("ux_email_invites_campaign_email");
+            entity.HasIndex(e => e.ClientId).HasDatabaseName("ix_email_invites_client_id");
+
+            entity.HasOne(d => d.Campaign).WithMany()
+                .HasForeignKey(d => d.CampaignId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_campaign_email_invite");
+
+            entity.HasOne(d => d.Client).WithMany()
+                .HasForeignKey(d => d.ClientId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_client_email_invite");
+
+            // Invite-by-e-mail entry (51) that credited the points; no navigation.
+            entity.HasOne<CampaignEntry>().WithMany()
+                .HasForeignKey(d => d.EntryId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_campaign_entry_email_invite");
         });
 
         OnModelCreatingPartial(modelBuilder);

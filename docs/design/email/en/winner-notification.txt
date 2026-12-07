@@ -1,0 +1,9 @@
+{{#name}}Congratulations, {{name}}!{{/name}}{{^name}}Congratulations!{{/name}}
+
+You are among the winners of the {{campaignTitle}} campaign.
+
+Your prize: {{prizeTitle}}
+
+The campaign organizer will contact you using your sign-up details to arrange delivery. Keep an eye on your email and on the phone number you provided.
+
+Neither Viralt nor the campaign organizer will ask for a payment, password or code to release a prize. Be wary of messages like that.

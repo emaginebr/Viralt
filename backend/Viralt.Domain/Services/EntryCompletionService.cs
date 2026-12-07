@@ -24,6 +24,13 @@ namespace Viralt.Domain.Services;
 /// (<see cref="EntryCompletionCodes.SUBMISSION_PENDING"/>) and counts for "mandatory first"; a
 /// rejected row (3) is ignored.
 /// </para>
+/// <para>
+/// Feature 010: rule 4b (right after "campaign open") refuses every entry but confirm-e-mail (50)
+/// with <see cref="EntryCompletionCodes.EMAIL_NOT_CONFIRMED"/> while the participant of a campaign
+/// that requires e-mail verification has not confirmed it. Confirm-e-mail (50) is credited only to a
+/// confirmed participant; invite by e-mail (51) only through <c>invite-friends</c>
+/// (<see cref="EntryCompletionCodes.USE_INVITE_FORM"/>), one row per invite sent.
+/// </para>
 /// </summary>
 public class EntryCompletionService : IEntryCompletionService
 {
@@ -55,6 +62,8 @@ public class EntryCompletionService : IEntryCompletionService
     public const string MSG_EMAIL_REQUIRED = "An e-mail is required for this entry";
     /// <summary>Fixed message: never reveals which or how many campaigns were found (FR-011).</summary>
     public const string MSG_LOYALTY_NOT_ELIGIBLE = "This bonus is for participants who joined previous campaigns";
+    public const string MSG_EMAIL_NOT_CONFIRMED = "Confirm your e-mail to earn points";
+    public const string MSG_USE_INVITE_FORM = "Invite your friends with the invite form";
 
     /// <summary>Wrong secret codes in a row, per (participant, entry), that trigger the block.</summary>
     public const int SECRET_CODE_MAX_FAILURES = 5;
@@ -160,6 +169,12 @@ public class EntryCompletionService : IEntryCompletionService
         if (!IsOpen(campaign, now))
             return Refused(EntryCompletionCodes.CAMPAIGN_CLOSED, MSG_CAMPAIGN_CLOSED);
 
+        // 4b. Campaign that requires a confirmed e-mail (feature 010, research R7): nothing but the
+        //     confirm-e-mail entry (50), which has its own rule, until the participant confirms.
+        if (campaign.RequireEmailVerification && !client.EmailVerified
+            && entry.EntryType != (int)EntryActionType.ConfirmEmail)
+            return Refused(EntryCompletionCodes.EMAIL_NOT_CONFIRMED, MSG_EMAIL_NOT_CONFIRMED);
+
         // 4. Only enabled action types can be completed (a link action without its link, e.g. a
         //    legacy seed entry, is not offered by the public page and cannot be completed either).
         if (!IsCompletable(entry))
@@ -169,7 +184,7 @@ public class EntryCompletionService : IEntryCompletionService
 
         // 5. While a mandatory entry is pending, only mandatory entries are available. Mandatory
         //    entries of a disabled type cannot be completed, so they do not block the others.
-        if (!entry.Mandatory && HasPendingMandatory(campaign.CampaignId, completions))
+        if (!entry.Mandatory && HasPendingMandatory(campaign.CampaignId, completions, client))
             return Refused(EntryCompletionCodes.MANDATORY_PENDING, MSG_MANDATORY_PENDING);
 
         // 6. Unlock by points already earned.
@@ -179,8 +194,9 @@ public class EntryCompletionService : IEntryCompletionService
 
         // 7. Once, or once per calendar day in the campaign time zone (research R2): rejected rows
         //    are ignored, a pending row blocks a new submission. Refer-a-friend rows are one per
-        //    credited referral, not completions by the participant, so they never count here.
-        if (entry.EntryType != (int)EntryActionType.ReferAFriend)
+        //    credited referral and invite-by-e-mail rows one per invite sent (feature 010), not
+        //    completions by the participant, so they never count here.
+        if (!HasRowPerEvent(entry.EntryType))
         {
             var previous = completions
                 .Where(c => c.EntryId == entry.EntryId && !IsRejected(c))
@@ -214,6 +230,12 @@ public class EntryCompletionService : IEntryCompletionService
         if (!IsOpen(campaign, now))
             return 0;
 
+        // Rule 4b (feature 010, SC-004): in a campaign that requires a confirmed e-mail, a referrer
+        // who has not confirmed earns nothing (the referral stays recorded without entry_id; no
+        // retroactive credit, like any entry blocked for the referrer).
+        if (campaign.RequireEmailVerification && !referrer.EmailVerified)
+            return 0;
+
         // The campaign's refer-a-friend entry (the builder allows only one).
         var entry = _entryRepository.ListEntries(campaignId)
             .Where(e => e.EntryType == (int)EntryActionType.ReferAFriend && IsCompletable(e))
@@ -226,7 +248,7 @@ public class EntryCompletionService : IEntryCompletionService
         var completions = _clientEntryRepository.ListByClient(referrer.ClientId).ToList();
 
         // The entry must be available to the referrer now (no retroactive credit later).
-        if (!entry.Mandatory && HasPendingMandatory(campaignId, completions))
+        if (!entry.Mandatory && HasPendingMandatory(campaignId, completions, referrer))
             return 0;
         if (referrer.TotalEntries < entry.UnlockAfterPoints)
             return 0;
@@ -251,6 +273,10 @@ public class EntryCompletionService : IEntryCompletionService
         _clientEntryRepository.InsertAndCreditReferral(completion, points, referralId);
         return points;
     }
+
+    /// <summary>Refer a friend (3) and invite by e-mail (51): one completion row per referral/invite.</summary>
+    public static bool HasRowPerEvent(int entryType) =>
+        entryType == (int)EntryActionType.ReferAFriend || entryType == (int)EntryActionType.EmailInvite;
 
     private static EntryCompletionCheck Refused(string code, string message) =>
         EntryCompletionCheck.Refused(EntryCompletionResult.Refuse(code, message));
@@ -277,9 +303,14 @@ public class EntryCompletionService : IEntryCompletionService
         && EntryActionTypes.IsEnabled(entry.EntryType)
         && (!EntryActionTypes.IsLink(entry.EntryType) || !string.IsNullOrWhiteSpace(entry.TargetUrl));
 
-    private bool HasPendingMandatory(long campaignId, IReadOnlyCollection<ClientEntry> completions)
+    /// <remarks>
+    /// Feature 010: a mandatory confirm-e-mail entry (50) cannot be completed by a participant without
+    /// e-mail, so, like a disabled type, it does not block the others for him (with e-mail it does).
+    /// </remarks>
+    private bool HasPendingMandatory(long campaignId, IReadOnlyCollection<ClientEntry> completions, Client client)
     {
         // Approved and pending rows count as done (research R2); rejected rows do not.
+        var hasEmail = !string.IsNullOrWhiteSpace(client?.Email);
         var done = completions
             .Where(c => c.EntryId.HasValue && !IsRejected(c))
             .Select(c => c.EntryId.Value)
@@ -290,6 +321,7 @@ public class EntryCompletionService : IEntryCompletionService
             .Any(e => e.Mandatory
                       && IsCompletable(e)
                       && e.EntryType != (int)EntryActionType.ReferAFriend
+                      && !(e.EntryType == (int)EntryActionType.ConfirmEmail && !hasEmail)
                       && !done.Contains(e.EntryId));
     }
 
@@ -343,6 +375,18 @@ public class EntryCompletionService : IEntryCompletionService
 
             case EntryActionType.Survey:
                 return CheckSurvey(entry, input.SurveyAnswers, out answerData);
+
+            case EntryActionType.ConfirmEmail:
+                // Credited once the e-mail is confirmed (also when the entry was added afterwards).
+                if (string.IsNullOrWhiteSpace(client.Email))
+                    return EntryCompletionResult.Refuse(EntryCompletionCodes.EMAIL_REQUIRED, MSG_EMAIL_REQUIRED);
+                if (!client.EmailVerified)
+                    return EntryCompletionResult.Refuse(EntryCompletionCodes.EMAIL_NOT_CONFIRMED, MSG_EMAIL_NOT_CONFIRMED);
+                return null;
+
+            case EntryActionType.EmailInvite:
+                // Points per invite sent, only through invite-friends (research R9).
+                return EntryCompletionResult.Refuse(EntryCompletionCodes.USE_INVITE_FORM, MSG_USE_INVITE_FORM);
 
             case EntryActionType.LoyaltyBonus:
                 if (string.IsNullOrWhiteSpace(client.Email))

@@ -1,0 +1,10 @@
+{{#name}}Boas-vindas ao Viralt, {{name}}!{{/name}}{{^name}}Boas-vindas ao Viralt!{{/name}}
+
+Sua conta foi criada. Agora você já pode montar campanhas com sorteios, concursos e tarefas que fazem o seu público compartilhar.
+
+Falta só confirmar que este e-mail é seu. Abra o link abaixo:
+{{confirmLink}}
+
+O link vale por 24 horas e só pode ser usado uma vez. Depois disso, peça um novo pelo aviso "Confirme seu e-mail" no painel.
+
+Não criou esta conta? Ignore este e-mail: nada será confirmado.

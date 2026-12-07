@@ -1,0 +1,8 @@
+Confirme seu e-mail
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} Para valer sua participação em {{campaignTitle}}, confirme que este e-mail é seu. Abra o link abaixo:
+{{confirmLink}}
+
+O link vale por 24 horas e só pode ser usado uma vez. Se você pediu mais de um, use o mais recente.
+
+Não se inscreveu nesta campanha? Ignore este e-mail: nada será confirmado.

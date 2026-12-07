@@ -95,6 +95,30 @@ class AuthService {
     return this.handleResponse<StatusResult>(response, false);
   }
 
+  /**
+   * Feature 010: confirms the account e-mail with the code of the link (`/account/confirm-email?code=`,
+   * anonymous). 400 with `code` `INVALID_CONFIRMATION_LINK`, `CONFIRMATION_LINK_EXPIRED` or
+   * `CONFIRMATION_LINK_USED` throws an `ApiError`.
+   */
+  async confirmEmail(code: string): Promise<StatusResult> {
+    const response = await fetch(`${API_BASE}/confirm-email`, {
+      method: 'POST', headers: getHeaders(), body: JSON.stringify({ code }),
+    });
+    return this.handleResponse<StatusResult>(response, false);
+  }
+
+  /**
+   * Feature 010: sends a new confirmation link to the account e-mail (Bearer). 429
+   * `CONFIRMATION_RATE_LIMITED` (with `retryAfterSeconds`), 400 `EMAIL_ALREADY_CONFIRMED` and 502
+   * `SEND_FAILED` throw an `ApiError`.
+   */
+  async resendConfirmation(): Promise<StatusResult> {
+    const response = await fetch(`${API_BASE}/resend-confirmation`, {
+      method: 'POST', headers: getHeaders(true),
+    });
+    return this.handleResponse<StatusResult>(response, true);
+  }
+
   /** Set a new password with the single-use token of the e-mail link; 400 "Link inválido ou expirado". */
   async resetPassword(info: ResetPasswordInfo): Promise<void> {
     const response = await fetch(`${API_BASE}/reset-password`, {

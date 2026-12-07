@@ -1,0 +1,8 @@
+Você recebeu um convite!
+
+{{#inviterName}}{{inviterName}} convidou você para participar da campanha {{campaignTitle}}, feita com o Viralt.{{/inviterName}}{{^inviterName}}Um participante convidou você para a campanha {{campaignTitle}}, feita com o Viralt.{{/inviterName}}
+
+Para participar, abra a campanha e faça sua inscrição. Link da campanha:
+{{campaignLink}}
+
+Não conhece quem convidou ou não tem interesse? É só ignorar este e-mail: você não receberá outro convite para esta campanha.

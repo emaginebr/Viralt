@@ -1,0 +1,8 @@
+You have an invitation!
+
+{{#inviterName}}{{inviterName}} invited you to take part in the {{campaignTitle}} campaign, made with Viralt.{{/inviterName}}{{^inviterName}}A participant invited you to the {{campaignTitle}} campaign, made with Viralt.{{/inviterName}}
+
+To take part, open the campaign and sign up. Campaign link:
+{{campaignLink}}
+
+Do not know who invited you or not interested? Just ignore this email: you will not get another invitation for this campaign.

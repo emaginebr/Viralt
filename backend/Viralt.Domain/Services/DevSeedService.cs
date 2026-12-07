@@ -172,6 +172,14 @@ public class DevSeedService : IDevSeedService
             Email = DEMO_EMAIL,
             Password = DEMO_PASSWORD
         });
+
+        // Feature 010: the demo account starts with a confirmed e-mail (no panel notice).
+        var created = await _userRepository.GetByIdAsync(result.User.UserId);
+        if (created != null && !created.EmailConfirmed)
+        {
+            created.EmailConfirmedAt = created.CreatedAt;
+            await _userRepository.UpdateAsync(created);
+        }
         return result.User.UserId;
     }
 

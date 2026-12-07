@@ -3,25 +3,29 @@ import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faArrowRight, faArrowUpRightFromSquare, faAsterisk, faAt, faAward, faCalendarPlus, faCheck, faChevronDown,
-  faCircleCheck, faCircleInfo, faClock, faFileArrowDown, faFlagCheckered, faHourglassHalf, faKey, faLink,
-  faListCheck, faLock, faRotate, faUserPlus, type IconDefinition,
+  faCircleCheck, faCircleInfo, faClock, faEnvelopeCircleCheck, faFileArrowDown, faFlagCheckered, faHourglassHalf,
+  faKey, faLink, faListCheck, faLock, faRotate, faUserPlus, type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { faGoogle } from '@fortawesome/free-brands-svg-icons';
 import { Badge, DropdownMenu, Spinner, cn } from '../ui';
 import { DEFAULT_ENTRY_ACTION_ICON, entryActionTileStyle, getEntryAction } from '../../Services/entryActionCatalog';
 import {
-  countReferrals, isPendingCompletion, isRejectedCompletion, latestCompletionOf,
+  countEmailInvites, countReferrals, emailInviteLimit, isPendingCompletion, isRejectedCompletion, latestCompletionOf,
   type EntryCompletionInput, type EntryMethodStateName,
 } from '../../Services/entryMethodState';
+import type { MyInviteInfo } from '../../Services/publicService';
 import { parseUtcDate } from '../../Services/apiHelpers';
 import {
   downloadIcs, formatInstant, googleCalendarUrl, resolveCalendarEvent, type CalendarEvent,
 } from '../../Services/calendarLinks';
 import type {
-  EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData, EntrySubmissionInput,
+  EmailInviteOutcome, EmailSendOutcome, EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData,
+  EntrySubmissionInput,
 } from '../../types/campaignEntry';
 import AnswerForm, { type AnswerKind } from './AnswerForm';
+import ConfirmEmailCard from './ConfirmEmailCard';
 import ConsentForm from './ConsentForm';
+import InviteFriendsForm, { InviteList } from './InviteFriendsForm';
 import ReferralCard, { ReferralCounter } from './ReferralCard';
 import SurveyForm from './SurveyForm';
 import UploadForm from './UploadForm';
@@ -82,6 +86,23 @@ export interface EntryMethodCardProps {
   onSubmitFile?: (entryMethodId: number, submission: EntrySubmissionInput) => void | Promise<void | EntryCompletionOutcome>;
   /** Visitor not registered clicked the action: scroll/focus the registration form. */
   onJoinFirst?: () => void;
+  // --- Feature 010: e-mail actions (components.md §34) ---
+  /** False when the participant registered without e-mail (cards of 4, 47, 50 go to "Sem e-mail"). */
+  participantHasEmail?: boolean;
+  /** `myParticipant.emailVerified` (confirm e-mail card); null while unknown */
+  emailVerified?: boolean | null;
+  /** The campaign requires a confirmed e-mail: the sign-up already sent the link. */
+  requireEmailVerification?: boolean;
+  /** `myInvites` (e-mail invite card list) */
+  invites?: readonly MyInviteInfo[];
+  /** `send-confirmation` (confirm e-mail card). */
+  onSendConfirmation?: () => Promise<EmailSendOutcome>;
+  /** `EMAIL_ALREADY_CONFIRMED`: reload the participant state (no toast). */
+  onEmailConfirmedElsewhere?: () => void;
+  /** `EMAIL_REQUIRED` came back: the page learns the participant has no e-mail. */
+  onEmailRequired?: () => void;
+  /** `invite-friends` (e-mail invite card). */
+  onInviteFriends?: (entryMethodId: number, emails: string[]) => Promise<EmailInviteOutcome>;
 }
 
 interface StateView {
@@ -110,7 +131,11 @@ const LEVEL3_FORM_KINDS: ReadonlySet<string> = new Set(['upload', 'purchase', 's
 /** Kinds whose preview shows the body "as if registered" (§27.8 and §31.8). */
 const PREVIEW_BODY_KINDS: ReadonlySet<string> = new Set([
   'question', 'secretCode', 'wallet', 'calendar', 'referral', 'newsletter', 'upload', 'purchase', 'survey', 'loyalty',
+  'confirmEmail', 'emailInvite',
 ]);
+
+/** Kinds that need the participant's e-mail: without it the card shows "Sem e-mail" (§31.5, §34.2). */
+const EMAIL_KINDS: ReadonlySet<string> = new Set(['newsletter', 'loyalty', 'confirmEmail']);
 
 /** Host of a link without `www.` ("Abre {host} em nova aba"). */
 const hostOf = (url: string | null): string | null => {
@@ -127,6 +152,8 @@ const EntryMethodCard = ({
   entry, state, pointsToUnlock = 0, joined, mode, loading = false, campaign, completionValue = null,
   completions = [], referralLink = null, participantEmail = null, organizerName = null,
   onComplete, onSubmitFile, onJoinFirst,
+  participantHasEmail = true, emailVerified = null, requireEmailVerification = false, invites = [],
+  onSendConfirmation, onEmailConfirmedElsewhere, onEmailRequired, onInviteFriends,
 }: EntryMethodCardProps) => {
   const { t, i18n } = useTranslation();
   const action = getEntryAction(entry.entryType);
@@ -151,7 +178,8 @@ const EntryMethodCard = ({
   const [loyaltyChecking, setLoyaltyChecking] = useState(false);
   const [loyaltyMessage, setLoyaltyMessage] = useState<string | null>(null);
 
-  const isDone = state === 'done' || state === 'doneToday' || state === 'referralCapped';
+  const isEmailInvite = kind === 'emailInvite';
+  const isDone = state === 'done' || state === 'doneToday' || state === 'referralCapped' || state === 'inviteCapped';
   // A rejected submission is available again (with the reason above the form).
   const isAvailable = state === 'available' || state === 'rejected';
   const needsJoin = isAvailable && !joined;
@@ -161,18 +189,22 @@ const EntryMethodCard = ({
   const hasForm = answerKind !== null || level3FormKind !== null;
   // The preview shows the body "as if registered" (components.md §27.8 and §31.8).
   const previewAsJoined = isPreview && kind !== null && PREVIEW_BODY_KINDS.has(kind);
-  const blockedByEmail = noEmail && (kind === 'newsletter' || kind === 'loyalty');
+  const blockedByEmail = isAvailable && !isPreview && (noEmail || !participantHasEmail) && kind !== null && EMAIL_KINDS.has(kind);
   // The form keeps its own "Enviando…" state (and its messages) while the page credits it.
-  const showsBody = isAvailable && (joined || previewAsJoined) && (!loading || hasForm) && !blockedByEmail;
+  const showsBody = isAvailable && (joined || previewAsJoined) && (!loading || hasForm || kind === 'confirmEmail') && !blockedByEmail;
   const showsForm = showsBody && hasForm;
   const showsCalendar = showsBody && kind === 'calendar';
   const showsReferral = isReferral && ((state === 'available' && (joined || isPreview)) || state === 'referralCapped');
   const showsLoyalty = showsBody && kind === 'loyalty';
+  const showsConfirmEmail = showsBody && kind === 'confirmEmail';
+  const showsInvite = isEmailInvite && ((state === 'available' && (joined || isPreview)) || state === 'inviteCapped');
   const opensTab = isAvailable && joined && !!entry.url && kind !== 'calendar';
   const host = kind === 'custom' ? hostOf(entry.url) : null;
 
   const ownRows = completions.filter((row) => row.entryMethodId === entry.entryMethodId);
   const referralCount = isReferral ? countReferrals(entry.entryMethodId, ownRows) : 0;
+  const inviteCount = isEmailInvite ? countEmailInvites(entry.entryMethodId, ownRows) : 0;
+  const inviteLimit = emailInviteLimit(entry.referralLimit);
   const referralLimit = entry.referralLimit ?? null;
   const latestRow = latestCompletionOf(entry.entryMethodId, ownRows);
   const rejection = state === 'rejected' && latestRow && isRejectedCompletion(latestRow)
@@ -188,8 +220,8 @@ const EntryMethodCard = ({
   const [popped, setPopped] = useState(false);
   useEffect(() => {
     const prev = previousState.current;
-    const wasDone = prev === 'done' || prev === 'doneToday' || prev === 'referralCapped';
-    if (isDone && !wasDone && state !== 'referralCapped') setPopped(true);
+    const wasDone = prev === 'done' || prev === 'doneToday' || prev === 'referralCapped' || prev === 'inviteCapped';
+    if (isDone && !wasDone && state !== 'referralCapped' && state !== 'inviteCapped') setPopped(true);
     if ((isDone || state === 'pending') && focusDoneRef.current) {
       focusDoneRef.current = false;
       buttonRef.current?.focus();
@@ -228,6 +260,18 @@ const EntryMethodCard = ({
         };
       case 'referralCapped':
         return { tone: 'done', icon: faFlagCheckered, iconSide: 'left', labelKey: 'entryMethod.referral.capped', support: null };
+      case 'inviteCapped':
+        return { tone: 'done', icon: faFlagCheckered, iconSide: 'left', labelKey: 'entryMethod.emailInvite.capped', support: null };
+      case 'waitingEmail':
+        // Feature 010 (§34.4): the campaign counts points only after the e-mail is confirmed.
+        return {
+          tone: 'blocked', icon: faEnvelopeCircleCheck, iconSide: 'left', labelKey: null,
+          support: {
+            icon: participantHasEmail ? faEnvelopeCircleCheck : faAt,
+            text: participantHasEmail ? t('entryMethod.state.waitingEmail') : t('entryMethod.errors.EMAIL_REQUIRED'),
+            className: 'font-semibold text-foreground',
+          },
+        };
       case 'pending':
         return {
           tone: 'blocked', icon: faHourglassHalf, iconSide: 'left', labelKey: 'entryMethod.state.pending',
@@ -292,8 +336,8 @@ const EntryMethodCard = ({
       onJoinFirst?.();
       return;
     }
-    // The level 3 actions complete through their own body (referral never calls the endpoint).
-    if (kind === 'referral' || level3FormKind !== null || kind === 'loyalty') return;
+    // The level 3 and e-mail actions complete through their own body (referral never calls the endpoint).
+    if (kind === 'referral' || level3FormKind !== null || kind === 'loyalty' || kind === 'confirmEmail' || isEmailInvite) return;
     // Opened synchronously in the click gesture (before any await), or it is blocked as a pop-up.
     if (entry.url) window.open(entry.url, '_blank', 'noopener');
     void onComplete?.(entry.entryMethodId);
@@ -409,6 +453,7 @@ const EntryMethodCard = ({
       );
     }
     if (kind === 'survey') return <p className="text-sm text-foreground">{t('entryMethod.survey.done')}</p>;
+    if (kind === 'confirmEmail') return <p className="text-sm text-foreground">{t('entryMethod.confirmEmail.done')}</p>;
     if (kind === 'newsletter') return <p className="text-sm text-foreground">{t('entryMethod.newsletter.done')}</p>;
     if (!answerKind || !completionValue) return null;
     if (answerKind === 'question') {
@@ -594,10 +639,46 @@ const EntryMethodCard = ({
     </>
   );
 
+  // --- "Confirmar e-mail" (type 50) and "Convidar amigos por e-mail" (type 51), feature 010 ---
+  const confirmEmailBody = showsConfirmEmail && (
+    <ConfirmEmailCard
+      entry={entry}
+      preview={isPreview}
+      email={participantEmail}
+      emailVerified={emailVerified}
+      sentOnSignup={requireEmailVerification}
+      onSend={onSendConfirmation}
+      onClaim={() => withDoneFocus(() => onComplete?.(entry.entryMethodId, null, {}))}
+      onEmailRequired={() => {
+        handleEmailRequired();
+        onEmailRequired?.();
+      }}
+      onAlreadyConfirmed={onEmailConfirmedElsewhere}
+    />
+  );
+
+  // Each invite sent is worth the points of the task.
+  const invitePoints = inviteCount * entry.points;
+
+  const inviteBody = showsInvite && (
+    <InviteFriendsForm
+      entry={entry}
+      preview={isPreview}
+      sentCount={isPreview ? 0 : inviteCount}
+      limit={inviteLimit}
+      capped={state === 'inviteCapped'}
+      pointsEarned={invitePoints}
+      invites={isPreview ? [] : invites}
+      ownEmail={participantEmail}
+      timezone={timezone}
+      onInvite={onInviteFriends ? (emails) => onInviteFriends(entry.entryMethodId, emails) : undefined}
+    />
+  );
+
   const referralLocked = isReferral && (state === 'locked' || state === 'waitingMandatory');
   const mainDescribedBy = [view.support ? statusId : null, referralLocked ? lockedNoteId : null].filter(Boolean).join(' ') || undefined;
 
-  const showsMainButton = !showsForm && !showsCalendar && !showsReferral && !showsLoyalty;
+  const showsMainButton = !showsForm && !showsCalendar && !showsReferral && !showsLoyalty && !showsConfirmEmail && !showsInvite;
 
   return (
     <article
@@ -641,7 +722,9 @@ const EntryMethodCard = ({
         <Badge variant="points" className={cn('shrink-0', popped && 'motion-safe:animate-pop-in')}>
           {isReferral
             ? t('entryMethod.referral.pointsBadge', { count: entry.points })
-            : t('entryMethod.points', { count: entry.points })}
+            : isEmailInvite
+              ? t('entryMethod.emailInvite.pointsBadge', { count: entry.points })
+              : t('entryMethod.points', { count: entry.points })}
         </Badge>
       </div>
 
@@ -691,6 +774,10 @@ const EntryMethodCard = ({
       )}
 
       {loyaltyBody}
+
+      {confirmEmailBody}
+
+      {inviteBody}
 
       {(showsMainButton || (showsReferral && !shareLink)) && (
         <button
@@ -747,6 +834,11 @@ const EntryMethodCard = ({
 
       {isReferral && state === 'closed' && referralCount > 0 && (
         <ReferralCounter count={referralCount} limit={referralLimit} />
+      )}
+
+      {/* Bloqueada / encerrada: the "Convites enviados" list stays (§34.3). */}
+      {isEmailInvite && !showsInvite && !isPreview && (
+        <InviteList invites={invites} timezone={timezone} idPrefix={`em-${entry.entryMethodId}`} />
       )}
     </article>
   );

@@ -14,6 +14,13 @@ namespace Viralt.DTO.Users
 
         [JsonPropertyName("email")]
         public string Email { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Feature 010: the account e-mail was confirmed through the link. Nothing is blocked while
+        /// false; the panel only shows a notice with "resend".
+        /// </summary>
+        [JsonPropertyName("emailConfirmed")]
+        public bool EmailConfirmed { get; set; }
     }
 
     /// <summary>Response of <c>GET api/auth/me</c>.</summary>

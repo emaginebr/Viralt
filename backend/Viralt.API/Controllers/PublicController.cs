@@ -8,12 +8,15 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
+using Viralt.Application;
+using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Client;
 using Viralt.DTO.Domain;
+using Viralt.DTO.Email;
 using Viralt.DTO.Storage;
 using Viralt.Infra.Interfaces.Repository;
 using AppStartup = Viralt.Application.Startup;
@@ -31,6 +34,8 @@ public class PublicController : ControllerBase
     private readonly ICampaignViewRepository<CampaignView> _campaignViewRepository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly ISubmissionService _submissionService;
+    private readonly IEmailConfirmationService _emailConfirmationService;
+    private readonly IEmailInviteService _emailInviteService;
 
     public PublicController(
         IClientService clientService,
@@ -39,8 +44,12 @@ public class PublicController : ControllerBase
         IEntryCompletionService entryCompletionService,
         ICampaignViewRepository<CampaignView> campaignViewRepository,
         ICampaignRepository<Campaign> campaignRepository,
-        ISubmissionService submissionService)
+        ISubmissionService submissionService,
+        IEmailConfirmationService emailConfirmationService,
+        IEmailInviteService emailInviteService)
     {
+        _emailConfirmationService = emailConfirmationService;
+        _emailInviteService = emailInviteService;
         _clientService = clientService;
         _campaignService = campaignService;
         _referralService = referralService;
@@ -50,8 +59,14 @@ public class PublicController : ControllerBase
         _submissionService = submissionService;
     }
 
+    /// <summary>
+    /// Registers a participant. Feature 010: stores <c>language</c> (e-mails), marks the invite of the
+    /// e-mail as registered, defers the referral credit until the e-mail is confirmed when the
+    /// campaign requires verification, and sends the welcome and/or confirmation e-mail (a send
+    /// failure never changes the answer).
+    /// </summary>
     [HttpPost("register")]
-    public IActionResult Register([FromBody] RegisterRequest request)
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         try
         {
@@ -93,23 +108,34 @@ public class PublicController : ControllerBase
                 Phone = request.Phone,
                 Birthday = request.Birthday,
                 Status = 1,
-                ReferredByClientId = referredByClientId
+                ReferredByClientId = referredByClientId,
+                Language = request.Language
             };
 
             var created = _clientService.Insert(clientDto);
 
+            // Invite by e-mail (feature 010): the invited friend registered (with or without the link).
+            if (!string.IsNullOrEmpty(email))
+                _emailInviteService.MarkRegistered(campaign.CampaignId, email, created.ClientId);
+
             // Referral (feature 009, research R6): always recorded; the referrer earns points only
             // through the campaign's refer-a-friend entry, if any and available to the referrer
             // now (limit, mandatory first, unlock). No fixed bonus, no retroactive credit.
+            // Feature 010 (research R8): when the campaign requires a confirmed e-mail, the credit
+            // waits for the friend's confirmation (confirm-email).
             if (referredByClientId.HasValue)
             {
                 var referrer = _clientService.GetById(referredByClientId.Value);
                 if (referrer != null && referrer.CampaignId == campaign.CampaignId)
                 {
                     var referral = _referralService.CreateReferral(campaign.CampaignId, referrer.ClientId, created.ClientId);
-                    _entryCompletionService.CreditReferral(referrer.ClientId, campaign.CampaignId, referral.ReferralId);
+                    if (!campaign.RequireEmailVerification)
+                        _entryCompletionService.CreditReferral(referrer.ClientId, campaign.CampaignId, referral.ReferralId);
                 }
             }
+
+            // Welcome and/or confirmation e-mail (research R7, R11); never throws.
+            await _emailConfirmationService.SendParticipantRegistrationEmailsAsync(created.ClientId);
 
             return Ok(new
             {
@@ -197,6 +223,75 @@ public class PublicController : ControllerBase
                 Mensagem = STORAGE_UNAVAILABLE,
                 Erros = Array.Empty<string>()
             });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Sends the e-mail confirmation link to the participant of the secret <c>token</c> (feature 010).
+    /// Refusals answer 200 with <c>sucesso: false</c> and <c>code</c>: <c>client_not_found</c>,
+    /// <c>EMAIL_REQUIRED</c>, <c>EMAIL_ALREADY_CONFIRMED</c>, <c>CONFIRMATION_RATE_LIMITED</c> (1/min per
+    /// participant, with <c>retryAfterSeconds</c>) or <c>SEND_FAILED</c>; above 10 e-mail requests/min
+    /// per IP the answer is 429.
+    /// </summary>
+    [HttpPost("send-confirmation")]
+    [EmailRateLimit]
+    [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SendConfirmation([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SendConfirmationRequest request)
+    {
+        try
+        {
+            return Ok(await _emailConfirmationService.SendParticipantConfirmationAsync(request?.Token));
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Confirms the participant's e-mail with the code of the link (feature 010) and credits the
+    /// confirm-e-mail entry (50). <c>{ sucesso: true, campaignSlug, entriesEarned, totalEntries }</c> or
+    /// <c>{ sucesso: false, code }</c> (<c>INVALID_CONFIRMATION_LINK</c>, <c>CONFIRMATION_LINK_EXPIRED</c>,
+    /// <c>CONFIRMATION_LINK_USED</c>; the last two with <c>campaignSlug</c>).
+    /// </summary>
+    [HttpPost("confirm-email")]
+    [EnableRateLimiting(AppStartup.AUTH_RATE_LIMIT_POLICY)]
+    [ProducesResponseType(typeof(ConfirmEmailResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ConfirmEmail([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ConfirmEmailRequest request)
+    {
+        try
+        {
+            return Ok(await _emailConfirmationService.ConfirmParticipantEmailAsync(request?.Code));
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Invite friends by e-mail (entry 51, feature 010, contracts/api.md §3): 1 to 5 e-mails (else 400),
+    /// one <c>results</c> item per e-mail (<c>sent</c> or the refusal), points per invite sent. Refusals
+    /// of the completion rules answer 200 with <c>sucesso: false</c> and <c>code</c>; nothing sent →
+    /// <c>NO_INVITE_SENT</c>.
+    /// </summary>
+    [HttpPost("invite-friends")]
+    [EmailRateLimit]
+    [ProducesResponseType(typeof(InviteFriendsResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(StatusResult), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> InviteFriends([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] InviteFriendsRequest request)
+    {
+        try
+        {
+            return Ok(await _emailInviteService.InviteAsync(request));
+        }
+        catch (DomainValidationException ex)
+        {
+            return BadRequest(new StatusResult { Sucesso = false, Mensagem = ex.Message, Erros = ex.Errors });
         }
         catch (Exception ex)
         {
@@ -305,6 +400,8 @@ public class RegisterRequest
     public DateTime? Birthday { get; set; }
     public string ReferralToken { get; set; }
     public Dictionary<string, string> CustomFields { get; set; }
+    /// <summary>Feature 010: language of the participant's e-mails (<c>pt</c>, <c>en</c> or <c>es</c>; other values are ignored).</summary>
+    public string Language { get; set; }
 }
 
 public class CompleteEntryRequest

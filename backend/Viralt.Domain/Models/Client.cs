@@ -18,6 +18,10 @@ public class Client
     public string UserAgent { get; set; }
     public int TotalEntries { get; set; }
     public bool EmailVerified { get; set; }
+    /// <summary>Feature 010: UTC date of the e-mail confirmation (valid for the whole campaign).</summary>
+    public DateTime? EmailVerifiedAt { get; set; }
+    /// <summary>Feature 010: language of the participant's e-mails (<c>pt</c>, <c>en</c>, <c>es</c>); null = campaign language.</summary>
+    public string Language { get; set; }
     public bool IsWinner { get; set; }
     public bool IsDisqualified { get; set; }
 

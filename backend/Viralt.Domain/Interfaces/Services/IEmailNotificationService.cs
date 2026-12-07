@@ -1,0 +1,46 @@
+using Viralt.Domain.Models;
+
+namespace Viralt.Domain.Interfaces.Services;
+
+/// <summary>
+/// One method per transactional e-mail (feature 010, research R3). Builds the fields and the links
+/// (from <c>Frontend__BaseUrl</c>), renders the template (<c>IEmailTemplateService</c>) and sends it
+/// (<c>IMailerSendAppService</c>). No e-mail text lives in the business services.
+/// <para>
+/// The <c>Send…</c> methods that return <see cref="bool"/> never throw: a failure (missing
+/// configuration, template, provider) is logged with the template id and the recipient id only
+/// (never the link, the code, the token nor the body) and returns false, so the main action goes on.
+/// </para>
+/// </summary>
+public interface IEmailNotificationService
+{
+    /// <summary><c>account-welcome</c>: new organizer account, with the confirmation link.</summary>
+    Task<bool> SendAccountWelcomeAsync(User user, string confirmationCode);
+
+    /// <summary><c>account-confirm-email</c>: resend, or e-mail changed in the profile.</summary>
+    Task<bool> SendAccountConfirmationAsync(User user, string confirmationCode);
+
+    /// <summary><c>password-reset</c>: link valid for 1 hour, single use.</summary>
+    Task<bool> SendPasswordResetAsync(User user, string resetToken);
+
+    /// <summary><c>password-changed</c>: security notice, without any direct access link.</summary>
+    Task<bool> SendPasswordChangedAsync(User user, DateTime changedAtUtc);
+
+    /// <summary><c>participant-confirm-email</c>: link valid for 24 hours, single use.</summary>
+    Task<bool> SendParticipantConfirmationAsync(Client client, Campaign campaign, string confirmationCode);
+
+    /// <summary>
+    /// <c>participant-welcome</c>: subject and text of the organizer (plain text), referral link and,
+    /// when <paramref name="confirmationCode"/> is given, the confirmation block (one e-mail only).
+    /// </summary>
+    Task<bool> SendParticipantWelcomeAsync(Client client, Campaign campaign, string confirmationCode);
+
+    /// <summary><c>friend-invite</c>: invite to <paramref name="friendEmail"/> with the inviter's referral link.</summary>
+    Task<bool> SendFriendInviteAsync(Client inviter, Campaign campaign, string friendEmail);
+
+    /// <summary>
+    /// <c>winner-notification</c>. Unlike the others, a failure propagates (the winner is only marked
+    /// as notified after the provider accepted the e-mail); it is also logged without the body.
+    /// </summary>
+    Task SendWinnerNotificationAsync(Client client, Campaign campaign, Prize prize);
+}

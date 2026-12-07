@@ -1941,6 +1941,376 @@ opção.", `tooLong` "Use até 300 caracteres.", `invalidOption` "Escolha uma da
 
 ---
 
+## 34. Cartões públicos Confirmar e-mail e Convidar amigos por e-mail (feature 010, D2)
+
+> Feature `specs/010-transactional-emails` (T004). Fonte: `spec.md` US1–US3, FR-008 a FR-013,
+> `contracts/frontend-ui.md` §"Página pública", `contracts/api.md` e `research.md` R7, R9. Mockup:
+> [`mockups/entry-email-cards.html`](./mockups/entry-email-cards.html) (tons claro e escuro, até
+> 375 px e até 560 px). Alvo: `Components/EntryMethodCard` (`ConfirmEmailCard.tsx`,
+> `EmailInviteCard.tsx`). Sem token novo. **Status: aguardando o gate T011.**
+
+Vale tudo do §27 e do §31: cabeçalho com tile, título, selos e selo de pontos; `aria-disabled` em
+vez de `disabled`; região `{id}-msg` sempre presente e esvaziada antes de cada envio; anúncio
+"+N pontos!…" pela região `aria-live` da página; foco no botão "Concluída" depois do sucesso;
+Preview inerte.
+
+### 34.1 Catálogo: ícone, tile e CTA
+
+| Tipo | `key` | `kind` | Ícone | Tile | CTA pt | CTA en | CTA es | Selo de pontos |
+|---|---|---|---|---|---|---|---|---|
+| 50 | `confirmEmail` | `confirmEmail` | `faEnvelopeCircleCheck` | `accent` | Confirmar e-mail | Confirm email | Confirmar correo | "+N pontos" |
+| 51 | `emailInvite` | `emailInvite` | `faPaperPlane` | `accent` | Convidar amigos | Invite friends | Invitar amigos | "+N por convite" (`entryMethod.emailInvite.pointsBadge`) |
+
+Categoria `engagement` (como já está em `entryActionCatalog.ts`). Os dois são "uma vez só" (sem
+`doneToday`); o 51 nunca é obrigatório.
+
+### 34.2 Confirmar e-mail (`confirmEmail`, tipo 50)
+
+| Estado | Quando | Corpo |
+|---|---|---|
+| **Disponível** (`available`) | inscrito, com e-mail, `myParticipant.emailVerified = false` | frase `text-sm` "Vamos enviar um link para **{email}**. Abra o e-mail e toque no botão para ganhar os pontos." (sem o e-mail no cliente: "…para o e-mail da sua inscrição.") + Button `accent` largura total **Enviar link de confirmação** (`fa-paper-plane`), `aria-describedby` da frase e de `{id}-msg` |
+| **Enviando** | `POST send-confirmation` em andamento | botão `aria-disabled` + `aria-busy`, Spinner + "Enviando link…" |
+| **Enviado** (`sent`, só na sessão) | resposta de sucesso | nota `bg-success-subtle` `fa-envelope-circle-check text-success`: "**Enviamos um link para {email}.** Abra o e-mail e toque em “Confirmar meu e-mail”. O link vale por 24 horas." + dica `muted` "Não chegou? Confira o spam e a aba Promoções." + Button `outline` largura total **Reenviar link** (`fa-rotate-right`), `aria-disabled` durante a contagem + linha `tabular-nums` "Você poderá reenviar em {n} s." (depois: "Você já pode reenviar o link.") |
+| **Já confirmado** | `emailVerified = true` e a tarefa ainda sem linha (tarefa criada depois da confirmação) | `fa-circle-check text-success` + "Seu e-mail já está confirmado." + Button `accent` **Receber os pontos** (`fa-gift`) → `complete-entry` (credita direto, R7) |
+| **Sem e-mail** (`noEmail`) | inscrição sem e-mail ou `EMAIL_REQUIRED` | botão bloqueado "Confirmar e-mail" (`fa-at`) + `font-semibold` "Esta tarefa precisa de um e-mail na sua inscrição." |
+| **Concluída** (`done`) | existe linha do tipo 50 | card `done` + "Concluída" + "E-mail confirmado." |
+| Bloqueada / encerrada / não inscrito | §3.2 | como qualquer tarefa |
+
+- **Contagem de 60 s** (também quando o servidor responde `CONFIRMATION_RATE_LIMITED`: usa
+  `retryAfterSeconds`). O número visível **não** fica em região `live`. Uma região
+  `sr-only aria-live="polite"` do cartão anuncia só: ao enviar "Enviamos um link para {email}. Você
+  poderá reenviar em 60 segundos."; em 30 e 10 s "Você poderá reenviar em {n} segundos."; ao
+  liberar "Você já pode reenviar o link.". O foco vai para o botão Reenviar ao entrar no estado
+  (ele continua focável com `aria-disabled`). Reenviar com sucesso recomeça a contagem e anuncia
+  "Link reenviado para {email}. …".
+- O estado `sent` vive só no componente: ao recarregar a página, volta a **Disponível** (o botão
+  diz "Reenviar link de confirmação" quando a campanha exige verificação, porque a inscrição já
+  mandou o link; frase "Enviamos um link quando você se inscreveu. Não chegou? Peça outro.").
+- `EMAIL_ALREADY_CONFIRMED` no envio: recarrega `myParticipant`/`myEntries`; o cartão vai para
+  **Já confirmado** ou **Concluída**, sem toast de erro.
+- Os pontos do tipo 50 entram na página `/c/:slug/confirm-email` (§35.1), não no cartão. Ao voltar
+  para a campanha, `myEntries` recarrega e o cartão aparece **Concluída**.
+
+### 34.3 Convidar amigos por e-mail (`emailInvite`, tipo 51)
+
+Ordem do corpo (inscrito e liberado):
+
+1. Frase `text-sm` "Ganhe **{pontos} pontos** por amigo convidado, até **{limite} convites**."
+   (`limite` = `referralLimit` ou 20).
+2. Contador `m-support font-semibold` `fa-users` "{n} de {limite} convites" + barra
+   `h-1.5` `bg-primary` (`aria-hidden`, o texto já diz).
+3. Formulário (`<form novalidate aria-label="Convidar amigos por e-mail: {título}">`):
+   - `fieldset` + `legend` "E-mails dos amigos"; `<ol>` de linhas. Cada linha: `<label for>`
+     visível "E-mail do amigo {n}" + `Input type="email" inputMode="email" autoComplete="off"
+     autoCapitalize="none" spellCheck={false}` placeholder "nome@exemplo.com" + Button `outline`
+     ícone `size-12` `fa-xmark` `aria-label="Remover e-mail do amigo {n}"` (escondido quando só há 1
+     linha) + `<p id="{campo}-err">` do erro do campo (`aria-describedby`).
+   - Button `outline` **Adicionar outro e-mail** (`fa-plus`), alinhado à esquerda; some quando as
+     linhas chegam ao máximo. **Máximo de linhas** = `min(5, limite − enviados)`.
+   - Dica `muted`: "Até {max} neste envio: faltam {restantes} convites que pontuam." (1: "falta 1
+     convite que pontua").
+   - Nota `bg-surface-2` `fa-circle-info`: "Cada amigo recebe um e-mail do Viralt com o seu nome e o
+     link da campanha. Não dá para escrever uma mensagem, e cada e-mail só recebe um convite por
+     campanha."
+   - `{id}-msg` (`assertive`) + Button `accent` largura total **Enviar convites** (`fa-paper-plane`).
+4. **Resultado do envio** (depois de enviar): `section` `bg-surface-2 rounded-md p-3` com `h4`
+   "Resultado do envio" (`tabIndex=-1`, recebe o foco), resumo e `<ul>` com uma linha por e-mail:
+   ícone `aria-hidden` + e-mail `font-semibold break-all` + texto do status (§36.2). Cor só no ícone;
+   o texto do status é `text-foreground`.
+5. **Convites enviados ({n})**: `h4` + `<ul>` em caixa `divide-y` com `maskedEmail` (`font-mono
+   break-all`, ex. `an***@gmail.com`) e chip: **Inscreveu-se** (`bg-success-subtle`,
+   `fa-user-check text-success`) ou **Convidado em {d/M}** (`bg-muted`, `fa-clock`). Linhas
+   `min-h-11`. Fonte: `myInvites(token)`. Mais de 5: mostra os 5 mais recentes + "E mais {n}. Os
+   endereços aparecem parcialmente para proteger seus amigos."
+
+**Validação local** (antes de chamar a API, por campo, `aria-invalid` + erro no campo, foco no
+primeiro com erro): formato (`INVALID_EMAIL`), o próprio e-mail (`SELF`, se o cliente souber o
+e-mail), repetido na lista (`DUPLICATE`). Campos vazios são ignorados; todos vazios →
+`{id}-msg` "Digite pelo menos um e-mail." e foco no primeiro campo. O servidor confere tudo de novo.
+
+**Depois da resposta** (`results[]`):
+- Linhas com `INVALID_EMAIL` e `SEND_FAILED` **voltam para os campos** (com o erro no campo) para
+  corrigir ou tentar de novo; as demais saem do formulário.
+- Resumo (`polite` pela região da página; `assertive` se `NO_INVITE_SENT`): "{n} convites enviados:
+  +{p} pontos. {m} e-mails não foram enviados." (variações §36.2).
+- Contador, barra, máximo de linhas e a lista "Convites enviados" recarregam (`myEntries`,
+  `myInvites`).
+- `NO_INVITE_SENT` (`sucesso: false`): resultado aparece igual, com o resumo "Nenhum convite foi
+  enviado. Confira os e-mails abaixo."
+
+| Estado | Corpo |
+|---|---|
+| **Enviando** | form `aria-busy`, campos `readOnly`, botão Spinner + "Enviando convites…" |
+| **Limite atingido** (enviados ≥ limite) | card `done` + chip `bg-surface text-success` `fa-flag-checkered` "Limite atingido"; contador "{limite} de {limite} convites"; "Você já enviou todos os convites desta tarefa e ganhou **{total} pontos**."; sem formulário; lista continua |
+| **Aguardando e-mail** (`waitingEmail`, campanha exige verificação) | sem formulário; botão bloqueado "Convidar amigos" (`fa-envelope-circle-check`) + "Confirme seu e-mail para liberar esta tarefa." |
+| Bloqueada / encerrada / não inscrito | §3.2; a lista "Convites enviados" continua se houver |
+
+O participante sem e-mail **pode** convidar (o e-mail próprio só serve para recusar `SELF`).
+
+### 34.4 Estado novo em `entryMethodState.ts`
+
+| Estado | Quando | Prioridade |
+|---|---|---|
+| `waitingEmail` | campanha com `requireEmailVerification`, participante inscrito com `emailVerified = false`, tarefa **não** é do tipo 50 | logo depois de `closed` e antes de `locked`/`waitingMandatory`. Botão bloqueado com o CTA da tarefa e `fa-envelope-circle-check`; apoio "Confirme seu e-mail para liberar esta tarefa." (`aria-describedby`). Formulários (pergunta, código, arquivo…) não aparecem |
+| `inviteCapped` | tipo 51 e enviados ≥ limite | visual `done` + "Limite atingido" |
+
+### 34.5 Preview e widget
+
+- Preview (inerte): tipo 50 em **Disponível** com "…para o e-mail da sua inscrição."; tipo 51 com 1
+  campo vazio, "0 de {limite} convites" e sem lista.
+- Widget: mesmos cartões; o link de confirmação abre `/c/:slug/confirm-email` (página cheia).
+
+### 34.6 Checklist de acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Rótulos (1.3.1, 3.3.2) | cada campo de e-mail com `<label for>` visível e numerado; `fieldset/legend` no grupo; "Remover" com nome que diz qual |
+| Status não só por cor (1.4.1) | cada resultado tem ícone + texto ("Convite enviado", "Não enviado: …"); chips "Inscreveu-se"/"Convidado em" com texto |
+| Anúncios (4.1.3) | contagem do reenvio em `polite` só em 60/30/10 s e ao liberar; resumo do envio `polite` (`assertive` sem nenhum enviado); "Campo do amigo {n} adicionado." / "Campo removido." |
+| Foco (2.4.3) | adicionar → campo novo; remover → campo seguinte (ou anterior); erro → primeiro campo inválido; resultado → título "Resultado do envio"; enviar link → botão Reenviar |
+| Alvos | botões `min-h-12`, Remover `size-12`, linhas da lista `min-h-11` |
+| Reflow (1.4.10) | e-mails com `break-all`; chip quebra para a linha de baixo (`flex-wrap`); nada rola de 375 a 1280 px |
+| Contraste | só pares do tema (`foreground` sobre `success-subtle`, `surface-2`, `muted`, `danger-subtle`); axe 0 nos dois tons |
+
+---
+
+## 35. Confirmação de e-mail: páginas e avisos (feature 010, D3 e D4)
+
+> Feature `specs/010-transactional-emails` (T005). Fonte: `spec.md` US1, US2, US4, FR-003 a
+> FR-005, FR-008 a FR-010, `contracts/frontend-ui.md` §"Página pública" e §"Painel",
+> `research.md` R5–R7. Mockup:
+> [`mockups/email-confirmation-pages.html`](./mockups/email-confirmation-pages.html). Sem token
+> novo. **Status: aguardando o gate T011.**
+
+### 35.1 Página `/c/:slug/confirm-email?code=…` (participante)
+
+Rota pública, fora do `RequireAuth`, dentro do tema da campanha (`campaignTheme`, `data-tone` do
+organizador). Layout: coluna `max-w-md mx-auto px-4 py-10`, um Card `bg-surface p-4 sm:p-6` com
+o cabeçalho da campanha (logo/ícone 40 px + título `font-display text-lg truncate`, separador
+`border-b`) e o resultado centralizado. Ao montar, chama `POST api/Public/confirm-email { code }`
+**uma vez** (guardar contra a dupla execução do StrictMode). Sem `code` → estado **Inválido** sem
+chamar a API.
+
+| Estado | Ícone (círculo `size-16`, `aria-hidden`) | Título (`h1`, `font-display text-2xl`, `tabIndex=-1`) | Texto | Ações (empilhadas, largura total) |
+|---|---|---|---|---|
+| **Carregando** | Spinner 40 px `border-primary` | — | `role="status"`: "Confirmando seu e-mail…" | — |
+| **Sucesso com pontos** (`entriesEarned > 0`) | `bg-success-subtle text-success` `fa-circle-check` | E-mail confirmado! | "Você ganhou **+{entriesEarned} pontos**. Agora você tem **{totalEntries} pontos** em {campanha}." | `accent` "Voltar para a campanha" (`fa-arrow-left`) |
+| **Sucesso sem pontos** | idem | E-mail confirmado! | "Pronto: sua participação em {campanha} está confirmada." | idem |
+| **Vencido** (`CONFIRMATION_LINK_EXPIRED`) | `bg-warning-subtle text-warning` `fa-hourglass-end` | Este link venceu | "Os links de confirmação valem por 24 horas. Peça um novo e use-o em seguida." | `accent` "Pedir novo link" (`fa-paper-plane`) + `outline` "Voltar para a campanha" |
+| **Usado** (`CONFIRMATION_LINK_USED`, inclui link substituído) | `bg-muted text-muted-foreground` `fa-link` | Este link já foi usado | "Se você já confirmou seu e-mail, está tudo certo. Se pediu outro link depois deste, use o mais recente." | `accent` "Voltar para a campanha" + `outline` "Pedir novo link" |
+| **Inválido** (`INVALID_CONFIRMATION_LINK`) | `bg-danger-subtle text-danger` `fa-link-slash` | Link inválido | "O endereço pode ter sido copiado pela metade. Abra o link direto do e-mail ou peça um novo." | `accent` "Pedir novo link" + `outline` "Voltar para a campanha" |
+
+- Ao sair do carregamento, o foco vai para o `h1` (anunciado pelo leitor de tela) e o título da
+  aba vira "{título} | {campanha}". O ícone nunca é o único sinal: o título diz o estado.
+- **Voltar para a campanha** → `/c/{slug}` (o `slug` da resposta ou da URL); lá `myEntries` e
+  `myParticipant` recarregam.
+- **Pedir novo link**: com o `token` do participante desta campanha no aparelho, chama
+  `send-confirmation` ali mesmo: botão vira Spinner "Enviando link…" e, no sucesso, nota
+  `bg-success-subtle` em região `polite` "**Enviamos um novo link para {email}.** Ele vale por 24
+  horas." (botão fica `aria-disabled` com a contagem do §34.2). `CONFIRMATION_RATE_LIMITED` →
+  "Aguarde {n} s para pedir outro link." `EMAIL_ALREADY_CONFIRMED` → troca para o estado "Sucesso
+  sem pontos". **Sem token no aparelho** (link aberto em outro celular): navega para `/c/{slug}`,
+  onde a pessoa entra/inscreve-se e usa o cartão ou o aviso.
+- Um 429 da policy `auth` (muitas tentativas por IP) usa o texto `network`/limite do §36.3 com
+  "Tentar de novo".
+
+### 35.2 Página `/account/confirm-email?code=…` (organizador)
+
+Rota pública (abre logado ou não), no layout das páginas de conta (`auth.html`): fundo do site
+(claro), `max-w-md`, logo `viralt-logo-light` no topo do Card, mesmo bloco de resultado do §35.1
+e botões `primary` (padrão do painel). Chama `POST api/auth/confirm-email { code }` uma vez.
+
+| Estado | Título | Texto | Ações |
+|---|---|---|---|
+| Carregando | — | "Confirmando seu e-mail…" | — |
+| Sucesso, logado | E-mail confirmado! | "Sua conta está confirmada. O aviso do painel não aparece mais." | `primary` "Ir para o painel" → `/campaigns`. `AuthContext.emailConfirmed = true` |
+| Sucesso, sem sessão | E-mail confirmado! | "Sua conta está confirmada. Entre para continuar." | `primary` "Entrar" → `/account/login` |
+| Vencido, logado | Este link venceu | (texto do §35.1) | `primary` "Pedir novo link" (chama `resend-confirmation`, mesmas respostas do aviso §35.3) + `outline` "Ir para o painel" |
+| Vencido/inválido, sem sessão | Este link venceu / Link inválido | "…ou entre na sua conta para pedir um novo." | `primary` "Entrar para pedir um novo link" → `/account/login?next=/campaigns` |
+| Usado | Este link já foi usado | (texto do §35.1) | `primary` "Ir para o painel" (sem sessão: "Entrar") |
+| Inválido, logado | Link inválido | "O endereço pode ter sido copiado pela metade. Abra o link direto do e-mail ou peça um novo." | `primary` "Pedir novo link" + `outline` "Ir para o painel" |
+
+`EMAIL_ALREADY_CONFIRMED` no "Pedir novo link" → estado "Sucesso, logado".
+
+### 35.3 Aviso do painel "Confirme seu e-mail" (D4)
+
+No layout do painel (`Layout.tsx`, área de conteúdo, acima do `h1` da página), enquanto
+`emailConfirmed === false`. Não tem "fechar" (some sozinho quando confirma). Container query
+própria (`@container/banner`): abaixo de `@lg` o botão fica embaixo do texto; acima, à direita.
+
+```html
+<div role="region" aria-labelledby="ec-h" class="flex flex-col gap-3 rounded-lg border border-l-4 border-warning/40 border-l-warning
+     bg-warning-subtle p-4 text-foreground @lg/banner:flex-row @lg/banner:items-center">
+  <div class="flex min-w-0 flex-1 items-start gap-3">
+    <i class="fa-solid fa-envelope-circle-check mt-0.5 text-xl text-warning" aria-hidden="true"></i>
+    <div class="min-w-0">
+      <p id="ec-h" class="font-semibold">Confirme seu e-mail</p>
+      <p id="ec-d" class="text-sm">Enviamos um link para <b class="break-all">{email}</b>. Confirme para garantir que você consiga recuperar o acesso à conta.</p>
+      [linha de resultado: sucesso / limite / erro]
+    </div>
+  </div>
+  <div class="flex shrink-0 flex-col gap-1 @lg/banner:items-end">
+    <Button variant="outline" aria-describedby="ec-d ec-w" leftIcon="fa-rotate-right">Reenviar e-mail de confirmação</Button>
+    <p id="ec-w" class="text-sm text-muted-foreground tabular-nums empty:hidden">{contagem}</p>
+  </div>
+  <p class="sr-only" aria-live="polite">{anúncios}</p>
+</div>
+```
+
+| Estado | Botão | Linha de resultado (`text-sm font-semibold`, ícone + texto) |
+|---|---|---|
+| Padrão | ativo | — |
+| Reenviando | `aria-disabled aria-busy`, Spinner + "Reenviando…" | — |
+| Reenviado | `aria-disabled` 60 s, "Você poderá reenviar em {n} s." → "Você já pode reenviar o e-mail." | `fa-circle-check text-success` "Enviamos um novo link. Ele vale por 24 horas." |
+| Limite (`429 CONFIRMATION_RATE_LIMITED`) | `aria-disabled` até `retryAfterSeconds`; "Disponível em {tempo}." | `fa-clock text-warning` "Você já pediu vários links. Tente de novo em {tempo}." |
+| Falha (rede/500) | ativo | `fa-circle-exclamation text-danger` "Não foi possível reenviar. Verifique a conexão e tente de novo." |
+
+- `{tempo}`: < 60 s → "{n} segundos"; < 60 min → "{n} minutos" (arredonda para cima; 1 → "1
+  minuto"); a contagem visível em minutos atualiza a cada minuto. Anúncios `polite` como no §34.2
+  (início, 30 s, 10 s, liberado; no limite longo: só no início e ao liberar).
+- **Editar conta**: salvar com e-mail novo mostra o alerta de sucesso "**Dados salvos.** Enviamos um
+  link para o novo e-mail, **{email}**. Confirme por ele; até lá, o aviso “Confirme seu e-mail”
+  aparece no painel." e o aviso volta (`emailConfirmed = false`).
+- Contas antigas já vêm confirmadas (FR-005): o aviso não aparece para elas.
+
+### 35.4 Aviso público "Confirme seu e-mail para começar a ganhar pontos" (D4)
+
+Na página da campanha com `requireEmailVerification`, participante inscrito e
+`emailVerified = false`: aviso fixo **no topo da lista de tarefas** (depois do `h2` "Tarefas"),
+mesmo visual do §35.3, nos dois tons.
+
+- Título "Confirme seu e-mail para começar a ganhar pontos"; texto "Esta campanha só conta pontos
+  de quem confirmou o e-mail. Enviamos um link para **{email}** quando você se inscreveu. Ele vale
+  por 24 horas."
+- Button `outline` **Reenviar link** (`min-h-12`, largura total abaixo de `@sm/page`) →
+  `send-confirmation`, com a contagem e os anúncios do §34.2 (mensagens "Enviamos um novo link
+  para {email}." / limite / falha iguais às do cartão).
+- Todas as tarefas, menos a do tipo 50, ficam em `waitingEmail` (§34.4). Se a campanha tem a tarefa
+  50, o cartão dela continua normal (é outro caminho para o mesmo link).
+- Ao voltar da confirmação (página §35.1 → "Voltar para a campanha"), `myParticipant` recarrega,
+  o aviso some e os cartões voltam ao estado normal; a página anuncia "E-mail confirmado. As
+  tarefas foram liberadas." (`polite`).
+- Inscrição **sem e-mail** numa campanha que exige confirmação (o campo E-mail pode ser opcional no
+  passo Login): o aviso **não** aparece e os cartões ficam com o apoio de `EMAIL_REQUIRED`. Por isso o
+  construtor liga e trava "E-mail obrigatório" quando "Exigir confirmação de e-mail" está ligada
+  (entry-methods.md §11.3).
+
+### 35.5 Checklist de acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Estado anunciado (4.1.3) | carregamento em `role="status"`; resultado com foco no `h1`; avisos com `role="region"` + `aria-labelledby`; reenvio e limite em `polite` |
+| Não só cor (1.4.1) | cada resultado tem título em texto; linhas de resultado com ícone + texto; borda esquerda é reforço |
+| Foco (2.4.7) | anel `outline-ring` em botões e no `h1` com `tabIndex=-1`; botões com `aria-disabled` continuam focáveis |
+| Alvos | botões `min-h-12` na página e no aviso público, `min-h-11` no aviso do painel |
+| Contraste | `foreground` sobre `warning-subtle`/`surface` nos dois tons; ícones `text-warning`/`text-success`/`text-danger` decorativos |
+| Reflow | e-mails com `break-all`; o aviso empilha abaixo de `@lg/banner`; sem rolagem horizontal de 375 a 1280 px (axe + medição) |
+
+---
+
+## 36. Textos (pt) da feature 010
+
+Chaves sugeridas; o `react-developer` traduz `en` e `es` (CTAs en/es no §34.1). Os textos dos
+e-mails ficam em [`email/`](./email/README.md).
+
+### 36.1 Cartões (`entryMethod.*`)
+
+| Chave | Texto |
+|---|---|
+| `entryActions.confirmEmail.cta` / `emailInvite.cta` | Confirmar e-mail / Convidar amigos |
+| `entryMethod.confirmEmail.intro` / `introNoValue` | Vamos enviar um link para {{email}}. Abra o e-mail e toque no botão para ganhar os pontos. / Vamos enviar um link para o e-mail da sua inscrição. Abra o e-mail e toque no botão para ganhar os pontos. |
+| `entryMethod.confirmEmail.send` / `sending` | Enviar link de confirmação / Enviando link… |
+| `entryMethod.confirmEmail.resendAfterSignup` / `sentOnSignup` | Reenviar link de confirmação / Enviamos um link quando você se inscreveu. Não chegou? Peça outro. |
+| `entryMethod.confirmEmail.sent` | Enviamos um link para {{email}}. Abra o e-mail e toque em “Confirmar meu e-mail”. O link vale por 24 horas. |
+| `entryMethod.confirmEmail.notArrived` | Não chegou? Confira o spam e a aba Promoções. |
+| `entryMethod.confirmEmail.resend` | Reenviar link |
+| `entryMethod.confirmEmail.wait` / `ready` | Você poderá reenviar em {{count}} s. / Você já pode reenviar o link. |
+| `entryMethod.confirmEmail.announceSent` / `announceResent` | Enviamos um link para {{email}}. Você poderá reenviar em 60 segundos. / Link reenviado para {{email}}. Você poderá reenviar em 60 segundos. |
+| `entryMethod.confirmEmail.announceWait` | Você poderá reenviar em {{count}} segundos. |
+| `entryMethod.confirmEmail.alreadyVerified` / `claim` | Seu e-mail já está confirmado. / Receber os pontos |
+| `entryMethod.confirmEmail.done` | E-mail confirmado. |
+| `entryMethod.state.waitingEmail` | Confirme seu e-mail para liberar esta tarefa. |
+| `entryMethod.emailInvite.pointsBadge_one` / `_other` | +{{count}} por convite |
+| `entryMethod.emailInvite.intro` | Ganhe {{points}} pontos por amigo convidado, até {{limit}} convites. |
+| `entryMethod.emailInvite.count` | {{count}} de {{limit}} convites |
+| `entryMethod.emailInvite.formLabel` / `legend` | Convidar amigos por e-mail: {{title}} / E-mails dos amigos |
+| `entryMethod.emailInvite.fieldLabel` / `placeholder` | E-mail do amigo {{n}} / nome@exemplo.com |
+| `entryMethod.emailInvite.remove` / `add` | Remover e-mail do amigo {{n}} / Adicionar outro e-mail |
+| `entryMethod.emailInvite.hint_one` / `_other` | Até {{max}} neste envio: falta 1 convite que pontua. / Até {{max}} neste envio: faltam {{count}} convites que pontuam. |
+| `entryMethod.emailInvite.note` | Cada amigo recebe um e-mail do Viralt com o seu nome e o link da campanha. Não dá para escrever uma mensagem, e cada e-mail só recebe um convite por campanha. |
+| `entryMethod.emailInvite.submit` / `sending` | Enviar convites / Enviando convites… |
+| `entryMethod.emailInvite.empty` | Digite pelo menos um e-mail. |
+| `entryMethod.emailInvite.announceAdded` / `announceRemoved` | Campo do amigo {{n}} adicionado. / Campo removido. |
+| `entryMethod.emailInvite.resultTitle` | Resultado do envio |
+| `entryMethod.emailInvite.summary` | {{sent}} convites enviados: +{{points}} pontos. {{failed}} e-mails não foram enviados. (variações: "1 convite enviado: +2 pontos."; sem falhas, só a primeira frase) |
+| `entryMethod.emailInvite.sentListTitle` | Convites enviados ({{count}}) |
+| `entryMethod.emailInvite.registered` / `invitedOn` | Inscreveu-se / Convidado em {{date}} |
+| `entryMethod.emailInvite.more` | E mais {{count}}. Os endereços aparecem parcialmente para proteger seus amigos. |
+| `entryMethod.emailInvite.capped` / `cappedText` | Limite atingido / Você já enviou todos os convites desta tarefa e ganhou {{points}} pontos. |
+
+### 36.2 Status por e-mail do convite (`entryMethod.emailInvite.status.<status>`)
+
+| Status | Ícone (`aria-hidden`) | Texto na lista de resultado | Erro no campo (quando volta ao formulário ou na checagem local) |
+|---|---|---|---|
+| `sent` | `fa-circle-check text-success` | Convite enviado · +{{points}} pontos | — |
+| `INVALID_EMAIL` | `fa-circle-xmark text-danger` | Não enviado: e-mail inválido. Confira o endereço. | E-mail inválido. Confira o endereço. |
+| `SELF` | `fa-circle-xmark text-danger` | Não enviado: este é o seu e-mail. | Este é o seu e-mail. Convide outra pessoa. |
+| `DUPLICATE` | `fa-circle-xmark text-danger` | Não enviado: repetido nesta lista. | Este e-mail já está na lista. |
+| `ALREADY_INVITED` | `fa-circle-info text-muted-foreground` | Não enviado: já recebeu um convite para esta campanha. | — |
+| `ALREADY_REGISTERED` | `fa-user-check text-success` | Não enviado: já participa desta campanha. | — |
+| `LIMIT_REACHED` | `fa-flag-checkered text-muted-foreground` | Não enviado: você chegou ao limite de convites. | — |
+| `SEND_FAILED` | `fa-triangle-exclamation text-warning` | Não foi possível enviar agora. Tente de novo em instantes. | Não foi possível enviar para este e-mail. Tente de novo. |
+
+### 36.3 Erros (`entryMethod.errors.<code>` e `auth.errors.<code>`)
+
+| Código | Texto | Onde aparece |
+|---|---|---|
+| `EMAIL_NOT_CONFIRMED` | Confirme seu e-mail para liberar esta tarefa. | `{id}-msg` do cartão (e o cartão vai para `waitingEmail` ou, no tipo 50, para Disponível) |
+| `EMAIL_ALREADY_CONFIRMED` | Seu e-mail já está confirmado. | sem toast: o cartão/página/aviso passa ao estado confirmado; texto só como fallback |
+| `INVALID_CONFIRMATION_LINK` | Link inválido. Abra o link direto do e-mail ou peça um novo. | páginas §35.1/§35.2 (título + texto da tabela) |
+| `CONFIRMATION_LINK_EXPIRED` | Este link venceu. Os links de confirmação valem por 24 horas. | idem |
+| `CONFIRMATION_LINK_USED` | Este link já foi usado. Se pediu outro depois, use o mais recente. | idem |
+| `CONFIRMATION_RATE_LIMITED` | Você já pediu vários links. Tente de novo em {{time}}. | cartão 50, aviso público, aviso do painel, "Pedir novo link" (com `retryAfterSeconds`) |
+| `USE_INVITE_FORM` | Use o formulário do cartão para convidar seus amigos. | toast `info` (não deveria acontecer: o cartão 51 não chama `complete-entry`) |
+| `NO_INVITE_SENT` | Nenhum convite foi enviado. Confira os e-mails abaixo. | resumo do resultado do cartão 51 (`assertive`) |
+| `EMAIL_REQUIRED` (já existe) | Esta tarefa precisa de um e-mail na sua inscrição. | cartão 50 sem e-mail |
+| `network` (já existe) | Não foi possível enviar. Verifique a conexão e tente de novo. | todos |
+
+`{{time}}`: "{{count}} segundos" / "1 minuto" / "{{count}} minutos" (`auth.time.*`).
+
+### 36.4 Páginas e avisos (`confirmEmail.*`, `auth.confirmEmail.*`)
+
+| Chave | Texto |
+|---|---|
+| `confirmEmail.loading` | Confirmando seu e-mail… |
+| `confirmEmail.successTitle` | E-mail confirmado! |
+| `confirmEmail.successPoints` | Você ganhou +{{earned}} pontos. Agora você tem {{total}} pontos em {{campaign}}. |
+| `confirmEmail.successNoPoints` | Pronto: sua participação em {{campaign}} está confirmada. |
+| `confirmEmail.expiredTitle` / `expiredText` | Este link venceu / Os links de confirmação valem por 24 horas. Peça um novo e use-o em seguida. |
+| `confirmEmail.usedTitle` / `usedText` | Este link já foi usado / Se você já confirmou seu e-mail, está tudo certo. Se pediu outro link depois deste, use o mais recente. |
+| `confirmEmail.invalidTitle` / `invalidText` | Link inválido / O endereço pode ter sido copiado pela metade. Abra o link direto do e-mail ou peça um novo. |
+| `confirmEmail.requestNew` / `requesting` | Pedir novo link / Enviando link… |
+| `confirmEmail.newSent` | Enviamos um novo link para {{email}}. Ele vale por 24 horas. |
+| `confirmEmail.waitToRequest` | Aguarde {{count}} s para pedir outro link. |
+| `confirmEmail.backToCampaign` | Voltar para a campanha |
+| `confirmEmail.unlockedAnnounce` | E-mail confirmado. As tarefas foram liberadas. |
+| `confirmEmail.publicBannerTitle` | Confirme seu e-mail para começar a ganhar pontos |
+| `confirmEmail.publicBannerText` | Esta campanha só conta pontos de quem confirmou o e-mail. Enviamos um link para {{email}} quando você se inscreveu. Ele vale por 24 horas. |
+| `confirmEmail.publicResend` | Reenviar link |
+| `auth.confirmEmail.successLogged` / `successGuest` | Sua conta está confirmada. O aviso do painel não aparece mais. / Sua conta está confirmada. Entre para continuar. |
+| `auth.confirmEmail.goToPanel` / `login` / `loginToRequest` | Ir para o painel / Entrar / Entrar para pedir um novo link |
+| `auth.confirmEmail.invalidGuest` | O endereço pode ter sido copiado pela metade. Abra o link direto do e-mail ou entre na sua conta para pedir um novo. |
+| `auth.confirmEmail.bannerTitle` | Confirme seu e-mail |
+| `auth.confirmEmail.bannerText` | Enviamos um link para {{email}}. Confirme para garantir que você consiga recuperar o acesso à conta. |
+| `auth.confirmEmail.resend` / `resending` | Reenviar e-mail de confirmação / Reenviando… |
+| `auth.confirmEmail.resent` | Enviamos um novo link. Ele vale por 24 horas. |
+| `auth.confirmEmail.wait` / `ready` | Você poderá reenviar em {{count}} s. / Você já pode reenviar o e-mail. |
+| `auth.confirmEmail.availableIn` | Disponível em {{time}}. |
+| `auth.confirmEmail.resendFailed` | Não foi possível reenviar. Verifique a conexão e tente de novo. |
+| `auth.confirmEmail.emailChanged` | Dados salvos. Enviamos um link para o novo e-mail, {{email}}. Confirme por ele; até lá, o aviso “Confirme seu e-mail” aparece no painel. |
+
+---
+
 ## Apêndice A: migração de classes
 
 Busca feita em `frontend/src` (sem testes). Trocar conforme a tabela; o resto do código não precisa

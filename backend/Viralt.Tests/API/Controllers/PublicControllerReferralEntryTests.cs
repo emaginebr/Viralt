@@ -39,7 +39,10 @@ public class PublicControllerReferralEntryTests : IDisposable
             new EntryCompletionService(clientRepository, campaignEntryRepository, campaignRepository, new ClientEntryRepository(_db.Context)),
             new Mock<ICampaignViewRepository<CampaignView>>().Object,
             campaignRepository,
-            new Mock<ISubmissionService>().Object);
+            new Mock<ISubmissionService>().Object,
+            // Feature 010: e-mails of the registration and invites are out of these tests.
+            new Mock<IEmailConfirmationService>().Object,
+            new Mock<IEmailInviteService>().Object);
     }
 
     public void Dispose() => _db.Dispose();
@@ -75,7 +78,7 @@ public class PublicControllerReferralEntryTests : IDisposable
             Name = "Amigo",
             Email = email,
             ReferralToken = referralToken
-        });
+        }).GetAwaiter().GetResult();
 
     private int TotalOfA()
     {

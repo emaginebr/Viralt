@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLock, faTicket } from '@fortawesome/free-solid-svg-icons';
-import { publicService, type RegisterData } from '../../Services/publicService';
+import { publicService, toParticipantLanguage, type RegisterData } from '../../Services/publicService';
 import type { CampaignInfo } from '../../types/campaign';
 import { Alert, Button, Checkbox, Input, cn } from '../ui';
 
@@ -14,7 +14,7 @@ interface CampaignJoinFormProps {
    * Called after a successful registration with the secret participant token (kept only in
    * localStorage) and the public referral code (`referralLink` of the response), used in `?ref=`.
    */
-  onRegistered: (token: string, referralCode: string | null) => void;
+  onRegistered: (token: string, referralCode: string | null, email: string | null) => void;
   /** Prefix for the field ids (two forms never share the same document, but ids stay explicit). */
   idPrefix: string;
   /** Widget layout: tighter spacing, no hints and no privacy note. */
@@ -35,7 +35,9 @@ const FIELD_ORDER: JoinField[] = ['name', 'email', 'phone', 'terms'];
  * aria-describedby (ui/Input) and the server error is an Alert `danger` above the fields.
  */
 const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact = false, labelledBy }: CampaignJoinFormProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  /** Active language (feature 010): the participant's e-mails go in it. */
+  const language = toParticipantLanguage(i18n?.resolvedLanguage || i18n?.language);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -99,10 +101,12 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
           phone: phone.trim(),
           birthday: null,
           referralToken: refToken,
+          language,
         };
         const result = await publicService.register(data);
         if (result.sucesso && result.token) {
-          onRegistered(result.token, result.referralLink || null);
+          // The e-mail stays in memory only (confirmation card, notice); never in storage.
+          onRegistered(result.token, result.referralLink || null, email.trim() || null);
         } else {
           setServerError(result.mensagem || t('public.errors.register_failed'));
         }
@@ -113,7 +117,7 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
       }
     },
     // `refs` only holds useRef objects, which are stable between renders.
-    [validate, campaign.slug, name, email, phone, refToken, onRegistered, t],
+    [validate, campaign.slug, name, email, phone, refToken, language, onRegistered, t],
   );
 
   const optional = <span className="font-normal text-muted-foreground">{t('shared.optional')}</span>;

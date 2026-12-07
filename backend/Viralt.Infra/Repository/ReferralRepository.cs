@@ -28,6 +28,14 @@ public class ReferralRepository : IReferralRepository<Referral>
         return _context.Referrals.Where(x => x.ReferrerClientId == referrerClientId).ToList();
     }
 
+    public Referral GetUncreditedByReferred(long referredClientId)
+    {
+        return _context.Referrals
+            .Where(x => x.ReferredClientId == referredClientId && x.EntryId == null)
+            .OrderBy(x => x.ReferralId)
+            .FirstOrDefault();
+    }
+
     public Referral Insert(Referral model)
     {
         _context.Referrals.Add(model);

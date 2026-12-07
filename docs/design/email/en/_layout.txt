@@ -1,0 +1,6 @@
+{{{content}}}
+
+--
+{{reason}}
+Viralt: viral campaigns with giveaways, contests and tasks.
+{{siteUrl}}

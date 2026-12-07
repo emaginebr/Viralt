@@ -187,7 +187,7 @@ const EntryActionPicker = ({
                         <button
                           type="button"
                           aria-disabled="true"
-                          aria-describedby={ADDED_NOTE_ID}
+                          aria-describedby={`${ADDED_NOTE_ID}-${action.type}`}
                           onClick={() => choose(action)}
                           className={cn(
                             'flex min-h-16 w-full cursor-default items-center gap-3 rounded-md border border-border bg-surface p-3 text-left',
@@ -241,7 +241,14 @@ const EntryActionPicker = ({
         )}
       </div>
       <p id={SOON_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.soonNote')}</p>
-      <p id={ADDED_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.alreadyAddedNote')}</p>
+      {/* One note per single-per-campaign type (referral, confirm e-mail, e-mail invite; §11.4). */}
+      {[...added].map((type) => (
+        <p key={type} id={`${ADDED_NOTE_ID}-${type}`} className="sr-only">
+          {t(`campaignBuilder.entries.picker.alreadyAddedNotes.${type}`, {
+            defaultValue: t('campaignBuilder.entries.picker.alreadyAddedNote'),
+          })}
+        </p>
+      ))}
     </Modal>
   );
 };

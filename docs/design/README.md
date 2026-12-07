@@ -111,3 +111,21 @@ aguardando o gate T010.**
 Os três mockups usam quadros fluidos (encolhem com a tela) e foram verificados com puppeteer +
 axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 375 e 1280 px: **0 violações e 0
 rolagem horizontal** em todos.
+
+## Feature 010: e-mails transacionais e métodos de pontuar por e-mail
+
+Entregas do `ux-designer` para `specs/010-transactional-emails` (T003–T005, contrato
+`contracts/frontend-ui.md` §Design D1–D4). Sem token novo. **Status: aguardando o gate T011.**
+
+| # | Artefato | Propósito |
+|---|---|---|
+| D1 | [`email/`](./email/README.md) | Layout de e-mail (`_layout.html`/`_layout.txt` por idioma: tabelas, CSS inline, 600 px, claro, logo, botão "bulletproof" + link em texto, rodapé com o motivo do envio) e os 8 modelos finais (`account-welcome`, `account-confirm-email`, `password-reset`, `password-changed` em pt; `participant-confirm-email`, `participant-welcome`, `friend-invite`, `winner-notification` em pt, en e es). O `README.md` traz campos, contrato do motor (blocos `{{#}}`/`{{^}}`, extração de `<title>`/preheader/motivo), regras e dados de exemplo. **Copiar `pt/`, `en/` e `es/` para `backend/Viralt.Infra/EmailTemplates/`** |
+| D2 | [`components.md` §34](./components.md#34-cartões-públicos-confirmar-e-mail-e-convidar-amigos-por-e-mail-feature-010-d2) + [`entry-methods.md` §11](./entry-methods.md#11-métodos-de-pontuar-por-e-mail-construtor-feature-010-d2) | Cartões Confirmar e-mail (disponível, enviado com reenvio após 60 s, já confirmado, sem e-mail, concluída) e Convidar amigos por e-mail (até 5 campos, resultado por e-mail, lista mascarada, limite, aguardando e-mail); estado `waitingEmail`; campos do construtor (tipo 51 "Convites que pontuam" 1–20, explicação do tipo 50), Diária/Obrigatória travadas e "E-mail obrigatório" travado quando a campanha exige confirmação |
+| D3 + D4 | [`components.md` §35](./components.md#35-confirmação-de-e-mail-páginas-e-avisos-feature-010-d3-e-d4) | Páginas `/c/:slug/confirm-email` e `/account/confirm-email` (carregando, sucesso com e sem pontos, vencido, usado, inválido, pedir novo link), aviso do painel "Confirme seu e-mail" (reenviar, limite com tempo, falha) e aviso público com os cartões aguardando |
+| — | [`components.md` §36](./components.md#36-textos-pt-da-feature-010) | Textos pt com chaves i18n sugeridas, status por e-mail do convite e erros `EMAIL_NOT_CONFIRMED`, `EMAIL_ALREADY_CONFIRMED`, `INVALID_CONFIRMATION_LINK`, `CONFIRMATION_LINK_EXPIRED`, `CONFIRMATION_LINK_USED`, `CONFIRMATION_RATE_LIMITED`, `USE_INVITE_FORM`, `NO_INVITE_SENT` |
+| — | [`mockups/entry-email-cards.html`](./mockups/entry-email-cards.html) | Cartões 50 e 51 nos tons claro e escuro, até 375 e 560 px (contagem do reenvio, adicionar/remover e validação interativos) |
+| — | [`mockups/email-confirmation-pages.html`](./mockups/email-confirmation-pages.html) | Páginas de confirmação (campanha clara e escura, conta), aviso do painel em 5 estados e aviso público com cartões aguardando |
+
+Verificação com puppeteer + axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 375 e 1280 px
+nos 2 mockups e nos 8 e-mails pt renderizados com os dados de exemplo: **0 violações e 0 rolagem
+horizontal**. Os 2 mockups novos já nascem com a cópia atual do `theme.css` (claro).

@@ -15,6 +15,10 @@ public class CampaignEntryService : ICampaignEntryService
     public const string INVALID_ENTRY = "Método de pontuar inválido";
     /// <summary>Only one refer-a-friend entry per campaign (<see cref="EntryCompletionCodes.DUPLICATE_REFERRAL_ENTRY"/>).</summary>
     public const string DUPLICATE_REFERRAL_ENTRY = "entryType: a campanha já tem uma tarefa de indicação";
+    /// <summary>Only one confirm-e-mail entry per campaign (feature 010).</summary>
+    public const string DUPLICATE_CONFIRM_EMAIL_ENTRY = "entryType: a campanha já tem uma tarefa de confirmação de e-mail";
+    /// <summary>Only one invite-by-e-mail entry per campaign (<see cref="EntryCompletionCodes.DUPLICATE_INVITE_ENTRY"/>).</summary>
+    public const string DUPLICATE_INVITE_ENTRY = "entryType: a campanha já tem uma tarefa de convite por e-mail";
 
     private readonly ICampaignEntryRepository<CampaignEntry> _repository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
@@ -76,8 +80,12 @@ public class CampaignEntryService : ICampaignEntryService
         var errors = _validator.Validate(dto).Errors.Select(e => e.ErrorMessage).ToList();
         if (!CampaignEntryValidator.HasCalendarEnd(dto.EntryType, dto.EventEndAt, campaign?.EndTime))
             errors.Add(CampaignEntryValidator.EVENT_END_REQUIRED);
-        if (HasOtherReferralEntry(dto))
+        if (HasOtherEntryOfType(dto, EntryActionType.ReferAFriend))
             errors.Add(DUPLICATE_REFERRAL_ENTRY);
+        if (HasOtherEntryOfType(dto, EntryActionType.ConfirmEmail))
+            errors.Add(DUPLICATE_CONFIRM_EMAIL_ENTRY);
+        if (HasOtherEntryOfType(dto, EntryActionType.EmailInvite))
+            errors.Add(DUPLICATE_INVITE_ENTRY);
 
         if (errors.Count > 0)
             throw new DomainValidationException(INVALID_ENTRY, errors.Distinct());
@@ -89,7 +97,8 @@ public class CampaignEntryService : ICampaignEntryService
     /// </summary>
     private static void NormalizeLevel3Fields(CampaignEntryDefinitionInfo dto)
     {
-        if (dto.EntryType != (int)EntryActionType.ReferAFriend)
+        // referralLimit: referrals that score (3) or invites that score (51, feature 010).
+        if (dto.EntryType != (int)EntryActionType.ReferAFriend && dto.EntryType != (int)EntryActionType.EmailInvite)
             dto.ReferralLimit = null;
 
         if (dto.EntryType == (int)EntryActionType.LoyaltyBonus)
@@ -118,11 +127,14 @@ public class CampaignEntryService : ICampaignEntryService
         }
     }
 
-    /// <summary>True when the campaign already has another refer-a-friend entry (only one allowed).</summary>
-    private bool HasOtherReferralEntry(CampaignEntryDefinitionInfo dto) =>
-        dto.EntryType == (int)EntryActionType.ReferAFriend
+    /// <summary>
+    /// True when <paramref name="dto"/> is of <paramref name="type"/> and the campaign already has
+    /// another entry of it (refer a friend, confirm e-mail and invite by e-mail: one per campaign).
+    /// </summary>
+    private bool HasOtherEntryOfType(CampaignEntryDefinitionInfo dto, EntryActionType type) =>
+        dto.EntryType == (int)type
         && (_repository.ListEntries(dto.CampaignId) ?? Enumerable.Empty<CampaignEntry>())
-            .Any(e => e.EntryType == (int)EntryActionType.ReferAFriend && e.EntryId != dto.EntryId);
+            .Any(e => e.EntryType == (int)type && e.EntryId != dto.EntryId);
 
     private static string NullIfBlank(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

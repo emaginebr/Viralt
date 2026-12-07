@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Viralt.Domain.Interfaces.Services;
@@ -20,11 +21,11 @@ public class WinnerController : ViraltControllerBase
     }
 
     [HttpPost("notify/{winnerId}")]
-    public IActionResult NotifyWinner(long winnerId)
+    public async Task<IActionResult> NotifyWinner(long winnerId)
     {
         try
         {
-            _winnerService.NotifyWinner(winnerId, CurrentUserId);
+            await _winnerService.NotifyWinnerAsync(winnerId, CurrentUserId);
             return Ok(new StatusResult { Sucesso = true, Mensagem = "Winner notified successfully" });
         }
         catch (Exception ex)
@@ -35,11 +36,11 @@ public class WinnerController : ViraltControllerBase
 
     [HttpPost("notifyall/{campaignId}")]
     [ProducesResponseType(typeof(NotifyAllResult), 200)]
-    public IActionResult NotifyAll(long campaignId)
+    public async Task<IActionResult> NotifyAll(long campaignId)
     {
         try
         {
-            return Ok(_winnerService.NotifyAll(campaignId, CurrentUserId));
+            return Ok(await _winnerService.NotifyAllAsync(campaignId, CurrentUserId));
         }
         catch (Exception ex)
         {

@@ -3,11 +3,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Viralt.Domain.Exceptions;
+using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.DTO.Auth;
+using Viralt.DTO.Email;
 using Viralt.DTO.MailerSend;
 using Viralt.DTO.Settings;
+using Viralt.Infra.AppServices;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 using Viralt.Tests.Helpers;
@@ -30,6 +33,7 @@ public class AuthServiceTests
     private readonly Mock<IPasswordHashAppService> _passwordHashMock = new();
     private readonly Mock<ITokenService> _tokenServiceMock = new();
     private readonly Mock<IMailerSendAppService> _mailerSendMock = new();
+    private readonly Mock<IEmailConfirmationService> _confirmationServiceMock = new();
     private readonly FixedTimeProvider _clock = new(Start);
     private readonly Dictionary<string, PasswordResetToken> _tokensByHash = new();
     private readonly List<MailerInfo> _sentMails = new();
@@ -65,15 +69,21 @@ public class AuthServiceTests
         _mailerSendMock
             .Setup(m => m.SendMail(It.IsAny<MailerInfo>()))
             .Callback<MailerInfo>(m => _sentMails.Add(m))
-            .ReturnsAsync(true);
+            .ReturnsAsync(new MailerSendResult());
+
+        _confirmationServiceMock
+            .Setup(c => c.CreateTokenAsync(It.IsAny<EmailConfirmationPurpose>(), It.IsAny<long>(), It.IsAny<string>()))
+            .ReturnsAsync("confirm-code");
 
         _sut = new AuthService(
             _userRepositoryMock.Object,
             _resetTokenRepositoryMock.Object,
             _passwordHashMock.Object,
             _tokenServiceMock.Object,
-            _mailerSendMock.Object,
-            Options.Create(new FrontendSetting { BaseUrl = FrontendBaseUrl }),
+            // Feature 010: e-mails come from the templates through the notification service.
+            new EmailNotificationService(new EmailTemplateService(), _mailerSendMock.Object,
+                Options.Create(new FrontendSetting { BaseUrl = FrontendBaseUrl })),
+            _confirmationServiceMock.Object,
             NullLogger<AuthService>.Instance,
             _clock);
     }

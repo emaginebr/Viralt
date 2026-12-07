@@ -1,5 +1,6 @@
-// T043 (US6, feature 009): the 6 level 3 actions in the builder — catalog (47 available, only 14 and
-// 15 "Em breve"), round trip of the new fields (survey included), summaries and the inert preview.
+// T043 (US6, feature 009): the 6 level 3 actions in the builder — catalog (49 available since
+// feature 010, only 14 and 15 "Em breve"), round trip of the new fields (survey included), summaries
+// and the inert preview.
 import { render, screen, within } from '@testing-library/react';
 import CampaignPageView from '../Components/CampaignPageView';
 import {
@@ -45,8 +46,8 @@ const LEVEL3: EntryMethod[] = [
 ];
 
 describe('catalog (US6)', () => {
-  it('has 47 available actions and only Shopify (14) and WooCommerce (15) "Em breve"', () => {
-    expect(ENTRY_ACTION_CATALOG.filter((action) => action.available)).toHaveLength(47);
+  it('has 49 available actions and only Shopify (14) and WooCommerce (15) "Em breve"', () => {
+    expect(ENTRY_ACTION_CATALOG.filter((action) => action.available)).toHaveLength(49);
     expect(ENTRY_ACTION_CATALOG.filter((action) => !action.available).map((action) => action.type)).toEqual([14, 15]);
   });
 });

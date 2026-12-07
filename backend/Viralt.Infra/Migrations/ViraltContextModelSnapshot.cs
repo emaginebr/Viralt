@@ -638,6 +638,10 @@ namespace Viralt.Infra.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("email_verified");
 
+                    b.Property<DateTime?>("EmailVerifiedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("email_verified_at");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)")
@@ -654,6 +658,11 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_winner");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("language");
 
                     b.Property<string>("Name")
                         .HasMaxLength(180)
@@ -816,6 +825,117 @@ namespace Viralt.Infra.Migrations
                     b.HasIndex("RewardId");
 
                     b.ToTable("client_rewards", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.EmailConfirmationToken", b =>
+                {
+                    b.Property<long>("TokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("token_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TokenId"));
+
+                    b.Property<long?>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("integer")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<long?>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("TokenId")
+                        .HasName("email_confirmation_tokens_pkey");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("ix_email_confirmation_tokens_client_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_email_confirmation_tokens_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_email_confirmation_tokens_user_id");
+
+                    b.ToTable("email_confirmation_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.EmailInvite", b =>
+                {
+                    b.Property<long>("InviteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("invite_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("InviteId"));
+
+                    b.Property<long>("CampaignId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<long>("ClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)")
+                        .HasColumnName("email");
+
+                    b.Property<long?>("EntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry_id");
+
+                    b.Property<long?>("RegisteredClientId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("registered_client_id");
+
+                    b.HasKey("InviteId")
+                        .HasName("email_invites_pkey");
+
+                    b.HasIndex("ClientId")
+                        .HasDatabaseName("ix_email_invites_client_id");
+
+                    b.HasIndex("EntryId");
+
+                    b.HasIndex("CampaignId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_email_invites_campaign_email");
+
+                    b.ToTable("email_invites", (string)null);
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.PasswordResetToken", b =>
@@ -1103,6 +1223,10 @@ namespace Viralt.Infra.Migrations
                         .HasMaxLength(180)
                         .HasColumnType("character varying(180)")
                         .HasColumnName("email");
+
+                    b.Property<DateTime?>("EmailConfirmedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("email_confirmed_at");
 
                     b.Property<int>("FailedLoginCount")
                         .ValueGeneratedOnAdd()
@@ -1413,6 +1537,47 @@ namespace Viralt.Infra.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("Reward");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.EmailConfirmationToken", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .HasConstraintName("fk_client_email_confirmation_token");
+
+                    b.HasOne("Viralt.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .HasConstraintName("fk_user_email_confirmation_token");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.EmailInvite", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.Campaign", "Campaign")
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_email_invite");
+
+                    b.HasOne("Viralt.Domain.Models.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .IsRequired()
+                        .HasConstraintName("fk_client_email_invite");
+
+                    b.HasOne("Viralt.Domain.Models.CampaignEntry", null)
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .HasConstraintName("fk_campaign_entry_email_invite");
+
+                    b.Navigation("Campaign");
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.PasswordResetToken", b =>

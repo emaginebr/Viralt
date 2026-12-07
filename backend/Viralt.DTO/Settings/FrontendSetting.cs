@@ -5,7 +5,8 @@ namespace Viralt.DTO.Settings
     {
         public const string SECTION = "Frontend";
 
-        /// <summary>Public base URL of the frontend, used to build the password reset link.</summary>
+        /// <summary>Public base URL of the frontend, used to build the links of the e-mails
+        /// (password reset, e-mail confirmation, invites).</summary>
         public string BaseUrl { get; set; } = string.Empty;
     }
 }

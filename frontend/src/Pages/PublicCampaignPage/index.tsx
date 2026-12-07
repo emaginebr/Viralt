@@ -1,21 +1,25 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { publicService, toLocalClientEntry } from '../../Services/publicService';
 import {
-  ApiError, buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
+  ApiError, buildReferralLink, loadParticipantHasEmail, loadParticipantReferralCode, loadParticipantToken,
+  saveParticipantHasEmail, saveParticipantToken,
 } from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
-import type { LeaderboardEntry, ClientEntry } from '../../Services/publicService';
+import type { LeaderboardEntry, ClientEntry, MyInviteInfo } from '../../Services/publicService';
 import type {
-  EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData, EntrySubmissionInput,
+  EmailInviteOutcome, EmailSendOutcome, EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData,
+  EntrySubmissionInput,
 } from '../../types/campaignEntry';
 import {
-  getEntryMethodState, hasPendingMandatory, isCampaignOpen, isEntryShownToParticipant, isInlineRefusal,
+  DONE_STATES, getEntryMethodState, hasPendingMandatory, isCampaignOpen, isEntryShownToParticipant, isInlineRefusal,
   latestCompletionValues, toCompletionOutcome,
 } from '../../Services/entryMethodState';
+import { getEntryActionKind } from '../../Services/entryActionCatalog';
+import type { CampaignReturnState } from '../ConfirmParticipantEmailPage';
 import { resolveImageSrc } from '../../Services/imageUrl';
 import CampaignPageView from '../../Components/CampaignPageView';
 import LanguageSelect from '../../Components/LanguageSelect';
@@ -52,6 +56,16 @@ const PublicCampaignPage = () => {
   const [myEntries, setMyEntries] = useState<ClientEntry[]>([]);
   const [completingId, setCompletingId] = useState<number | null>(null);
   const [serverTotal, setServerTotal] = useState<number | null>(null);
+  // Feature 010: e-mail confirmation (50, rule 4b) and e-mail invites (51)
+  /** `myParticipant.emailVerified`; null while unknown (no gate) */
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  /** False when the participant registered without e-mail (flag kept per slug, never the address) */
+  const [participantHasEmail, setParticipantHasEmail] = useState(true);
+  /** The address typed at sign-up in this session (memory only) */
+  const [participantEmail, setParticipantEmail] = useState<string | null>(null);
+  const [myInvites, setMyInvites] = useState<MyInviteInfo[]>([]);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [liveMessage, setLiveMessage] = useState('');
   const successTitleRef = useRef<HTMLHeadingElement>(null);
   const focusSuccessRef = useRef(false);
@@ -67,6 +81,28 @@ const PublicCampaignPage = () => {
   /** Announces in the page's aria-live region (a repeated text is still announced). */
   const announce = useCallback((message: string) => {
     setLiveMessage((prev) => (prev === message ? `${message} ` : message));
+  }, []);
+
+  /**
+   * Feature 010: `myParticipant.emailVerified` (rule 4b and the confirm-e-mail card) and, when the
+   * campaign has an e-mail invite task, `myInvites`. Failures keep the previous state.
+   */
+  const loadParticipantState = useCallback((token: string, methods: readonly EntryMethodData[]) => {
+    publicService.getMyParticipant(token)
+      .then((info) => setEmailVerified(info ? info.emailVerified : null))
+      .catch(() => { /* no gate when unknown: the server still applies the rule */ });
+    if (methods.some((entry) => getEntryActionKind(entry.entryType) === 'emailInvite')) {
+      publicService.getMyInvites(token).then(setMyInvites).catch(() => { /* keeps the list */ });
+    }
+  }, []);
+
+  // Back from `/c/:slug/confirm-email` (router state): "E-mail confirmado. As tarefas foram liberadas."
+  const unlockAnnounceRef = useRef(!!(location.state as CampaignReturnState | null)?.emailConfirmed);
+  useEffect(() => {
+    if (!unlockAnnounceRef.current) return;
+    // Announced once: a reload does not repeat it.
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load campaign data on mount
@@ -101,8 +137,10 @@ const PublicCampaignPage = () => {
           if (storedToken) {
             setMyToken(storedToken);
             setMyReferralCode(loadParticipantReferralCode(slug));
+            setParticipantHasEmail(loadParticipantHasEmail(slug));
             setRegistered(true);
             publicService.getMyEntries(storedToken).then(setMyEntries).catch(() => { /* ok */ });
+            loadParticipantState(storedToken, details?.entryMethods ?? []);
           }
         }
       } catch (err) {
@@ -115,6 +153,16 @@ const PublicCampaignPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
+  // The live region exists only after the loading: the announcement waits for it.
+  useEffect(() => {
+    if (loading || !unlockAnnounceRef.current) return undefined;
+    const timer = window.setTimeout(() => {
+      unlockAnnounceRef.current = false;
+      announce(t('confirmEmail.unlockedAnnounce'));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [loading, announce, t]);
+
   // Open Graph image = the cover, by its resolved URL (T045).
   useEffect(() => {
     if (!campaign) return;
@@ -123,11 +171,20 @@ const PublicCampaignPage = () => {
   }, [campaign]);
 
   // Registration succeeded (the form already called publicService.register)
-  const handleRegistered = useCallback(async (token: string, referralCode: string | null) => {
-    if (slug) saveParticipantToken(slug, token, referralCode);
+  const handleRegistered = useCallback(async (token: string, referralCode: string | null, email: string | null = null) => {
+    const hasEmail = !!email;
+    if (slug) {
+      saveParticipantToken(slug, token, referralCode);
+      saveParticipantHasEmail(slug, hasEmail);
+    }
     focusSuccessRef.current = true;
     setMyToken(token);
     setMyReferralCode(referralCode);
+    setParticipantEmail(email);
+    setParticipantHasEmail(hasEmail);
+    // A new participant has not confirmed the e-mail yet (the sign-up sent the link when required).
+    setEmailVerified(false);
+    setMyInvites([]);
     setRegistered(true);
     setServerTotal(0);
     setLiveMessage(t('public.success_title'));
@@ -137,6 +194,56 @@ const PublicCampaignPage = () => {
       setMyEntries(entries);
     } catch { /* ok */ }
   }, [slug, t]);
+
+  /** Participant state again (EMAIL_ALREADY_CONFIRMED, EMAIL_NOT_CONFIRMED…): the server decides. */
+  const reloadParticipant = useCallback(() => {
+    if (!myToken) return;
+    publicService.getMyEntries(myToken).then(setMyEntries).catch(() => { /* keeps the rows */ });
+    loadParticipantState(myToken, entryMethods);
+  }, [myToken, entryMethods, loadParticipantState]);
+
+  /** `EMAIL_REQUIRED` came back: the participant has no e-mail (cards 4, 47, 50 and rule 4b). */
+  const handleEmailRequired = useCallback(() => {
+    setParticipantHasEmail(false);
+    if (slug) saveParticipantHasEmail(slug, false);
+  }, [slug]);
+
+  /** `send-confirmation` (card 50 and the notice of §35.4). */
+  const handleSendConfirmation = useCallback(async (): Promise<EmailSendOutcome> => {
+    if (!myToken) return { ok: false, code: 'client_not_found' };
+    try {
+      const result = await publicService.sendConfirmation(myToken);
+      if (result.sucesso) return { ok: true };
+      if (result.code === 'EMAIL_ALREADY_CONFIRMED') reloadParticipant();
+      if (result.code === 'EMAIL_REQUIRED') handleEmailRequired();
+      return { ok: false, code: result.code ?? null, retryAfterSeconds: result.retryAfterSeconds ?? null };
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        return { ok: false, rateLimited: true, retryAfterSeconds: err.retryAfterSeconds };
+      }
+      return { ok: false, network: true };
+    }
+  }, [myToken, reloadParticipant, handleEmailRequired]);
+
+  /** `invite-friends` (card 51): the rows and the list come again from the server. */
+  const handleInviteFriends = useCallback(async (entryMethodId: number, emails: string[]): Promise<EmailInviteOutcome> => {
+    if (!myToken) return { ok: false, code: 'client_not_found', results: [], entriesEarned: 0 };
+    try {
+      const result = await publicService.inviteFriends({ token: myToken, entryId: entryMethodId, emails });
+      const results = (result.results ?? []).map((item) => ({ email: item.email, status: item.status }));
+      const earned = result.entriesEarned ?? 0;
+      if (typeof result.totalEntries === 'number') setServerTotal(result.totalEntries);
+      if (result.code === 'EMAIL_NOT_CONFIRMED') setEmailVerified(false);
+      // The form announces the summary itself ("2 convites enviados: +4 pontos.").
+      publicService.getMyEntries(myToken).then(setMyEntries).catch(() => { /* keeps the rows */ });
+      publicService.getMyInvites(myToken).then(setMyInvites).catch(() => { /* keeps the list */ });
+      return { ok: result.sucesso, code: result.code ?? null, results, entriesEarned: earned };
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) return { ok: false, rateLimited: true, results: [], entriesEarned: 0 };
+      if (err instanceof ApiError && err.status === 400) return { ok: false, invalidRequest: true, results: [], entriesEarned: 0 };
+      return { ok: false, network: true, results: [], entriesEarned: 0 };
+    }
+  }, [myToken]);
 
   // Focus goes to the success heading once the form is replaced (not when a stored token is restored)
   useEffect(() => {
@@ -171,6 +278,8 @@ const PublicCampaignPage = () => {
       });
       const outcome = toCompletionOutcome(result);
       if (!result.sucesso) {
+        // Rule 4b (feature 010): the cards move to "Aguardando e-mail" (no toast).
+        if (result.code === 'EMAIL_NOT_CONFIRMED') setEmailVerified(false);
         if (!isInlineRefusal(result.code)) {
           // The API message is not localized: the text always comes from the code.
           toast.error(t(`entryMethod.errors.${result.code ?? 'unknown'}`, {
@@ -227,6 +336,7 @@ const PublicCampaignPage = () => {
         orderNumber: submission.orderNumber ?? null,
       });
       if (!result.sucesso) {
+        if (result.code === 'EMAIL_NOT_CONFIRMED') setEmailVerified(false);
         if (!isInlineRefusal(result.code)) {
           toast.error(t(`entryMethod.errors.${result.code ?? 'unknown'}`, {
             count: result.pointsMissing ?? 0,
@@ -313,7 +423,10 @@ const PublicCampaignPage = () => {
   // Entry states (data-model §6), in the campaign timezone; a visitor has no completions yet.
   const completions = registered ? myEntries : [];
   const campaignOpen = isCampaignOpen(campaign, now);
-  const pendingMandatory = hasPendingMandatory(entryMethods, completions);
+  // A mandatory "Confirmar e-mail" never blocks a participant without e-mail (feature 010).
+  const pendingMandatory = hasPendingMandatory(entryMethods, completions, { participantHasEmail });
+  // Rule 4b: campaign that requires a confirmed e-mail and a participant who has not confirmed it.
+  const emailNotConfirmed = registered && !!campaign.requireEmailVerification && emailVerified === false;
   const entryStates = new Map(entryMethods.map((entry) => [
     entry.entryMethodId,
     getEntryMethodState({
@@ -324,12 +437,11 @@ const PublicCampaignPage = () => {
       campaignOpen,
       timezone: campaign.timezone,
       now,
+      emailNotConfirmed,
     }),
   ]));
   // "N de M concluídas": approved tasks (a submission in review or rejected is not done yet).
-  const completedCount = [...entryStates.values()]
-    .filter((result) => result.state === 'done' || result.state === 'doneToday' || result.state === 'referralCapped')
-    .length;
+  const completedCount = [...entryStates.values()].filter((result) => DONE_STATES.has(result.state)).length;
 
   // Logo by its resolved URL (`logoImageUrl`); a legacy link still works (feature 007).
   const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
@@ -400,6 +512,14 @@ const PublicCampaignPage = () => {
           completions={completions}
           onJoinFirst={handleJoinFirst}
           onCopyLink={handleCopy}
+          participantEmail={participantEmail}
+          participantHasEmail={participantHasEmail}
+          emailVerified={registered ? emailVerified : null}
+          invites={myInvites}
+          onSendConfirmation={handleSendConfirmation}
+          onEmailConfirmedElsewhere={reloadParticipant}
+          onEmailRequired={handleEmailRequired}
+          onInviteFriends={handleInviteFriends}
         />
       </main>
 
