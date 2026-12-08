@@ -5,7 +5,10 @@ import type { CampaignBuilderFormState } from '../types/campaignBuilder';
 import type { EntryMethodStateResult } from './entryMethodState';
 import type { LeaderboardEntry } from './publicService';
 import { needsTargetUrl } from './entryMethodValidation';
-import { hasExtraField } from './entryActionCatalog';
+import {
+  INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, hasExtraField, isInstagramEntryAction,
+} from './entryActionCatalog';
+import { normalizeHashtags, normalizeInstagramPost, normalizeInstagramProfile } from './instagram';
 import { wallTimeToUtcIso } from './calendarLinks';
 import { normalizeSurveyForSave } from './entrySurvey';
 import { resolveImageSrc } from './imageUrl';
@@ -106,6 +109,16 @@ export const buildPreviewModel = (
   // Unsaved items have no id: negative ids keep the keys and element ids unique.
   const entryMethods: EntryMethodData[] = entryItems.map((item, index): EntryMethodData => {
     const unlockAfterPoints = item.mandatory ? 0 : Math.max(0, Number.isFinite(item.unlockAfterPoints) ? item.unlockAfterPoints : 0);
+    const isInstagram = isInstagramEntryAction(item.entryType);
+    // Instagram (components.md §37.6): the normalized profile/post at once; no valid target = no link.
+    const instagramUrl = !isInstagram
+      ? null
+      : INSTAGRAM_PROFILE_TYPES.has(item.entryType)
+        ? normalizeInstagramProfile(item.targetUrl)
+        : INSTAGRAM_POST_TYPES.has(item.entryType) ? normalizeInstagramPost(item.targetUrl)?.url ?? null : null;
+    const label = hasExtraField(item.entryType, 'entryLabel')
+      ? orNull(isInstagram ? normalizeHashtags(item.entryLabel) : (item.entryLabel ?? '').trim())
+      : null;
     return {
       entryMethodId: item.entryId ?? -(index + 1),
       title: item.title.trim(),
@@ -113,14 +126,14 @@ export const buildPreviewModel = (
       points: Number.isFinite(item.entries) ? item.entries : 0,
       entryType: item.entryType,
       icon: null,
-      url: needsTargetUrl(item.entryType) ? orNull(item.targetUrl.trim()) : null,
+      url: isInstagram ? instagramUrl : needsTargetUrl(item.entryType) ? orNull(item.targetUrl.trim()) : null,
       daily: item.daily,
       mandatory: item.mandatory,
       unlockAfterPoints,
       sortOrder: index,
       // Answer actions (feature 008): the form fields are reflected at once. The secret code
       // (`entryValue`) never goes to the preview (§27.8).
-      entryLabel: hasExtraField(item.entryType, 'entryLabel') ? orNull((item.entryLabel ?? '').trim()) : null,
+      entryLabel: label,
       instructions: hasExtraField(item.entryType, 'instructions') ? orNull((item.instructions ?? '').trim()) : null,
       eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, basic.timezone) : null,
       eventEndAt: hasExtraField(item.entryType, 'eventEndAt') ? wallTimeToUtcIso(item.eventEndAt, basic.timezone) : null,
@@ -130,6 +143,8 @@ export const buildPreviewModel = (
       minPreviousCampaigns: hasExtraField(item.entryType, 'minPreviousCampaigns') && Number.isFinite(item.minPreviousCampaigns)
         ? item.minPreviousCampaigns : null,
       survey: hasExtraField(item.entryType, 'survey') ? normalizeSurveyForSave(item.survey) : null,
+      // Feature 011: minimum of friends (55).
+      minMentions: hasExtraField(item.entryType, 'minMentions') && Number.isFinite(item.minMentions) ? item.minMentions : null,
     };
   });
 

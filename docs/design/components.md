@@ -2311,6 +2311,208 @@ e-mails ficam em [`email/`](./email/README.md).
 
 ---
 
+## 37. Cartões públicos de Instagram (feature 011, D2)
+
+> Feature `specs/011-instagram-entry-methods` (T003). Fonte: `spec.md` US1–US3, FR-008, FR-013,
+> `contracts/frontend-ui.md` §2, `contracts/api.md` e `research.md` R7, R11. Mockup:
+> [`mockups/instagram-entry-cards.html`](./mockups/instagram-entry-cards.html) (tons claro e escuro
+> da campanha até 375 px; claro até 560 px). Alvo: `Components/EntryMethodCard` (`InstagramCard.tsx`).
+> Construtor: [`entry-methods.md` §12](./entry-methods.md#12-instagram-construtor-feature-011-d1).
+> Sem token novo. **Status: aguardando o gate T008.**
+>
+> **Revisão (decisão de produto):** as 7 ações (2, 52–57) usam **um único fluxo**: "O que fazer",
+> passo 1 com "Abrir no Instagram", passo 2 com "Já fiz" e pontos na hora, inclusive o 57. Saíram
+> o formulário de comprovante, o campo do @ do participante e os estados em análise, recusado e
+> aprovado dos cartões de Instagram. **Regra de texto:** nada no cartão fala em verificação,
+> confiança, comprovante, moderação ou aprovação do organizador.
+
+Vale tudo do §27 e do §31: cabeçalho com tile, título (`title`), selos Obrigatória/Diária e selo de
+pontos; `aria-disabled` em vez de `disabled`; anúncio "+N pontos!…" pela região `aria-live` da
+página; foco no botão de estado depois do sucesso; Preview inerte.
+
+### 37.1 Tile e anatomia
+
+- **Tile**: `bg-primary text-primary-foreground` com o glifo da ação e o selo `faInstagram` no canto
+  (entry-methods.md §12.1). Nunca a cor da marca Instagram. Na página da campanha, `--color-primary`
+  é a cor do organizador (`campaignTheme.ts`), e o `primary-foreground` calculado garante o
+  contraste (tokens.md, regra do "maior contraste"). O tile acompanha a campanha.
+- **Bloco "O que fazer"** (`{id}-ask`), logo abaixo do cabeçalho:
+  `flex flex-col gap-1.5 rounded-md bg-surface-2 px-3 py-2.5`, sobretítulo
+  `text-xs font-semibold uppercase tracking-wide text-muted-foreground` "O que fazer" e o texto da
+  ação em `text-base` com o alvo em **negrito**. Ele entra no `aria-describedby` do "Já fiz".
+
+| Tipo | Texto da ação (pt) | Extra no bloco |
+|---|---|---|
+| 2 | Seguir **@marca** | — |
+| 52 | Visitar **@marca** | — |
+| 53 | Curtir a publicação | — |
+| 54 | Comentar na publicação | com palavra: linha "Use a palavra: **{palavra}**" (`font-mono`) + botão **Copiar** |
+| 55 | Comentar marcando **{n} amigos** (1: "1 amigo") | — |
+| 56 | Compartilhar a publicação | — |
+| 57 | Publicar com **{hashtags}** (`font-mono`) + botão **Copiar** | instruções acima (`whitespace-pre-line break-words`); com menção, linha "E marcar **@marca** no post." + botão **Copiar**. Só menção, sem hashtag: "Publicar marcando **@marca**" + **Copiar** |
+
+- **Copiar** (palavra, hashtags e menção): Button `outline` `min-h-11`, `fa-regular fa-copy` +
+  "Copiar" e o nome acessível "Copiar a palavra “{palavra}”" / "Copiar as hashtags" / "Copiar a
+  marcação @marca". Comportamento do §31.2: o texto vira "Copiado" com `fa-check` por 2 s e a
+  região da página anuncia "Copiado.". Em caso de falha, o texto é selecionado e o anúncio é o do
+  §31.2. Copiar ajuda quem está no celular a colar a palavra, as hashtags e o @ sem erro de
+  digitação. A linha do texto + Copiar quebra (`flex flex-wrap items-center justify-between gap-2`).
+- **Alvo (FR-013)**: o botão/link **Abrir no Instagram** é um `<a>` com o visual de botão,
+  `href` = `targetUrl` normalizado, `target="_blank" rel="noopener noreferrer"`, `faInstagram` à
+  esquerda e `fa-arrow-up-right-from-square` à direita (`aria-hidden`). O nome acessível segue o
+  WCAG 2.5.3, começando pelo texto visível: "Abrir no Instagram: @marca (abre em nova aba)" ou
+  "Abrir no Instagram: publicação (abre em nova aba)".
+  - **57 com perfil a mencionar**: o link abre esse perfil (nome "Abrir no Instagram: @marca (abre
+    em nova aba)").
+  - **57 sem perfil a mencionar**: o link abre `https://www.instagram.com/` (nome "Abrir no
+    Instagram (abre em nova aba)"), para o fluxo ser o mesmo nas 7 ações. **Decisão a confirmar no
+    gate T008.**
+
+### 37.2 Selo de pontos e selos
+
+- "+N pontos", como no §27. O selo Diária (`fa-rotate`, `bg-info-subtle text-foreground` + ícone
+  `text-info`) aparece em 52, 56 e 57 quando a tarefa é diária. Obrigatória funciona como no §3.1
+  (cartão com `border-2 border-primary`).
+
+### 37.3 Fluxo único: Abrir no Instagram, passos e Já fiz
+
+```html
+<div class="m-ask" id="{id}-ask">…</div>
+<ol class="flex flex-col gap-3">
+  <li><p class="flex items-center gap-2 text-sm font-semibold"><span class="(passo) grid size-6 rounded-full bg-secondary text-secondary-foreground text-xs" aria-hidden="true">1</span>{instrução do passo 1}</p>
+      <a … class="(Button accent) min-h-12 w-full">faInstagram Abrir no Instagram <span class="sr-only">: @marca (abre em nova aba)</span> ↗</a></li>
+  <li><p …><span …>2</span>Volte aqui e confirme.</p>
+      <button type="button" aria-describedby="{id}-ask {id}-hint" class="(Button outline) min-h-12 w-full">fa-check Já fiz<span class="sr-only">: {título}, +N pontos</span></button></li>
+</ol>
+<p id="{id}-hint" class="text-sm text-muted-foreground">Os pontos entram assim que você tocar em “Já fiz”.</p>
+```
+
+- **Instrução do passo 1** por tipo:
+
+| Tipo | pt |
+|---|---|
+| 2 | Abra o perfil e toque em “Seguir”. |
+| 52 | Abra o perfil no Instagram. |
+| 53 | Abra a publicação e toque no coração. |
+| 54 | Abra a publicação e comente. |
+| 55 | Abra a publicação e comente marcando {n} amigos. (1: "marcando 1 amigo") |
+| 56 | Abra a publicação e compartilhe. |
+| 57 | Publique no seu perfil com as hashtags e a marcação. (só hashtags: "Publique no seu perfil com as hashtags."; só menção: "Publique no seu perfil com a marcação.") |
+
+- **Os dois botões ficam sempre ativos.** Não exigimos abrir antes de confirmar: quem já segue o
+  perfil não precisa abrir, e no celular o link pode ir direto para o app sem que a página perceba
+  o clique. O que muda é o **destaque**: antes de abrir, "Abrir no Instagram" é `accent` e "Já fiz"
+  é `outline`; depois do clique em "Abrir", eles trocam. O foco não se move, porque a pessoa está
+  em outra aba e volta para o mesmo lugar.
+- Os números dos passos são decorativos; a `<ol>` já dá a ordem.
+- **Já fiz** chama o `complete-entry` (R7) nas 7 ações. Enquanto registra: Spinner + "Registrando…",
+  `aria-busy`. Sucesso: card `done` ("Concluída") ou `doneToday` (§37.5), selo de pontos com
+  `motion-safe:animate-pop-in`, anúncio "+N pontos! Você tem T pontos." e foco no botão de estado.
+- **Erro do servidor** (`code`): toast `error` com `entryMethod.errors.<code>` (§39.2) e o cartão
+  volta ao estado anterior, como no §3.2.
+
+### 37.4 (removido) Formulário de comprovante
+
+O `InstagramProofForm` (campo "Seu @ no Instagram", link **ou** print, "Enviar comprovante") não
+existe mais. Nenhum cartão de Instagram pede @, link ou arquivo; o 57 segue o §37.3 como os outros.
+
+### 37.5 Estados
+
+| Estado | Cartão | Botão | Apoio |
+|---|---|---|---|
+| **Disponível** | normal (obrigatória: `border-2 border-primary`) | "Abrir no Instagram" + "Já fiz" (§37.3) | "Os pontos entram assim que você tocar em “Já fiz”." |
+| **Concluída** (`done`) | `done` | "Concluída" | — |
+| **Concluída hoje** (`doneToday`, 52/56/57 diárias) | `done` | "Concluída hoje" | `fa-clock`: "Volte amanhã para {visitar @marca de novo / compartilhar de novo / publicar de novo}." |
+| Bloqueada, aguardando obrigatória, encerrada, aguardando e-mail (§34.4), não inscrito | §3.2 | CTA bloqueado com o rótulo da ação (§39.1) | §3.2. O bloco "O que fazer" continua visível; "Abrir no Instagram" e "Já fiz" não aparecem |
+
+- **Não inscrito**: o CTA é o rótulo da ação (§39.1, ex.: "Seguir @marca") e chama `onJoinFirst`,
+  sem abrir o Instagram, como no §3.2.
+- Os estados `pending` e `rejected` do §31.7 continuam existindo só para 5 e 16; nenhum cartão de
+  Instagram os usa.
+
+### 37.6 Preview e widget
+
+- **Preview** (inerte): mostra os dois passos. O bloco "O que fazer" reflete o construtor na hora
+  (perfil normalizado, palavra, quantidade de amigos, hashtags, menção e instruções). Sem alvo
+  válido, o bloco mostra "@perfil" / "a publicação" e o link "Abrir" fica sem `href`.
+- **Widget**: mesmo cartão. O link abre em nova aba fora do iframe.
+- A tarefa sem alvo válido (dado antigo) segue o §9.3: não aparece na página pública nem no widget.
+  O 57 sem menção é válido com hashtags e usa o alvo do §37.1.
+
+### 37.7 Checklist de acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Estrutura (1.3.1) | passos em `<ol>`; "O que fazer" e o apoio no `aria-describedby` do "Já fiz" |
+| Links externos (2.4.4, 3.2.5) | "Abrir no Instagram" com `target="_blank" rel="noopener noreferrer"`, ícone ↗ e `sr-only` "(abre em nova aba)"; nome começa pelo texto visível |
+| Mensagens de status (4.1.3) | "+N pontos!…" e "Copiado." pela região `aria-live="polite"` da página |
+| Estado não só por cor (1.4.1) | "Concluída hoje" e "Volte amanhã" sempre em texto + ícone; o destaque Abrir/Já fiz é também a ordem numerada |
+| Alvos | botões `min-h-12`; Copiar `min-h-11` |
+| Reflow (1.4.10) | @, URLs e hashtags com `break-all`/`break-words`; as linhas com Copiar quebram (`flex-wrap`); sem rolagem de 375 a 1280 px (conferido no mockup a 375 e 1280) |
+| Contraste | só pares do tema: `primary-foreground`/`primary` no tile; `foreground` sobre `surface-2` e `success-subtle`; `secondary-foreground`/`secondary` nos números dos passos; quadros A e B provam os dois tons |
+
+---
+
+## 38. (removido) Comprovantes de Instagram na moderação (feature 011, D2)
+
+Com o fluxo único do §37.3, tarefas de Instagram não geram envios. A aba **Envios** de
+Participantes continua exatamente como no §32 (só 5 e 16): título, estado vazio e modal "Recusar
+envio" voltam aos textos do §32/§33.3. Saíram o item de Instagram na lista (@ do participante com
+"Ver perfil", "Abrir comprovante", miniatura do print) e o bloco "O que foi pedido".
+
+---
+
+## 39. Textos (pt) da feature 011
+
+Chaves sugeridas; `react-developer` traduz en e es (termos-chave e CTAs en/es abaixo). Construtor:
+entry-methods.md §12.10.
+
+### 39.1 Cartão público (`entryActions.<key>.*`, `instagram.*`)
+
+| Chave | pt | en | es |
+|---|---|---|---|
+| `entryActions.instagramFollow.cta` | Seguir {{handle}} | Follow {{handle}} | Seguir a {{handle}} |
+| `entryActions.instagramVisitProfile.cta` | Visitar {{handle}} | Visit {{handle}} | Visitar {{handle}} |
+| `entryActions.instagramLike.cta` | Curtir a publicação | Like the post | Dar me gusta a la publicación |
+| `entryActions.instagramComment.cta` | Comentar na publicação | Comment on the post | Comentar en la publicación |
+| `entryActions.instagramTagFriends.cta_one` / `_other` | Comentar marcando 1 amigo / Comentar marcando {{count}} amigos | Comment tagging 1 friend / … {{count}} friends | Comentar etiquetando a 1 amigo / … a {{count}} amigos |
+| `entryActions.instagramShare.cta` | Compartilhar a publicação | Share the post | Compartir la publicación |
+| `entryActions.instagramPublishPost.cta` / `ctaMention` | Publicar com {{hashtags}} / Publicar marcando {{handle}} | Post with {{hashtags}} / Post tagging {{handle}} | Publicar con {{hashtags}} / Publicar etiquetando a {{handle}} |
+| `instagram.ask` | O que fazer | What to do | Qué hacer |
+| `instagram.keyword` | Use a palavra: {{keyword}} | Use the word: {{keyword}} | Usa la palabra: {{keyword}} |
+| `instagram.mention` | E marcar {{handle}} no post. | And tag {{handle}} in the post. | Y etiquetar a {{handle}} en el post. |
+| `instagram.copy` / `copied` / `copyKeyword` / `copyHashtags` / `copyMention` | Copiar / Copiado / Copiar a palavra “{{keyword}}” / Copiar as hashtags / Copiar a marcação {{handle}} | Copy / Copied / Copy the word “{{keyword}}” / Copy the hashtags / Copy the tag {{handle}} | Copiar / Copiado / Copiar la palabra “{{keyword}}” / Copiar los hashtags / Copiar la etiqueta {{handle}} |
+| `instagram.open` / `openTargetProfile` / `openTargetPost` / `openTargetApp` | Abrir no Instagram / {{handle}} (abre em nova aba) / publicação (abre em nova aba) / (abre em nova aba) | Open in Instagram / {{handle}} (opens in a new tab) / post (opens in a new tab) / (opens in a new tab) | Abrir en Instagram / {{handle}} (se abre en una pestaña nueva) / publicación (se abre en una pestaña nueva) / (se abre en una pestaña nueva) |
+| `instagram.step1.<key>` | §37.3 (tabela) | | |
+| `instagram.step1.instagramPublishPost` / `…HashtagsOnly` / `…MentionOnly` | Publique no seu perfil com as hashtags e a marcação. / Publique no seu perfil com as hashtags. / Publique no seu perfil com a marcação. | Post on your profile with the hashtags and the tag. / Post on your profile with the hashtags. / Post on your profile with the tag. | Publica en tu perfil con los hashtags y la etiqueta. / Publica en tu perfil con los hashtags. / Publica en tu perfil con la etiqueta. |
+| `instagram.step2` / `done` / `hint` | Volte aqui e confirme. / Já fiz / Os pontos entram assim que você tocar em “Já fiz”. | Come back and confirm. / I did it / You get the points as soon as you tap “I did it”. | Vuelve y confirma. / Ya lo hice / Los puntos se suman cuando tocas “Ya lo hice”. |
+| `instagram.registering` | Registrando… | Saving… | Registrando… |
+| `instagram.daily.comeBack.visit` / `share` / `publish` | Volte amanhã para visitar {{handle}} de novo. / Volte amanhã para compartilhar de novo. / Volte amanhã para publicar de novo. | Come back tomorrow to visit {{handle}} again. / Come back tomorrow to share again. / Come back tomorrow to post again. | Vuelve mañana para visitar {{handle}} de nuevo. / Vuelve mañana para compartir de nuevo. / Vuelve mañana para publicar de nuevo. |
+
+Os textos "Concluída" e "Concluída hoje" usam as chaves que já existem (entry-methods.md §3.2).
+
+**Chaves a remover** (não devem existir em nenhum idioma): `instagram.trust.*` (passam a
+`instagram.step1.*`, `step2`, `done`, `hint` e `registering`, sem o segmento `trust`),
+`instagram.proof.*` (formulário, @, link, print, enviado, em análise, aprovado, `nowRequired`) e
+`entryActions.instagramShare.ctaStory`.
+
+### 39.2 Erros (`entryMethod.errors.<code>`)
+
+| `code` | pt |
+|---|---|
+| `already_completed_today` | Você já fez esta tarefa hoje. Volte amanhã. |
+| demais (`MANDATORY_FIRST`, encerrada, e-mail não confirmado…) | (existentes, §30.2, §33.2 e §36.3) |
+
+Saem da feature 011: `HANDLE_REQUIRED`, `INVALID_INSTAGRAM_HANDLE`, `INSTAGRAM_HANDLE_TAKEN`,
+`INSTAGRAM_HANDLE_LOCKED`, `PROOF_REQUIRED` e `INVALID_PROOF_URL`, com as traduções en/es.
+
+### 39.3 (removido) Moderação (`participantList.*`)
+
+As chaves `submissions.ig*` e `submissions.igReq.*` saem. `submissions.emptyAll` volta ao texto
+do §33.3.
+
+---
+
 ## Apêndice A: migração de classes
 
 Busca feita em `frontend/src` (sem testes). Trocar conforme a tabela; o resto do código não precisa

@@ -8,7 +8,9 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { faGoogle } from '@fortawesome/free-brands-svg-icons';
 import { Badge, DropdownMenu, Spinner, cn } from '../ui';
-import { DEFAULT_ENTRY_ACTION_ICON, entryActionTileStyle, getEntryAction } from '../../Services/entryActionCatalog';
+import {
+  DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, entryActionTileStyle, getEntryAction,
+} from '../../Services/entryActionCatalog';
 import {
   countEmailInvites, countReferrals, emailInviteLimit, isPendingCompletion, isRejectedCompletion, latestCompletionOf,
   type EntryCompletionInput, type EntryMethodStateName,
@@ -22,9 +24,11 @@ import type {
   EmailInviteOutcome, EmailSendOutcome, EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData,
   EntrySubmissionInput,
 } from '../../types/campaignEntry';
+import InstagramBadge from '../InstagramBadge';
 import AnswerForm, { type AnswerKind } from './AnswerForm';
 import ConfirmEmailCard from './ConfirmEmailCard';
 import ConsentForm from './ConsentForm';
+import { InstagramAsk, InstagramTrustBody, instagramActionText, instagramTargetHandle } from './InstagramCard';
 import InviteFriendsForm, { InviteList } from './InviteFriendsForm';
 import ReferralCard, { ReferralCounter } from './ReferralCard';
 import SurveyForm from './SurveyForm';
@@ -131,7 +135,7 @@ const LEVEL3_FORM_KINDS: ReadonlySet<string> = new Set(['upload', 'purchase', 's
 /** Kinds whose preview shows the body "as if registered" (§27.8 and §31.8). */
 const PREVIEW_BODY_KINDS: ReadonlySet<string> = new Set([
   'question', 'secretCode', 'wallet', 'calendar', 'referral', 'newsletter', 'upload', 'purchase', 'survey', 'loyalty',
-  'confirmEmail', 'emailInvite',
+  'confirmEmail', 'emailInvite', 'instagram',
 ]);
 
 /** Kinds that need the participant's e-mail: without it the card shows "Sem e-mail" (§31.5, §34.2). */
@@ -160,8 +164,11 @@ const EntryMethodCard = ({
   const kind = action?.kind ?? null;
   const icon = action?.icon ?? DEFAULT_ENTRY_ACTION_ICON;
   const actionLabel = action ? t(`entryActions.${action.key}.name`) : t('entryMethod.state.defaultAction');
-  // The button says what it does ("Seguir no Instagram"); unknown/unavailable types keep the name.
-  const ctaLabel = action?.ctaKey ? t(action.ctaKey) : actionLabel;
+  // Feature 011: Instagram task ("Abrir no Instagram", then "Já fiz" → complete-entry).
+  const isInstagram = kind === 'instagram';
+  // The button says what it does ("Visitar página", "Seguir @marca"); unknown/unavailable types keep the name.
+  const ctaLabel = isInstagram ? instagramActionText(t, entry) : action?.ctaKey ? t(action.ctaKey) : actionLabel;
+  const askId = `em-${entry.entryMethodId}-ask`;
   const titleId = `em-${entry.entryMethodId}-title`;
   const statusId = `em-${entry.entryMethodId}-status`;
   const lockedNoteId = `em-${entry.entryMethodId}-locked-note`;
@@ -191,8 +198,11 @@ const EntryMethodCard = ({
   const previewAsJoined = isPreview && kind !== null && PREVIEW_BODY_KINDS.has(kind);
   const blockedByEmail = isAvailable && !isPreview && (noEmail || !participantHasEmail) && kind !== null && EMAIL_KINDS.has(kind);
   // The form keeps its own "Enviando…" state (and its messages) while the page credits it.
-  const showsBody = isAvailable && (joined || previewAsJoined) && (!loading || hasForm || kind === 'confirmEmail') && !blockedByEmail;
+  const showsBody = isAvailable && (joined || previewAsJoined)
+    && (!loading || hasForm || kind === 'confirmEmail' || isInstagram) && !blockedByEmail;
   const showsForm = showsBody && hasForm;
+  // Instagram (§37.3): the two steps ("Abrir no Instagram", "Já fiz").
+  const showsInstagram = showsBody && isInstagram;
   const showsCalendar = showsBody && kind === 'calendar';
   const showsReferral = isReferral && ((state === 'available' && (joined || isPreview)) || state === 'referralCapped');
   const showsLoyalty = showsBody && kind === 'loyalty';
@@ -235,12 +245,26 @@ const EntryMethodCard = ({
   const pendingNote = (): string => {
     const pendingRow = ownRows.filter(isPendingCompletion).pop() ?? null;
     const instant = parseUtcDate(pendingRow?.completedAt ?? null);
-    if (Number.isNaN(instant)) return t('entryMethod.upload.pendingNoteNoDate', { count: entry.points });
-    return t('entryMethod.upload.pendingNote', {
+    if (Number.isNaN(instant)) {
+      return t('entryMethod.upload.pendingNoteNoDate', { count: entry.points });
+    }
+    const when = {
       count: entry.points,
       date: formatInstant(instant, timezone, i18n.language, { day: 'numeric', month: 'numeric' }),
       time: formatInstant(instant, timezone, i18n.language, { hour: '2-digit', minute: '2-digit' }),
-    });
+    };
+    return t('entryMethod.upload.pendingNote', when);
+  };
+
+  /** "Volte amanhã para…" of the daily Instagram tasks (52, 56, 57), §37.5. */
+  const instagramComeBack = (): string | null => {
+    if (!isInstagram) return null;
+    if (entry.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_VISIT_PROFILE) {
+      return t('instagram.daily.comeBack.visit', { handle: instagramTargetHandle(entry) ?? t('instagram.profilePlaceholder') });
+    }
+    if (entry.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_SHARE) return t('instagram.daily.comeBack.share');
+    if (entry.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST) return t('instagram.daily.comeBack.publish');
+    return null;
   };
 
   const view = ((): StateView => {
@@ -253,11 +277,15 @@ const EntryMethodCard = ({
     switch (state) {
       case 'done':
         return { tone: 'done', icon: faCircleCheck, iconSide: 'left', labelKey: 'entryMethod.state.done', support: null };
-      case 'doneToday':
+      case 'doneToday': {
+        const comeBack = instagramComeBack();
         return {
           tone: 'done', icon: faCircleCheck, iconSide: 'left', labelKey: 'entryMethod.state.doneToday',
-          support: { icon: faClock, text: t('entryMethod.state.doneTodayHint'), className: 'text-muted-foreground' },
+          support: comeBack
+            ? { icon: faClock, text: comeBack, className: 'text-foreground', iconClassName: 'text-muted-foreground' }
+            : { icon: faClock, text: t('entryMethod.state.doneTodayHint'), className: 'text-muted-foreground' },
         };
+      }
       case 'referralCapped':
         return { tone: 'done', icon: faFlagCheckered, iconSide: 'left', labelKey: 'entryMethod.referral.capped', support: null };
       case 'inviteCapped':
@@ -336,8 +364,9 @@ const EntryMethodCard = ({
       onJoinFirst?.();
       return;
     }
-    // The level 3 and e-mail actions complete through their own body (referral never calls the endpoint).
-    if (kind === 'referral' || level3FormKind !== null || kind === 'loyalty' || kind === 'confirmEmail' || isEmailInvite) return;
+    // The level 3, e-mail and Instagram actions complete through their own body (referral never calls the endpoint).
+    if (kind === 'referral' || level3FormKind !== null || kind === 'loyalty' || kind === 'confirmEmail' || isEmailInvite
+      || isInstagram) return;
     // Opened synchronously in the click gesture (before any await), or it is blocked as a pop-up.
     if (entry.url) window.open(entry.url, '_blank', 'noopener');
     void onComplete?.(entry.entryMethodId);
@@ -452,6 +481,7 @@ const EntryMethodCard = ({
         </p>
       );
     }
+    if (isInstagram) return null;
     if (kind === 'survey') return <p className="text-sm text-foreground">{t('entryMethod.survey.done')}</p>;
     if (kind === 'confirmEmail') return <p className="text-sm text-foreground">{t('entryMethod.confirmEmail.done')}</p>;
     if (kind === 'newsletter') return <p className="text-sm text-foreground">{t('entryMethod.newsletter.done')}</p>;
@@ -676,9 +706,27 @@ const EntryMethodCard = ({
   );
 
   const referralLocked = isReferral && (state === 'locked' || state === 'waitingMandatory');
-  const mainDescribedBy = [view.support ? statusId : null, referralLocked ? lockedNoteId : null].filter(Boolean).join(' ') || undefined;
+  // Instagram: the "O que fazer" block stays visible in every state but done (§37.5).
+  const showsInstagramAsk = isInstagram && !isDone;
+  const mainDescribedBy = [
+    showsInstagramAsk ? askId : null, view.support ? statusId : null, referralLocked ? lockedNoteId : null,
+  ].filter(Boolean).join(' ') || undefined;
 
-  const showsMainButton = !showsForm && !showsCalendar && !showsReferral && !showsLoyalty && !showsConfirmEmail && !showsInvite;
+  const showsMainButton = !showsForm && !showsCalendar && !showsReferral && !showsLoyalty && !showsConfirmEmail && !showsInvite
+    && !showsInstagram;
+
+  // --- Instagram (feature 011, components.md §37) ---
+  // Every Instagram action (2, 52–57): "Abrir no Instagram", then "Já fiz" (complete-entry).
+  const instagramBody = showsInstagram && (
+    <InstagramTrustBody
+      entry={entry}
+      askId={askId}
+      preview={isPreview}
+      loading={loading}
+      doneRef={buttonRef}
+      onDone={() => { void withDoneFocus(() => onComplete?.(entry.entryMethodId)); }}
+    />
+  );
 
   return (
     <article
@@ -693,12 +741,14 @@ const EntryMethodCard = ({
         <span
           aria-hidden="true"
           className={cn(
-            'grid size-11 shrink-0 place-items-center rounded-md text-xl',
+            'relative grid size-11 shrink-0 place-items-center rounded-md text-xl',
             isDone ? 'bg-surface text-success' : tileStyle ? 'ring-1 ring-inset ring-foreground/10' : 'bg-surface-2 text-accent',
           )}
           style={tileStyle}
         >
           <FontAwesomeIcon icon={isDone ? faCircleCheck : icon} />
+          {/* Instagram (§37.1): tile in the campaign primary + the faInstagram badge, never the brand color. */}
+          {isInstagram && !isDone && <InstagramBadge />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h3 id={titleId} className="break-words font-sans text-base font-semibold">{entry.title}</h3>
@@ -729,6 +779,9 @@ const EntryMethodCard = ({
       </div>
 
       {howToBlock}
+
+      {showsInstagramAsk && <InstagramAsk entry={entry} id={askId} preview={isPreview} />}
+      {instagramBody}
 
       {form}
 

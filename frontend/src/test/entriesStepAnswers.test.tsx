@@ -184,12 +184,12 @@ describe('EntriesStep — answer actions', () => {
 
   it('link actions (other than VisitPage) use the "Link" field with the platform placeholder', async () => {
     const user = userEvent.setup();
-    render(<Harness initial={[item(T.INSTAGRAM_FOLLOW, { title: 'Siga-nos' })]} />);
+    render(<Harness initial={[item(T.TIKTOK, { title: 'Siga-nos' })]} />);
 
     expect(document.getElementById('entry-a-summary')).toHaveTextContent('campaignBuilder.entries.summaryNoLink');
     await openForm(user);
     const link = screen.getByLabelText(/campaignBuilder\.entries\.fields\.link/);
     expect(link).toBeRequired();
-    expect(link).toHaveAttribute('placeholder', 'entryActions.instagramFollow.urlPlaceholder');
+    expect(link).toHaveAttribute('placeholder', 'entryActions.tiktok.urlPlaceholder');
   });
 });

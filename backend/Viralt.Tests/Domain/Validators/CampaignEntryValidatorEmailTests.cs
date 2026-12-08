@@ -37,7 +37,8 @@ public class CampaignEntryValidatorEmailTests
         Assert.Equal(value, (int)type);
         Assert.True(EntryActionTypes.IsEnabled(value));
         Assert.True(EntryActionTypes.IsOnceOnly(value));
-        Assert.Equal(49, EntryActionTypes.Enabled.Count);
+        // Feature 011: the Instagram actions 52–57 are enabled too (49 → 55).
+        Assert.Equal(55, EntryActionTypes.Enabled.Count);
     }
 
     [Theory]

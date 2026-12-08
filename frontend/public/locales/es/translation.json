@@ -232,6 +232,23 @@
       "summaryPointsPerInvite_other": "{{count}} puntos por invitación",
       "summaryInviteLimit_one": "Hasta 1 invitación",
       "summaryInviteLimit_other": "Hasta {{count}} invitaciones",
+      "summaryIgPost": "Publicación",
+      "summaryIgFriends_one": "{{count}} amigo",
+      "summaryIgFriends_other": "{{count}} amigos",
+      "summaryIgProfileMissing": "Perfil no informado",
+      "summaryIgProfileInvalid": "Perfil inválido",
+      "summaryIgPostMissing": "Publicación no informada",
+      "summaryIgInvalidLink": "Enlace inválido",
+      "summaryIgPublishMissing": "Hashtag o mención no informada",
+      "stats": {
+        "approved_one": "{{count}} completado",
+        "approved_other": "{{count}} completados",
+        "pending_one": "{{count}} pendiente",
+        "pending_other": "{{count}} pendientes",
+        "rejected_one": "{{count}} rechazado",
+        "rejected_other": "{{count}} rechazados",
+        "openSubmissions": "(abrir Participantes › Envíos)"
+      },
       "hasErrors": "Con errores",
       "actionsGroup": "Acciones de la tarea {{number}}",
       "moveUp": "Mover “{{label}}” hacia arriba",
@@ -338,7 +355,42 @@
           "referral": "Los puntos de invitación llegan después, cuando los amigos se inscriben: esta tarea no puede ser obligatoria.",
           "emailInvite": "Invitar amigos no puede ser obligatorio: no todos los participantes tienen amigos para invitar."
         },
-        "dailyUnset": "Esta acción no puede ser diaria. La opción se desmarcó."
+        "dailyUnset": "Esta acción no puede ser diaria. La opción se desmarcó.",
+        "igProfile": "Perfil de Instagram",
+        "igProfileHint": "Acepta @usuario, usuario o el enlace del perfil.",
+        "igProfilePlaceholder": "@tumarca o instagram.com/tumarca",
+        "igMention": "Perfil a mencionar",
+        "igMentionHint": "El post debe etiquetar este perfil. Acepta @usuario, usuario o el enlace.",
+        "igPost": "Enlace de la publicación",
+        "igPostHint": "En Instagram, toca ••• en la publicación y “Copiar enlace”. Vale post o reel.",
+        "igPostPlaceholder": "https://www.instagram.com/p/…",
+        "igKeyword": "Palabra o frase exigida (opcional)",
+        "igKeywordHint": "Aparece en la tarjeta como “Usa la palabra: …”. Vacío = cualquier comentario vale.",
+        "igKeywordPlaceholder": "Ej.: lo quiero",
+        "igMinMentions": "Cuántos amigos etiquetar, como mínimo",
+        "igMinMentionsHint_one": "La tarjeta dice: “Comentar etiquetando a {{count}} amigo”.",
+        "igMinMentionsHint_other": "La tarjeta dice: “Comentar etiquetando a {{count}} amigos”.",
+        "igPostRequirements": "Lo que el post debe tener",
+        "igPostRequirementsHint": "Indica al menos un hashtag o un perfil a mencionar.",
+        "igHashtags": "Hashtags",
+        "igHashtagsHint": "Sepáralos con espacios. Solo letras, números y _. Hasta 100 caracteres en total.",
+        "igHashtagsPlaceholder": "#tumarca #promo",
+        "igInstructions": "Instrucciones (opcional)",
+        "igInstructionsHint": "Aparece en la tarjeta, encima de los hashtags.",
+        "igProfileOk": "Perfil: {{handle}}",
+        "igPostOk": "Publicación: {{url}}",
+        "igReelOk": "Reel: {{url}}",
+        "igOpenProfile": "Abrir perfil",
+        "igOpenPost": "Abrir publicación",
+        "opensNewTab": "(se abre en una pestaña nueva)",
+        "onceOnly": "Una vez por participante",
+        "onceOnlyReason": {
+          "instagramFollow": "Solo se puede seguir un perfil una vez, por eso esta tarea no tiene la opción “Diaria”.",
+          "instagramLike": "Solo se puede dar me gusta a una publicación una vez, por eso no hay “Diaria”.",
+          "instagramComment": "Cada persona comenta una vez en esta publicación, por eso no hay “Diaria”.",
+          "instagramTagFriends": "Etiquetar amigos vale una vez por publicación, por eso no hay “Diaria”."
+        },
+        "dailyPublish": "Se puede hacer una vez al día (un post por día)."
       },
       "survey": {
         "questionsTitle": "Preguntas",
@@ -418,7 +470,21 @@
         "optionRequired": "Escribe la opción o elimínala.",
         "optionTooLong": "La opción puede tener hasta 100 caracteres.",
         "optionDuplicate": "Esta opción ya existe en esta pregunta.",
-        "duplicateReferral": "La campaña ya tiene una tarea de invitación."
+        "duplicateReferral": "La campaña ya tiene una tarea de invitación.",
+        "igProfileRequired": "Indica el perfil de Instagram.",
+        "igProfileInvalid": "Perfil inválido. Usa solo letras, números, punto y _, hasta 30 caracteres (ej.: @tumarca).",
+        "igProfileIsPost": "Este es el enlace de una publicación. Indica el perfil, como @tumarca o instagram.com/tumarca.",
+        "igProfileOtherSite": "Indica un perfil de Instagram. No se aceptan enlaces de otros sitios.",
+        "igPostRequired": "Indica el enlace de la publicación.",
+        "igPostIsProfile": "Este es el enlace de un perfil. Indica el enlace de un post o reel (instagram.com/p/… o /reel/…).",
+        "igPostOtherSite": "Indica un enlace de Instagram (post o reel). No se aceptan enlaces de otros sitios.",
+        "igPostInvalid": "Enlace de publicación inválido. En Instagram, toca ••• y “Copiar enlace”.",
+        "igHashtagInvalid": "Hashtag inválido: “{{tag}}”. Usa solo letras, números y _.",
+        "igHashtagsTooLong": "Usa hasta 100 caracteres en los hashtags.",
+        "igPublishRequirement": "Indica al menos un hashtag o un perfil a mencionar.",
+        "igKeywordTooLong": "Usa hasta 100 caracteres.",
+        "igMinMentionsRange": "Elige de 1 a 5 amigos.",
+        "igDailyNotAllowed": "Esta acción no puede ser diaria."
       },
       "warnings": {
         "unreachable_one": "Esta tarea nunca se desbloqueará: las demás tareas suman solo {{count}} punto.",
@@ -427,7 +493,9 @@
       "announce": {
         "added": "Tarea “{{label}}” agregada en la posición {{position}}.",
         "moved": "“{{label}}” movida a la posición {{position}} de {{total}}.",
-        "removed": "Tarea “{{label}}” quitada."
+        "removed": "Tarea “{{label}}” quitada.",
+        "igProfileOk": "Perfil reconocido: {{handle}}.",
+        "igPostOk": "Publicación reconocida."
       },
       "picker": {
         "title": "Elegir acción",
@@ -758,7 +826,7 @@
       "emptyPending": "Ningún envío en revisión. ¡Todo al día!",
       "emptyApproved": "Ningún envío aprobado.",
       "emptyRejected": "Ningún envío rechazado.",
-      "emptyAll": "Aún no hay envíos. Cuando un participante envíe un archivo o comprobante, aparecerá aquí.",
+      "emptyAll": "Aún no hay envíos. Cuando un participante envíe un archivo o un comprobante de compra, aparecerá aquí.",
       "loadFailed": "No se pudieron cargar los envíos.",
       "retry": "Intentar de nuevo",
       "errors": {
@@ -1046,13 +1114,14 @@
   },
   "entryActions": {
     "categories": {
+      "instagram": "Instagram",
       "social": "Redes sociales",
       "engagement": "Interacción",
       "purchase": "Compras",
       "other": "Otros"
     },
     "visitPage": { "name": "Visitar página", "defaultLabel": "Visita nuestro sitio", "cta": "Visitar página" },
-    "instagramFollow": { "name": "Seguir en Instagram", "defaultLabel": "Síguenos en Instagram", "cta": "Seguir en Instagram", "urlPlaceholder": "https://instagram.com/tuperfil" },
+    "instagramFollow": { "name": "Seguir perfil", "defaultLabel": "Síguenos en Instagram", "cta": "Seguir a {{handle}}" },
     "referAFriend": { "name": "Invitar amigos", "defaultLabel": "Invita a tus amigos", "cta": "Invitar amigos" },
     "newsletterSubscription": { "name": "Suscribirse al boletín", "defaultLabel": "Suscríbete a nuestro boletín", "cta": "Suscribirse al boletín" },
     "uploadFile": { "name": "Subir archivo", "defaultLabel": "Sube un archivo", "cta": "Subir archivo" },
@@ -1101,7 +1170,55 @@
     "goodreads": { "name": "Goodreads", "defaultLabel": "Síguenos en Goodreads", "cta": "Seguir en Goodreads", "urlPlaceholder": "https://goodreads.com/author/show/…" },
     "addToCalendar": { "name": "Agregar al calendario", "defaultLabel": "Agrega el evento a tu calendario", "cta": "Agregar al calendario" },
     "confirmEmail": { "name": "Confirmar correo", "defaultLabel": "Confirma tu correo", "cta": "Confirmar correo" },
-    "emailInvite": { "name": "Invitar amigos por correo", "defaultLabel": "Invita a tus amigos por correo", "cta": "Invitar amigos" }
+    "emailInvite": { "name": "Invitar amigos por correo", "defaultLabel": "Invita a tus amigos por correo", "cta": "Invitar amigos" },
+    "instagramVisitProfile": { "name": "Visitar perfil", "defaultLabel": "Visita nuestro perfil de Instagram", "cta": "Visitar {{handle}}" },
+    "instagramLike": { "name": "Dar me gusta a la publicación", "defaultLabel": "Dale me gusta a nuestra publicación", "cta": "Dar me gusta a la publicación" },
+    "instagramComment": { "name": "Comentar en la publicación", "defaultLabel": "Comenta en nuestra publicación", "cta": "Comentar en la publicación" },
+    "instagramTagFriends": { "name": "Etiquetar amigos", "defaultLabel": "Etiqueta a amigos en nuestra publicación", "cta_one": "Comentar etiquetando a {{count}} amigo", "cta_other": "Comentar etiquetando a {{count}} amigos" },
+    "instagramShare": { "name": "Compartir la publicación", "defaultLabel": "Comparte nuestra publicación", "cta": "Compartir la publicación" },
+    "instagramPublishPost": { "name": "Publicar un post", "defaultLabel": "Publica sobre nosotros", "cta": "Publicar con {{hashtags}}", "ctaMention": "Publicar etiquetando a {{handle}}" }
+  },
+  "instagram": {
+    "profilePlaceholder": "@perfil",
+    "ask": "Qué hacer",
+    "keyword": "Usa la palabra: {{keyword}}",
+    "mention": "Y etiquetar a {{handle}} en el post.",
+    "tagFriendsAsk": "Comentar etiquetando a {{friends}}",
+    "friends_one": "{{count}} amigo",
+    "friends_other": "{{count}} amigos",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyKeyword": "la palabra “{{keyword}}”",
+    "copyHashtags": "los hashtags",
+    "copiedAnnounce": "Copiado.",
+    "copyFailed": "No fue posible copiar. El texto está seleccionado: usa Ctrl+C.",
+    "open": "Abrir en Instagram",
+    "openTargetProfile": "{{handle}} (se abre en una pestaña nueva)",
+    "openTargetPost": "publicación (se abre en una pestaña nueva)",
+    "openTargetHome": "Instagram (se abre en una pestaña nueva)",
+    "trust": {
+      "step1": {
+        "instagramFollow": "Abre el perfil y toca “Seguir”.",
+        "instagramVisitProfile": "Abre el perfil en Instagram.",
+        "instagramLike": "Abre la publicación y toca el corazón.",
+        "instagramComment": "Abre la publicación y comenta.",
+        "instagramTagFriends_one": "Abre la publicación y comenta etiquetando a {{count}} amigo.",
+        "instagramTagFriends_other": "Abre la publicación y comenta etiquetando a {{count}} amigos.",
+        "instagramShare": "Abre la publicación y compártela.",
+        "instagramPublishPost": "Publica en tu perfil con los hashtags y la etiqueta."
+      },
+      "step2": "Vuelve y confirma.",
+      "done": "Ya lo hice",
+      "hint": "Los puntos se suman cuando tocas “Ya lo hice”.",
+      "registering": "Registrando…"
+    },
+    "daily": {
+      "comeBack": {
+        "visit": "Vuelve mañana para visitar {{handle}} de nuevo.",
+        "share": "Vuelve mañana para compartir de nuevo.",
+        "publish": "Vuelve mañana para publicar otro post."
+      }
+    }
   },
   "entryMethod": {
     "points_one": "+{{count}} punto",

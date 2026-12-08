@@ -5,11 +5,15 @@ import {
   faCartShopping, faCheck, faCircleCheck, faHandPointer, faLock, faMagnifyingGlass, faShapes, faShareNodes,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
+import { faInstagram } from '@fortawesome/free-brands-svg-icons';
 import { Badge, Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
 import { ENTRY_ACTION_CATALOG, entryActionTileStyle, groupByCategory } from '../../Services/entryActionCatalog';
 import type { EntryActionCategory, EntryActionDefinition } from '../../types/entryAction';
+import InstagramBadge from '../InstagramBadge';
 
 const CATEGORY_ICONS: Record<EntryActionCategory, IconDefinition> = {
+  // Feature 011 (entry-methods.md §12.8): "Instagram · 7", first in the list.
+  instagram: faInstagram,
   social: faShareNodes,
   engagement: faHandPointer,
   purchase: faCartShopping,
@@ -68,6 +72,7 @@ const ActionTile = ({ action, available, added = false }: { action: EntryActionD
     style={available ? entryActionTileStyle(action) : undefined}
   >
     <FontAwesomeIcon icon={action.icon} />
+    {available && action.category === 'instagram' && <InstagramBadge />}
     {!available && (
       <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full border border-border bg-surface text-[0.625rem] text-muted-foreground shadow-sm">
         <FontAwesomeIcon icon={added ? faCheck : faLock} />
@@ -89,12 +94,13 @@ const EntryActionPicker = ({
 
   const term = normalize(query.trim());
 
-  // Filter by translated name (accent-insensitive), then group by category; within a group:
-  // available first, then alphabetical by translated name.
+  // Filter by translated name or category (accent-insensitive: "Instagram" finds the 7 Instagram
+  // actions), then group by category; within a group: available first, then alphabetical by name.
   const groups = useMemo(() => {
     const matching = term === ''
       ? ENTRY_ACTION_CATALOG
-      : ENTRY_ACTION_CATALOG.filter((action) => normalize(t(`entryActions.${action.key}.name`)).includes(term));
+      : ENTRY_ACTION_CATALOG.filter((action) => normalize(t(`entryActions.${action.key}.name`)).includes(term)
+        || (action.category === 'instagram' && normalize(t('entryActions.categories.instagram')).includes(term)));
     return groupByCategory(matching).map((group) => ({
       ...group,
       actions: [...group.actions].sort((a, b) =>

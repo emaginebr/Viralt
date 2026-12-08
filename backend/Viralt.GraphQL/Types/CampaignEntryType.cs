@@ -11,6 +11,9 @@ namespace Viralt.GraphQL.Types;
 /// exposed: the organizer reads it through <c>GET api/CampaignEntry/list/{campaignId}</c>.
 /// Feature 009 adds <c>referralLimit</c>, <c>minPreviousCampaigns</c> and <c>surveyData</c> (the
 /// survey definition as a JSON string, same shape as <c>survey</c> in the REST DTO).
+/// Feature 011 (Instagram actions) exposes <c>minMentions</c> (tag friends, 55) and
+/// <c>requireVerification</c> (always false for the Instagram actions, which are honor system); the
+/// keyword/hashtags are the public <c>entryLabel</c>. <c>entryValue</c> stays hidden.
 /// </summary>
 public class CampaignEntryType : ObjectType<CampaignEntry>
 {
@@ -30,5 +33,7 @@ public class CampaignEntryType : ObjectType<CampaignEntry>
         descriptor.Field(e => e.ReferralLimit).Type<IntType>();
         descriptor.Field(e => e.MinPreviousCampaigns).Type<IntType>();
         descriptor.Field(e => e.SurveyData).Type<StringType>();
+        descriptor.Field(e => e.MinMentions).Type<IntType>();
+        descriptor.Field(e => e.RequireVerification).Type<NonNullType<BooleanType>>();
     }
 }

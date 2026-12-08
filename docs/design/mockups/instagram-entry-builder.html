@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: construtor das tarefas de Instagram | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: cada um expande exatamente as classes de entry-methods.md §1.3, §10 e §12. */
+@layer components {
+  .m-task { @apply min-w-0 rounded-lg border border-border bg-surface shadow-sm; }
+  .m-task-bad { @apply min-w-0 rounded-lg border border-danger bg-surface shadow-sm; }
+  .m-task-head { @apply flex flex-wrap items-center gap-3 border-b border-border px-4 py-3; }
+  .m-tile-sm { @apply relative grid size-10 shrink-0 place-items-center rounded-md bg-primary text-lg text-primary-foreground ring-1 ring-inset ring-foreground/10; }
+  .m-ig { @apply absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border border-border bg-surface text-[0.6875rem] text-foreground shadow-sm; }
+  .m-legend-t { @apply float-left min-w-0 flex-1 font-display text-base font-bold; }
+  .m-sum { @apply block truncate font-sans text-sm font-normal text-muted-foreground; }
+  .m-stats { @apply flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-sm font-normal text-foreground; }
+  .m-label { @apply text-sm font-semibold text-foreground; }
+  .m-hint { @apply text-sm text-muted-foreground; }
+  .m-err { @apply flex items-start gap-1.5 text-sm font-medium text-danger; }
+  .m-ok { @apply flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground; }
+  .m-input-b { @apply block min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground hover:border-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger; }
+  .m-addon-l { @apply inline-flex min-h-11 shrink-0 items-center rounded-l-md border border-r-0 border-input bg-surface-2 px-3 text-base text-muted-foreground; }
+  .m-addon { @apply inline-flex min-h-11 shrink-0 items-center rounded-r-md border border-l-0 border-input bg-surface-2 px-3 text-sm text-muted-foreground; }
+  .m-btn-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-surface px-4 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default aria-disabled:opacity-50; }
+  .m-icon-btn { @apply inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-md text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default aria-disabled:opacity-50; }
+  .m-del { @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-semibold text-danger hover:bg-danger-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-cc { @apply flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-input bg-background p-3 hover:bg-surface-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring; }
+  .m-cc input { @apply mt-0.5 size-5 shrink-0 accent-primary focus-visible:outline-none; }
+  .m-pill { @apply flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-base font-semibold tabular-nums text-foreground hover:bg-surface-2 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring; }
+  .m-pill input { @apply sr-only; }
+  .m-pill .m-check { @apply hidden text-xs; }
+  .m-pill:has(:checked) .m-check { @apply inline; }
+  .m-fixed { @apply flex items-start gap-3 rounded-md border border-dashed border-border bg-surface-2 p-3 text-sm text-foreground; }
+  .m-state { @apply mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-badge-err { @apply inline-flex items-center gap-1.5 rounded-full bg-danger-subtle px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-danger; }
+  .m-link { @apply inline-flex min-h-11 items-center gap-1.5 font-semibold text-link underline hover:text-link-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 011 · D1 (T002)</p>
+  <h1 class="font-display text-3xl font-bold">Construtor: as 7 tarefas de Instagram</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Especificação em <a class="text-link underline" href="../entry-methods.md#12-instagram-construtor-feature-011-d1">entry-methods.md §12</a>. Quadro A: as tarefas abertas no tom claro (padrão do painel): Seguir perfil com erro de perfil, Comentar com palavra exigida e contagem de concluídos, Marcar amigos, Visitar perfil, Publicar post com erro de grupo, Curtir e Compartilhar. Quadro B: as mesmas tarefas no tom escuro (prova de contraste). Quadro C: lista recolhida com o alvo e a contagem de concluídos (zeros ocultos), e a categoria Instagram do seletor. Os quadros encolhem com a tela: a 375 px mostram a faixa <code class="font-mono text-sm">narrow</code> do construtor, sem rolagem horizontal.</p>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Interativo: os campos de perfil e de publicação validam e normalizam ao sair do campo (experimente <code class="font-mono text-sm">instagram.com/suamarca/?hl=pt</code>, <code class="font-mono text-sm">https://www.instagram.com/p/C9xYz12AbC/</code>, <code class="font-mono text-sm">youtube.com/x</code>); as hashtags ganham “#” ao sair do campo. O ícone do Instagram é só um glifo da FontAwesome (<code class="font-mono text-sm">faInstagram</code>); a cor do bloco é o token <code class="font-mono text-sm">primary</code>, nunca a cor da marca.</p>
+</header>
+
+<main class="flex flex-wrap items-start gap-12 px-4 pb-16 sm:px-10">
+  <section class="w-full min-w-0 max-w-[640px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">A · tarefas abertas · tom claro</h2>
+    <div data-frame data-tpl="tpl-open" data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+  <section class="w-full min-w-0 max-w-[640px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">B · tarefas abertas · tom escuro (prova de contraste)</h2>
+    <div data-frame data-tpl="tpl-open" data-tone="dark" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+  <section class="w-full min-w-0 max-w-[640px]"><h2 class="mb-3 text-sm font-semibold text-muted-foreground">C · lista recolhida, contagens e seletor · tom claro</h2>
+    <div data-frame data-tpl="tpl-summary" data-tone="light" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-4"></div></section>
+</main>
+
+<!-- ================================================================
+     A/B · tarefas abertas
+     ================================================================ -->
+<template id="tpl-open">
+  <div class="@container/step flex flex-col gap-4">
+    <p class="sr-only" aria-live="polite" data-step-live></p>
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="font-display text-lg font-bold">Tarefas <span class="tabular-nums text-muted-foreground">(7)</span></h3>
+      <p class="text-sm tabular-nums text-muted-foreground">Até 24 pontos por participante (+ tarefas diárias)</p>
+    </div>
+    <ol class="flex flex-col gap-4">
+
+      <!-- 1 · Seguir perfil · erro de perfil -->
+      <li><p class="m-state">Seguir perfil · perfil com erro · “Diária” oculta</p>
+      <fieldset class="m-task-bad" aria-describedby="{F}-a-sum">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-user-plus"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">1.</span> Seguir perfil
+            <span id="{F}-a-sum" class="m-sum"><i class="fa-solid fa-circle-exclamation text-danger" aria-hidden="true"></i> Siga a gente no Instagram · 3 pontos · Perfil inválido</span></legend>
+          <span class="m-badge-err"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Com erros</span>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 1">
+            <button type="button" class="m-icon-btn" aria-disabled="true" aria-label="Mover “Siga a gente no Instagram” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-label="Mover “Siga a gente no Instagram” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Siga a gente no Instagram”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-a-title">Rótulo</label><input id="{F}-a-title" class="m-input-b" maxlength="300" value="Siga a gente no Instagram"></div>
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-a-pts">Pontos</label><input id="{F}-a-pts" type="number" min="1" step="1" inputmode="numeric" class="m-input-b tabular-nums" value="3"></div>
+          </div>
+          <div class="flex flex-col gap-1.5" data-ig-field="profile">
+            <label class="m-label" for="{F}-a-prof">Perfil do Instagram <span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
+            <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-brands fa-instagram"></i></span>
+              <input id="{F}-a-prof" class="m-input-b rounded-l-none" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@suamarca ou instagram.com/suamarca" value="instagram.com/p/C9xYz12AbC" aria-invalid="true" aria-describedby="{F}-a-prof-hint {F}-a-prof-msg"></div>
+            <p id="{F}-a-prof-hint" class="m-hint">Aceita @usuario, usuario ou o link do perfil.</p>
+            <div id="{F}-a-prof-msg" data-msg><p class="m-err"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Este é o link de uma publicação. Informe o perfil, como @suamarca ou instagram.com/suamarca.</p></div>
+          </div>
+          <div class="grid gap-3 @md/step:grid-cols-2">
+            <p class="m-fixed"><i class="fa-solid fa-1 mt-0.5 text-muted-foreground" aria-hidden="true"></i><span class="flex flex-col"><span class="font-semibold">Uma vez por participante</span><span class="text-muted-foreground">Só dá para seguir um perfil uma vez, por isso esta tarefa não tem a opção “Diária”.</span></span></p>
+            <label class="m-cc"><input type="checkbox"><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória</span><span class="text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras.</span></span></label>
+          </div>
+          <div class="flex flex-col gap-1.5 @md/step:max-w-60"><label class="m-label" for="{F}-a-unl">Liberar após</label><div class="flex"><input id="{F}-a-unl" type="number" min="0" inputmode="numeric" class="m-input-b rounded-r-none tabular-nums" value="0" aria-describedby="{F}-a-unl-h"><span class="m-addon">pontos</span></div><p id="{F}-a-unl-h" class="m-hint">0 = liberada desde o início.</p></div>
+        </div>
+      </fieldset></li>
+
+      <!-- 2 · Comentar · palavra exigida · com contagem de concluídos -->
+      <li><p class="m-state">Comentar em publicação · palavra exigida · com contagem de concluídos</p>
+      <fieldset class="m-task" aria-describedby="{F}-b-sum {F}-b-stats">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-comment"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">2.</span> Comentar em publicação
+            <span id="{F}-b-sum" class="m-sum">Comente na nossa publicação · 5 pontos · Publicação · “eu quero”</span>
+            <span id="{F}-b-stats" class="m-stats mt-1"><span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i><span class="tabular-nums">12 concluídos</span></span></span></legend>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 2">
+            <button type="button" class="m-icon-btn" aria-label="Mover “Comente na nossa publicação” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-label="Mover “Comente na nossa publicação” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Comente na nossa publicação”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-b-title">Rótulo</label><input id="{F}-b-title" class="m-input-b" maxlength="300" value="Comente na nossa publicação"></div>
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-b-pts">Pontos</label><input id="{F}-b-pts" type="number" min="1" inputmode="numeric" class="m-input-b tabular-nums" value="5"></div>
+          </div>
+          <div class="flex flex-col gap-1.5" data-ig-field="post">
+            <label class="m-label" for="{F}-b-post">Link da publicação <span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
+            <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-solid fa-link"></i></span>
+              <input id="{F}-b-post" type="url" inputmode="url" class="m-input-b rounded-l-none font-mono text-sm" autocomplete="off" spellcheck="false" placeholder="https://www.instagram.com/p/…" value="https://www.instagram.com/p/C9xYz12AbC/" aria-describedby="{F}-b-post-hint {F}-b-post-msg"></div>
+            <p id="{F}-b-post-hint" class="m-hint">No Instagram, toque em ••• na publicação e em “Copiar link”. Vale post ou reel.</p>
+            <div id="{F}-b-post-msg" data-msg><p class="m-ok"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i><span>Publicação: <span class="break-all font-mono">instagram.com/p/C9xYz12AbC/</span></span><a href="https://www.instagram.com/p/C9xYz12AbC/" target="_blank" rel="noopener noreferrer" class="m-link">Abrir publicação<i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i><span class="sr-only"> (abre em nova aba)</span></a></p></div>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="m-label" for="{F}-b-kw">Palavra ou frase exigida (opcional)</label>
+            <input id="{F}-b-kw" class="m-input-b" maxlength="100" placeholder="Ex.: eu quero" value="eu quero" aria-describedby="{F}-b-kw-hint">
+            <div class="flex items-start justify-between gap-3"><p id="{F}-b-kw-hint" class="m-hint">Aparece no cartão como “Use a palavra: …”. Vazio = qualquer comentário vale.</p><span aria-hidden="true" class="text-sm tabular-nums text-muted-foreground">8/100</span></div>
+          </div>
+          <div class="grid gap-3 @md/step:grid-cols-2">
+            <p class="m-fixed"><i class="fa-solid fa-1 mt-0.5 text-muted-foreground" aria-hidden="true"></i><span class="flex flex-col"><span class="font-semibold">Uma vez por participante</span><span class="text-muted-foreground">Cada pessoa comenta uma vez nesta publicação, por isso não há “Diária”.</span></span></p>
+            <label class="m-cc"><input type="checkbox" checked><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória</span><span class="text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras.</span></span></label>
+          </div>
+        </div>
+      </fieldset></li>
+
+      <!-- 3 · Marcar amigos -->
+      <li><p class="m-state">Marcar amigos · mínimo 1 a 5</p>
+      <fieldset class="m-task" aria-describedby="{F}-c-sum">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-user-tag"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">3.</span> Marcar amigos
+            <span id="{F}-c-sum" class="m-sum">Marque amigos na nossa publicação · 4 pontos · Publicação · 2 amigos</span></legend>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 3">
+            <button type="button" class="m-icon-btn" aria-label="Mover “Marque amigos na nossa publicação” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-label="Mover “Marque amigos na nossa publicação” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Marque amigos na nossa publicação”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-c-title">Rótulo</label><input id="{F}-c-title" class="m-input-b" maxlength="300" value="Marque amigos na nossa publicação"></div>
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-c-pts">Pontos</label><input id="{F}-c-pts" type="number" min="1" inputmode="numeric" class="m-input-b tabular-nums" value="4"></div>
+          </div>
+          <div class="flex flex-col gap-1.5" data-ig-field="post">
+            <label class="m-label" for="{F}-c-post">Link da publicação <span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
+            <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-solid fa-link"></i></span>
+              <input id="{F}-c-post" type="url" inputmode="url" class="m-input-b rounded-l-none font-mono text-sm" autocomplete="off" spellcheck="false" placeholder="https://www.instagram.com/p/…" value="https://www.instagram.com/suamarca/reel/DA1b2C3d4E5/?igsh=abc" aria-describedby="{F}-c-post-hint {F}-c-post-msg"></div>
+            <p id="{F}-c-post-hint" class="m-hint">No Instagram, toque em ••• na publicação e em “Copiar link”. Vale post ou reel.</p>
+            <div id="{F}-c-post-msg" data-msg></div>
+          </div>
+          <fieldset class="flex min-w-0 flex-col gap-2" aria-describedby="{F}-c-min-hint">
+            <legend class="m-label mb-0.5">Quantos amigos marcar, no mínimo</legend>
+            <div class="flex flex-wrap gap-2">
+              <label class="m-pill"><input type="radio" name="{F}-c-min" value="1"><span class="m-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>1</label>
+              <label class="m-pill"><input type="radio" name="{F}-c-min" value="2" checked><span class="m-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>2</label>
+              <label class="m-pill"><input type="radio" name="{F}-c-min" value="3"><span class="m-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>3</label>
+              <label class="m-pill"><input type="radio" name="{F}-c-min" value="4"><span class="m-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>4</label>
+              <label class="m-pill"><input type="radio" name="{F}-c-min" value="5"><span class="m-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>5</label>
+            </div>
+            <p id="{F}-c-min-hint" class="m-hint">O cartão diz: “Comentar marcando 2 amigos”.</p>
+          </fieldset>
+          <div class="grid gap-3 @md/step:grid-cols-2">
+            <p class="m-fixed"><i class="fa-solid fa-1 mt-0.5 text-muted-foreground" aria-hidden="true"></i><span class="flex flex-col"><span class="font-semibold">Uma vez por participante</span><span class="text-muted-foreground">Marcar amigos vale uma vez por publicação, por isso não há “Diária”.</span></span></p>
+            <label class="m-cc"><input type="checkbox"><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória</span><span class="text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras.</span></span></label>
+          </div>
+        </div>
+      </fieldset></li>
+
+      <!-- 4 · Visitar perfil · diária visível -->
+      <li><p class="m-state">Visitar perfil · “Diária” visível</p>
+      <fieldset class="m-task" aria-describedby="{F}-d-sum">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-eye"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">4.</span> Visitar perfil
+            <span id="{F}-d-sum" class="m-sum">Visite nosso perfil no Instagram · 1 ponto · @suamarca · Diária</span></legend>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 4">
+            <button type="button" class="m-icon-btn" aria-label="Mover “Visite nosso perfil no Instagram” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-label="Mover “Visite nosso perfil no Instagram” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Visite nosso perfil no Instagram”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-d-title">Rótulo</label><input id="{F}-d-title" class="m-input-b" maxlength="300" value="Visite nosso perfil no Instagram"></div>
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-d-pts">Pontos</label><input id="{F}-d-pts" type="number" min="1" inputmode="numeric" class="m-input-b tabular-nums" value="1"></div>
+          </div>
+          <div class="flex flex-col gap-1.5" data-ig-field="profile">
+            <label class="m-label" for="{F}-d-prof">Perfil do Instagram <span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
+            <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-brands fa-instagram"></i></span>
+              <input id="{F}-d-prof" class="m-input-b rounded-l-none" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@suamarca ou instagram.com/suamarca" value="@suamarca" aria-describedby="{F}-d-prof-hint {F}-d-prof-msg"></div>
+            <p id="{F}-d-prof-hint" class="m-hint">Aceita @usuario, usuario ou o link do perfil.</p>
+            <div id="{F}-d-prof-msg" data-msg><p class="m-ok"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i><span>Perfil: <b>@suamarca</b></span><a href="https://www.instagram.com/suamarca/" target="_blank" rel="noopener noreferrer" class="m-link">Abrir perfil<i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i><span class="sr-only"> (abre em nova aba)</span></a></p></div>
+          </div>
+          <div class="grid gap-3 @md/step:grid-cols-2">
+            <label class="m-cc"><input type="checkbox" checked><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-rotate mr-1.5 text-muted-foreground" aria-hidden="true"></i>Diária</span><span class="text-sm text-muted-foreground">Pode ser feita uma vez por dia.</span></span></label>
+            <label class="m-cc"><input type="checkbox"><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória</span><span class="text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras.</span></span></label>
+          </div>
+        </div>
+      </fieldset></li>
+
+      <!-- 5 · Publicar post · erro de grupo -->
+      <li><p class="m-state">Publicar post · sem hashtag nem menção (erro)</p>
+      <fieldset class="m-task-bad" aria-describedby="{F}-e-sum">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-camera"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">5.</span> Publicar post
+            <span id="{F}-e-sum" class="m-sum"><i class="fa-solid fa-circle-exclamation text-danger" aria-hidden="true"></i> Publique sobre a gente · 10 pontos · Hashtag ou menção não informada</span></legend>
+          <span class="m-badge-err"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Com erros</span>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 5">
+            <button type="button" class="m-icon-btn" aria-label="Mover “Publique sobre a gente” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-label="Mover “Publique sobre a gente” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Publique sobre a gente”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="grid gap-5 @md/step:grid-cols-[minmax(0,1fr)_9rem]">
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-e-title">Rótulo</label><input id="{F}-e-title" class="m-input-b" maxlength="300" value="Publique sobre a gente"></div>
+            <div class="flex flex-col gap-1.5"><label class="m-label" for="{F}-e-pts">Pontos</label><input id="{F}-e-pts" type="number" min="1" inputmode="numeric" class="m-input-b tabular-nums" value="10"></div>
+          </div>
+          <fieldset class="flex min-w-0 flex-col gap-4 rounded-md border-2 border-danger p-3 pt-1" aria-describedby="{F}-e-req-hint {F}-e-req-err">
+            <legend class="m-label px-1">O que o post precisa ter</legend>
+            <p id="{F}-e-req-hint" class="m-hint">Informe pelo menos uma hashtag ou um perfil a mencionar.</p>
+            <div class="flex flex-col gap-1.5" data-ig-field="hashtags">
+              <label class="m-label" for="{F}-e-tags">Hashtags</label>
+              <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-solid fa-hashtag"></i></span>
+                <input id="{F}-e-tags" class="m-input-b rounded-l-none" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="#suamarca #promo" aria-describedby="{F}-e-tags-hint {F}-e-tags-msg"></div>
+              <p id="{F}-e-tags-hint" class="m-hint">Separe por espaço. Só letras, números e _. Até 100 caracteres no total.</p>
+              <div id="{F}-e-tags-msg" data-msg></div>
+            </div>
+            <div class="flex flex-col gap-1.5" data-ig-field="profile" data-optional>
+              <label class="m-label" for="{F}-e-prof">Perfil a mencionar</label>
+              <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-brands fa-instagram"></i></span>
+                <input id="{F}-e-prof" class="m-input-b rounded-l-none" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@suamarca" aria-describedby="{F}-e-prof-hint {F}-e-prof-msg"></div>
+              <p id="{F}-e-prof-hint" class="m-hint">O post precisa marcar este perfil. Aceita @usuario, usuario ou o link.</p>
+              <div id="{F}-e-prof-msg" data-msg></div>
+            </div>
+            <p id="{F}-e-req-err" class="m-err" data-group-err><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Informe pelo menos uma hashtag ou um perfil a mencionar.</p>
+          </fieldset>
+          <div class="flex flex-col gap-1.5">
+            <label for="{F}-e-ins" class="m-label">Instruções (opcional)</label>
+            <textarea id="{F}-e-ins" rows="2" maxlength="500" aria-describedby="{F}-e-ins-hint" class="m-input-b min-h-20 resize-y leading-6" placeholder="Ex.: Poste uma foto usando nosso produto."></textarea>
+            <div class="flex items-start justify-between gap-3"><p id="{F}-e-ins-hint" class="m-hint">Aparece no cartão, acima das hashtags.</p><span aria-hidden="true" class="text-sm tabular-nums text-muted-foreground">0/500</span></div>
+          </div>
+          <div class="grid gap-3 @md/step:grid-cols-2">
+            <label class="m-cc"><input type="checkbox"><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-rotate mr-1.5 text-muted-foreground" aria-hidden="true"></i>Diária</span><span class="text-sm text-muted-foreground">Pode ser feita uma vez por dia.</span></span></label>
+            <label class="m-cc"><input type="checkbox"><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória</span><span class="text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras.</span></span></label>
+          </div>
+        </div>
+      </fieldset></li>
+
+      <!-- 6 · Curtir · validação: link de outro site -->
+      <li><p class="m-state">Curtir publicação · link de outro site (erro)</p>
+      <fieldset class="m-task-bad" aria-describedby="{F}-f-sum">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-heart"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">6.</span> Curtir publicação
+            <span id="{F}-f-sum" class="m-sum"><i class="fa-solid fa-circle-exclamation text-danger" aria-hidden="true"></i> Curta nossa publicação · 1 ponto · Link inválido</span></legend>
+          <span class="m-badge-err"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Com erros</span>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 6">
+            <button type="button" class="m-icon-btn" aria-label="Mover “Curta nossa publicação” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-label="Mover “Curta nossa publicação” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Curta nossa publicação”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="flex flex-col gap-1.5" data-ig-field="post">
+            <label class="m-label" for="{F}-f-post">Link da publicação <span class="text-danger" aria-hidden="true">*</span><span class="sr-only"> (obrigatório)</span></label>
+            <div class="flex min-w-0"><span class="m-addon-l" aria-hidden="true"><i class="fa-solid fa-link"></i></span>
+              <input id="{F}-f-post" type="url" inputmode="url" class="m-input-b rounded-l-none font-mono text-sm" autocomplete="off" spellcheck="false" placeholder="https://www.instagram.com/p/…" value="https://www.youtube.com/watch?v=abc" aria-invalid="true" aria-describedby="{F}-f-post-hint {F}-f-post-msg"></div>
+            <p id="{F}-f-post-hint" class="m-hint">No Instagram, toque em ••• na publicação e em “Copiar link”. Vale post ou reel.</p>
+            <div id="{F}-f-post-msg" data-msg><p class="m-err"><i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>Informe um link do Instagram (post ou reel). Links de outros sites não são aceitos.</p></div>
+          </div>
+          <p class="m-fixed"><i class="fa-solid fa-1 mt-0.5 text-muted-foreground" aria-hidden="true"></i><span class="flex flex-col"><span class="font-semibold">Uma vez por participante</span><span class="text-muted-foreground">Só dá para curtir uma publicação uma vez, por isso não há “Diária”.</span></span></p>
+        </div>
+      </fieldset></li>
+
+      <!-- 7 · Compartilhar · diária visível -->
+      <li><p class="m-state">Compartilhar publicação · “Diária” visível</p>
+      <fieldset class="m-task" aria-describedby="{F}-g-sum">
+        <div class="m-task-head">
+          <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-share"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+          <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">7.</span> Compartilhar publicação
+            <span id="{F}-g-sum" class="m-sum">Compartilhe nossa publicação · 2 pontos · Publicação · Diária</span></legend>
+          <div class="ml-auto flex items-center gap-1" role="group" aria-label="Ações da tarefa 7">
+            <button type="button" class="m-icon-btn" aria-label="Mover “Compartilhe nossa publicação” para cima"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+            <button type="button" class="m-icon-btn" aria-disabled="true" aria-label="Mover “Compartilhe nossa publicação” para baixo"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button>
+            <button type="button" class="m-del ml-1" aria-label="Remover “Compartilhe nossa publicação”"><i class="fa-solid fa-trash" aria-hidden="true"></i>Remover</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-5 p-4 @lg/step:p-5">
+          <div class="grid gap-3 @md/step:grid-cols-2">
+            <label class="m-cc"><input type="checkbox" checked><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-rotate mr-1.5 text-muted-foreground" aria-hidden="true"></i>Diária</span><span class="text-sm text-muted-foreground">Pode ser feita uma vez por dia.</span></span></label>
+            <label class="m-cc"><input type="checkbox"><span class="flex flex-col"><span class="text-sm font-semibold"><i class="fa-solid fa-asterisk mr-1.5 text-muted-foreground" aria-hidden="true"></i>Obrigatória</span><span class="text-sm text-muted-foreground">O participante precisa cumprir esta antes das outras.</span></span></label>
+          </div>
+          <p class="m-hint">(Rótulo, Pontos, Link da publicação e Liberar após omitidos neste quadro: iguais aos das tarefas acima.)</p>
+        </div>
+      </fieldset></li>
+    </ol>
+  </div>
+</template>
+
+<!-- ================================================================
+     C · lista recolhida + seletor
+     ================================================================ -->
+<template id="tpl-summary">
+  <div class="@container/step flex flex-col gap-3">
+    <h3 class="font-display text-lg font-bold">Tarefas <span class="tabular-nums text-muted-foreground">(4)</span></h3>
+    <p class="m-state">Tarefas recolhidas: alvo no resumo e “concluídos” só quando houver conclusões (zero não aparece)</p>
+
+    <fieldset class="m-task" aria-describedby="{F}-s1 {F}-s1-st"><div class="flex flex-wrap items-center gap-3 px-4 py-3">
+      <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-user-plus"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+      <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">1.</span> Seguir perfil<span id="{F}-s1" class="m-sum">Siga a gente no Instagram · 3 pontos · @suamarca</span>
+        <span id="{F}-s1-st" class="m-stats mt-1"><span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i><span class="tabular-nums">248 concluídos</span></span></span></legend>
+      <button type="button" class="m-btn-outline"><i class="fa-solid fa-pen" aria-hidden="true"></i>Editar<span class="sr-only"> Seguir perfil</span></button></div></fieldset>
+
+    <fieldset class="m-task" aria-describedby="{F}-s2 {F}-s2-st"><div class="flex flex-wrap items-center gap-3 px-4 py-3">
+      <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-comment"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+      <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">2.</span> Comentar em publicação<span id="{F}-s2" class="m-sum">Comente na nossa publicação · 5 pontos · Publicação · “eu quero”</span>
+        <span id="{F}-s2-st" class="m-stats mt-1"><span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i><span class="tabular-nums">12 concluídos</span></span></span></legend>
+      <button type="button" class="m-btn-outline"><i class="fa-solid fa-pen" aria-hidden="true"></i>Editar<span class="sr-only"> Comentar em publicação</span></button></div></fieldset>
+
+    <fieldset class="m-task" aria-describedby="{F}-s3"><div class="flex flex-wrap items-center gap-3 px-4 py-3">
+      <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-user-tag"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+      <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">3.</span> Marcar amigos<span id="{F}-s3" class="m-sum">Marque amigos na nossa publicação · 4 pontos · Publicação · 2 amigos</span></legend>
+      <button type="button" class="m-btn-outline"><i class="fa-solid fa-pen" aria-hidden="true"></i>Editar<span class="sr-only"> Marcar amigos</span></button></div></fieldset>
+
+    <fieldset class="m-task" aria-describedby="{F}-s4 {F}-s4-st"><div class="flex flex-wrap items-center gap-3 px-4 py-3">
+      <span aria-hidden="true" class="m-tile-sm"><i class="fa-solid fa-camera"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span>
+      <legend class="m-legend-t"><span class="tabular-nums text-muted-foreground">4.</span> Publicar post<span id="{F}-s4" class="m-sum">Publique sobre a gente · 10 pontos · #suamarca #verao · @suamarca · Diária</span>
+        <span id="{F}-s4-st" class="m-stats mt-1"><span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i><span class="tabular-nums">37 concluídos</span></span></span></legend>
+      <button type="button" class="m-btn-outline"><i class="fa-solid fa-pen" aria-hidden="true"></i>Editar<span class="sr-only"> Publicar post</span></button></div></fieldset>
+
+    <p class="m-state mt-4">Seletor “Escolher ação” · categoria Instagram (a primeira, 7 ações)</p>
+    <section aria-labelledby="{F}-cat" class="rounded-lg border border-border bg-surface p-3 shadow-sm">
+      <h4 id="{F}-cat" class="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground"><i class="fa-brands fa-instagram" aria-hidden="true"></i>Instagram <span class="tabular-nums text-muted-foreground">· 7</span></h4>
+      <ul class="grid grid-cols-1 gap-2 @sm/step:grid-cols-2 @xl/step:grid-cols-3">
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-user-plus"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Seguir perfil</span></button></li>
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-eye"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Visitar perfil</span></button></li>
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-heart"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Curtir publicação</span></button></li>
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-comment"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Comentar em publicação</span></button></li>
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-user-tag"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Marcar amigos</span></button></li>
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-share"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Compartilhar publicação</span></button></li>
+        <li><button type="button" class="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-background p-3 text-left hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true" class="m-tile-sm size-12 text-xl"><i class="fa-solid fa-camera"></i><span class="m-ig"><i class="fa-brands fa-instagram"></i></span></span><span class="min-w-0 break-words text-sm font-semibold">Publicar post</span></button></li>
+      </ul>
+    </section>
+  </div>
+</template>
+
+<script>
+  document.querySelectorAll('[data-frame]').forEach((frame, i) => {
+    const tpl = document.getElementById(frame.dataset.tpl);
+    frame.insertAdjacentHTML('beforeend', tpl.innerHTML.replaceAll('{F}', 'f' + i));
+  });
+
+  // Espelho do helper InstagramUrl (research R4) para o retorno imediato (entry-methods.md §12.4).
+  const USER = /^(?!.*\.\.)(?!\.)(?!.*\.$)[a-z0-9._]{1,30}$/;
+  const RESERVED = ['p', 'reel', 'reels', 'explore', 'stories', 'accounts', 'direct', 'tv'];
+  function parse(raw) {
+    const v = raw.trim();
+    if (!v) return { kind: 'empty' };
+    if (/^@?[A-Za-z0-9._]+$/.test(v)) {
+      const u = v.replace(/^@/, '').toLowerCase();
+      return USER.test(u) && !RESERVED.includes(u) ? { kind: 'profile', user: u } : { kind: 'badUser' };
+    }
+    let url;
+    try { url = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v); } catch { return { kind: 'bad' }; }
+    if (!/^(www\.|m\.)?instagram\.com$/i.test(url.hostname)) return { kind: 'other' };
+    const parts = url.pathname.split('/').filter(Boolean);
+    const pi = parts.findIndex((p) => p === 'p' || p === 'reel');
+    if (pi >= 0) {
+      const id = parts[pi + 1] || '';
+      return /^[A-Za-z0-9_-]{5,64}$/.test(id) ? { kind: 'post', type: parts[pi], id } : { kind: 'bad' };
+    }
+    if (parts.length === 1) {
+      const u = parts[0].toLowerCase();
+      return USER.test(u) && !RESERVED.includes(u) ? { kind: 'profile', user: u } : { kind: 'badUser' };
+    }
+    return { kind: 'bad' };
+  }
+  const ERR = '<i class="fa-solid fa-circle-exclamation mt-0.5" aria-hidden="true"></i>';
+  const OK = '<i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i>';
+  const EXT = '<i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i><span class="sr-only"> (abre em nova aba)</span>';
+  function setMsg(box, input, html, invalid) {
+    box.innerHTML = '';
+    if (invalid) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    if (html) { const p = document.createElement('p'); p.className = invalid ? 'm-err' : 'm-ok'; p.innerHTML = html; box.append(p); }
+  }
+  function announce(el, text) {
+    const live = el.closest('[data-frame]').querySelector('[data-step-live]');
+    if (!live) return; live.textContent = ''; setTimeout(() => { live.textContent = text; }, 50);
+  }
+
+  document.addEventListener('focusout', (e) => {
+    const input = e.target;
+    const field = input.closest && input.closest('[data-ig-field]');
+    if (!field || input.tagName !== 'INPUT') return;
+    const box = field.querySelector('[data-msg]');
+    const kind = field.dataset.igField;
+    const r = parse(input.value);
+    if (kind === 'hashtags') {
+      const tags = input.value.trim().split(/\s+/).filter(Boolean).map((t) => '#' + t.replace(/^#+/, ''));
+      const bad = tags.find((t) => !/^#[\p{L}\p{N}_]{1,100}$/u.test(t));
+      input.value = tags.join(' ');
+      if (bad) setMsg(box, input, ERR + 'Hashtag inválida: “' + bad.replace(/[<>&]/g, '') + '”. Use só letras, números e _.', true);
+      else setMsg(box, input, '', false);
+      updateGroup(field);
+      return;
+    }
+    if (r.kind === 'empty') {
+      if (field.hasAttribute('data-optional')) { setMsg(box, input, '', false); updateGroup(field); return; }
+      setMsg(box, input, ERR + (kind === 'profile' ? 'Informe o perfil do Instagram.' : 'Informe o link da publicação.'), true); return;
+    }
+    if (kind === 'profile') {
+      if (r.kind === 'profile') {
+        input.value = '@' + r.user;
+        setMsg(box, input, OK + '<span>Perfil: <b>@' + r.user + '</b></span><a href="https://www.instagram.com/' + r.user + '/" target="_blank" rel="noopener noreferrer" class="m-link">Abrir perfil' + EXT + '</a>', false);
+        announce(input, 'Perfil reconhecido: @' + r.user + '.');
+      } else if (r.kind === 'post') setMsg(box, input, ERR + 'Este é o link de uma publicação. Informe o perfil, como @suamarca ou instagram.com/suamarca.', true);
+      else if (r.kind === 'other') setMsg(box, input, ERR + 'Informe um perfil do Instagram. Links de outros sites não são aceitos.', true);
+      else setMsg(box, input, ERR + 'Perfil inválido. Use só letras, números, ponto e _, até 30 caracteres (ex.: @suamarca).', true);
+      updateGroup(field);
+    } else {
+      if (r.kind === 'post') {
+        const url = 'https://www.instagram.com/' + r.type + '/' + r.id + '/';
+        input.value = url;
+        setMsg(box, input, OK + '<span>' + (r.type === 'reel' ? 'Reel' : 'Publicação') + ': <span class="break-all font-mono">instagram.com/' + r.type + '/' + r.id + '/</span></span><a href="' + url + '" target="_blank" rel="noopener noreferrer" class="m-link">Abrir publicação' + EXT + '</a>', false);
+        announce(input, 'Publicação reconhecida.');
+      } else if (r.kind === 'profile') setMsg(box, input, ERR + 'Este é o link de um perfil. Informe o link de um post ou reel (instagram.com/p/… ou /reel/…).', true);
+      else if (r.kind === 'other') setMsg(box, input, ERR + 'Informe um link do Instagram (post ou reel). Links de outros sites não são aceitos.', true);
+      else setMsg(box, input, ERR + 'Link de publicação inválido. No Instagram, toque em ••• e em “Copiar link”.', true);
+    }
+  });
+
+  // "Publicar post": pelo menos uma hashtag ou um perfil a mencionar.
+  function updateGroup(field) {
+    const group = field.closest('fieldset');
+    const err = group && group.querySelector('[data-group-err]');
+    if (!err) return;
+    const any = [...group.querySelectorAll('[data-ig-field] input')].some((i) => i.value.trim() && i.getAttribute('aria-invalid') !== 'true');
+    err.hidden = any;
+    group.classList.toggle('border-2', !any); group.classList.toggle('border-danger', !any);
+    group.classList.toggle('border', any); group.classList.toggle('border-border', any);
+  }
+</script>
+</body>
+</html>

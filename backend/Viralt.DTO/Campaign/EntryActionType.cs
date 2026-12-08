@@ -10,6 +10,7 @@ namespace Viralt.DTO.Campaign;
 public enum EntryActionType
 {
     VisitPage = 1,
+    /// <summary>Feature 011: Instagram "Seguir perfil" (follow a profile); once only, honor system.</summary>
     InstagramFollow = 2,
     ReferAFriend = 3,
     NewsletterSubscription = 4,
@@ -61,7 +62,19 @@ public enum EntryActionType
     /// <summary>Feature 010: confirm the participant's e-mail through a link (24 h, single use).</summary>
     ConfirmEmail = 50,
     /// <summary>Feature 010: invite friends by e-mail; points per invite sent.</summary>
-    EmailInvite = 51
+    EmailInvite = 51,
+    /// <summary>Feature 011: Instagram visit profile (honor system; may be daily).</summary>
+    InstagramVisitProfile = 52,
+    /// <summary>Feature 011: Instagram like a post (once only; honor system).</summary>
+    InstagramLike = 53,
+    /// <summary>Feature 011: Instagram comment on a post, optional required keyword (once only; honor system).</summary>
+    InstagramComment = 54,
+    /// <summary>Feature 011: Instagram tag friends on a post, 1–5 mentions (once only; honor system).</summary>
+    InstagramTagFriends = 55,
+    /// <summary>Feature 011: Instagram share a post, e.g. in a story (may be daily; honor system).</summary>
+    InstagramShare = 56,
+    /// <summary>Feature 011: Instagram publish a post with hashtags and/or a mention (may be daily; honor system).</summary>
+    InstagramPublishPost = 57
 }
 
 /// <summary>Entry action types that can be configured and completed in this release.</summary>
@@ -73,12 +86,12 @@ public static class EntryActionTypes
     /// <summary>
     /// Level 1 (feature 008, research R1): link actions completed on the honor system, exactly
     /// like <see cref="EntryActionType.VisitPage"/>. <c>targetUrl</c> is required and the
-    /// participant's <c>entryValue</c> is ignored. 36 types (VisitPage included).
+    /// participant's <c>entryValue</c> is ignored. 35 types (VisitPage included); Instagram follow (2)
+    /// left this set in feature 011 and belongs to <see cref="InstagramTypes"/>.
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> LinkTypes = new HashSet<EntryActionType>
     {
         EntryActionType.VisitPage,
-        EntryActionType.InstagramFollow,
         EntryActionType.Facebook,
         EntryActionType.YouTube,
         EntryActionType.TikTok,
@@ -141,8 +154,9 @@ public static class EntryActionTypes
 
     /// <summary>
     /// Actions that can never be daily (feature 009): refer a friend (3), newsletter (4) and
-    /// loyalty bonus (47); feature 010: confirm e-mail (50) and invite by e-mail (51). The validator
-    /// refuses <c>daily: true</c> for them.
+    /// loyalty bonus (47); feature 010: confirm e-mail (50) and invite by e-mail (51); feature 011:
+    /// Instagram follow (2), like (53), comment (54) and tag friends (55). The validator refuses
+    /// <c>daily: true</c> for them.
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> OnceOnlyTypes = new HashSet<EntryActionType>
     {
@@ -150,12 +164,51 @@ public static class EntryActionTypes
         EntryActionType.NewsletterSubscription,
         EntryActionType.LoyaltyBonus,
         EntryActionType.ConfirmEmail,
-        EntryActionType.EmailInvite
+        EntryActionType.EmailInvite,
+        EntryActionType.InstagramFollow,
+        EntryActionType.InstagramLike,
+        EntryActionType.InstagramComment,
+        EntryActionType.InstagramTagFriends
+    };
+
+    /// <summary>
+    /// Instagram actions (feature 011, research R1): follow (2), visit profile (52), like (53),
+    /// comment (54), tag friends (55), share (56) and publish post (57). All of them are honor system:
+    /// the participant completes them through <c>complete-entry</c> and earns the points at once
+    /// (<c>require_verification</c> is always stored false; automatic verification is future work).
+    /// They are never accepted by <c>submit-entry</c>.
+    /// </summary>
+    public static readonly IReadOnlySet<EntryActionType> InstagramTypes = new HashSet<EntryActionType>
+    {
+        EntryActionType.InstagramFollow,
+        EntryActionType.InstagramVisitProfile,
+        EntryActionType.InstagramLike,
+        EntryActionType.InstagramComment,
+        EntryActionType.InstagramTagFriends,
+        EntryActionType.InstagramShare,
+        EntryActionType.InstagramPublishPost
+    };
+
+    /// <summary>Instagram actions whose target (<c>target_url</c>) is a profile: follow (2) and visit (52); optional in 57.</summary>
+    public static readonly IReadOnlySet<EntryActionType> InstagramProfileTypes = new HashSet<EntryActionType>
+    {
+        EntryActionType.InstagramFollow,
+        EntryActionType.InstagramVisitProfile
+    };
+
+    /// <summary>Instagram actions whose target (<c>target_url</c>) is a post or reel (53–56).</summary>
+    public static readonly IReadOnlySet<EntryActionType> InstagramPostTypes = new HashSet<EntryActionType>
+    {
+        EntryActionType.InstagramLike,
+        EntryActionType.InstagramComment,
+        EntryActionType.InstagramTagFriends,
+        EntryActionType.InstagramShare
     };
 
     /// <summary>
     /// <see cref="LinkTypes"/> plus the level 2 actions (6, 7, 8, 22, 49), the level 3 actions
-    /// (3, 4, 5, 16, 46, 47) and the e-mail actions of feature 010 (50, 51): 49 types. Level 4
+    /// (3, 4, 5, 16, 46, 47), the e-mail actions of feature 010 (50, 51) and the Instagram actions of
+    /// feature 011 (2, 52–57): 55 types. Level 4
     /// (14 Shopify, 15 WooCommerce) stays unavailable (refused by the validator and by <c>complete-entry</c>).
     /// </summary>
     public static readonly IReadOnlySet<EntryActionType> Enabled = new HashSet<EntryActionType>(LinkTypes)
@@ -172,7 +225,14 @@ public static class EntryActionTypes
         EntryActionType.Survey,
         EntryActionType.LoyaltyBonus,
         EntryActionType.ConfirmEmail,
-        EntryActionType.EmailInvite
+        EntryActionType.EmailInvite,
+        EntryActionType.InstagramFollow,
+        EntryActionType.InstagramVisitProfile,
+        EntryActionType.InstagramLike,
+        EntryActionType.InstagramComment,
+        EntryActionType.InstagramTagFriends,
+        EntryActionType.InstagramShare,
+        EntryActionType.InstagramPublishPost
     };
 
     public static bool IsEnabled(int entryType) => Enabled.Contains((EntryActionType)entryType);
@@ -184,6 +244,12 @@ public static class EntryActionTypes
     public static bool IsModerated(int entryType) => ModeratedTypes.Contains((EntryActionType)entryType);
 
     public static bool IsOnceOnly(int entryType) => OnceOnlyTypes.Contains((EntryActionType)entryType);
+
+    public static bool IsInstagram(int entryType) => InstagramTypes.Contains((EntryActionType)entryType);
+
+    public static bool IsInstagramProfile(int entryType) => InstagramProfileTypes.Contains((EntryActionType)entryType);
+
+    public static bool IsInstagramPost(int entryType) => InstagramPostTypes.Contains((EntryActionType)entryType);
 }
 
 /// <summary>

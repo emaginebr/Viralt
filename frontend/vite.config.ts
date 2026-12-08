@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { siteNameDefines } from './src/siteEnv';
 
 export default defineConfig(({ mode }) => {
   // Reads .env, .env.[mode] and .env.local from the frontend folder (only VITE_* keys).
@@ -10,6 +11,9 @@ export default defineConfig(({ mode }) => {
   const config = {
     plugins: [react(), tailwindcss()],
     base: env.VITE_SITE_BASENAME || '/',
+    // VITE_WEBSITE_NAME / VITE_PROJECT_NAME default to "Viralt" when unset or empty (Docker build
+    // ignores .env*), so index.html never keeps the raw %VITE_WEBSITE_NAME% placeholder.
+    define: siteNameDefines(env),
     build: {
       outDir: 'build',
       rollupOptions: {

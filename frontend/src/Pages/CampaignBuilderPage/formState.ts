@@ -2,8 +2,13 @@ import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
 import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
 import {
-  getEntryActionKind, hasExtraField, isMandatoryForbiddenEntryAction, isOnceOnlyEntryAction,
+  ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, getEntryActionKind, hasExtraField,
+  isInstagramEntryAction, isMandatoryForbiddenEntryAction, isOnceOnlyEntryAction,
 } from '../../Services/entryActionCatalog';
+import {
+  INSTAGRAM_MIN_MENTIONS_DEFAULT, instagramHandleLabel, normalizeHashtags, normalizeInstagramPost,
+  normalizeInstagramProfile,
+} from '../../Services/instagram';
 import { utcIsoToWallTime, wallTimeToUtcIso } from '../../Services/calendarLinks';
 import { cloneSurvey, normalizeSurveyForSave } from '../../Services/entrySurvey';
 import { resolveImageSrc } from '../../Services/imageUrl';
@@ -115,18 +120,24 @@ export const getReviewPendings = (
  */
 export const toEntryFormItem = (entry: EntryMethod, timezone: string | null): EntryMethodFormItem => {
   const kind = getEntryActionKind(entry.entryType);
+  const isInstagram = kind === 'instagram';
+  // Instagram profile (2, 52, 57): the field shows `@marca` (entry-methods.md §12.6); a legacy value
+  // that is not an Instagram profile stays as typed (no error until the blur or the publish).
+  const targetUrl = isInstagram && INSTAGRAM_PROFILE_TYPES.has(entry.entryType)
+    ? instagramHandleLabel(entry.targetUrl) ?? entry.targetUrl ?? ''
+    : entry.targetUrl ?? '';
   return {
     key: `saved-${entry.entryId}`,
     entryId: entry.entryId,
     entryType: entry.entryType,
     title: entry.title,
     entries: entry.entries,
-    // A once-only action (3, 4, 47, 50, 51) is never daily, and the referral / e-mail invite never
-    // mandatory (server rules).
+    // A once-only action (3, 4, 47, 50, 51; Instagram 2, 53, 54, 55) is never daily, and the
+    // referral / e-mail invite never mandatory (server rules).
     daily: isOnceOnlyEntryAction(entry.entryType) ? false : entry.daily,
     mandatory: isMandatoryForbiddenEntryAction(entry.entryType) ? false : entry.mandatory,
     unlockAfterPoints: entry.mandatory ? 0 : entry.unlockAfterPoints,
-    targetUrl: entry.targetUrl ?? '',
+    targetUrl,
     entryLabel: entry.entryLabel ?? '',
     entryValue: entry.entryValue ?? '',
     instructions: entry.instructions ?? '',
@@ -136,7 +147,24 @@ export const toEntryFormItem = (entry: EntryMethod, timezone: string | null): En
     // The API fills 1 when empty; the form shows the same default.
     minPreviousCampaigns: kind === 'loyalty' ? (entry.minPreviousCampaigns ?? 1) : (entry.minPreviousCampaigns ?? null),
     survey: cloneSurvey(entry.survey),
+    // Feature 011: minimum of friends (55, default 2).
+    minMentions: entry.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS
+      ? (entry.minMentions ?? INSTAGRAM_MIN_MENTIONS_DEFAULT)
+      : null,
+    stats: entry.stats ?? null,
   };
+};
+
+/**
+ * `targetUrl` sent for an Instagram task: the normalized profile / post when it is valid, otherwise
+ * the text as typed (the API answers with the precise message), or null when empty.
+ */
+const instagramTargetUrl = (item: EntryMethodFormItem): string | null => {
+  const raw = item.targetUrl.trim();
+  if (!raw) return null;
+  if (INSTAGRAM_PROFILE_TYPES.has(item.entryType)) return normalizeInstagramProfile(raw) ?? raw;
+  if (INSTAGRAM_POST_TYPES.has(item.entryType)) return normalizeInstagramPost(raw)?.url ?? raw;
+  return raw;
 };
 
 const trimmedOrNull = (value: string | undefined): string | null => {
@@ -157,6 +185,16 @@ export const toEntryPayload = (
   timezone: string,
 ): EntryMethodInsertInfo => {
   const mandatory = isMandatoryForbiddenEntryAction(item.entryType) ? false : item.mandatory;
+  const isInstagram = isInstagramEntryAction(item.entryType);
+  const targetUrl = !needsTargetUrl(item.entryType)
+    ? null
+    : isInstagram ? instagramTargetUrl(item) : trimmedOrNull(item.targetUrl);
+  // Hashtags (57) go with single spaces; the keyword (54) and the other labels trimmed.
+  const entryLabel = !hasExtraField(item.entryType, 'entryLabel')
+    ? null
+    : item.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST
+      ? normalizeHashtags(item.entryLabel) || null
+      : trimmedOrNull(item.entryLabel);
   return {
     campaignId,
     entryType: item.entryType,
@@ -166,10 +204,10 @@ export const toEntryPayload = (
     mandatory,
     unlockAfterPoints: mandatory ? 0 : item.unlockAfterPoints,
     sortOrder,
-    targetUrl: needsTargetUrl(item.entryType) ? trimmedOrNull(item.targetUrl) : null,
+    targetUrl,
     // Empty: the API fills the icon of the type (`visit-page`).
     icon: null,
-    entryLabel: hasExtraField(item.entryType, 'entryLabel') ? trimmedOrNull(item.entryLabel) : null,
+    entryLabel,
     entryValue: hasExtraField(item.entryType, 'entryValue') && item.entryValue ? item.entryValue : null,
     instructions: hasExtraField(item.entryType, 'instructions') ? trimmedOrNull(item.instructions) : null,
     eventStartAt: hasExtraField(item.entryType, 'eventStartAt') ? wallTimeToUtcIso(item.eventStartAt, timezone) : null,
@@ -179,6 +217,9 @@ export const toEntryPayload = (
     minPreviousCampaigns: hasExtraField(item.entryType, 'minPreviousCampaigns') && Number.isFinite(item.minPreviousCampaigns)
       ? item.minPreviousCampaigns : null,
     survey: hasExtraField(item.entryType, 'survey') ? normalizeSurveyForSave(item.survey) : null,
+    // Feature 011: `minMentions` only on 55 (null elsewhere, as the server stores it).
+    minMentions: hasExtraField(item.entryType, 'minMentions') && Number.isFinite(item.minMentions)
+      ? item.minMentions : null,
   };
 };
 

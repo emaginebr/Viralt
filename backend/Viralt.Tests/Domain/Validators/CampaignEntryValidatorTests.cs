@@ -260,12 +260,14 @@ public class CampaignEntryValidatorTests
         EntryActionTypes.LinkTypes.Select(t => new object[] { (int)t });
 
     [Fact]
-    public void LinkTypes_ShouldHave36TypesAndEnabledShouldHave49()
+    public void LinkTypes_ShouldHave35TypesAndEnabledShouldHave55()
     {
         // Feature 009: the 6 level 3 actions are enabled (41 → 47) and the survey joins the answer types.
-        Assert.Equal(36, EntryActionTypes.LinkTypes.Count);
-        // Feature 010: confirm e-mail (50) and invite by e-mail (51) are enabled (47 → 49).
-        Assert.Equal(49, EntryActionTypes.Enabled.Count);
+        // Feature 011: Instagram follow (2) left the link types (36 → 35).
+        Assert.Equal(35, EntryActionTypes.LinkTypes.Count);
+        // Feature 010: confirm e-mail (50) and invite by e-mail (51) are enabled (47 → 49);
+        // feature 011: the Instagram actions 52–57 are enabled (49 → 55).
+        Assert.Equal(55, EntryActionTypes.Enabled.Count);
         Assert.Equal(
             new[] { EntryActionType.BonusFormField, EntryActionType.SecretCode, EntryActionType.CryptoWallet, EntryActionType.Survey },
             EntryActionTypes.AnswerTypes.OrderBy(t => t));
@@ -291,7 +293,7 @@ public class CampaignEntryValidatorTests
     }
 
     [Theory]
-    [InlineData(EntryActionType.InstagramFollow, "/perfil")]
+    [InlineData(EntryActionType.Facebook, "/perfil")]
     [InlineData(EntryActionType.YouTube, "youtube.com/@viralt")]
     [InlineData(EntryActionType.Discord, "ftp://discord.gg/abc")]
     [InlineData(EntryActionType.Spotify, "javascript:alert(1)")]
@@ -303,7 +305,7 @@ public class CampaignEntryValidatorTests
     }
 
     [Theory]
-    [InlineData(EntryActionType.InstagramFollow)]
+    [InlineData(EntryActionType.Facebook)]
     [InlineData(EntryActionType.Goodreads)]
     public void Validate_ShouldFail_WhenLinkTypeUrlHas501Characters(EntryActionType type)
     {

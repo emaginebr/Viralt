@@ -269,7 +269,8 @@ export const PublicCampaignProvider = ({ children }: PropsWithChildren) => {
     campaign, prizes, entryMethods, entries, leaderboard, myToken, myReferralCode, myEntries, totalEntries, loading, error,
     emailVerified, myInvites,
     loadCampaign, register, completeEntry, submitEntry, loadLeaderboard, loadMyEntries,
-    loadMyParticipant, loadMyInvites, sendConfirmation, confirmParticipantEmail, inviteFriends, clearError,
+    loadMyParticipant, loadMyInvites, sendConfirmation, confirmParticipantEmail, inviteFriends,
+    clearError,
   };
 
   return <PublicCampaignContext.Provider value={value}>{children}</PublicCampaignContext.Provider>;

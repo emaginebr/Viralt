@@ -16,6 +16,7 @@ import {
   MIN_PREVIOUS_CAMPAIGNS_MIN, REFERRAL_LIMIT_MAX, REFERRAL_LIMIT_MIN, type EntryMethodField,
 } from '../../../Services/entryMethodValidation';
 import SurveyEditor from './SurveyEditor';
+import InstagramFields from './InstagramFields';
 import { resolveCampaignTimezone } from '../../../Services/entryMethodState';
 import { formatInstant } from '../../../Services/calendarLinks';
 import { parseUtcDate } from '../../../Services/apiHelpers';
@@ -457,6 +458,19 @@ const EntryKindFields = ({
         />
       );
     }
+
+    case 'instagram':
+      // Feature 011 (entry-methods.md §12): profile/post and the own fields of each type.
+      return (
+        <InstagramFields
+          item={item}
+          fieldId={fieldId}
+          errorText={errorText}
+          update={update}
+          markTouched={markTouched}
+          announce={announce}
+        />
+      );
 
     default:
       return null;

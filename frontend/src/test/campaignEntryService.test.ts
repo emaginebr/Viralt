@@ -56,6 +56,8 @@ describe('campaignEntryService', () => {
       ...insertData(), entryId: 0,
       entryLabel: null, entryValue: null, instructions: null, eventStartAt: null, eventEndAt: null,
       referralLimit: null, minPreviousCampaigns: null, survey: null,
+      // Feature 011: Instagram field (`null` outside the tag-friends action); no requireVerification.
+      minMentions: null,
     });
     expect(result.sucesso).toBe(true);
     expect(result.entryMethod).toMatchObject({ entryId: 45, unlockAfterPoints: 5, icon: 'visit-page' });
@@ -91,6 +93,24 @@ describe('campaignEntryService', () => {
     expect(result.entryMethods.map((entry) => entry.entryId)).toEqual([8, 9]);
     expect(result.entryMethods[0].entryValue).toBe('VIRALT2026');
     expect(result.entryMethods[1].eventStartAt).toBe('2026-12-20T22:00:00');
+  });
+
+  it('list reads the Instagram fields and the stats of each task (feature 011)', async () => {
+    fetchMock.mockResolvedValue(response(200, [
+      {
+        ...insertData({ entryType: 55, targetUrl: 'https://www.instagram.com/p/C1a2B3c4D5e/' }),
+        entryId: 7, minMentions: 2, stats: { approved: 12, pending: 0, rejected: 0 },
+      },
+      { ...insertData({ sortOrder: 1 }), entryId: 8 },
+    ]));
+
+    const result = await campaignEntryService.list(12);
+
+    expect(result.entryMethods[0]).toMatchObject({
+      entryId: 7, minMentions: 2, stats: { approved: 12, pending: 0, rejected: 0 },
+    });
+    expect(result.entryMethods[0]).not.toHaveProperty('requireVerification');
+    expect(result.entryMethods[1]).toMatchObject({ minMentions: null, stats: null });
   });
 
   it('a mandatory action is sent with unlockAfterPoints 0', async () => {

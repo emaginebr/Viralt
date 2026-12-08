@@ -24,6 +24,17 @@ public class CampaignEntryRepository : ICampaignEntryRepository<CampaignEntry>
         return _context.CampaignEntries.Where(x => x.CampaignId == campaignId).ToList();
     }
 
+    public IReadOnlyList<(long EntryId, int Status, int Count)> CountCompletionsByStatus(long campaignId)
+    {
+        return _context.ClientEntries
+            .Where(x => x.EntryId != null && x.Entry.CampaignId == campaignId)
+            .GroupBy(x => new { EntryId = x.EntryId.Value, x.Status })
+            .Select(g => new { g.Key.EntryId, g.Key.Status, Count = g.Count() })
+            .AsEnumerable()
+            .Select(g => (g.EntryId, g.Status, g.Count))
+            .ToList();
+    }
+
     public CampaignEntry Insert(CampaignEntry model)
     {
         _context.CampaignEntries.Add(model);

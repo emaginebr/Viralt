@@ -2,15 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowDown, faArrowUp, faAsterisk, faChevronUp, faCircleExclamation, faListCheck, faLock, faPen,
-  faPlus, faRotate, faTrash, faTriangleExclamation,
+  fa1, faArrowDown, faArrowUp, faAsterisk, faChevronUp, faCircleCheck, faCircleExclamation, faCircleXmark,
+  faHourglassHalf, faListCheck, faLock, faPen, faPlus, faRotate, faTrash, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, useConfirm } from '../../../Components/ui';
+import { Link } from 'react-router-dom';
+import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, textLinkClasses, useConfirm } from '../../../Components/ui';
 import EntryActionPicker from '../../../Components/EntryActionPicker';
+import InstagramBadge from '../../../Components/InstagramBadge';
 import {
-  DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind, isMandatoryForbiddenEntryAction,
-  isOnceOnlyEntryAction, isSinglePerCampaignEntryAction,
+  DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind,
+  isMandatoryForbiddenEntryAction, isModeratedEntryAction, isOnceOnlyEntryAction, isSinglePerCampaignEntryAction,
 } from '../../../Services/entryActionCatalog';
+import { INSTAGRAM_MIN_MENTIONS_DEFAULT, firstInvalidHashtag } from '../../../Services/instagram';
+import { FixedLine } from './InstagramFields';
 import { createSurvey } from '../../../Services/entrySurvey';
 import {
   ENTRY_TITLE_MAX_LENGTH, maxEntryPoints, unreachableUnlockTotal, validateEntryMethod,
@@ -20,7 +24,7 @@ import { formatInstant } from '../../../Services/calendarLinks';
 import { parseUtcDate } from '../../../Services/apiHelpers';
 import type { EntryMethodFormItem } from '../../../types/campaignEntry';
 import EntryKindFields, { type EntryStepCampaign } from './EntryKindFields';
-import { level3SummaryExtra, summaryPointsText } from './entrySummary';
+import { instagramSummaryExtra, level3SummaryExtra, summaryPointsText } from './entrySummary';
 
 export type { EntryStepCampaign } from './EntryKindFields';
 
@@ -49,6 +53,7 @@ const fieldId = (key: string, field: EntryMethodField | 'daily' | 'mandatory' | 
     title: 'title', entries: 'points', targetUrl: 'url', unlockAfterPoints: 'unlock', entryType: 'name',
     instructions: 'instructions', entryLabel: 'label', entryValue: 'code', eventStartAt: 'event-start',
     eventEndAt: 'event-end', referralLimit: 'referral-limit', minPreviousCampaigns: 'min-previous',
+    minMentions: 'min-mentions',
     // The survey error goes to the "Perguntas" heading of the editor (tabIndex -1).
     survey: 'survey-title',
     daily: 'daily', mandatory: 'mandatory', name: 'name', up: 'up', down: 'down', edit: 'edit',
@@ -157,6 +162,11 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
         const noCampaignEnd = !!campaign && !campaign.endTime.trim();
         return { headline: title, extra: t(noCampaignEnd ? `${p}.summaryEventMissing` : `${p}.summaryEventCampaignEnd`) };
       }
+      case 'instagram': {
+        // Feature 011 (entry-methods.md §12.7): target · extra.
+        const instagram = instagramSummaryExtra(item, t);
+        return { headline: title, extra: instagram ? instagram.text : null };
+      }
       default: {
         // Level 3 (entry-methods.md §10.8): limit, consent, what to send, proof, questions, minimum.
         const level3 = level3SummaryExtra(item, t);
@@ -193,9 +203,14 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
     return shown;
   };
 
-  const errorText = (errors: EntryMethodErrors, field: EntryMethodField): string | undefined => {
+  const errorText = (errors: EntryMethodErrors, field: EntryMethodField, item?: EntryMethodFormItem): string | undefined => {
     const code = errors[field];
-    return code ? t(`campaignBuilder.entries.errors.${code}`) : undefined;
+    if (!code) return undefined;
+    // "Hashtag inválida: “{tag}”." names the token in fault (entry-methods.md §12.6).
+    if (code === 'igHashtagInvalid') {
+      return t('campaignBuilder.entries.errors.igHashtagInvalid', { tag: firstInvalidHashtag(item?.entryLabel) ?? '' });
+    }
+    return t(`campaignBuilder.entries.errors.${code}`);
   };
 
   const update = (key: string, patch: Partial<EntryMethodFormItem>) => {
@@ -231,6 +246,9 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
       referralLimit: null,
       minPreviousCampaigns: action.kind === 'loyalty' ? 1 : null,
       survey: action.kind === 'survey' ? createSurvey() : null,
+      // Feature 011: 2 friends by default (55).
+      minMentions: type === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS ? INSTAGRAM_MIN_MENTIONS_DEFAULT : null,
+      stats: null,
     };
     // The new task comes in collapsed; focus lands on its heading (the "Editar" button is next to it).
     const nameId = fieldId(item.key, 'name');
@@ -303,7 +321,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
         .filter((field) => field !== 'entryType')
         .map((field) => ({
           id: fieldId(item.key, field),
-          text: `${index + 1}. ${itemLabel(item, index)}: ${errorText(errors, field)}`,
+          text: `${index + 1}. ${itemLabel(item, index)}: ${errorText(errors, field, item)}`,
         }));
     })
     : [];
@@ -390,9 +408,16 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
               const { headline, extra } = summaryParts(item);
               const kind = getEntryActionKind(item.entryType);
               const isReferral = kind === 'referral';
+              const isInstagram = kind === 'instagram';
+              const actionKey = getEntryAction(item.entryType)?.key ?? '';
               // Reasons in `fields.dailyLocked.<kind>` / `fields.mandatoryLocked.<kind>` (§10.2).
               const dailyLocked = isOnceOnlyEntryAction(item.entryType);
               const mandatoryLocked = isMandatoryForbiddenEntryAction(item.entryType);
+              // Feature 011 (§12.7): counts of the Instagram and the moderated tasks, when there is any.
+              const stats = item.stats;
+              const statsTotal = stats ? stats.approved + stats.pending + stats.rejected : 0;
+              const showsStats = !!stats && statsTotal > 0 && (isInstagram || isModeratedEntryAction(item.entryType));
+              const statsId = `entry-${item.key}-stats`;
               const summary = [
                 headline,
                 Number.isFinite(item.entries) ? summaryPointsText(item, t) : null,
@@ -405,15 +430,23 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                 <li key={item.key} id={`entry-${item.key}`}>
                   <fieldset
                     aria-labelledby={nameId}
-                    aria-describedby={summaryId}
+                    aria-describedby={showsStats ? `${summaryId} ${statsId}` : summaryId}
                     className={cn(
                       'min-w-0 rounded-lg border bg-surface shadow-sm',
                       hasErrors ? 'border-danger' : 'border-border',
                     )}
                   >
                     <div className={cn('flex flex-wrap items-center gap-3 px-4 py-3', open && 'border-b border-border')}>
-                      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-lg">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'relative grid size-10 shrink-0 place-items-center rounded-md text-lg',
+                          // Instagram (§12.1): tile in `primary` + the faInstagram badge, never the brand color.
+                          isInstagram ? 'bg-primary text-primary-foreground ring-1 ring-inset ring-foreground/10' : 'bg-muted',
+                        )}
+                      >
                         <FontAwesomeIcon icon={icon} />
+                        {isInstagram && <InstagramBadge />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <h4
@@ -424,6 +457,48 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                           <span className="text-muted-foreground tabular-nums">{index + 1}.</span> {actionName(item.entryType)}
                         </h4>
                         <p id={summaryId} className="truncate text-sm text-muted-foreground">{summary}</p>
+                        {showsStats && stats && (
+                          <p id={statsId} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground">
+                            {/* Zero counts are omitted; the "·" goes only between two shown counts. */}
+                            {stats.approved > 0 && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <FontAwesomeIcon icon={faCircleCheck} className="text-success" aria-hidden="true" />
+                                <span className="tabular-nums">{t('campaignBuilder.entries.stats.approved', { count: stats.approved })}</span>
+                              </span>
+                            )}
+                            {stats.pending > 0 && (
+                              <>
+                                {stats.approved > 0 && <span aria-hidden="true" className="text-muted-foreground">·</span>}
+                                {campaign?.campaignId ? (
+                                  <Link
+                                    to={`/campaigns/${campaign.campaignId}/participants?tab=envios`}
+                                    className={cn(textLinkClasses, 'inline-flex min-h-11 items-center gap-1.5')}
+                                  >
+                                    <FontAwesomeIcon icon={faHourglassHalf} className="text-warning" aria-hidden="true" />
+                                    <span className="tabular-nums">{t('campaignBuilder.entries.stats.pending', { count: stats.pending })}</span>
+                                    <span className="sr-only"> {t('campaignBuilder.entries.stats.openSubmissions')}</span>
+                                  </Link>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <FontAwesomeIcon icon={faHourglassHalf} className="text-warning" aria-hidden="true" />
+                                    <span className="tabular-nums">{t('campaignBuilder.entries.stats.pending', { count: stats.pending })}</span>
+                                  </span>
+                                )}
+                              </>
+                            )}
+                            {stats.rejected > 0 && (
+                              <>
+                                {(stats.approved > 0 || stats.pending > 0) && (
+                                  <span aria-hidden="true" className="text-muted-foreground">·</span>
+                                )}
+                                <span className="inline-flex items-center gap-1.5">
+                                  <FontAwesomeIcon icon={faCircleXmark} className="text-danger" aria-hidden="true" />
+                                  <span className="tabular-nums">{t('campaignBuilder.entries.stats.rejected', { count: stats.rejected })}</span>
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        )}
                       </div>
                       {hasErrors && (
                         <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleExclamation} />}>
@@ -532,14 +607,22 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                         item={item}
                         campaign={campaign}
                         fieldId={(field) => fieldId(item.key, field)}
-                        errorText={(field) => errorText(errors, field)}
+                        errorText={(field) => errorText(errors, field, item)}
                         update={(patch) => update(item.key, patch)}
                         markTouched={(field) => markTouched(item.key, field)}
                         announce={setAnnouncement}
                       />
 
                       <div className="grid gap-3 @xl/form:grid-cols-2 [&>*]:min-w-0">
-                        {dailyLocked ? (
+                        {isInstagram && dailyLocked ? (
+                          // Instagram follow/like/comment/tag (§12.5): "Diária" is not rendered; a fixed line says why.
+                          <FixedLine
+                            id={fieldId(item.key, 'daily')}
+                            icon={fa1}
+                            title={t('campaignBuilder.entries.fields.onceOnly')}
+                            text={t(`campaignBuilder.entries.fields.onceOnlyReason.${actionKey}`)}
+                          />
+                        ) : dailyLocked ? (
                           // Referral, newsletter, loyalty bonus and the e-mail actions count once (server OnceOnlyTypes, §10.2).
                           <LockedChoice
                             id={fieldId(item.key, 'daily')}
@@ -556,7 +639,9 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                                 {t('campaignBuilder.entries.fields.daily')}
                               </span>
                             )}
-                            description={t('campaignBuilder.entries.fields.dailyHint')}
+                            description={item.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST
+                              ? t('campaignBuilder.entries.fields.dailyPublish')
+                              : t('campaignBuilder.entries.fields.dailyHint')}
                             checked={item.daily}
                             onChange={(e) => update(item.key, { daily: e.target.checked })}
                           />

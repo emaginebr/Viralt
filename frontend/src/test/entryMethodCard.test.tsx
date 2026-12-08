@@ -122,23 +122,24 @@ describe('EntryMethodCard', () => {
   it('link action: platform CTA as the button text, platform tile color, opens the link', async () => {
     const user = userEvent.setup();
     const onComplete = vi.fn();
-    const instagram: EntryMethodData = {
-      ...entry, entryMethodId: 46, entryType: ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW, title: 'Siga-nos', url: 'https://instagram.com/viralt',
+    // Feature 011: Instagram left the link actions; TikTok is the platform example now.
+    const tiktok: EntryMethodData = {
+      ...entry, entryMethodId: 46, entryType: ENTRY_ACTION_TYPE.TIKTOK, title: 'Siga-nos', url: 'https://tiktok.com/@viralt',
     };
-    const { container } = renderCard({ entry: instagram, onComplete });
+    const { container } = renderCard({ entry: tiktok, onComplete });
 
-    const button = screen.getByRole('button', { name: /^entryActions\.instagramFollow\.cta/ });
-    expect(button).toHaveTextContent('entryActions.instagramFollow.cta');
-    expect(button).not.toHaveTextContent('entryActions.instagramFollow.name');
-    // The CTA already names the platform: no "(Instagram)" in the accessible name.
-    expect(button).not.toHaveAccessibleName(/\(entryActions\.instagramFollow\.name\)/);
+    const button = screen.getByRole('button', { name: /^entryActions\.tiktok\.cta/ });
+    expect(button).toHaveTextContent('entryActions.tiktok.cta');
+    expect(button).not.toHaveTextContent('entryActions.tiktok.name');
+    // The CTA already names the platform: no "(TikTok)" in the accessible name.
+    expect(button).not.toHaveAccessibleName(/\(entryActions\.tiktok\.name\)/);
     // Platform tile (inline brand color + hairline ring) instead of the neutral `bg-surface-2` one.
     const tile = container.querySelector('article span[aria-hidden="true"]') as HTMLElement;
     expect(tile).toHaveClass('ring-1');
     expect(tile).not.toHaveClass('bg-surface-2');
 
     await user.click(button);
-    expect(openSpy).toHaveBeenCalledWith('https://instagram.com/viralt', '_blank', 'noopener');
+    expect(openSpy).toHaveBeenCalledWith('https://tiktok.com/@viralt', '_blank', 'noopener');
     expect(onComplete).toHaveBeenCalledWith(46);
   });
 

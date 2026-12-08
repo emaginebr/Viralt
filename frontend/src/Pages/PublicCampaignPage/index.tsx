@@ -15,8 +15,8 @@ import type {
   EntrySubmissionInput,
 } from '../../types/campaignEntry';
 import {
-  DONE_STATES, getEntryMethodState, hasPendingMandatory, isCampaignOpen, isEntryShownToParticipant, isInlineRefusal,
-  latestCompletionValues, toCompletionOutcome,
+  DONE_STATES, getEntryMethodState, hasPendingMandatory, isCampaignOpen,
+  isEntryShownToParticipant, isInlineRefusal, latestCompletionValues, toCompletionOutcome,
 } from '../../Services/entryMethodState';
 import { getEntryActionKind } from '../../Services/entryActionCatalog';
 import type { CampaignReturnState } from '../ConfirmParticipantEmailPage';

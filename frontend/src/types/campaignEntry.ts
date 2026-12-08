@@ -47,6 +47,15 @@ export interface EntryMethodLevel3Fields {
   minPreviousCampaigns?: number | null;
   /** Survey (46) definition */
   survey?: EntrySurvey | null;
+  /** Instagram tag friends (55, feature 011): minimum friends to tag, 1–5; `null` for every other type */
+  minMentions?: number | null;
+}
+
+/** Completions of one task by moderation status (`stats` of `GET api/CampaignEntry/list`, feature 011 R9). */
+export interface EntryStats {
+  approved: number;
+  pending: number;
+  rejected: number;
 }
 
 /** Entry action as edited by the panel (admin GraphQL `campaignById { campaignEntries }` / REST). */
@@ -82,6 +91,8 @@ export interface EntryMethod extends EntryMethodLevel3Fields {
   eventStartAt?: string | null;
   /** Event end (49): UTC `timestamp without time zone` (no `Z`) */
   eventEndAt?: string | null;
+  /** Organizer REST list only (feature 011): completions approved / pending / rejected */
+  stats?: EntryStats | null;
 }
 
 /** Fields of the answer (feature 008) and level 3 (feature 009) actions, sent with every insert/update. */
@@ -308,4 +319,6 @@ export interface EntryMethodFormItem extends EntryMethodLevel3Fields {
   eventStartAt?: string;
   /** Event end (49): `datetime-local` value (wall time in the campaign timezone); '' = empty */
   eventEndAt?: string;
+  /** Saved task only (feature 011): completions by status, from the organizer REST list */
+  stats?: EntryStats | null;
 }

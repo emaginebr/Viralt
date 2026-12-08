@@ -129,3 +129,23 @@ Entregas do `ux-designer` para `specs/010-transactional-emails` (T003–T005, co
 Verificação com puppeteer + axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 375 e 1280 px
 nos 2 mockups e nos 8 e-mails pt renderizados com os dados de exemplo: **0 violações e 0 rolagem
 horizontal**. Os 2 mockups novos já nascem com a cópia atual do `theme.css` (claro).
+
+## Feature 011: métodos de pontuar do Instagram
+
+Entregas do `ux-designer` para `specs/011-instagram-entry-methods` (T002–T003, contrato
+`contracts/frontend-ui.md` §1–§3). Sem token novo. **Status: aguardando o gate T008.**
+
+| # | Artefato | Propósito |
+|---|---|---|
+| D1 | [`entry-methods.md` §12](./entry-methods.md#12-instagram-construtor-feature-011-d1) | Construtor das 7 ações: tile `primary` + selo `faInstagram` (sem cor de marca), campos por ação, "Diária" oculta com a linha "Uma vez por participante" (2, 53–55), validação e normalização do perfil e da publicação, contagem de "concluídos" por tarefa (zeros ocultos), categoria Instagram no seletor e textos. Sem seletor de modo |
+| D2 | [`components.md` §37–§39](./components.md#37-cartões-públicos-de-instagram-feature-011-d2) | Cartões públicos com fluxo único nas 7 ações ("O que fazer", passo 1 com "Abrir no Instagram", passo 2 com "Já fiz", pontos na hora; Copiar para palavra, hashtags e menção; concluída e "Volte amanhã") e textos pt com en/es. Sem formulário de comprovante e sem item de Instagram na moderação (§38 removido) |
+| — | [`mockups/instagram-entry-builder.html`](./mockups/instagram-entry-builder.html) | Tarefas abertas nos tons claro e escuro, lista recolhida com contagens e seletor (validação no `blur` interativa) |
+| — | [`mockups/instagram-entry-cards.html`](./mockups/instagram-entry-cards.html) | Cartões nos tons claro e escuro da campanha até 375 e 560 px (Abrir no Instagram, Já fiz e Copiar interativos) |
+
+**Revisão (decisão de produto):** a escolha "Como conferir" (Confiança ou Comprovante) saiu das 7
+ações. Nada na interface fala em verificação, confiança, comprovante ou moderação para tarefas de
+Instagram.
+
+Versão anterior verificada com Chrome headless: **0 rolagem horizontal** a 375 e 1280 px nos 2
+mockups. A revisão só retirou conteúdo (seletor de modo, formulário de comprovante e moderação) e foi
+conferida em captura a 1280 px; a nova medição a 375 px e o axe-core ficam para o gate T008.

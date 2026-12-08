@@ -5,12 +5,16 @@
  */
 import type { EntryMethodFormItem, EntrySurvey } from '../types/campaignEntry';
 import {
-  EMAIL_INVITE_LIMIT_MAX, EMAIL_INVITE_LIMIT_MIN, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind,
-  isEntryActionAvailable,
+  EMAIL_INVITE_LIMIT_MAX, EMAIL_INVITE_LIMIT_MIN, ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, getEntryAction,
+  getEntryActionKind, hasExtraField, isEntryActionAvailable,
 } from './entryActionCatalog';
 import {
   SURVEY_MAX_OPTIONS, SURVEY_MAX_QUESTIONS, SURVEY_MIN_OPTIONS, SURVEY_OPTION_MAX_LENGTH, SURVEY_QUESTION_MAX_LENGTH,
 } from './entrySurvey';
+import {
+  INSTAGRAM_LABEL_MAX_LENGTH, INSTAGRAM_MIN_MENTIONS_MAX, INSTAGRAM_MIN_MENTIONS_MIN, areValidHashtags,
+  instagramPostError, instagramProfileError, normalizeHashtags,
+} from './instagram';
 
 export const ENTRY_TITLE_MAX_LENGTH = 300;
 export const ENTRY_URL_MAX_LENGTH = 500;
@@ -48,7 +52,9 @@ export type EntryMethodField =
   // Feature 009
   | 'referralLimit'
   | 'minPreviousCampaigns'
-  | 'survey';
+  | 'survey'
+  // Feature 011: tag friends (55)
+  | 'minMentions';
 
 /** i18n key suffix of each error (`campaignBuilder.entries.errors.<code>`). */
 export type EntryMethodErrorCode =
@@ -82,7 +88,21 @@ export type EntryMethodErrorCode =
   | 'inviteLimitRange'
   | 'minPreviousRange'
   | 'surveyEmpty'
-  | 'surveyInvalid';
+  | 'surveyInvalid'
+  // Feature 011 (docs/design/entry-methods.md §12.6)
+  | 'igProfileRequired'
+  | 'igProfileInvalid'
+  | 'igProfileIsPost'
+  | 'igProfileOtherSite'
+  | 'igPostRequired'
+  | 'igPostIsProfile'
+  | 'igPostOtherSite'
+  | 'igPostInvalid'
+  | 'igHashtagInvalid'
+  | 'igHashtagsTooLong'
+  | 'igPublishRequirement'
+  | 'igKeywordTooLong'
+  | 'igMinMentionsRange';
 
 /** Survey editor errors (i18n `campaignBuilder.entries.errors.<code>`). */
 export type SurveyErrorCode =
@@ -117,9 +137,12 @@ export interface EntryValidationContext {
   campaignEndTime?: string | null;
 }
 
-/** Whether the type asks for a `targetUrl` (required for the link actions, optional for type 6). */
+/**
+ * Whether the type asks for a `targetUrl` (required for the link actions, optional for type 6; the
+ * Instagram profile or post, feature 011).
+ */
 export const needsTargetUrl = (entryType: number): boolean =>
-  getEntryAction(entryType)?.extraFields.includes('targetUrl') ?? entryType === ENTRY_ACTION_TYPE.VISIT_PAGE;
+  getEntryAction(entryType) ? hasExtraField(entryType, 'targetUrl') : entryType === ENTRY_ACTION_TYPE.VISIT_PAGE;
 
 /** Whether the `targetUrl` is required (every level 1 "link" action). */
 export const requiresTargetUrl = (entryType: number): boolean => getEntryActionKind(entryType) === 'link';
@@ -258,8 +281,54 @@ export const validateEntryMethod = (item: EntryMethodFormItem, context: EntryVal
       }
       break;
     }
+    case 'instagram':
+      Object.assign(errors, validateInstagramFields(item));
+      break;
     default:
       break;
+  }
+  return errors;
+};
+
+/**
+ * Own fields of the Instagram actions (feature 011, data-model §2, mirror of the server rules):
+ * profile required in 2/52 and optional in 57; post required in 53–56; keyword (54) up to 100;
+ * minimum of friends 1–5 (55); 57 with valid hashtags and/or a profile, at least one of the two.
+ * "Diária" is never checked here: it is hidden and sent as false in 2/53/54/55.
+ */
+export const validateInstagramFields = (item: EntryMethodFormItem): EntryMethodErrors => {
+  const errors: EntryMethodErrors = {};
+  const type = item.entryType;
+  const url = item.targetUrl.trim();
+  const label = normalizeHashtags(item.entryLabel);
+
+  if (type === ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW || type === ENTRY_ACTION_TYPE.INSTAGRAM_VISIT_PROFILE) {
+    const error = instagramProfileError(url);
+    if (error) errors.targetUrl = error;
+  } else if (INSTAGRAM_POST_TYPES.has(type)) {
+    const error = instagramPostError(url);
+    if (error) errors.targetUrl = error;
+  }
+
+  if (type === ENTRY_ACTION_TYPE.INSTAGRAM_COMMENT && (item.entryLabel ?? '').trim().length > INSTAGRAM_LABEL_MAX_LENGTH) {
+    errors.entryLabel = 'igKeywordTooLong';
+  }
+
+  if (type === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS) {
+    const min = item.minMentions;
+    if (typeof min !== 'number' || !Number.isInteger(min) || min < INSTAGRAM_MIN_MENTIONS_MIN || min > INSTAGRAM_MIN_MENTIONS_MAX) {
+      errors.minMentions = 'igMinMentionsRange';
+    }
+  }
+
+  if (type === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST) {
+    if (url) {
+      const error = instagramProfileError(url);
+      if (error) errors.targetUrl = error;
+    }
+    if (label.length > INSTAGRAM_LABEL_MAX_LENGTH) errors.entryLabel = 'igHashtagsTooLong';
+    else if (label && !areValidHashtags(label)) errors.entryLabel = 'igHashtagInvalid';
+    else if (!label && !url) errors.entryLabel = 'igPublishRequirement';
   }
   return errors;
 };

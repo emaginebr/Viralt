@@ -143,6 +143,7 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.ReferralLimit).HasColumnName("referral_limit");
             entity.Property(e => e.MinPreviousCampaigns).HasColumnName("min_previous_campaigns");
             entity.Property(e => e.SurveyData).HasColumnType("jsonb").HasColumnName("survey_data");
+            entity.Property(e => e.MinMentions).HasColumnName("min_mentions");
 
             entity.HasOne(d => d.Campaign).WithMany(p => p.CampaignEntries)
                 .HasForeignKey(d => d.CampaignId)

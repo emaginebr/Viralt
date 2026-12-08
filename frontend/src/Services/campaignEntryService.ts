@@ -37,6 +37,10 @@ interface EntryMethodDto {
   minPreviousCampaigns?: number | null;
   /** Survey (46) as an object (`EntrySurveyInfo`) */
   survey?: unknown;
+  /** Feature 011: tag friends (55) minimum; null on the other types */
+  minMentions?: number | null;
+  /** Feature 011: completions by status (list of the owner only) */
+  stats?: { approved?: number | null; pending?: number | null; rejected?: number | null } | null;
 }
 
 /** REST body (`CampaignEntryDefinitionInfo`, contracts/entry-methods-api.md §1). */
@@ -112,6 +116,10 @@ const fromDto = (dto: EntryMethodDto): EntryMethod => ({
   referralLimit: dto.referralLimit ?? null,
   minPreviousCampaigns: dto.minPreviousCampaigns ?? null,
   survey: parseSurveyData(dto.survey),
+  minMentions: dto.minMentions ?? null,
+  stats: dto.stats
+    ? { approved: dto.stats.approved ?? 0, pending: dto.stats.pending ?? 0, rejected: dto.stats.rejected ?? 0 }
+    : null,
 });
 
 const bySortOrder = (a: EntryMethod, b: EntryMethod): number => a.sortOrder - b.sortOrder || a.entryId - b.entryId;
@@ -139,6 +147,8 @@ const toRequestBody = (data: EntryMethodInsertInfo | EntryMethodUpdateInfo, entr
   referralLimit: data.referralLimit ?? null,
   minPreviousCampaigns: data.minPreviousCampaigns ?? null,
   survey: normalizeSurveyForSave(data.survey),
+  // Instagram (feature 011): `null` when the type does not use it.
+  minMentions: data.minMentions ?? null,
 });
 
 /** CampaignEntry Service — organizer CRUD of a campaign's entry actions ("métodos de pontuar"). */
