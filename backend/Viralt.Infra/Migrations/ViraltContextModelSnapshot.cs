@@ -402,6 +402,10 @@ namespace Viralt.Infra.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("mandatory");
 
+                    b.Property<int?>("MinMentions")
+                        .HasColumnType("integer")
+                        .HasColumnName("min_mentions");
+
                     b.Property<int?>("MinPreviousCampaigns")
                         .HasColumnType("integer")
                         .HasColumnName("min_previous_campaigns");

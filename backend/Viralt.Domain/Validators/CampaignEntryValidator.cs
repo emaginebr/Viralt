@@ -1,4 +1,5 @@
 using FluentValidation;
+using Viralt.Domain.Utils;
 using Viralt.DTO.Campaign;
 
 namespace Viralt.Domain.Validators;
@@ -70,6 +71,18 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
     public const int INVITE_LIMIT_MAX = 20;
     public const string INVITE_NOT_MANDATORY = "mandatory: a ação de convite não pode ser obrigatória";
     public const string INVITE_LIMIT_RANGE = "referralLimit: o limite de convites deve estar entre 1 e 20";
+
+    // Instagram actions (feature 011, data-model §2, contracts/api.md §1).
+    public const int MIN_MENTIONS_MIN = 1;
+    public const int MIN_MENTIONS_MAX = 5;
+    public const int INSTAGRAM_KEYWORD_MAX_LENGTH = 100;
+    public const string INSTAGRAM_DAILY_NOT_ALLOWED = "daily: esta ação só pode ser feita uma vez";
+    public const string INSTAGRAM_PROFILE_INVALID = "targetUrl: informe um perfil do Instagram (@usuario ou link)";
+    public const string INSTAGRAM_POST_INVALID = "targetUrl: informe o link de uma publicação do Instagram";
+    public const string MIN_MENTIONS_RANGE = "minMentions: quantidade de amigos entre 1 e 5";
+    public const string INSTAGRAM_PUBLISH_TARGET_REQUIRED = "entryLabel: informe uma hashtag ou um perfil para mencionar";
+    public const string INSTAGRAM_HASHTAGS_INVALID = "entryLabel: hashtags inválidas";
+    public const string INSTAGRAM_KEYWORD_TOO_LONG = "entryLabel: a palavra exigida deve ter no máximo 100 caracteres";
 
     public CampaignEntryValidator()
     {
@@ -145,10 +158,12 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
                 .MaximumLength(WALLET_NETWORK_MAX_LENGTH).WithMessage(WALLET_NETWORK_TOO_LONG);
         });
 
-        // 3, 4, 47, 50, 51: never daily.
+        // 3, 4, 47, 50, 51: never daily (Instagram once-only actions have their own message below).
         RuleFor(x => x.Daily)
             .Equal(false).WithMessage(DAILY_NOT_ALLOWED)
-            .When(x => EntryActionTypes.IsOnceOnly(x.EntryType));
+            .When(x => EntryActionTypes.IsOnceOnly(x.EntryType) && !EntryActionTypes.IsInstagram(x.EntryType));
+
+        ConfigureInstagramRules();
 
         // 3 Refer a friend: optional limit of referrals that earn points (one entry per campaign:
         // checked by CampaignEntryService, which knows the campaign).
@@ -241,6 +256,65 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
                 .Must((dto, end) => end.Value >= dto.EventStartAt.Value).WithMessage(EVENT_END_BEFORE_START)
                 .When(x => x.EventStartAt.HasValue && x.EventEndAt.HasValue);
         });
+    }
+
+    /// <summary>
+    /// Instagram actions (feature 011, data-model §2). The target goes in <c>targetUrl</c> (profile
+    /// for 2/52, optional for 57; post or reel for 53–56), the keyword (54) or hashtags (57) in
+    /// <c>entryLabel</c> and the minimum of tagged friends (55) in <c>minMentions</c>. All of them are
+    /// honor system: <c>requireVerification</c> is not validated here because <c>CampaignEntryService</c>
+    /// always stores it false for Instagram actions. They may be
+    /// mandatory (the refer-a-friend restriction does not apply).
+    /// </summary>
+    private void ConfigureInstagramRules()
+    {
+        // 2, 53, 54, 55: once only.
+        RuleFor(x => x.Daily)
+            .Equal(false).WithMessage(INSTAGRAM_DAILY_NOT_ALLOWED)
+            .When(x => EntryActionTypes.IsInstagram(x.EntryType) && EntryActionTypes.IsOnceOnly(x.EntryType));
+
+        // 2, 52: profile required.
+        RuleFor(x => x.TargetUrl)
+            .Must(url => InstagramUrl.TryNormalizeProfile(url, out _)).WithMessage(INSTAGRAM_PROFILE_INVALID)
+            .When(x => EntryActionTypes.IsInstagramProfile(x.EntryType));
+
+        // 53–56: post or reel required.
+        RuleFor(x => x.TargetUrl)
+            .Must(url => InstagramUrl.TryNormalizePost(url, out _)).WithMessage(INSTAGRAM_POST_INVALID)
+            .When(x => EntryActionTypes.IsInstagramPost(x.EntryType));
+
+        // 55: 1–5 friends; every other type keeps it null.
+        RuleFor(x => x.MinMentions)
+            .Must(value => value is >= MIN_MENTIONS_MIN and <= MIN_MENTIONS_MAX).WithMessage(MIN_MENTIONS_RANGE)
+            .When(x => x.EntryType == (int)EntryActionType.InstagramTagFriends);
+        RuleFor(x => x.MinMentions)
+            .Null().WithMessage(MIN_MENTIONS_RANGE)
+            .When(x => x.EntryType != (int)EntryActionType.InstagramTagFriends);
+
+        // 54: optional keyword.
+        RuleFor(x => x.EntryLabel)
+            .MaximumLength(INSTAGRAM_KEYWORD_MAX_LENGTH).WithMessage(INSTAGRAM_KEYWORD_TOO_LONG)
+            .When(x => x.EntryType == (int)EntryActionType.InstagramComment);
+
+        // 57: hashtags and/or a profile to mention (at least one).
+        When(x => x.EntryType == (int)EntryActionType.InstagramPublishPost, () =>
+        {
+            RuleFor(x => x.EntryLabel)
+                .Must((dto, label) => !string.IsNullOrWhiteSpace(label) || !string.IsNullOrWhiteSpace(dto.TargetUrl))
+                .WithMessage(INSTAGRAM_PUBLISH_TARGET_REQUIRED);
+
+            RuleFor(x => x.EntryLabel)
+                .Must(InstagramUrl.AreValidHashtags).WithMessage(INSTAGRAM_HASHTAGS_INVALID)
+                .When(x => !string.IsNullOrWhiteSpace(x.EntryLabel));
+
+            RuleFor(x => x.TargetUrl)
+                .Must(url => InstagramUrl.TryNormalizeProfile(url, out _)).WithMessage(INSTAGRAM_PROFILE_INVALID)
+                .When(x => !string.IsNullOrWhiteSpace(x.TargetUrl));
+        });
+
+        RuleFor(x => x.Instructions)
+            .MaximumLength(INSTRUCTIONS_MAX_LENGTH).WithMessage(INSTRUCTIONS_TOO_LONG)
+            .When(x => EntryActionTypes.IsInstagram(x.EntryType));
     }
 
     /// <summary>

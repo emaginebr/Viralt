@@ -46,8 +46,8 @@ const LEVEL3: EntryMethod[] = [
 ];
 
 describe('catalog (US6)', () => {
-  it('has 49 available actions and only Shopify (14) and WooCommerce (15) "Em breve"', () => {
-    expect(ENTRY_ACTION_CATALOG.filter((action) => action.available)).toHaveLength(49);
+  it('has 55 available actions (feature 011) and only Shopify (14) and WooCommerce (15) "Em breve"', () => {
+    expect(ENTRY_ACTION_CATALOG.filter((action) => action.available)).toHaveLength(55);
     expect(ENTRY_ACTION_CATALOG.filter((action) => !action.available).map((action) => action.type)).toEqual([14, 15]);
   });
 });

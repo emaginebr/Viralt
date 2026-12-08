@@ -1,9 +1,15 @@
-/** Entry action catalog: the 51 `EntryActionType` values (data-model §3), fixed and never reused. */
+/** Entry action catalog: the 57 `EntryActionType` values (data-model §3), fixed and never reused. */
 import {
   faArrowUpRightFromSquare,
   faAward,
   faCalendarPlus,
+  faCamera,
+  faComment,
   faCommentDots,
+  faEye,
+  faHeart,
+  faShare,
+  faUserTag,
   faEnvelopeCircleCheck,
   faEnvelopeOpenText,
   faPaperPlane,
@@ -117,20 +123,40 @@ export const ENTRY_ACTION_TYPE = {
   // Feature 010: e-mail actions.
   CONFIRM_EMAIL: 50,
   EMAIL_INVITE: 51,
+  // Feature 011: Instagram actions (2 is "Seguir perfil").
+  INSTAGRAM_VISIT_PROFILE: 52,
+  INSTAGRAM_LIKE: 53,
+  INSTAGRAM_COMMENT: 54,
+  INSTAGRAM_TAG_FRIENDS: 55,
+  INSTAGRAM_SHARE: 56,
+  INSTAGRAM_PUBLISH_POST: 57,
 } as const;
 
-/** Display order of the categories in the picker (docs/design/entry-methods.md §2.1). */
-export const ENTRY_ACTION_CATEGORIES: EntryActionCategory[] = ['social', 'engagement', 'purchase', 'other'];
+/** Display order of the categories in the picker (docs/design/entry-methods.md §2.1 and §12.8: Instagram first). */
+export const ENTRY_ACTION_CATEGORIES: EntryActionCategory[] = ['instagram', 'social', 'engagement', 'purchase', 'other'];
 
 /**
- * Level 1 "link" actions (mirror of backend `EntryActionTypes.LinkTypes`, 36 types): the participant
- * opens the organizer link and earns the points (honor system, same mechanism as VisitPage).
+ * Level 1 "link" actions (mirror of backend `EntryActionTypes.LinkTypes`, 35 types): the participant
+ * opens the organizer link and earns the points (honor system, same mechanism as VisitPage). The
+ * Instagram follow (2) left this set in feature 011 (it has its own mechanism).
  */
 export const LINK_TYPES: ReadonlySet<number> = new Set<number>([
-  1, 2, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21,
+  1, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21,
   23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
   48,
 ]);
+
+/** Instagram actions (mirror of backend `EntryActionTypes.InstagramTypes`, feature 011 R1). */
+export const INSTAGRAM_TYPES: ReadonlySet<number> = new Set<number>([2, 52, 53, 54, 55, 56, 57]);
+
+/** Instagram actions that can be done only once (follow, like, comment, tag friends; R2). */
+export const INSTAGRAM_ONCE_ONLY_TYPES: ReadonlySet<number> = new Set<number>([2, 53, 54, 55]);
+
+/** Instagram actions whose profile is the target (`targetUrl` = profile URL; optional mention on 57). */
+export const INSTAGRAM_PROFILE_TYPES: ReadonlySet<number> = new Set<number>([2, 52, 57]);
+
+/** Instagram actions whose post is the target (`targetUrl` = post or reel URL). */
+export const INSTAGRAM_POST_TYPES: ReadonlySet<number> = new Set<number>([53, 54, 55, 56]);
 
 /**
  * Level 2 "answer" actions (feature 008, data-model §1) and level 3 actions with their own flow
@@ -165,14 +191,14 @@ export const ANSWER_TYPES: ReadonlySet<number> = new Set<number>([
 ]);
 
 /**
- * Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 49 types). Only the
+ * Types enabled in this release (mirror of backend `EntryActionTypes.Enabled`: 55 types). Only the
  * store integrations (14 Shopify, 15 WooCommerce) stay "Em breve".
  */
-export const ENABLED_TYPES: ReadonlySet<number> = new Set<number>([...LINK_TYPES, ...ANSWER_KINDS.keys()]);
+export const ENABLED_TYPES: ReadonlySet<number> = new Set<number>([...LINK_TYPES, ...ANSWER_KINDS.keys(), ...INSTAGRAM_TYPES]);
 
 /**
  * Kinds whose "Diária" is forbidden (mirror of backend `EntryActionTypes.OnceOnlyTypes`: 3, 4, 47,
- * 50, 51).
+ * 50, 51). The Instagram once-only types are per type (`INSTAGRAM_ONCE_ONLY_TYPES`).
  */
 export const ONCE_ONLY_KINDS: ReadonlySet<EntryActionKind> = new Set<EntryActionKind>([
   'referral', 'newsletter', 'loyalty', 'confirmEmail', 'emailInvite',
@@ -220,14 +246,31 @@ const KIND_FIELDS: Record<EntryActionKind, EntryActionExtraField[]> = {
   loyalty: ['minPreviousCampaigns'],
   confirmEmail: [],
   emailInvite: ['referralLimit'],
+  // Per type (INSTAGRAM_FIELDS).
+  instagram: [],
 };
 
+/** Own fields of each Instagram action (research R11, entry-methods.md §12.2). */
+const INSTAGRAM_FIELDS: ReadonlyMap<number, EntryActionExtraField[]> = new Map<number, EntryActionExtraField[]>([
+  [2, ['profile']],
+  [52, ['profile']],
+  [53, ['post']],
+  [54, ['post', 'keyword']],
+  [55, ['post', 'minMentions']],
+  [56, ['post']],
+  [57, ['hashtags', 'profile', 'instructions']],
+]);
+
 /** Builder fields stored in the `entryLabel` column under another name. */
-const ENTRY_LABEL_ALIASES: readonly EntryActionExtraField[] = ['consentText', 'orderNumberLabel'];
+const ENTRY_LABEL_ALIASES: readonly EntryActionExtraField[] = ['consentText', 'orderNumberLabel', 'keyword', 'hashtags'];
+
+/** Builder fields stored in the `targetUrl` column under another name (Instagram profile or post). */
+const TARGET_URL_ALIASES: readonly EntryActionExtraField[] = ['profile', 'post'];
 
 const kindOf = (type: number): EntryActionKind | null => {
   if (!ENABLED_TYPES.has(type)) return null;
   if (LINK_TYPES.has(type)) return 'link';
+  if (INSTAGRAM_TYPES.has(type)) return 'instagram';
   return ANSWER_KINDS.get(type) ?? null;
 };
 
@@ -241,8 +284,9 @@ const define = (type: number, key: string, category: EntryActionCategory, icon: 
     available: kind !== null,
     kind,
     ctaKey: kind ? `entryActions.${key}.cta` : null,
-    extraFields: kind ? KIND_FIELDS[kind] : [],
-    onceOnly: kind !== null && ONCE_ONLY_KINDS.has(kind),
+    extraFields: kind === 'instagram' ? INSTAGRAM_FIELDS.get(type) ?? [] : kind ? KIND_FIELDS[kind] : [],
+    // `onceOnly` comes from the type for Instagram (feature 011) and from the kind otherwise.
+    onceOnly: kind !== null && (ONCE_ONLY_KINDS.has(kind) || INSTAGRAM_ONCE_ONLY_TYPES.has(type)),
     mandatoryForbidden: kind !== null && NO_MANDATORY_KINDS.has(kind),
     moderated: kind !== null && MODERATED_KINDS.has(kind),
   };
@@ -253,7 +297,7 @@ const T = ENTRY_ACTION_TYPE;
 /** All entry actions, ordered by `type`. */
 export const ENTRY_ACTION_CATALOG: EntryActionDefinition[] = [
   define(T.VISIT_PAGE, 'visitPage', 'engagement', faArrowUpRightFromSquare),
-  define(T.INSTAGRAM_FOLLOW, 'instagramFollow', 'social', faInstagram),
+  define(T.INSTAGRAM_FOLLOW, 'instagramFollow', 'instagram', faUserPlus),
   define(T.REFER_A_FRIEND, 'referAFriend', 'engagement', faUserPlus),
   define(T.NEWSLETTER_SUBSCRIPTION, 'newsletterSubscription', 'engagement', faEnvelopeOpenText),
   define(T.UPLOAD_FILE, 'uploadFile', 'engagement', faFileArrowUp),
@@ -303,7 +347,17 @@ export const ENTRY_ACTION_CATALOG: EntryActionDefinition[] = [
   define(T.ADD_TO_CALENDAR, 'addToCalendar', 'engagement', faCalendarPlus),
   define(T.CONFIRM_EMAIL, 'confirmEmail', 'engagement', faEnvelopeCircleCheck),
   define(T.EMAIL_INVITE, 'emailInvite', 'engagement', faPaperPlane),
+  // Feature 011 (entry-methods.md §12.1): the glyph of the action; the faInstagram badge goes on the tile.
+  define(T.INSTAGRAM_VISIT_PROFILE, 'instagramVisitProfile', 'instagram', faEye),
+  define(T.INSTAGRAM_LIKE, 'instagramLike', 'instagram', faHeart),
+  define(T.INSTAGRAM_COMMENT, 'instagramComment', 'instagram', faComment),
+  define(T.INSTAGRAM_TAG_FRIENDS, 'instagramTagFriends', 'instagram', faUserTag),
+  define(T.INSTAGRAM_SHARE, 'instagramShare', 'instagram', faShare),
+  define(T.INSTAGRAM_PUBLISH_POST, 'instagramPublishPost', 'instagram', faCamera),
 ];
+
+/** Brand glyph of the badge on the tile of the Instagram actions (entry-methods.md §12.1). */
+export const INSTAGRAM_BADGE_ICON: IconDefinition = faInstagram;
 
 const BY_TYPE: ReadonlyMap<number, EntryActionDefinition> = new Map(
   ENTRY_ACTION_CATALOG.map((action) => [action.type, action]),
@@ -326,12 +380,16 @@ export const getEntryActionKind = (type: number): EntryActionKind | null => getE
 export const hasExtraField = (type: number, field: EntryActionExtraField): boolean => {
   const fields = getEntryAction(type)?.extraFields ?? [];
   if (fields.includes(field)) return true;
+  if (field === 'targetUrl') return fields.some((own) => TARGET_URL_ALIASES.includes(own));
   return field === 'entryLabel' && fields.some((own) => ENTRY_LABEL_ALIASES.includes(own));
 };
 
+/** Whether the type is one of the 7 Instagram actions (feature 011). */
+export const isInstagramEntryAction = (type: number): boolean => INSTAGRAM_TYPES.has(type);
+
 /**
  * Whether "Diária" is forbidden for the type (referral, newsletter, loyalty, confirm e-mail, e-mail
- * invite): the checkbox is disabled.
+ * invite: the checkbox is disabled; Instagram follow, like, comment, tag friends: it is hidden).
  */
 export const isOnceOnlyEntryAction = (type: number): boolean => getEntryAction(type)?.onceOnly ?? false;
 
@@ -349,8 +407,10 @@ export const isModeratedEntryAction = (type: number): boolean => getEntryAction(
  * Maps the action `key` to the `--color-platform-<token>` CSS variable name (the hex lives in
  * theme.css; see tokens.md §2.5).
  */
+// The Instagram actions never use the brand color (entry-methods.md §12.1): they fall back to the
+// semantic tile of the `instagram` category (primary) and carry the faInstagram badge.
 const PLATFORM_TOKEN: Readonly<Record<string, string>> = {
-  instagramFollow: 'instagram', facebook: 'facebook', youtube: 'youtube', tiktok: 'tiktok', x: 'x',
+  facebook: 'facebook', youtube: 'youtube', tiktok: 'tiktok', x: 'x',
   pinterest: 'pinterest', threads: 'threads', twitch: 'twitch', linkedin: 'linkedin', telegram: 'telegram',
   discord: 'discord', bluesky: 'bluesky', kick: 'kick', reddit: 'reddit', spotify: 'spotify',
   soundcloud: 'soundcloud', tumblr: 'tumblr', medium: 'medium', patreon: 'patreon', steam: 'steam',
@@ -361,6 +421,7 @@ const PLATFORM_TOKEN: Readonly<Record<string, string>> = {
 
 /** Tile color for non-brand actions: a semantic token per category (docs/design/entry-picker-redesign.md §4.2). */
 const SEMANTIC_TILE: Readonly<Record<EntryActionCategory, { bg: string; ink: string }>> = {
+  instagram: { bg: '--color-primary', ink: '--color-primary-foreground' },
   engagement: { bg: '--color-accent', ink: '--color-accent-foreground' },
   other: { bg: '--color-secondary', ink: '--color-secondary-foreground' },
   purchase: { bg: '--color-success', ink: '--color-success-foreground' },

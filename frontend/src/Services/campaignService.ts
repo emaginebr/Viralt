@@ -89,6 +89,7 @@ const CAMPAIGN_ENTRY_FIELDS = `
   referralLimit
   minPreviousCampaigns
   surveyData
+  minMentions
 `;
 
 /** Fields of CampaignInfo that the GraphQL schema hides. */
@@ -117,6 +118,8 @@ interface CampaignEntryNode {
   minPreviousCampaigns?: number | null;
   /** JSON string `{ questions: [...] }` (survey 46) */
   surveyData?: string | null;
+  /** Feature 011: tag friends (55) minimum */
+  minMentions?: number | null;
 }
 
 /** `campaignById` item: the campaign plus its entry actions. */
@@ -146,6 +149,8 @@ const toEntryMethod = (node: CampaignEntryNode, campaignId: number): EntryMethod
   referralLimit: node.referralLimit ?? undefined,
   minPreviousCampaigns: node.minPreviousCampaigns ?? undefined,
   survey: parseSurveyData(node.surveyData) ?? undefined,
+  // Feature 011 (Instagram).
+  minMentions: node.minMentions ?? undefined,
 });
 
 /** Entry actions of a `campaignById` node, sorted by `sortOrder` (ties keep the entryId order). */

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -36,6 +36,118 @@ export const checkSubmissionFile = (file: File): 'INVALID_FILE_TYPE' | 'FILE_TOO
   return null;
 };
 
+/** "1,2" MB in the page language (chip and the FILE_TOO_LARGE message). */
+export const formatSubmissionSize = (bytes: number, language: string): string => {
+  const megabytes = bytes / (1024 * 1024);
+  try {
+    return new Intl.NumberFormat(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(megabytes);
+  } catch {
+    return megabytes.toFixed(1);
+  }
+};
+
+export interface SubmissionFilePickerProps {
+  id: string;
+  label: ReactNode;
+  /** Classes of the `<label>` (default: `text-sm font-semibold text-foreground`) */
+  labelClassName?: string;
+  hint: ReactNode;
+  hintId: string;
+  /** Ids read before the hint (rejection note, instructions) */
+  describedByBefore?: ReadonlyArray<string | null | undefined>;
+  /** Error region of the form (`{id}-msg`), always in the description */
+  msgId: string;
+  file: File | null;
+  invalid: boolean;
+  /** While sending the field is hidden (not removed): the chosen file is kept for a retry */
+  sending: boolean;
+  preview: boolean;
+  inputRef: RefObject<HTMLInputElement>;
+  onChoose: (file: File | null) => void;
+  onRemove: () => void;
+}
+
+/**
+ * Native file field of the submissions (components.md §31.3): focusable, camera/gallery on phones,
+ * the chip with the name, the size and the thumbnail of an image (Blob URL revoked when the file
+ * changes or the field unmounts). Used by `UploadForm` (upload 5 and manual purchase 16).
+ */
+export const SubmissionFilePicker = ({
+  id, label, labelClassName, hint, hintId, describedByBefore = [], msgId, file, invalid, sending, preview,
+  inputRef, onChoose, onRemove,
+}: SubmissionFilePickerProps) => {
+  const { t, i18n } = useTranslation();
+  const [thumbnail, setThumbnail] = useState<string | null>(null);
+
+  // Thumbnail of a chosen image: revoked when the file changes or the field unmounts.
+  useEffect(() => {
+    if (!file || !submissionTypeOf(file).startsWith('image/') || typeof URL.createObjectURL !== 'function') {
+      setThumbnail(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(file);
+    setThumbnail(url);
+    return () => { URL.revokeObjectURL(url); };
+  }, [file]);
+
+  const isPdf = file ? submissionTypeOf(file) === 'application/pdf' : false;
+
+  return (
+    <>
+      <label htmlFor={id} className={labelClassName ?? 'text-sm font-semibold text-foreground'}>{label}</label>
+      {/* Hidden (not removed) while sending: the chosen file is kept for a retry. */}
+      <input
+        ref={inputRef}
+        id={id}
+        type="file"
+        accept={SUBMISSION_ACCEPT}
+        disabled={preview}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy(...describedByBefore, hintId, msgId)}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => onChoose(event.target.files?.[0] ?? null)}
+        className={cn(
+          sending ? 'hidden' : 'block',
+          'w-full min-w-0 cursor-pointer rounded-md border border-dashed border-input bg-background p-2 text-sm text-foreground',
+          'hover:border-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'aria-[invalid=true]:border-solid aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger',
+          'file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-input',
+          'file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-foreground',
+        )}
+      />
+      <p id={hintId} className="text-sm text-muted-foreground">{hint}</p>
+
+      {file && (
+        <div className="flex items-center gap-3 rounded-md bg-surface-2 p-2">
+          {thumbnail ? (
+            <img src={thumbnail} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+          ) : (
+            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-xl text-muted-foreground">
+              <FontAwesomeIcon icon={isPdf ? faFilePdf : faCircleExclamation} />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-foreground">{file.name}</p>
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {t('entryMethod.upload.size', { size: formatSubmissionSize(file.size, i18n.language) })}
+            </p>
+          </div>
+          {!sending && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('entryMethod.upload.removeFile', { name: file.name })}
+              onClick={onRemove}
+              disabled={preview}
+            >
+              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
+};
+
 export interface UploadFormProps {
   /** `upload` (5) or `purchase` (16, "Comprovante" + optional order number) */
   kind: 'upload' | 'purchase';
@@ -65,7 +177,6 @@ const UploadForm = ({ kind, entry, preview, rejection = null, onSubmit }: Upload
   const orderId = `${base}-order`;
 
   const [file, setFile] = useState<File | null>(null);
-  const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [orderNumber, setOrderNumber] = useState('');
   const [sending, setSending] = useState(false);
   const [invalid, setInvalid] = useState(false);
@@ -84,28 +195,10 @@ const UploadForm = ({ kind, entry, preview, rejection = null, onSubmit }: Upload
     if (focusTick > 0) inputRef.current?.focus();
   }, [focusTick]);
 
-  // Thumbnail of a chosen image: revoked when the file changes or the form unmounts.
-  useEffect(() => {
-    if (!file || !submissionTypeOf(file).startsWith('image/') || typeof URL.createObjectURL !== 'function') {
-      setThumbnail(null);
-      return undefined;
-    }
-    const url = URL.createObjectURL(file);
-    setThumbnail(url);
-    return () => { URL.revokeObjectURL(url); };
-  }, [file]);
-
   const instructions = entry.instructions?.trim() || null;
   const orderLabel = isPurchase ? entry.entryLabel?.trim() || null : null;
 
-  const formatSize = (bytes: number): string => {
-    const megabytes = bytes / (1024 * 1024);
-    try {
-      return new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(megabytes);
-    } catch {
-      return megabytes.toFixed(1);
-    }
-  };
+  const formatSize = (bytes: number): string => formatSubmissionSize(bytes, i18n.language);
 
   const errorFor = (code: string, chosen: File | null = file): string => {
     if (code === 'FILE_TOO_LARGE' && chosen) {
@@ -120,8 +213,7 @@ const UploadForm = ({ kind, entry, preview, rejection = null, onSubmit }: Upload
     setFocusTick((tick) => tick + 1);
   };
 
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const chosen = event.target.files?.[0] ?? null;
+  const handleChange = (chosen: File | null) => {
     setFile(chosen);
     setMessage(null);
     setInvalid(false);
@@ -197,7 +289,6 @@ const UploadForm = ({ kind, entry, preview, rejection = null, onSubmit }: Upload
     void submit();
   };
 
-  const isPdf = file ? submissionTypeOf(file) === 'application/pdf' : false;
   const resubmit = !!rejection;
 
   return (
@@ -239,58 +330,21 @@ const UploadForm = ({ kind, entry, preview, rejection = null, onSubmit }: Upload
         </div>
       )}
 
-      <label htmlFor={fileId} className="text-sm font-semibold text-foreground">
-        {t(isPurchase ? 'entryMethod.purchase.fileLabel' : 'entryMethod.upload.fileLabel')}
-      </label>
-      {/* Hidden (not removed) while sending: the chosen file is kept for a retry. */}
-      <input
-          ref={inputRef}
-          id={fileId}
-          type="file"
-          accept={SUBMISSION_ACCEPT}
-          disabled={preview}
-          aria-invalid={invalid || undefined}
-          aria-describedby={describedBy(rejection ? rejectedId : null, instructions ? howId : null, hintId, msgId)}
-          onChange={handleChange}
-          className={cn(
-            sending ? 'hidden' : 'block',
-            'w-full min-w-0 cursor-pointer rounded-md border border-dashed border-input bg-background p-2 text-sm text-foreground',
-            'hover:border-foreground/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-            'aria-[invalid=true]:border-solid aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger',
-            'file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-input',
-            'file:bg-surface file:px-4 file:text-sm file:font-semibold file:text-foreground',
-          )}
-        />
-      <p id={hintId} className="text-sm text-muted-foreground">{t('entryMethod.upload.hint')}</p>
-
-      {file && (
-        <div className="flex items-center gap-3 rounded-md bg-surface-2 p-2">
-          {thumbnail ? (
-            <img src={thumbnail} alt="" className="size-12 shrink-0 rounded-md object-cover" />
-          ) : (
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-xl text-muted-foreground">
-              <FontAwesomeIcon icon={isPdf ? faFilePdf : faCircleExclamation} />
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-foreground">{file.name}</p>
-            <p className="text-sm tabular-nums text-muted-foreground">
-              {t('entryMethod.upload.size', { size: formatSize(file.size) })}
-            </p>
-          </div>
-          {!sending && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('entryMethod.upload.removeFile', { name: file.name })}
-              onClick={removeFile}
-              disabled={preview}
-            >
-              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      )}
+      <SubmissionFilePicker
+        id={fileId}
+        label={t(isPurchase ? 'entryMethod.purchase.fileLabel' : 'entryMethod.upload.fileLabel')}
+        hint={t('entryMethod.upload.hint')}
+        hintId={hintId}
+        describedByBefore={[rejection ? rejectedId : null, instructions ? howId : null]}
+        msgId={msgId}
+        file={file}
+        invalid={invalid}
+        sending={sending}
+        preview={preview}
+        inputRef={inputRef}
+        onChoose={handleChange}
+        onRemove={removeFile}
+      />
 
       {orderLabel && (
         <div className="flex min-w-0 flex-col gap-1.5">

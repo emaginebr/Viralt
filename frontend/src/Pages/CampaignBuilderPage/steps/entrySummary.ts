@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
-import { getEntryActionKind } from '../../../Services/entryActionCatalog';
-import { validateSurvey } from '../../../Services/entryMethodValidation';
+import { ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, getEntryActionKind } from '../../../Services/entryActionCatalog';
+import { validateInstagramFields, validateSurvey } from '../../../Services/entryMethodValidation';
+import { instagramHandleLabel, normalizeHashtags } from '../../../Services/instagram';
 import type { EntryMethodFormItem } from '../../../types/campaignEntry';
 
 /** Extra of the collapsed summary of a level 3 task; `missing` marks a required datum not set. */
@@ -53,9 +54,45 @@ export const level3SummaryExtra = (item: EntryMethodFormItem, t: TFunction): Ent
       const count = limit === null || limit === undefined || !Number.isFinite(limit) ? 20 : limit;
       return { text: t(`${P}.summaryInviteLimit`, { count }), missing: false };
     }
+    // Feature 011: same text in the collapsed task and in the review.
+    case 'instagram':
+      return instagramSummaryExtra(item, t);
     default:
       return null;
   }
+};
+
+/**
+ * Collapsed summary of an Instagram task (docs/design/entry-methods.md §12.7): "{alvo} · {extra}".
+ * Without the required datum, the error text ("Perfil não informado"…) with `missing`.
+ */
+export const instagramSummaryExtra = (item: EntryMethodFormItem, t: TFunction): EntrySummaryExtra | null => {
+  if (getEntryActionKind(item.entryType) !== 'instagram') return null;
+  const type = item.entryType;
+  const errors = validateInstagramFields(item);
+
+  if (type === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST) {
+    const hashtags = normalizeHashtags(item.entryLabel);
+    const mention = instagramHandleLabel(item.targetUrl);
+    if (!hashtags && !item.targetUrl.trim()) return { text: t(`${P}.summaryIgPublishMissing`), missing: true };
+    if (errors.targetUrl || errors.entryLabel) return { text: t(`${P}.summaryIgInvalidLink`), missing: true };
+    return { text: [hashtags, mention].filter(Boolean).join(' · '), missing: false };
+  }
+
+  const isPost = INSTAGRAM_POST_TYPES.has(type);
+  if (errors.targetUrl) {
+    const empty = !item.targetUrl.trim();
+    const text = isPost
+      ? t(empty ? `${P}.summaryIgPostMissing` : `${P}.summaryIgInvalidLink`)
+      : t(empty ? `${P}.summaryIgProfileMissing` : `${P}.summaryIgProfileInvalid`);
+    return { text, missing: true };
+  }
+  const target = isPost ? t(`${P}.summaryIgPost`) : instagramHandleLabel(item.targetUrl) ?? item.targetUrl.trim();
+  const keyword = type === ENTRY_ACTION_TYPE.INSTAGRAM_COMMENT ? (item.entryLabel ?? '').trim() : '';
+  const extra = type === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS
+    ? t(`${P}.summaryIgFriends`, { count: typeof item.minMentions === 'number' ? item.minMentions : 2 })
+    : keyword ? `“${keyword}”` : null;
+  return { text: [target, extra].filter(Boolean).join(' · '), missing: false };
 };
 
 /** "N pontos" of the summary; the referral says "N pontos por indicação", the e-mail invite "por convite". */

@@ -107,8 +107,9 @@ describe('card in waitingEmail', () => {
 
   it('a participant without e-mail sees the EMAIL_REQUIRED reason instead', () => {
     render(<EntryMethodCard entry={task(T.INSTAGRAM_FOLLOW)} state="waitingEmail" joined mode="live" participantHasEmail={false} />);
+    // Feature 011: an Instagram card also describes its button with the "O que fazer" block (§37.5).
     expect(screen.getByRole('button', { name: /entryActions\.instagramFollow\.cta/ }))
-      .toHaveAccessibleDescription('entryMethod.errors.EMAIL_REQUIRED');
+      .toHaveAccessibleDescription(/^instagram\.ask .*entryMethod\.errors\.EMAIL_REQUIRED$/);
   });
 });
 

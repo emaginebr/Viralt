@@ -167,7 +167,27 @@ describe('publicService.getCampaign', () => {
       referralLimit: null,
       minPreviousCampaigns: null,
       survey: null,
+      // Feature 011 field (absent in the node → null).
+      minMentions: null,
     });
+  });
+
+  it('asks and reads the Instagram fields (feature 011)', async () => {
+    const base = campaignNode(7, 'first');
+    const tagFriends = {
+      entryId: 55, campaignId: 7, title: 'Marque 2 amigos', entries: 3, sortOrder: 11, entryType: 55, icon: null as string | null,
+      instructions: null as string | null, entryLabel: null as string | null,
+      targetUrl: 'https://www.instagram.com/p/C1a2B3c4D5e/', minMentions: 2,
+    };
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaign: [{ ...base, campaignEntries: [tagFriends] }] } }));
+
+    const details = await publicService.getCampaignDetails('first');
+
+    const entriesBlock = /campaignEntries\s*\{([^}]*)\}/.exec(lastBody().query)?.[1] ?? '';
+    expect(entriesBlock).toMatch(/\bminMentions\b/);
+    expect(entriesBlock).not.toMatch(/\brequireVerification\b/);
+    expect(details.entryMethods[0]).toMatchObject({ entryType: 55, minMentions: 2 });
+    expect(details.entryMethods[0]).not.toHaveProperty('requireVerification');
   });
 
   it('reads the answer-action fields (feature 008) and never asks the secret code', async () => {

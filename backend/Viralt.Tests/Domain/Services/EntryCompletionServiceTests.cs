@@ -521,16 +521,17 @@ public class EntryCompletionServiceTests : IDisposable
     }
 
     [Fact]
-    public void Complete_ShouldApplyDailyRule_WhenInstagramFollowIsDaily()
+    public void Complete_ShouldTreatLegacyDailyInstagramFollowAsOnceOnly()
     {
+        // Feature 011 (FR-007): follow (2) is once only, even for a legacy row still marked daily.
         var entry = AddEntry(type: EntryActionType.InstagramFollow, daily: true, entries: 1);
 
         Assert.True(_sut.Complete(TokenA, entry.EntryId, null).Sucesso);
-        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ALREADY_COMPLETED_TODAY);
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ALREADY_COMPLETED);
 
         SetLocalNow(2026, 12, 2, 9, 0);
-        Assert.True(_sut.Complete(TokenA, entry.EntryId, null).Sucesso);
-        Assert.Equal(2, CompletionsOf(_clientA));
+        AssertRefused(_sut.Complete(TokenA, entry.EntryId, null), EntryCompletionCodes.ALREADY_COMPLETED);
+        Assert.Equal(1, CompletionsOf(_clientA));
     }
 
     [Fact]

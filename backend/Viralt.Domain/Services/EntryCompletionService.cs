@@ -297,11 +297,18 @@ public class EntryCompletionService : IEntryCompletionService
         return true;
     }
 
-    /// <summary>Enabled type and, for link actions, a configured <c>targetUrl</c>.</summary>
+    /// <summary>
+    /// Enabled type and, for link actions and the Instagram actions with a target (2, 52–56,
+    /// feature 011), a configured <c>targetUrl</c> (publish post, 57, has an optional one).
+    /// </summary>
     public static bool IsCompletable(CampaignEntry entry) =>
         entry != null
         && EntryActionTypes.IsEnabled(entry.EntryType)
-        && (!EntryActionTypes.IsLink(entry.EntryType) || !string.IsNullOrWhiteSpace(entry.TargetUrl));
+        && (!NeedsTargetUrl(entry.EntryType) || !string.IsNullOrWhiteSpace(entry.TargetUrl));
+
+    private static bool NeedsTargetUrl(int entryType) =>
+        EntryActionTypes.IsLink(entryType)
+        || (EntryActionTypes.IsInstagram(entryType) && entryType != (int)EntryActionType.InstagramPublishPost);
 
     /// <remarks>
     /// Feature 010: a mandatory confirm-e-mail entry (50) cannot be completed by a participant without
@@ -398,7 +405,7 @@ public class EntryCompletionService : IEntryCompletionService
                 return null;
 
             default:
-                // Honor system (link, custom action, add to calendar): entryValue is ignored.
+                // Honor system (link, Instagram actions, custom action, add to calendar): entryValue is ignored.
                 return null;
         }
 

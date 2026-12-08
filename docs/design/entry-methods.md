@@ -1081,3 +1081,257 @@ Obrigatória | Liberar após**, com os campos do `kind` entre elas.
 | `campaignBuilder.login.emailLockedByVerification` | Obrigatório porque a campanha exige confirmação de e-mail. |
 | `campaignBuilder.settings.requireEmailVerificationHint` (troca) | Os pontos só contam depois que o participante confirmar o e-mail. Enviamos o link na inscrição. |
 | `campaignBuilder.settings.welcomeBodyHint` | Texto puro, sem formatação. O e-mail inclui seu assunto e sua mensagem, o link de indicação do participante e, se a campanha exige confirmação, o botão de confirmar. |
+
+
+## 12. Instagram: construtor (feature 011, D1)
+
+> Feature `specs/011-instagram-entry-methods` (T002). Fonte: `spec.md` US1–US3, FR-001 a FR-013,
+> `contracts/frontend-ui.md` §1, `data-model.md` §1–§2 e `research.md` R1–R4, R9, R11. Mockup:
+> [`mockups/instagram-entry-builder.html`](./mockups/instagram-entry-builder.html) (tons claro e
+> escuro, de 375 a 1280 px). Cartões públicos:
+> [`components.md` §37–§39](./components.md#37-cartões-públicos-de-instagram-feature-011-d2). Sem
+> token novo. **Status: aguardando o gate T008.**
+>
+> **Revisão (decisão de produto):** as 7 ações de Instagram não têm mais escolha de como conferir.
+> Todas usam o mesmo fluxo no cartão: "Abrir no Instagram", passos, "Já fiz" e pontos na hora. O
+> seletor de modo, a linha fixa do modo, a nota da moderação e o aviso de troca saíram do
+> construtor (§12.3 e §12.4).
+
+O tipo 2 deixa de ser uma ação de link (§9) e vira **Seguir perfil**. Com ele, entram mais seis
+ações (52–57), num `kind: 'instagram'` com campos por tipo (R11). O item de tarefa segue o §1.3 e o
+§10: as linhas **Rótulo | Pontos** e, no fim, **Diária | Obrigatória | Liberar após**. Entre elas
+ficam os campos do tipo. A validação local espelha o `CampaignEntryValidator` e o helper
+`InstagramUrl` (`Services/instagram.ts`), com o padrão do §1.5: erro no `blur` e ao avançar ou
+publicar, `aria-invalid` mais `aria-describedby` e o fieldset marcado "Com erros".
+
+### 12.1 Identidade visual: ícone sim, cor de marca não
+
+- **Tile**: token `primary` (`bg-primary text-primary-foreground`: 5,74:1 no claro e 6,25:1 no escuro,
+  tokens.md §5). Todas as 7 ações usam esse tile, com o aro
+  `ring-1 ring-inset ring-foreground/10`. **Não** usar `--color-platform-instagram` nem
+  `--gradient-platform-instagram`. Os tokens continuam no `theme.css` para as outras redes, mas
+  `PLATFORM_TOKEN` deixa de mapear `instagramFollow`, e os 7 tipos caem no tile semântico da
+  categoria `instagram` (`--color-primary` / `--color-primary-foreground`).
+- **Glifo da ação** no tile (FontAwesome Solid) e **selo `faInstagram`** no canto inferior direito:
+  `absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border border-border
+  bg-surface text-[0.6875rem] text-foreground shadow-sm`. É o mesmo lugar do cadeado "Em breve"
+  (entry-picker-redesign §2.3). Os itens de Instagram nunca estão "Em breve", então não há
+  conflito. O tile inteiro é decorativo (`aria-hidden`).
+- Nenhuma imagem ou logo do Instagram. O `faInstagram` aparece só como glifo: no selo do tile, no
+  `leftAddon` do campo de perfil, no título da categoria do seletor e no botão "Abrir no Instagram"
+  do cartão público.
+
+| Tipo | `key` (proposta para T007) | Nome (pt) | Glifo | Rótulo padrão (`defaultLabel`, pt) |
+|---|---|---|---|---|
+| 2 | `instagramFollow` | Seguir perfil | `faUserPlus` | Siga a gente no Instagram |
+| 52 | `instagramVisitProfile` | Visitar perfil | `faEye` | Visite nosso perfil no Instagram |
+| 53 | `instagramLike` | Curtir publicação | `faHeart` | Curta nossa publicação |
+| 54 | `instagramComment` | Comentar em publicação | `faComment` | Comente na nossa publicação |
+| 55 | `instagramTagFriends` | Marcar amigos | `faUserTag` | Marque amigos na nossa publicação |
+| 56 | `instagramShare` | Compartilhar publicação | `faShare` | Compartilhe nossa publicação |
+| 57 | `instagramPublishPost` | Publicar post | `faCamera` | Publique sobre a gente |
+
+en/es (nome): Follow profile / Seguir perfil; Visit profile / Visitar perfil; Like post / Dar me
+gusta a la publicación; Comment on post / Comentar en la publicación; Tag friends / Etiquetar
+amigos; Share post / Compartir la publicación; Publish a post / Publicar un post.
+
+### 12.2 Campos por ação
+
+Ordem: Rótulo | Pontos, depois os campos da tabela e por fim Diária (ou a linha fixa do §12.5) |
+Obrigatória | Liberar após.
+
+| Campo (`prop`) | Tipos | Componente | Rótulo (pt) | Hint (pt) |
+|---|---|---|---|---|
+| Perfil (`targetUrl`) | 2, 52 (obrigatório); 57 (opcional, "Perfil a mencionar") | `Input` com `leftAddon` `faInstagram`, `autoComplete="off" autoCapitalize="none" spellCheck={false}`, placeholder "@suamarca ou instagram.com/suamarca" | Perfil do Instagram * | "Aceita @usuario, usuario ou o link do perfil." (57: "O post precisa marcar este perfil. Aceita @usuario, usuario ou o link.") |
+| Publicação (`targetUrl`) | 53, 54, 55, 56 | `Input type="url" inputMode="url"` `font-mono text-sm`, `leftAddon` `fa-link`, placeholder "https://www.instagram.com/p/…" | Link da publicação * | "No Instagram, toque em ••• na publicação e em “Copiar link”. Vale post ou reel." |
+| Palavra (`entryLabel`) | 54 | `Input maxLength={100}` + contador `{n}/100`, placeholder "Ex.: eu quero" | Palavra ou frase exigida (opcional) | "Aparece no cartão como “Use a palavra: …”. Vazio = qualquer comentário vale." |
+| Mínimo de amigos (`minMentions`) | 55 | `fieldset` + `legend` com 5 rádios nativos em pílula (`1` a `5`, `min-h-11 min-w-11`; marcado: `border-2 border-primary bg-primary-subtle` + `fa-check`). Padrão **2** | Quantos amigos marcar, no mínimo | "O cartão diz: “Comentar marcando {n} amigos”." (atualiza ao trocar) |
+| Hashtags (`entryLabel`) | 57 | `Input maxLength={100}`, `leftAddon` `fa-hashtag`, placeholder "#suamarca #promo" | Hashtags | "Separe por espaço. Só letras, números e _. Até 100 caracteres no total." |
+| Instruções (`instructions`) | 57 (nos outros continua como hoje) | `Textarea rows={2} maxLength={500}` + contador | Instruções (opcional) | "Aparece no cartão, acima das hashtags." |
+
+- **Pílulas no mínimo de amigos** em vez de um campo numérico: o intervalo é 1–5 e fixo. Assim não
+  existe valor inválido nem mensagem de erro, e o toque é grande. As setas trocam (rádio nativo).
+  O padrão é 2, o caso mais comum em sorteios do Instagram; com isso o validador nunca recebe nulo
+  no tipo 55.
+- **Publicar post** agrupa Hashtags e Perfil a mencionar num `fieldset` com a legenda "O que o post
+  precisa ter" e o hint "Informe pelo menos uma hashtag ou um perfil a mencionar.". Sem nenhum dos
+  dois, o erro fica no fim do grupo, que ganha `border-2 border-danger` (borda, ícone e texto).
+- **Campos ocultos por tipo**: a linha de URL genérica do §9.4 não aparece. Nos tipos 2 e 52 não há
+  Palavra, Mínimo nem Hashtags.
+
+### 12.3 Sem seletor de modo
+
+O construtor **não** tem o grupo "Como conferir" nem qualquer outro controle, nota ou aviso sobre
+como a tarefa é conferida. As 7 ações seguem o mesmo fluxo no cartão público (components.md §37.3):
+abrir o alvo no Instagram, seguir os passos e tocar em "Já fiz", com os pontos creditados na hora.
+
+- O formulário envia `requireVerification: false` nas 7 ações e não expõe o campo.
+- Tarefa salva antes desta revisão com `requireVerification: true` é carregada sem aviso e passa a
+  ser gravada com `false` no próximo salvamento. O comportamento no servidor segue o contrato da
+  API da feature.
+- Removidos do construtor: o `fieldset` de modo com os rádios Confiança/Comprovante, a nota com o
+  link para Participantes › Envios, o aviso de troca com pendentes, o anúncio da troca de modo e a
+  frase extra na descrição de Obrigatória.
+
+### 12.4 (removido) Linha fixa do modo
+
+A linha fixa de 52 e 57 deixou de existir junto com o seletor (§12.3). A linha fixa "Uma vez por
+participante" do §12.5 continua, com o mesmo visual.
+
+### 12.5 "Diária" oculta em 2, 53, 54 e 55 (FR-002)
+
+O checkbox **não é renderizado** (contrato §1: "oculta"). No lugar dele, na mesma grade
+`@md/step:grid-cols-2` ao lado de Obrigatória, entra uma **linha fixa** para a pessoa entender por
+que a opção não existe: `flex items-start gap-3 rounded-md border border-dashed border-border
+bg-surface-2 p-3 text-sm` (o mesmo traço tracejado do "Diária" bloqueado do §10.2), ícone `fa-1`,
+título `font-semibold` e explicação `text-muted-foreground`:
+
+| Tipo | Título | Explicação |
+|---|---|---|
+| 2 | Uma vez por participante | Só dá para seguir um perfil uma vez, por isso esta tarefa não tem a opção “Diária”. |
+| 53 | Uma vez por participante | Só dá para curtir uma publicação uma vez, por isso não há “Diária”. |
+| 54 | Uma vez por participante | Cada pessoa comenta uma vez nesta publicação, por isso não há “Diária”. |
+| 55 | Uma vez por participante | Marcar amigos vale uma vez por publicação, por isso não há “Diária”. |
+
+- 52, 56 e 57 mostram o checkbox Diária normal, com a descrição padrão "Pode ser feita uma vez por
+  dia.".
+- Se a tarefa vier com `daily: true` (dado antigo do tipo 2 antes da migration, ou troca de ação),
+  o valor vira `false` e o passo anuncia "Esta ação não pode ser diária. A opção foi desmarcada."
+  (chave existente `fields.dailyUnset`).
+- Obrigatória funciona em todas as 7 ações, com a descrição padrão.
+
+### 12.6 Validação do perfil e da publicação
+
+Ao **sair do campo** (`blur`), o `Services/instagram.ts` normaliza o valor. Se ele é válido, o
+campo passa a mostrar a forma canônica e, logo abaixo, uma linha de confirmação. Se é inválido,
+aparece a mensagem específica.
+
+- **Perfil válido**: o valor do campo vira `@usuario`, e abaixo dele aparece
+  `fa-circle-check text-success` + "Perfil: **@usuario**" + o link **Abrir perfil** (nova aba,
+  `rel="noopener noreferrer"`, `sr-only` "(abre em nova aba)", `min-h-11`). O link deixa o
+  organizador conferir se digitou o perfil certo. O que se grava é
+  `https://www.instagram.com/usuario/` (R4), e o campo mostra `@usuario`.
+- **Publicação válida**: o valor vira `https://www.instagram.com/p/{id}/` (ou `/reel/{id}/`), sem
+  querystring. Abaixo aparece "Publicação: `instagram.com/p/{id}/`" (`font-mono break-all`), ou
+  "Reel: …", e o link **Abrir publicação** (nova aba).
+- Anúncio `polite` da normalização: "Perfil reconhecido: @usuario." / "Publicação reconhecida."
+  A pessoa que usa leitor de tela fica sabendo que o valor mudou.
+
+| Caso | Campo | Mensagem (pt) |
+|---|---|---|
+| Vazio (obrigatório) | Perfil | Informe o perfil do Instagram. |
+| Formato inválido (caracteres, mais de 30, ponto no início ou no fim, `..`, caminho reservado) | Perfil | Perfil inválido. Use só letras, números, ponto e _, até 30 caracteres (ex.: @suamarca). |
+| Link de publicação no campo de perfil | Perfil | Este é o link de uma publicação. Informe o perfil, como @suamarca ou instagram.com/suamarca. |
+| Outro site | Perfil | Informe um perfil do Instagram. Links de outros sites não são aceitos. |
+| Vazio | Publicação | Informe o link da publicação. |
+| Link de perfil no campo de publicação | Publicação | Este é o link de um perfil. Informe o link de um post ou reel (instagram.com/p/… ou /reel/…). |
+| Outro site | Publicação | Informe um link do Instagram (post ou reel). Links de outros sites não são aceitos. |
+| Formato inválido (sem id, id curto) | Publicação | Link de publicação inválido. No Instagram, toque em ••• e em “Copiar link”. |
+| Hashtag fora de `#[\p{L}\p{N}_]{1,100}` | Hashtags | Hashtag inválida: “{hashtag}”. Use só letras, números e _. |
+| Nem hashtag nem perfil (57) | grupo | Informe pelo menos uma hashtag ou um perfil a mencionar. |
+| Palavra com mais de 100 caracteres (54) | Palavra | Use até 100 caracteres. (o `maxLength` já impede; a mensagem cobre colar texto via script) |
+| Servidor recusa "diária" (2, 53–55) | `Alert danger` do passo | Esta ação não pode ser diária. |
+
+- **Hashtags**: no `blur`, o campo acrescenta o "#" que faltar e junta os espaços repetidos
+  (`suamarca  promo` vira `#suamarca #promo`). Não há anúncio, porque a mudança é pequena e
+  previsível.
+- **Tarefa antiga com alvo que não é do Instagram** (R10): continua funcionando. Ao abrir a tarefa,
+  o campo mostra o valor antigo sem erro. O erro só aparece no `blur` ou ao publicar, com as
+  mensagens acima.
+
+### 12.7 Lista de tarefas: alvo e contagens (FR-012)
+
+- **Resumo recolhido** (§10.8, components.md §28.3): "{rótulo} · {pontos} · {alvo} · {extra}[ ·
+  Diária]".
+
+| Tipo | Alvo | Extra |
+|---|---|---|
+| 2, 52 | `@usuario` | — |
+| 53, 56 | Publicação | — |
+| 54 | Publicação | “{palavra}” (se houver) |
+| 55 | Publicação | {n} amigos (1: "1 amigo") |
+| 57 | — | {hashtags} · @{perfil} |
+
+  Sem o dado obrigatório, o resumo mostra o erro com `fa-circle-exclamation text-danger`: "Perfil
+  não informado", "Perfil inválido", "Publicação não informada", "Link inválido", "Hashtag ou
+  menção não informada".
+- **Contagens** (`stats` do `list/{campaignId}`, R9): uma segunda linha logo abaixo do resumo,
+  **dentro** do `<legend>` (assim entram no nome do grupo), e o id dela também vai no
+  `aria-describedby` do fieldset. Aparece quando a soma das contagens é maior que 0, aberta ou
+  recolhida.
+  - **Instagram (2, 52–57)**: só existe a contagem de concluídos (`approved`), porque toda
+    conclusão credita na hora. Linha: `fa-circle-check text-success` + "{n} concluídos".
+  - **Moderadas (5, 16)**: a mesma linha mostra também pendentes e recusados, como abaixo.
+
+  ```html
+  <span id="{k}-stats" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-sm font-normal text-foreground">
+    <span>fa-circle-check text-success · <span class="tabular-nums">12 concluídos</span></span>
+    <!-- só nas moderadas (5, 16): -->
+    <span aria-hidden="true" class="text-muted-foreground">·</span>
+    <a href="/campaigns/{id}/participants?tab=envios" class="min-h-11 text-link underline">fa-hourglass-half text-warning · 3 pendentes<span class="sr-only"> (abrir Participantes › Envios)</span></a>
+    <span aria-hidden="true">·</span>
+    <span>fa-circle-xmark text-danger · 1 recusado</span>
+  </span>
+  ```
+
+  - Texto e ícone em cada contagem (nunca só a cor). **Cada contagem igual a 0 não aparece**,
+    inclusive "concluídos"; com tudo em 0, a linha inteira some. O separador "·" fica só entre
+    contagens visíveis (ex.: {0, 1, 1} → "1 pendente · 1 recusado").
+  - "Pendentes" é link para a aba Envios só quando > 0 e a campanha já existe (só nas moderadas).
+  - Plural i18n: "1 concluído / {n} concluídos", "1 pendente / {n} pendentes", "1 recusado / {n}
+    recusados".
+- **Revisar e publicar** usa o mesmo resumo, sem as contagens.
+
+### 12.8 Seletor "Escolher ação"
+
+- Categoria nova **Instagram**, a **primeira** da lista (R11). O título da seção leva
+  `faInstagram` (`aria-hidden`) + "Instagram · 7". Os 7 itens ficam disponíveis, com o tile do
+  §12.1 em `size-12`.
+- O tipo 2 sai da categoria "Redes sociais", que passa a contar uma ação a menos.
+- Sem limite de uma tarefa por tipo: a campanha pode ter, por exemplo, dois "Seguir perfil" com
+  perfis diferentes.
+- Contagem do modal: **55 disponíveis**, 2 "Em breve".
+
+### 12.9 Acessibilidade (delta)
+
+| Requisito | Como fica |
+|---|---|
+| Rótulos e grupos (1.3.1, 3.3.2) | o mínimo de amigos fica em `fieldset` + `legend`, e o grupo "O que o post precisa ter" também |
+| Estado não só por cor (1.4.1) | pílula marcada com borda de 2 px e `fa-check`; contagens com ícone e texto; erro com ícone, texto e borda |
+| Links externos (3.2.5 boa prática, 2.4.4) | "Abrir perfil" / "Abrir publicação" com `target="_blank" rel="noopener noreferrer"`, ícone `fa-arrow-up-right-from-square` e `sr-only` "(abre em nova aba)" |
+| Mudança de valor (4.1.3) | a normalização no `blur` é anunciada em `polite` |
+| Alvos | pílulas `min-h-11`; links "Abrir…" e "pendentes" `min-h-11` |
+| Reflow (1.4.10) | URLs `font-mono break-all`; nada rola de 375 a 1280 px (conferido no mockup) |
+| Contraste | só pares do tema: `primary-foreground`/`primary` no tile, `foreground` sobre `primary-subtle` e `surface-2`, `muted-foreground` sobre `surface-2`; quadro B prova o tom escuro |
+
+### 12.10 Textos (pt) do construtor (`campaignBuilder.entries.*` e `instagram.*`)
+
+| Chave | Texto |
+|---|---|
+| `fields.igProfile` / `igProfileHint` / `igProfilePlaceholder` | Perfil do Instagram / Aceita @usuario, usuario ou o link do perfil. / @suamarca ou instagram.com/suamarca |
+| `fields.igMention` / `igMentionHint` | Perfil a mencionar / O post precisa marcar este perfil. Aceita @usuario, usuario ou o link. |
+| `fields.igPost` / `igPostHint` / `igPostPlaceholder` | Link da publicação / No Instagram, toque em ••• na publicação e em “Copiar link”. Vale post ou reel. / https://www.instagram.com/p/… |
+| `fields.igKeyword` / `igKeywordHint` / `igKeywordPlaceholder` | Palavra ou frase exigida (opcional) / Aparece no cartão como “Use a palavra: …”. Vazio = qualquer comentário vale. / Ex.: eu quero |
+| `fields.igMinMentions` / `igMinMentionsHint` | Quantos amigos marcar, no mínimo / O cartão diz: “Comentar marcando {{count}} amigos”. |
+| `fields.igPostRequirements` / `igPostRequirementsHint` | O que o post precisa ter / Informe pelo menos uma hashtag ou um perfil a mencionar. |
+| `fields.igHashtags` / `igHashtagsHint` / `igHashtagsPlaceholder` | Hashtags / Separe por espaço. Só letras, números e _. Até 100 caracteres no total. / #suamarca #promo |
+| `fields.igInstructionsHint` | Aparece no cartão, acima das hashtags. |
+| `fields.igProfileOk` / `igPostOk` / `igReelOk` | Perfil: {{handle}} / Publicação: {{url}} / Reel: {{url}} |
+| `fields.igOpenProfile` / `igOpenPost` / `opensNewTab` | Abrir perfil / Abrir publicação / (abre em nova aba) |
+| `fields.onceOnly` / `fields.onceOnlyReason.<key>` | Uma vez por participante / §12.5 |
+| `errors.igProfileRequired` / `igProfileInvalid` / `igProfileIsPost` / `igProfileOtherSite` | Informe o perfil do Instagram. / Perfil inválido. Use só letras, números, ponto e _, até 30 caracteres (ex.: @suamarca). / Este é o link de uma publicação. Informe o perfil, como @suamarca ou instagram.com/suamarca. / Informe um perfil do Instagram. Links de outros sites não são aceitos. |
+| `errors.igPostRequired` / `igPostIsProfile` / `igPostOtherSite` / `igPostInvalid` | Informe o link da publicação. / Este é o link de um perfil. Informe o link de um post ou reel (instagram.com/p/… ou /reel/…). / Informe um link do Instagram (post ou reel). Links de outros sites não são aceitos. / Link de publicação inválido. No Instagram, toque em ••• e em “Copiar link”. |
+| `errors.igHashtagInvalid` / `igPublishRequirement` / `igKeywordTooLong` / `igDailyNotAllowed` | Hashtag inválida: “{{tag}}”. Use só letras, números e _. / Informe pelo menos uma hashtag ou um perfil a mencionar. / Use até 100 caracteres. / Esta ação não pode ser diária. |
+| `announce.igProfileOk` / `igPostOk` | Perfil reconhecido: {{handle}}. / Publicação reconhecida. |
+| `summaryIgPost` / `summaryIgFriends_one` / `_other` | Publicação / 1 amigo / {{count}} amigos |
+| `summaryIgProfileMissing` / `summaryIgPostMissing` / `summaryIgInvalidLink` / `summaryIgPublishMissing` | Perfil não informado / Publicação não informada / Link inválido / Hashtag ou menção não informada |
+| `stats.approved_one` / `_other` · `pending_one` / `_other` · `rejected_one` / `_other` · `openSubmissions` | 1 concluído / {{count}} concluídos · 1 pendente / {{count}} pendentes · 1 recusado / {{count}} recusados · (abrir Participantes › Envios) |
+| `picker.categories.instagram` | Instagram |
+
+**Chaves a remover** (não devem existir em nenhum idioma): `instagram.verification.*` (legenda,
+hint, Confiança/Comprovante, "Escolhido", `trustBase`, `trustGap.*`, `proofText.*`, `fixedTrust`,
+`fixedProof`, `moderationNote`, `switchPending_*`, `announceTrust`, `announceProof`),
+`fields.dailyPublish`, `fields.mandatoryProofNote`, `summaryIgTrust` e `summaryIgProof`.
+
+en/es dos termos-chave (para T007): Uma vez por participante = Once per participant / Una vez por
+participante.

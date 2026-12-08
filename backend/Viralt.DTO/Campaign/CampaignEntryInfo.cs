@@ -22,5 +22,9 @@ namespace Viralt.DTO.Campaign
 
         [JsonPropertyName("unlockAfterPoints")]
         public int UnlockAfterPoints { get; set; }
+
+        /// <summary>Instagram tag friends (55, feature 011): minimum friends to tag (1–5).</summary>
+        [JsonPropertyName("minMentions")]
+        public int? MinMentions { get; set; }
     }
 }

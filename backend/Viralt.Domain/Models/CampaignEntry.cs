@@ -30,6 +30,8 @@ public class CampaignEntry
     public int? MinPreviousCampaigns { get; set; }
     /// <summary>Survey (46): definition as JSON (<c>jsonb</c>), see <c>EntrySurveyInfo</c>.</summary>
     public string SurveyData { get; set; }
+    /// <summary>Instagram tag friends (55, feature 011): minimum friends to tag (1–5); null in every other type.</summary>
+    public int? MinMentions { get; set; }
 
     public virtual Campaign Campaign { get; set; }
     public virtual ICollection<CampaignEntryOption> CampaignEntryOptions { get; set; } = new List<CampaignEntryOption>();

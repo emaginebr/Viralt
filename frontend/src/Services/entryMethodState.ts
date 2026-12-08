@@ -1,5 +1,7 @@
 import { parseUtcDate } from './apiHelpers';
-import { getEntryActionKind, isEntryActionAvailable } from './entryActionCatalog';
+import {
+  ENTRY_ACTION_TYPE, getEntryActionKind, isEntryActionAvailable,
+} from './entryActionCatalog';
 import type { EntryCompletionOutcome } from '../types/campaignEntry';
 
 /**
@@ -299,8 +301,13 @@ export interface EntryVisibilityInput {
  * without URL (legacy seed rows, e.g. Instagram created before feature 008) is refused by the
  * server, so its card is hidden until the organizer sets the link. The builder preview shows it.
  */
-export const isEntryShownToParticipant = (entry: EntryVisibilityInput): boolean =>
-  getEntryActionKind(entry.entryType) !== 'link' || !!entry.url?.trim();
+export const isEntryShownToParticipant = (entry: EntryVisibilityInput): boolean => {
+  const kind = getEntryActionKind(entry.entryType);
+  // Instagram (components.md §37.6): a profile/post task without target (legacy data) is hidden; the
+  // "Publicar post" (57) target is optional (hashtags alone are enough).
+  if (kind === 'instagram') return entry.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST || !!entry.url?.trim();
+  return kind !== 'link' || !!entry.url?.trim();
+};
 
 /**
  * Refusals answered inside the card (inline message in `aria-live`), not with a toast

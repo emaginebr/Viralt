@@ -23,6 +23,7 @@ public class CampaignEntryController : ViraltControllerBase
     /// <summary>
     /// Entry definitions of an owned campaign (404 otherwise), including the private
     /// <c>entryValue</c> (secret code) that the admin GraphQL never exposes. Used by the builder.
+    /// Feature 011: each item has <c>stats { approved, pending, rejected }</c> (completions by status).
     /// </summary>
     [HttpGet("list/{campaignId}")]
     public IActionResult List(long campaignId)

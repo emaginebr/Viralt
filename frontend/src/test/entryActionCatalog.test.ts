@@ -14,11 +14,13 @@ import { validateEntryMethod } from '../Services/entryMethodValidation';
 import { isEntryShownToParticipant } from '../Services/entryMethodState';
 import type { EntryMethod, EntryMethodFormItem } from '../types/campaignEntry';
 
-/** Mirror of backend `EntryActionTypes.LinkTypes`. */
+/** Mirror of backend `EntryActionTypes.LinkTypes` (35 types: the Instagram 2 left it in feature 011). */
 const BACKEND_LINK_TYPES = [
-  1, 2, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21,
+  1, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21,
   23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 48,
 ];
+/** Instagram actions (feature 011, backend `EntryActionTypes.InstagramTypes`). */
+const INSTAGRAM_ACTION_TYPES = [2, 52, 53, 54, 55, 56, 57];
 /** Level 4 (store integrations): not available yet. */
 const UNAVAILABLE_TYPES = [14, 15];
 /** Level 3 actions with their own flow (feature 009). */
@@ -37,30 +39,34 @@ const EMAIL_ERROR_CODES = [
 ];
 
 type Locale = {
-  entryActions: Record<string, { cta?: string; urlPlaceholder?: string; name: string; defaultLabel?: string }>;
+  entryActions: Record<string, {
+    cta?: string; cta_other?: string; urlPlaceholder?: string; name: string; defaultLabel?: string;
+  }>;
   entryMethod: { errors: Record<string, string> };
 };
 const LOCALES: Array<[string, Locale]> = [['pt', pt as unknown as Locale], ['en', en as unknown as Locale], ['es', es as unknown as Locale]];
 
 const item = (overrides: Partial<EntryMethodFormItem> = {}): EntryMethodFormItem => ({
   key: 'a',
-  entryType: ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW,
-  title: 'Siga-nos no Instagram',
+  entryType: ENTRY_ACTION_TYPE.TIKTOK,
+  title: 'Siga-nos no TikTok',
   entries: 1,
   daily: false,
   mandatory: false,
   unlockAfterPoints: 0,
-  targetUrl: 'https://instagram.com/viralt',
+  targetUrl: 'https://tiktok.com/@viralt',
   ...overrides,
 });
 
 describe('entry action catalog (feature 008)', () => {
-  it('has 49 available actions, mirroring the backend Enabled set', () => {
+  it('has 55 available actions, mirroring the backend Enabled set', () => {
     const available = ENTRY_ACTION_CATALOG.filter((action) => action.available).map((action) => action.type);
-    expect(available).toHaveLength(49);
-    expect(ENABLED_TYPES.size).toBe(49);
+    expect(available).toHaveLength(55);
+    expect(ENABLED_TYPES.size).toBe(55);
     expect([...ENABLED_TYPES].sort((a, b) => a - b))
-      .toEqual([...BACKEND_LINK_TYPES, 6, 7, 8, 22, 49, ...LEVEL3_TYPES, ...EMAIL_TYPES].sort((a, b) => a - b));
+      .toEqual([
+        ...BACKEND_LINK_TYPES, 6, 7, 8, 22, 49, ...LEVEL3_TYPES, ...EMAIL_TYPES, ...INSTAGRAM_ACTION_TYPES,
+      ].sort((a, b) => a - b));
     expect([...LINK_TYPES].sort((a, b) => a - b)).toEqual(BACKEND_LINK_TYPES);
     expect([...ANSWER_TYPES].sort((a, b) => a - b)).toEqual([7, 8, 22, 46]);
     expect(ENTRY_ACTION_CATALOG.filter((action) => !action.available).map((action) => action.type)).toEqual(UNAVAILABLE_TYPES);
@@ -162,9 +168,9 @@ describe('entry action catalog (feature 008)', () => {
     expect(hasExtraField(47, 'entryLabel')).toBe(false);
   });
 
-  it('forbids "Diária" only for referral, newsletter, loyalty and the e-mail actions (OnceOnlyTypes)', () => {
-    const onceOnly = ENTRY_ACTION_CATALOG.filter((action) => action.onceOnly).map((action) => action.type);
-    expect(onceOnly).toEqual([3, 4, 47, 50, 51]);
+  it('forbids "Diária" for referral, newsletter, loyalty, the e-mail actions and Instagram 2/53/54/55 (OnceOnlyTypes)', () => {
+    const onceOnly = ENTRY_ACTION_CATALOG.filter((action) => action.onceOnly).map((action) => action.type).sort((a, b) => a - b);
+    expect(onceOnly).toEqual([2, 3, 4, 47, 50, 51, 53, 54, 55]);
     expect(isOnceOnlyEntryAction(ENTRY_ACTION_TYPE.REFER_A_FRIEND)).toBe(true);
     expect(isOnceOnlyEntryAction(ENTRY_ACTION_TYPE.SURVEY)).toBe(false);
     expect(isOnceOnlyEntryAction(999)).toBe(false);
@@ -202,9 +208,12 @@ describe('entry action catalog (feature 008)', () => {
 
   it.each(LOCALES)('has the CTA (≤ 30 characters) of every available action in %s', (_language, locale) => {
     ENTRY_ACTION_CATALOG.filter((action) => action.available).forEach((action) => {
-      const cta = locale.entryActions[action.key]?.cta;
+      // Tag friends (55) has a plural CTA ("Comentar marcando {{count}} amigos").
+      const cta = locale.entryActions[action.key]?.cta ?? locale.entryActions[action.key]?.cta_other;
       expect(cta, `${action.key}.cta`).toBeTruthy();
-      expect(cta!.length, `${action.key}.cta`).toBeLessThanOrEqual(30);
+      // Instagram CTAs are the action text of the "O que fazer" block (components.md §39.1, e.g.
+      // "Comentar marcando {{count}} amigos"), so their approved texts may go a bit longer.
+      expect(cta!.length, `${action.key}.cta`).toBeLessThanOrEqual(action.kind === 'instagram' ? 45 : 30);
       if (action.kind === 'link' && action.type !== ENTRY_ACTION_TYPE.VISIT_PAGE) {
         expect(locale.entryActions[action.key]?.urlPlaceholder, `${action.key}.urlPlaceholder`).toMatch(/^https:\/\//);
       }
@@ -255,9 +264,16 @@ describe('entry action catalog (feature 008)', () => {
   });
 
   it('uses the platform color for brand tiles and the category token otherwise', () => {
-    expect(entryActionTileStyle(getEntryAction(ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW)!)).toEqual({
-      background: 'var(--color-platform-instagram)',
-      color: 'var(--color-platform-instagram-ink)',
+    expect(entryActionTileStyle(getEntryAction(ENTRY_ACTION_TYPE.TIKTOK)!)).toEqual({
+      background: 'var(--color-platform-tiktok)',
+      color: 'var(--color-platform-tiktok-ink)',
+    });
+    // Feature 011 (entry-methods.md §12.1): never the Instagram brand color, the primary token instead.
+    INSTAGRAM_ACTION_TYPES.forEach((type) => {
+      expect(entryActionTileStyle(getEntryAction(type)!)).toEqual({
+        background: 'var(--color-primary)',
+        color: 'var(--color-primary-foreground)',
+      });
     });
     expect(entryActionTileStyle(getEntryAction(ENTRY_ACTION_TYPE.SECRET_CODE)!)).toEqual({
       background: 'var(--color-accent)',

@@ -101,6 +101,7 @@ const CAMPAIGN_ENTRY_FIELDS = `
   referralLimit
   minPreviousCampaigns
   surveyData
+  minMentions
 `;
 
 /** Leaderboard entry */
@@ -231,6 +232,7 @@ export interface SubmitEntryData {
   token: string;
   /** CampaignEntry.entryId */
   entryId: number;
+  /** The file of the upload (5) / proof of purchase (16) */
   file: File;
   /** Purchase (16): optional order number (up to 100) */
   orderNumber?: string | null;
@@ -420,6 +422,8 @@ interface CampaignEntryNode {
   minPreviousCampaigns?: number | null;
   /** JSON string `{ questions: [...] }` (survey 46) */
   surveyData?: string | null;
+  /** Feature 011: tag friends (55) minimum */
+  minMentions?: number | null;
 }
 
 /** Fields of CampaignInfo that the public schema hides. */
@@ -482,6 +486,7 @@ const toEntryMethod = (node: CampaignEntryNode): EntryMethodData => ({
   referralLimit: node.referralLimit ?? null,
   minPreviousCampaigns: node.minPreviousCampaigns ?? null,
   survey: parseSurveyData(node.surveyData),
+  minMentions: node.minMentions ?? null,
 });
 
 const toCampaignInfo = (node: CampaignNode): CampaignInfo => {

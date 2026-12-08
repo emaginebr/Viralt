@@ -294,21 +294,23 @@ const SubmissionsPanel = ({
         </p>
       ) : (
         <ul aria-label={t('participantList.submissions.listLabel')} className="flex flex-col gap-3">
-          {visible.map((submission) => (
-            <li key={submission.clientEntryId}>
-              <SubmissionItem
-                submission={submission}
-                name={nameOf(submission)}
-                points={pointsOf(submission)}
-                busy={busy?.id === submission.clientEntryId ? busy.action : null}
-                anyBusy={busy !== null}
-                formatDate={formatDate}
-                getFile={getSubmissionFile}
-                onApprove={() => { void approve(submission); }}
-                onReject={() => openReject(submission)}
-              />
-            </li>
-          ))}
+          {visible.map((submission) => {
+            return (
+              <li key={submission.clientEntryId}>
+                <SubmissionItem
+                  submission={submission}
+                  name={nameOf(submission)}
+                  points={pointsOf(submission)}
+                  busy={busy?.id === submission.clientEntryId ? busy.action : null}
+                  anyBusy={busy !== null}
+                  formatDate={formatDate}
+                  getFile={getSubmissionFile}
+                  onApprove={() => { void approve(submission); }}
+                  onReject={() => openReject(submission)}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -375,6 +377,97 @@ interface SubmissionItemProps {
   onApprove: () => void;
   onReject: () => void;
 }
+
+/** Status badge of a submission (§32.3): "Em análise", "Aprovado · +N pontos" or "Recusado". */
+const SubmissionStatusBadge = ({ status, points }: { status: number; points: number }) => {
+  const { t } = useTranslation();
+  if (status === CLIENT_ENTRY_STATUS.PENDING) {
+    return (
+      // Text in `foreground` over `warning-subtle` (the warning ink is only the icon), §32.3.
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warning-subtle px-2.5 py-1 text-xs font-semibold text-foreground">
+        <FontAwesomeIcon icon={faHourglassHalf} className="text-warning" aria-hidden="true" />
+        {t('participantList.submissions.status.pending')}
+      </span>
+    );
+  }
+  if (status === CLIENT_ENTRY_STATUS.APPROVED) {
+    return (
+      <Badge variant="success" icon={<FontAwesomeIcon icon={faCircleCheck} />}>
+        {t('participantList.submissions.status.approved', { count: points })}
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleXmark} />}>
+      {t('participantList.submissions.status.rejected')}
+    </Badge>
+  );
+};
+
+interface DecisionButtonsProps {
+  clientEntryId: number;
+  /** Accessible names: "Recusar envio de Ana" / "Aprovar envio de Ana" */
+  rejectLabel: string;
+  approveLabel: string;
+  busy: 'approve' | 'reject' | null;
+  anyBusy: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+}
+
+/** "Recusar | Aprovar" of a pending submission (§32.3), on the right. */
+const DecisionButtons = ({
+  clientEntryId, rejectLabel, approveLabel, busy, anyBusy, onApprove, onReject,
+}: DecisionButtonsProps) => {
+  const { t } = useTranslation();
+  return (
+    <div className="ml-auto flex flex-wrap gap-2">
+      <button
+        id={rejectButtonId(clientEntryId)}
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={rejectLabel}
+        aria-disabled={anyBusy || undefined}
+        onClick={() => { if (!anyBusy) onReject(); }}
+        className={cn(
+          'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-danger bg-transparent px-3',
+          'text-sm font-semibold text-danger transition-colors duration-150 hover:bg-danger-subtle',
+          anyBusy ? 'cursor-default' : 'cursor-pointer',
+          focusRing,
+        )}
+      >
+        <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+        {t('participantList.submissions.reject')}
+      </button>
+      <button
+        id={approveButtonId(clientEntryId)}
+        type="button"
+        aria-label={busy === 'approve' ? undefined : approveLabel}
+        aria-disabled={anyBusy || undefined}
+        aria-busy={busy === 'approve' || undefined}
+        onClick={() => { if (!anyBusy) onApprove(); }}
+        className={cn(
+          'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-success px-3 text-sm font-semibold text-success-foreground',
+          'transition-colors duration-150 hover:bg-success-hover',
+          busy === 'approve' ? 'cursor-progress' : anyBusy ? 'cursor-default' : 'cursor-pointer',
+          focusRing,
+        )}
+      >
+        {busy === 'approve' ? (
+          <>
+            <Spinner size="sm" decorative />
+            {t('participantList.submissions.approving')}
+          </>
+        ) : (
+          <>
+            <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
+            {t('participantList.submissions.approve')}
+          </>
+        )}
+      </button>
+    </div>
+  );
+};
 
 /** One submission card (§32.3) with its own private viewer (§32.4). */
 const SubmissionItem = ({
@@ -446,21 +539,7 @@ const SubmissionItem = ({
     }
   };
 
-  const statusBadge = pending ? (
-    // Text in `foreground` over `warning-subtle` (the warning ink is only the icon), §32.3.
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-warning-subtle px-2.5 py-1 text-xs font-semibold text-foreground">
-      <FontAwesomeIcon icon={faHourglassHalf} className="text-warning" aria-hidden="true" />
-      {t('participantList.submissions.status.pending')}
-    </span>
-  ) : approved ? (
-    <Badge variant="success" icon={<FontAwesomeIcon icon={faCircleCheck} />}>
-      {t('participantList.submissions.status.approved', { count: points })}
-    </Badge>
-  ) : (
-    <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleXmark} />}>
-      {t('participantList.submissions.status.rejected')}
-    </Badge>
-  );
+  const statusBadge = <SubmissionStatusBadge status={submission.status} points={points} />;
 
   const fileError = fileState === 'failed' && (
     <p className="flex items-start gap-2 rounded-md bg-surface-2 px-3 py-2.5 text-sm text-foreground">
@@ -562,51 +641,15 @@ const SubmissionItem = ({
           </Button>
         )}
         {pending && (
-          <div className="ml-auto flex flex-wrap gap-2">
-            <button
-              id={rejectButtonId(submission.clientEntryId)}
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={t('participantList.submissions.rejectName', { name })}
-              aria-disabled={anyBusy || undefined}
-              onClick={() => { if (!anyBusy) onReject(); }}
-              className={cn(
-                'inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-danger bg-transparent px-3',
-                'text-sm font-semibold text-danger transition-colors duration-150 hover:bg-danger-subtle',
-                anyBusy ? 'cursor-default' : 'cursor-pointer',
-                focusRing,
-              )}
-            >
-              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-              {t('participantList.submissions.reject')}
-            </button>
-            <button
-              id={approveButtonId(submission.clientEntryId)}
-              type="button"
-              aria-label={busy === 'approve' ? undefined : t('participantList.submissions.approveName', { name, count: points })}
-              aria-disabled={anyBusy || undefined}
-              aria-busy={busy === 'approve' || undefined}
-              onClick={() => { if (!anyBusy) onApprove(); }}
-              className={cn(
-                'inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-success px-3 text-sm font-semibold text-success-foreground',
-                'transition-colors duration-150 hover:bg-success-hover',
-                busy === 'approve' ? 'cursor-progress' : anyBusy ? 'cursor-default' : 'cursor-pointer',
-                focusRing,
-              )}
-            >
-              {busy === 'approve' ? (
-                <>
-                  <Spinner size="sm" decorative />
-                  {t('participantList.submissions.approving')}
-                </>
-              ) : (
-                <>
-                  <FontAwesomeIcon icon={faCheck} aria-hidden="true" />
-                  {t('participantList.submissions.approve')}
-                </>
-              )}
-            </button>
-          </div>
+          <DecisionButtons
+            clientEntryId={submission.clientEntryId}
+            rejectLabel={t('participantList.submissions.rejectName', { name })}
+            approveLabel={t('participantList.submissions.approveName', { name, count: points })}
+            busy={busy}
+            anyBusy={anyBusy}
+            onApprove={onApprove}
+            onReject={onReject}
+          />
         )}
       </div>
 

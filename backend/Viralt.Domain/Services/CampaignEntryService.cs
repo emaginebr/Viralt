@@ -76,6 +76,7 @@ public class CampaignEntryService : ICampaignEntryService
         dto.EntryLabel = NullIfBlank(dto.EntryLabel);
         dto.Instructions = NullIfBlank(dto.Instructions);
         NormalizeLevel3Fields(dto);
+        NormalizeInstagramFields(dto);
 
         var errors = _validator.Validate(dto).Errors.Select(e => e.ErrorMessage).ToList();
         if (!CampaignEntryValidator.HasCalendarEnd(dto.EntryType, dto.EventEndAt, campaign?.EndTime))
@@ -128,6 +129,36 @@ public class CampaignEntryService : ICampaignEntryService
     }
 
     /// <summary>
+    /// Instagram actions (feature 011, research R3/R4): <c>targetUrl</c> stored in a single form
+    /// (profile <c>https://www.instagram.com/{usuario}/</c> for 2/52/57, post or reel
+    /// <c>https://www.instagram.com/p/{id}/</c> for 53–56), hashtags of 57 with single spaces,
+    /// <c>minMentions</c> kept only for tag friends (55) and <c>requireVerification</c> always false
+    /// (every Instagram action is honor system, completed through <c>complete-entry</c>). Invalid
+    /// values are left as sent so that <see cref="CampaignEntryValidator"/> refuses them with the
+    /// field message.
+    /// </summary>
+    private static void NormalizeInstagramFields(CampaignEntryDefinitionInfo dto)
+    {
+        if (dto.EntryType != (int)EntryActionType.InstagramTagFriends)
+            dto.MinMentions = null;
+
+        if (!EntryActionTypes.IsInstagram(dto.EntryType))
+            return;
+
+        dto.RequireVerification = false;
+
+        var isProfileTarget = EntryActionTypes.IsInstagramProfile(dto.EntryType)
+                              || dto.EntryType == (int)EntryActionType.InstagramPublishPost;
+        if (isProfileTarget && InstagramUrl.TryNormalizeProfile(dto.TargetUrl, out var profileUrl))
+            dto.TargetUrl = profileUrl;
+        else if (EntryActionTypes.IsInstagramPost(dto.EntryType) && InstagramUrl.TryNormalizePost(dto.TargetUrl, out var postUrl))
+            dto.TargetUrl = postUrl;
+
+        if (dto.EntryType == (int)EntryActionType.InstagramPublishPost)
+            dto.EntryLabel = InstagramUrl.NormalizeHashtags(dto.EntryLabel);
+    }
+
+    /// <summary>
     /// True when <paramref name="dto"/> is of <paramref name="type"/> and the campaign already has
     /// another entry of it (refer a friend, confirm e-mail and invite by e-mail: one per campaign).
     /// </summary>
@@ -146,10 +177,28 @@ public class CampaignEntryService : ICampaignEntryService
     public List<CampaignEntryDefinitionInfo> ListByCampaign(long campaignId, long userId)
     {
         _campaignRepository.GetOwnedCampaign(campaignId, userId);
+
+        // Feature 011 (research R9): approved / pending / rejected per entry, one grouped query.
+        var counts = _repository.CountCompletionsByStatus(campaignId)
+                     ?? Array.Empty<(long EntryId, int Status, int Count)>();
+        var stats = counts
+            .GroupBy(c => c.EntryId)
+            .ToDictionary(g => g.Key, g => new EntryStatsInfo
+            {
+                Approved = g.Where(c => c.Status == ClientEntryStatus.APPROVED).Sum(c => c.Count),
+                Pending = g.Where(c => c.Status == ClientEntryStatus.PENDING).Sum(c => c.Count),
+                Rejected = g.Where(c => c.Status == ClientEntryStatus.REJECTED).Sum(c => c.Count)
+            });
+
         return _repository.ListEntries(campaignId)
             .OrderBy(e => e.SortOrder)
             .ThenBy(e => e.EntryId)
-            .Select(MapToDto)
+            .Select(e =>
+            {
+                var dto = MapToDto(e);
+                dto.Stats = stats.TryGetValue(e.EntryId, out var entryStats) ? entryStats : new EntryStatsInfo();
+                return dto;
+            })
             .ToList();
     }
 
@@ -207,7 +256,8 @@ public class CampaignEntryService : ICampaignEntryService
             EventEndAt = model.EventEndAt,
             ReferralLimit = model.ReferralLimit,
             MinPreviousCampaigns = model.MinPreviousCampaigns,
-            Survey = EntryJson.ParseSurvey(model.SurveyData)
+            Survey = EntryJson.ParseSurvey(model.SurveyData),
+            MinMentions = model.MinMentions
         };
     }
 
@@ -234,6 +284,7 @@ public class CampaignEntryService : ICampaignEntryService
         EventEndAt = dto.EventEndAt.HasValue ? DbClock.ToDb(dto.EventEndAt.Value) : null,
         ReferralLimit = dto.ReferralLimit,
         MinPreviousCampaigns = dto.MinPreviousCampaigns,
-        SurveyData = EntryJson.SerializeSurvey(dto.Survey)
+        SurveyData = EntryJson.SerializeSurvey(dto.Survey),
+        MinMentions = dto.MinMentions
     };
 }

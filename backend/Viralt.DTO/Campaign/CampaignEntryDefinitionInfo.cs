@@ -79,6 +79,18 @@ public class CampaignEntryDefinitionInfo
     /// <summary>Survey (46): 1–10 questions (stored as jsonb in <c>campaign_entries.survey_data</c>).</summary>
     [JsonPropertyName("survey")]
     public EntrySurveyInfo Survey { get; set; }
+
+    /// <summary>Instagram tag friends (55, feature 011): minimum friends to tag (1–5); null in every other type.</summary>
+    [JsonPropertyName("minMentions")]
+    public int? MinMentions { get; set; }
+
+    /// <summary>
+    /// Owner only (<c>GET api/CampaignEntry/list/{campaignId}</c>, feature 011 research R9): completions
+    /// of this entry by status. Null (omitted) in the insert/update answers.
+    /// </summary>
+    [JsonPropertyName("stats")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EntryStatsInfo Stats { get; set; }
 }
 
 public class CampaignEntryReorderInfo

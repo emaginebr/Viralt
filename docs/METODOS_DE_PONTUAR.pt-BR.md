@@ -1,6 +1,6 @@
 # Métodos de pontuar
 
-> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) e de e-mail (confirmar e-mail e convidar amigos por e-mail), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
+> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) de e-mail (confirmar e-mail e convidar amigos por e-mail) e do Instagram ("Abrir no Instagram" + "Já fiz"), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
 
 **Created:** 2026-12-01
 **Last Updated:** 2026-12-07
@@ -16,15 +16,16 @@
 5. [Ações com resposta](#ações-com-resposta)
 6. [Ações do nível 3](#ações-do-nível-3)
 7. [Ações de e-mail](#ações-de-e-mail)
-8. [Regras de cumprimento](#regras-de-cumprimento)
-9. [Segurança do código secreto](#segurança-do-código-secreto)
-10. [Respostas para o organizador](#respostas-para-o-organizador)
-11. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
-12. [Catálogo de ações](#catálogo-de-ações)
-13. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
-14. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
-15. [Preview da página da campanha](#preview-da-página-da-campanha)
-16. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+8. [Ações do Instagram](#ações-do-instagram)
+9. [Regras de cumprimento](#regras-de-cumprimento)
+10. [Segurança do código secreto](#segurança-do-código-secreto)
+11. [Respostas para o organizador](#respostas-para-o-organizador)
+12. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
+13. [Catálogo de ações](#catálogo-de-ações)
+14. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
+15. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
+16. [Preview da página da campanha](#preview-da-página-da-campanha)
+17. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -34,12 +35,13 @@ Numa campanha Viralt, o **participante ganha pontos cumprindo tarefas** definida
 
 **Pontos e entradas são a mesma unidade.** Cada ponto vale uma entrada no sorteio e soma no ranking. Quanto mais pontos, mais chances no sorteio ou melhor posição no ranking, conforme o tipo da campanha.
 
-O catálogo tem 51 ações. Desde a feature 010, **49 estão disponíveis**:
+O catálogo tem 57 ações. Desde a feature 011, **55 estão disponíveis**:
 
-- **36 ações de link** (incluindo Visitar página): o organizador informa um link, o participante abre e ganha os pontos. Veja [Ações de link](#ações-de-link).
+- **35 ações de link** (incluindo Visitar página): o organizador informa um link, o participante abre e ganha os pontos. Veja [Ações de link](#ações-de-link).
 - **5 ações com resposta**: Ação personalizada, Pergunta bônus, Código secreto, Carteira de criptomoedas e Adicionar à agenda. Veja [Ações com resposta](#ações-com-resposta).
 - **6 ações do nível 3**: Indicar amigos, Assinar a newsletter, Enviar arquivo, Compra manual, Pesquisa e Bônus de fidelidade. Veja [Ações do nível 3](#ações-do-nível-3).
 - **2 ações de e-mail** (feature 010, também do nível 3): Confirmar e-mail e Convidar amigos por e-mail. Veja [Ações de e-mail](#ações-de-e-mail) e [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md).
+- **7 ações do Instagram** (feature 011): Seguir perfil (o antigo "Seguir no Instagram", tipo 2), Visitar perfil, Curtir publicação, Comentar em publicação, Marcar amigos, Compartilhar publicação e Publicar post, cada uma com frequência própria. Todas são cumpridas do mesmo jeito: "Abrir no Instagram" e depois "Já fiz", com os pontos na hora. Veja [Ações do Instagram](#ações-do-instagram).
 
 As outras 2 (Compra na Shopify e Compra no WooCommerce) continuam com o selo "Em breve" e são recusadas pelo servidor. A estrutura comum (campos e regras de cumprimento) vale para todas as ações e não muda quando uma ação nova é liberada.
 
@@ -47,24 +49,28 @@ As outras 2 (Compra na Shopify e Compra no WooCommerce) continuam com o selo "Em
 
 ## Mapa de complexidade
 
-As 51 ações estão classificadas em 4 níveis. O mapa é a referência das próximas liberações.
+As 57 ações estão classificadas em 4 níveis, mais o grupo do Instagram, que usa o mecanismo de honra do nível 1 com campos próprios. O mapa é a referência das próximas liberações.
 
 | Nível | Critério | Ações | Status |
 |---|---|---|---|
-| **1. Link (honra)** | Mesmo mecanismo de Visitar página: o organizador informa um link e o participante abre. Muda só o nome, o ícone, o texto do botão e o texto padrão | Visitar página (1), Seguir no Instagram (2), Facebook (9), YouTube (10), TikTok (11), X (12), Pinterest (13), Threads (17), Twitch (18), LinkedIn (19), Telegram (20), Comentar no blog (21), Discord (23), Baixar o app (24), Deixar avaliação (25), Bluesky (26), Kick (27), Reddit (28), Spotify (29), SoundCloud (30), Tumblr (31), Medium (32), Etsy (33), Eventbrite (34), Feed RSS (35), Patreon (36), Steam (37), Snapchat (38), eBay (39), Podcast (40), Bandcamp (41), Substack (42), Financiamento coletivo (43), Product Hunt (44), Vimeo (45), Goodreads (48) | **Disponível** (36) |
+| **1. Link (honra)** | Mesmo mecanismo de Visitar página: o organizador informa um link e o participante abre. Muda só o nome, o ícone, o texto do botão e o texto padrão | Visitar página (1), Facebook (9), YouTube (10), TikTok (11), X (12), Pinterest (13), Threads (17), Twitch (18), LinkedIn (19), Telegram (20), Comentar no blog (21), Discord (23), Baixar o app (24), Deixar avaliação (25), Bluesky (26), Kick (27), Reddit (28), Spotify (29), SoundCloud (30), Tumblr (31), Medium (32), Etsy (33), Eventbrite (34), Feed RSS (35), Patreon (36), Steam (37), Snapchat (38), eBay (39), Podcast (40), Bandcamp (41), Substack (42), Financiamento coletivo (43), Product Hunt (44), Vimeo (45), Goodreads (48) | **Disponível** (35) |
 | **2. Resposta do participante** | Sem integração externa: o participante digita algo e o sistema confere ou guarda | Ação personalizada (6), Pergunta bônus (7), Código secreto (8), Carteira de criptomoedas (22), Adicionar à agenda (49) | **Disponível** (5) |
 | **3. Fluxo próprio, sem integração** | Depende de moderação do organizador ou de uma regra nova de pontos, sem serviço de terceiros | Indicar amigos (3), Assinar a newsletter (4), Enviar arquivo (5), Compra manual (16), Pesquisa (46), Bônus de fidelidade (47), Confirmar e-mail (50), Convidar amigos por e-mail (51) | **Disponível** (8: 6 da feature 009 e 2 da feature 010, que usam o envio de e-mail já integrado) |
-| **4. Integração externa** | Exige API de terceiros, OAuth ou webhook | Compra na Shopify (14), Compra no WooCommerce (15) e a verificação real de seguir em redes sociais (versões "verificadas" do nível 1), além da integração da newsletter com serviços de e-mail marketing | Em breve |
+| **Instagram (1)** | Sem integração: honra, como no nível 1 ("Abrir no Instagram" + "Já fiz"), com alvo normalizado (perfil ou publicação) e campos próprios por ação | Seguir perfil (2), Visitar perfil (52), Curtir publicação (53), Comentar em publicação (54), Marcar amigos (55), Compartilhar publicação (56), Publicar post (57) | **Disponível** (7, feature 011) |
+| **4. Integração externa** | Exige API de terceiros, OAuth ou webhook | Compra na Shopify (14), Compra no WooCommerce (15), a verificação automática do Instagram (conta profissional do organizador conectada, sujeita à revisão da Meta) e a verificação real de seguir nas demais redes (versões "verificadas" do nível 1), além da integração da newsletter com serviços de e-mail marketing | Em breve |
 
 As ações do nível 4 aparecem no construtor com o selo "Em breve", não podem ser selecionadas e são recusadas pelo servidor: `400` no `insert`/`update` (`entryType: tipo de ação indisponível`) e `entry_type_unavailable` no `complete-entry`.
 
 ```mermaid
 flowchart LR
-    n1["Nível 1: Link (honra)<br/>36 ações"]:::ok
+    n1["Nível 1: Link (honra)<br/>35 ações"]:::ok
     n2["Nível 2: Resposta do participante<br/>5 ações"]:::ok
     n3["Nível 3: Fluxo próprio<br/>8 ações"]:::ok
+    ig["Instagram: honra (Abrir + Já fiz)<br/>7 ações"]:::ok
     n4["Nível 4: Integração externa<br/>2 ações + verificação de redes"]:::soon
     n1 --> n2 --> n3 --> n4
+    n1 -. mesmo mecanismo .-> ig
+    ig -. verificação automática (futuro) .-> n4
     classDef ok fill:#1f6f43,stroke:#2e9e60,color:#ffffff
     classDef soon fill:#4a4458,stroke:#6b6480,color:#ffffff
 ```
@@ -79,8 +85,8 @@ flowchart LR
 |---|---|---|---|
 | **Rótulo** | `title` | `title` | Texto exibido ao participante. Obrigatório, até 300 caracteres. Vem preenchido com o texto padrão da ação (`entryActions.<key>.defaultLabel`, por exemplo "Siga-nos no Instagram") |
 | **Pontos** | `entries` | `entries` | Inteiro ≥ 1. Padrão 1 |
-| **Diária** | `daily` | `daily` | Se marcada, pode ser cumprida uma vez por dia. Se não, uma vez só. **Proibida** para Indicar amigos (3), Newsletter (4), Bônus de fidelidade (47), Confirmar e-mail (50) e Convidar amigos por e-mail (51): o checkbox fica desabilitado |
-| **Obrigatória** | `mandatory` | `mandatory` | O participante precisa cumpri-la antes das outras. **Proibida** para Indicar amigos (3) e Convidar amigos por e-mail (51) |
+| **Diária** | `daily` | `daily` | Se marcada, pode ser cumprida uma vez por dia. Se não, uma vez só. **Proibida** para Indicar amigos (3), Newsletter (4), Bônus de fidelidade (47), Confirmar e-mail (50) e Convidar amigos por e-mail (51): o checkbox fica desabilitado. Também proibida para Seguir perfil (2), Curtir publicação (53), Comentar em publicação (54) e Marcar amigos (55): nessas, a opção nem aparece (o formulário mostra "Uma vez por participante") |
+| **Obrigatória** | `mandatory` | `mandatory` | O participante precisa cumpri-la antes das outras. **Proibida** para Indicar amigos (3) e Convidar amigos por e-mail (51). As ações do Instagram podem ser obrigatórias |
 | **Liberar após N pontos** | `unlockAfterPoints` | `unlock_after_points` | Inteiro ≥ 0. `0` = liberada desde o início. Precisa ser `0` se a tarefa for obrigatória |
 
 A **ordem** das tarefas (`sortOrder`, definida pelos botões Subir e Descer e gravada com `POST api/CampaignEntry/reorder`) é a mesma na página pública e no preview.
@@ -90,11 +96,12 @@ A **ordem** das tarefas (`sortOrder`, definida pelos botões Subir e Descer e gr
 Os campos próprios reaproveitam colunas que já existiam em `campaign_entries` sempre que possível. Colunas novas:
 
 - feature 008 (migration `AddEntryEventDates`): `event_start_at` e `event_end_at`;
-- feature 009 (migration `AddLevel3EntryMethods`): `referral_limit`, `min_previous_campaigns` e `survey_data` (`jsonb`).
+- feature 009 (migration `AddLevel3EntryMethods`): `referral_limit`, `min_previous_campaigns` e `survey_data` (`jsonb`);
+- feature 011 (migration `InstagramEntryMethods`): `min_mentions`. A coluna `require_verification` (que já existia) fica sempre `false` nas ações do Instagram.
 
 | Tipo | Campo no construtor | API | Coluna | Regra |
 |---|---|---|---|---|
-| Link (36 tipos) | Link | `targetUrl` | `target_url` | Obrigatório, absoluto, `http`/`https`, até 500 caracteres |
+| Link (35 tipos) | Link | `targetUrl` | `target_url` | Obrigatório, absoluto, `http`/`https`, até 500 caracteres |
 | 3 Indicar amigos | Limite de indicações | `referralLimit` | `referral_limit` | Opcional, de 1 a 1000. Vazio (`null`) = sem limite. Só uma tarefa de indicação por campanha |
 | 4 Assinar a newsletter | Texto de consentimento | `entryLabel` | `entry_label` | Obrigatório, até 300 caracteres (por exemplo "Quero receber novidades da Loja X por e-mail") |
 | 5 Enviar arquivo | O que enviar | `instructions` | `instructions` | Obrigatório, até 500 caracteres |
@@ -114,6 +121,14 @@ Os campos próprios reaproveitam colunas que já existiam em `campaign_entries` 
 | 49 Adicionar à agenda | Fim do evento | `eventEndAt` | `event_end_at` | Opcional. Se houver início e fim, o fim precisa ser igual ou posterior ao início. **Sem fim, a campanha precisa ter data de término** |
 | 50 Confirmar e-mail | — | — | — | Sem campo próprio: o construtor mostra só a explicação. Só uma por campanha |
 | 51 Convidar amigos por e-mail | Convites que pontuam | `referralLimit` | `referral_limit` | Opcional, de 1 a 20. Vazio (`null`) = 20. Só uma por campanha |
+| 2 Seguir perfil, 52 Visitar perfil | Perfil | `targetUrl` | `target_url` | Obrigatório: `@usuario`, `usuario` ou link do perfil. Gravado **normalizado** (veja [Perfil e publicação](#perfil-e-publicação-normalizados)) |
+| 53, 54, 55, 56 (publicação) | Link da publicação | `targetUrl` | `target_url` | Obrigatório: link de post (`/p/`) ou reel (`/reel/`) do Instagram, gravado normalizado |
+| 54 Comentar em publicação | Palavra exigida | `entryLabel` | `entry_label` | Opcional, até 100 caracteres. É pública: aparece no cartão ("Use a palavra: …") |
+| 55 Marcar amigos | Mínimo de amigos marcados | `minMentions` | `min_mentions` | Obrigatório, de 1 a 5. Nos demais tipos é sempre nulo |
+| 57 Publicar post | Hashtags | `entryLabel` | `entry_label` | Até 100 caracteres, hashtags separadas por espaço (`#marca #promo`), cada uma `#` + 1 a 100 letras, números ou `_` |
+| 57 Publicar post | Perfil a mencionar | `targetUrl` | `target_url` | Opcional; se informado, perfil do Instagram normalizado. **Hashtags ou perfil: pelo menos um dos dois** |
+| Instagram (2, 52–57) | Instruções | `instructions` | `instructions` | Opcional, até 500 caracteres |
+| Instagram (2, 52–57) | — | `requireVerification` | `require_verification` | Sem campo no construtor. O servidor grava sempre `false` nesses tipos, qualquer que seja o valor enviado |
 
 No construtor, as datas do evento são editadas no fuso da campanha (`datetime-local`) e gravadas em UTC.
 
@@ -180,6 +195,13 @@ O `CampaignEntryValidator` (FluentValidation) roda em `insert` e `update` e resp
 | `minPreviousCampaigns: o mínimo deve estar entre 1 e 10` | Bônus de fidelidade (47) fora da faixa |
 | `mandatory: a ação de convite não pode ser obrigatória` | Convidar amigos por e-mail (51) com `mandatory: true` (só se cumpre pelo formulário de convite; travaria as demais tarefas) |
 | `referralLimit: o limite de convites deve estar entre 1 e 20` | Convidar amigos por e-mail (51) com "Convites que pontuam" fora da faixa |
+| `daily: esta ação só pode ser feita uma vez` | Seguir perfil (2), Curtir publicação (53), Comentar em publicação (54) ou Marcar amigos (55) com `daily: true` |
+| `targetUrl: informe um perfil do Instagram (@usuario ou link)` | Seguir perfil (2) ou Visitar perfil (52) sem perfil válido, ou Publicar post (57) com perfil a mencionar inválido. Link de outro site é recusado |
+| `targetUrl: informe o link de uma publicação do Instagram` | 53 a 56 sem link válido de post ou reel do Instagram |
+| `minMentions: quantidade de amigos entre 1 e 5` | Marcar amigos (55) fora da faixa, ou `minMentions` informado em outro tipo |
+| `entryLabel: a palavra exigida deve ter no máximo 100 caracteres` | Comentar em publicação (54) |
+| `entryLabel: informe uma hashtag ou um perfil para mencionar` | Publicar post (57) sem hashtag e sem perfil |
+| `entryLabel: hashtags inválidas` | Publicar post (57) com hashtag fora do formato ou texto acima de 100 caracteres |
 
 Regras que dependem da campanha ficam no `CampaignEntryService`:
 
@@ -199,17 +221,18 @@ O construtor também mostra um **aviso** (que não bloqueia) quando o desbloquei
 - **Mudar o código secreto** vale só para as tentativas futuras.
 - **Mudar a pesquisa** vale para as respostas novas. As antigas continuam visíveis com o texto da pergunta da época (retrato em `answer_data`).
 - **Mudar o texto de consentimento** vale para os novos consentimentos. Cada consentimento guarda o texto que o participante aceitou.
+- **Mudar o perfil ou a publicação alvo** de uma tarefa do Instagram mantém as conclusões antigas.
 - **Remover** uma tarefa já cumprida mantém os pontos já ganhos. Os registros de cumprimento ficam com o FK nulo, e o total do participante não muda. Envios em análise de uma tarefa removida saem da moderação e não pontuam; consentimentos de uma newsletter removida saem da exportação.
 
 ---
 
 ## Ações de link
 
-As 36 ações de link (`EntryActionTypes.LinkTypes`) usam **o mesmo mecanismo de Visitar página**:
+As 35 ações de link (`EntryActionTypes.LinkTypes`) usam **o mesmo mecanismo de Visitar página**. Desde a feature 011, o Instagram (tipo 2) saiu deste grupo e tem regras próprias (veja [Ações do Instagram](#ações-do-instagram)).
 
 - o organizador informa o **link obrigatório** (absoluto, `http`/`https`, até 500 caracteres);
 - o participante clica no botão do cartão, o link abre em nova aba e os pontos são creditados;
-- não há verificação real: abrir o link conta como cumprido (**sistema de honra**, como no SweepWidget). A verificação real de seguir um perfil fica para o nível 4;
+- não há verificação real: abrir o link conta como cumprido (**sistema de honra**, como no SweepWidget). A verificação real de seguir um perfil fica para o nível 4. As ações do Instagram seguem a mesma honra;
 - o `entryValue` enviado no `complete-entry` é ignorado.
 
 O que muda de uma ação para outra é só a apresentação:
@@ -218,11 +241,11 @@ O que muda de uma ação para outra é só a apresentação:
 |---|---|
 | Nome | `entryActions.<key>.name` |
 | Texto padrão do rótulo | `entryActions.<key>.defaultLabel` |
-| **Texto do botão** | `entryActions.<key>.cta` (por exemplo "Seguir no Instagram", "Inscrever-se no canal", "Entrar no Discord", "Avaliar"), nos três idiomas |
+| **Texto do botão** | `entryActions.<key>.cta` (por exemplo "Seguir no TikTok", "Inscrever-se no canal", "Entrar no Discord", "Avaliar"), nos três idiomas |
 | Exemplo de link no campo | `entryActions.<key>.urlPlaceholder` |
 | Ícone e cor da plataforma | `frontend/src/Services/entryActionCatalog.ts` (cores em `docs/design/entry-picker-redesign.md`) |
 
-**Tarefa de link sem URL (legado).** O seed antigo criou tarefas de Instagram (tipo 2) sem link. Com o tipo liberado, essas tarefas:
+**Tarefa de link sem URL (legado).** O seed antigo criou tarefas de Instagram (tipo 2) sem link. Essas tarefas, hoje "Seguir perfil", seguem a mesma regra das ações de link sem URL:
 
 - mostram o erro de URL no construtor, que exige o link antes de publicar;
 - **não aparecem na página pública nem no widget** (`isEntryShownToParticipant`, em `entryMethodState.ts`). O preview do construtor continua mostrando o cartão;
@@ -447,6 +470,84 @@ Com **"Exigir confirmação de e-mail"** ligada (passo Login; "E-mail obrigatór
 
 ---
 
+## Ações do Instagram
+
+São as 7 ações da feature 011 (`EntryActionTypes.InstagramTypes` = {2, 52, 53, 54, 55, 56, 57}). Elas substituem o antigo "Seguir no Instagram", que era um link de honra e podia ser marcado como diário, o que não fazia sentido. Nenhuma ação chama o Instagram ou a Meta: não há serviço externo nem secret novo. No construtor, elas formam a categoria **Instagram**, a primeira do modal "Escolher ação".
+
+| Valor | Ação | O organizador informa | Frequência |
+|---|---|---|---|
+| 2 | **Seguir perfil** | Perfil | **Só uma vez** |
+| 52 | **Visitar perfil** | Perfil | Uma vez ou diária |
+| 53 | **Curtir publicação** | Link da publicação | **Só uma vez** |
+| 54 | **Comentar em publicação** | Link da publicação; palavra exigida (opcional) | **Só uma vez** |
+| 55 | **Marcar amigos** | Link da publicação; mínimo de amigos marcados (1 a 5) | **Só uma vez** |
+| 56 | **Compartilhar publicação** | Link da publicação | Uma vez ou diária |
+| 57 | **Publicar post** | Hashtags e/ou perfil a mencionar; instruções | Uma vez ou diária |
+
+### Como o participante cumpre
+
+As 7 ações funcionam do mesmo jeito, sem opção de modo para o organizador:
+
+1. O participante toca em **"Abrir no Instagram"**: o alvo (perfil ou publicação; no 57, o perfil a mencionar, se houver) abre em nova aba. O cartão mostra o que fazer: a palavra exigida (54), quantos amigos marcar (55) ou as hashtags e o perfil a mencionar (57).
+2. Volta à campanha e toca em **"Já fiz"**.
+3. O `POST api/Public/complete-entry` passa pelas [regras de cumprimento](#regras-de-cumprimento) (campanha aberta, obrigatórias primeiro, desbloqueio, frequência) e os **pontos entram na hora**, com `status 1`. O `entryValue` enviado é ignorado.
+
+Isso vale também para o **Publicar post (57)**. Nenhuma ação do Instagram passa pela moderação: o `submit-entry` não aceita tipos do Instagram (responde `entry_type_unavailable`), e o participante não informa o @ dele em nenhum momento.
+
+**O que o Viralt confere**: só que a pessoa abriu o alvo e confirmou, mais as regras gerais. **O que não confere**: se ela realmente seguiu, curtiu, comentou (com a palavra), marcou os amigos, compartilhou ou publicou. É o mesmo sistema de honra das [ações de link](#ações-de-link).
+
+### Frequência
+
+- **Só uma vez** (2, 53, 54, 55): estão em `OnceOnlyTypes`. O formulário não mostra "Diária" e o servidor recusa `daily: true` (`daily: esta ação só pode ser feita uma vez`). Só dá para seguir, curtir, comentar ou marcar amigos numa publicação uma vez.
+- **Diária permitida** (52, 56, 57): seguem a regra de dia-calendário no fuso da campanha que já vale para as demais tarefas diárias.
+- **Legado.** A migration `InstagramEntryMethods` grava `daily = false` em todas as tarefas tipo 2 que eram diárias. Elas viram "Seguir perfil", só uma vez. Os pontos já ganhos são mantidos, e quem já cumpriu a tarefa (em qualquer dia) não recebe de novo, porque a tarefa passa a ser "uma vez só".
+
+### Perfil e publicação normalizados
+
+O helper `InstagramUrl` (`backend/Viralt.Domain/Utils/InstagramUrl.cs`) guarda cada alvo de um jeito só. Com isso, a página mostra o rótulo `@marca` e monta o link certo.
+
+| Entrada | Aceita | Gravado como |
+|---|---|---|
+| **Perfil** (2, 52; opcional no 57) | `@marca`, `marca` ou `http(s)://(www.\|m.)instagram.com/marca/` (com ou sem querystring). Usuário de 1 a 30 caracteres `[A-Za-z0-9._]`, sem ponto no início nem no fim e sem `..`. Caminhos reservados (`p`, `reel`, `reels`, `explore`, `stories`, `accounts`, `direct`, `tv`) são recusados | `https://www.instagram.com/marca/` (minúsculas) |
+| **Publicação** (53–56) | `instagram.com/p/{id}`, `/reel/{id}` ou `/{usuario}/p/{id}`, com `id` de 5 a 64 caracteres `[A-Za-z0-9_-]` | `https://www.instagram.com/p/{id}/` ou `/reel/{id}/`, sem querystring nem fragmento |
+
+Links que não são do Instagram (inclusive `instagr.am`) são recusados. A resposta do `insert`/`update` devolve o `targetUrl` já normalizado.
+
+Tarefas tipo 2 antigas com um link que não é do Instagram continuam funcionando ("Abrir" + "Já fiz"). Só são validadas quando o organizador editar a tarefa; aí a mensagem pede um perfil do Instagram.
+
+### Verificação
+
+Nesta versão, nenhuma ação do Instagram é conferida: todas são de honra. A coluna `campaign_entries.require_verification` (`requireVerification` na API) é forçada a `false` nos tipos do Instagram, e o construtor não mostra nenhuma opção de verificação.
+
+**Limite do Instagram.** O Instagram não informa quem segue um perfil, quem curtiu nem quem compartilhou uma publicação. A **verificação automática** fica como trabalho futuro (nível 4): depende de o organizador conectar a conta profissional do Instagram e de a Meta aprovar as permissões do app. Mesmo assim, ela só conseguiria conferir comentários, amigos marcados e posts com menção ou hashtag.
+
+```mermaid
+sequenceDiagram
+    participant P as Participante
+    participant IG as Instagram
+    participant API as PublicController (complete-entry)
+    participant E as EntryCompletionService
+    P->>IG: "Abrir no Instagram" (nova aba)
+    P->>API: "Já fiz" (token, entryId)
+    API->>E: Regras de cumprimento (campanha, obrigatórias, desbloqueio, frequência)
+    alt Passa
+        E->>E: Grava client_entries (status 1) + soma total_entries
+        E-->>P: Pontos creditados na hora
+    else Falha
+        E-->>P: Código da regra (ex.: already_completed)
+    end
+```
+
+### Contagens por tarefa
+
+`GET api/CampaignEntry/list/{campaignId}` (dono) traz, em **cada** tarefa, `stats: { approved, pending, rejected }`, calculado por agrupamento em `client_entries`. No passo "Métodos de pontuar", as tarefas de Instagram mostram o alvo (`@marca` ou "Publicação") e, quando houver conclusões, "12 concluídos". Como as ações do Instagram não passam por moderação, `pending` e `rejected` ficam em zero nelas.
+
+### Códigos de recusa do Instagram
+
+As ações do Instagram não têm código próprio. Valem os códigos gerais do `complete-entry` (`campaign_closed`, `EMAIL_NOT_CONFIRMED`, `mandatory_pending`, `locked`, `already_completed`, `already_completed_today`) e `entry_type_unavailable`, que aparece em dois casos: tarefa sem alvo configurado no `complete-entry` e qualquer tarefa do Instagram enviada ao `submit-entry`. Na página, cada código é anunciado em `role="alert"`.
+
+---
+
 ## Regras de cumprimento
 
 O participante cumpre uma tarefa com `POST api/Public/complete-entry` (anônimo), enviando o **token secreto** dele e, conforme o tipo, o valor digitado em `entryValue`, o consentimento (`consent`) ou as respostas da pesquisa (`surveyAnswers`):
@@ -455,7 +556,7 @@ O participante cumpre uma tarefa com `POST api/Public/complete-entry` (anônimo)
 { "token": "<token secreto>", "entryId": 45, "entryValue": "VIRALT2026" }
 ```
 
-Nas ações de link, na ação personalizada, na agenda e no bônus de fidelidade, `entryValue` é ignorado. Envio de arquivo e compra manual usam o `submit-entry` (veja [Envio de arquivo](#envio-de-arquivo-submit-entry)).
+Nas ações de link, nas ações do Instagram, na ação personalizada, na agenda e no bônus de fidelidade, `entryValue` é ignorado. Envio de arquivo e compra manual usam o `submit-entry` (veja [Envio de arquivo](#envio-de-arquivo-submit-entry)).
 
 As regras ficam no servidor (`EntryCompletionService`), não só na interface. São avaliadas **nesta ordem**, e a primeira que falha define a recusa:
 
@@ -464,7 +565,7 @@ As regras ficam no servidor (`EntryCompletionService`), não só na interface. S
 3. **Tarefa da mesma campanha** do participante. Uma tarefa de outra campanha é tratada como inexistente.
 4. **Campanha aberta**: publicada, com `status` diferente de 3 (encerrada), 4 (pausada) e 5 (arquivada), e com o horário atual entre `startTime` e `endTime`.
    - **4b. E-mail confirmado** (feature 010): se a campanha exige confirmação de e-mail (`requireEmailVerification`) e o participante ainda não confirmou, a tarefa é recusada com `EMAIL_NOT_CONFIRMED`, **exceto Confirmar e-mail (50)**, que segue a regra dela no passo 9. Vale também para o `submit-entry` e o `invite-friends`.
-5. **Tarefa cumprível**: tipo habilitado (`EntryActionTypes.Enabled`) e, nas ações de link, com `targetUrl` preenchida.
+5. **Tarefa cumprível**: tipo habilitado (`EntryActionTypes.Enabled`) e, nas ações de link e nas do Instagram com alvo (2, 52 a 56), com `targetUrl` preenchida. No Publicar post (57), o perfil é opcional.
 6. **Obrigatórias primeiro**: se a tarefa não é obrigatória e existe uma obrigatória ainda não cumprida, a tarefa é recusada. Envio **em análise** conta como cumprido; envio **recusado**, não. Uma obrigatória que ninguém consegue cumprir (tipo desabilitado, link sem URL ou Indicar amigos antiga marcada como obrigatória) **não bloqueia**. Uma Confirmar e-mail (50) obrigatória não bloqueia o participante **sem e-mail**.
 7. **Desbloqueio**: se o total de pontos do participante é menor que `unlockAfterPoints`, a tarefa está bloqueada. A resposta traz `pointsMissing` (quantos pontos faltam).
 8. **Única ou diária** (não vale para Indicar amigos nem para Convidar amigos por e-mail, cujas linhas são uma por indicação creditada ou por convite enviado). Linhas recusadas são ignoradas:
@@ -481,7 +582,8 @@ As regras ficam no servidor (`EntryCompletionService`), não só na interface. S
    - **46 Pesquisa**: respostas válidas (`INVALID_SURVEY` com `erros` por pergunta);
    - **47 Bônus de fidelidade**: participante com e-mail (`EMAIL_REQUIRED`) e ao menos N campanhas anteriores do mesmo dono (`LOYALTY_NOT_ELIGIBLE`);
    - **50 Confirmar e-mail**: participante sem e-mail → `EMAIL_REQUIRED`; e-mail não confirmado → `EMAIL_NOT_CONFIRMED` (o cartão oferece "Enviar link de confirmação"); confirmado → credita (uma vez);
-   - **51 Convidar amigos por e-mail**: sempre recusado (`USE_INVITE_FORM`); os pontos entram pelo `invite-friends`.
+   - **51 Convidar amigos por e-mail**: sempre recusado (`USE_INVITE_FORM`); os pontos entram pelo `invite-friends`;
+   - **Instagram (2, 52–57)**: credita como as ações de link (honra), inclusive o 57.
 
 Se tudo passa, o servidor grava o cumprimento (`client_entries`, `status 1`) e soma os pontos em `clients.total_entries` num único `SaveChanges`. O que é gravado além disso:
 
@@ -528,7 +630,7 @@ Recusa (`200` com `sucesso: false` e o campo `code`, que o frontend traduz pela 
 | `client_not_found` | Token inválido (inclui o uso do `referral_token`) |
 | `entry_not_found` | Tarefa inexistente ou de outra campanha |
 | `campaign_closed` | Campanha não publicada, com status 3, 4 ou 5, antes de `startTime` ou depois de `endTime` |
-| `entry_type_unavailable` | Tipo de ação não habilitado, ou ação de link sem URL. No `submit-entry`, também tarefa que não é 5 nem 16 |
+| `entry_type_unavailable` | Tipo de ação não habilitado, ou ação de link (ou do Instagram com alvo) sem URL. No `submit-entry`, também tarefa que não é 5 nem 16 (inclusive as do Instagram) |
 | `mandatory_pending` | Existe obrigatória cumprível não cumprida (nem em análise) e a tarefa não é obrigatória |
 | `locked` | Total de pontos menor que `unlockAfterPoints` (com `pointsMissing`) |
 | `SUBMISSION_PENDING` | Já existe envio em análise desta tarefa |
@@ -565,9 +667,9 @@ Acima do rate limit, a resposta é `429`, sem corpo `sucesso`.
 
 ### Envio de arquivo (`submit-entry`)
 
-`POST api/Public/submit-entry` (anônimo, `multipart/form-data`, rate limit `entry-upload`), com os campos `token`, `entryId`, `file` (obrigatório) e `orderNumber` (opcional, até 100 caracteres, só na Compra manual). O `RequestSizeLimit` do endpoint é 11 MB.
+`POST api/Public/submit-entry` (anônimo, `multipart/form-data`, rate limit `entry-upload`), com os campos `token`, `entryId`, `file` (obrigatório nas tarefas 5 e 16) e `orderNumber` (opcional, até 100 caracteres, só na Compra manual). Tarefas de outros tipos, inclusive as do Instagram, são recusadas com `entry_type_unavailable`. O `RequestSizeLimit` do endpoint é 11 MB (acima disso, `413`).
 
-Ordem das conferências:
+Ordem das conferências nas tarefas 5 e 16:
 
 1. Regras 1 a 8 do `complete-entry` (mesma ordem, com os estados de moderação);
 2. tipo 5 ou 16, senão `entry_type_unavailable`;
@@ -610,7 +712,7 @@ Falha do S3 responde `502` com mensagem genérica (como no upload de imagens). N
 
 ```mermaid
 flowchart TD
-    start(["Participante aciona o cartão<br/>(link, Fiz, Enviar, agenda, pesquisa, newsletter ou resgate)"]) --> rl{"Até 30 req/min deste IP?"}
+    start(["Participante aciona o cartão<br/>(link, Já fiz, Fiz, Enviar, agenda, pesquisa, newsletter ou resgate)"]) --> rl{"Até 30 req/min deste IP?"}
     rl -- não --> r429["HTTP 429"]
     rl -- sim --> body{"Corpo presente?"}
     body -- não --> r0["invalid_request"]
@@ -622,7 +724,7 @@ flowchart TD
     openc -- não --> r3["campaign_closed"]
     openc -- sim --> verif{"4b. Campanha exige e-mail confirmado,<br/>participante não confirmado<br/>e a tarefa não é a 50?"}
     verif -- sim --> r3b["EMAIL_NOT_CONFIRMED"]
-    verif -- não --> type{"Tipo habilitado e,<br/>se for link, com URL?"}
+    verif -- não --> type{"Tipo habilitado e,<br/>se for link ou Instagram com alvo, com URL?"}
     type -- não --> r4["entry_type_unavailable"]
     type -- sim --> mand{"Tarefa não obrigatória e há obrigatória<br/>cumprível pendente?<br/>(em análise conta como cumprida)"}
     mand -- sim --> r5["mandatory_pending"]
@@ -666,7 +768,7 @@ flowchart TD
     ce -- não --> r18["EMAIL_REQUIRED ou EMAIL_NOT_CONFIRMED"]
     ce -- sim --> credit
     answer -- "51 Convidar por e-mail" --> r19["USE_INVITE_FORM (use invite-friends)"]
-    answer -- "Link, 6 e 49 (honra)" --> credit["Grava client_entries (status 1; entry_value em 4, 7, 8 e 22;<br/>answer_data em 46) e soma clients.total_entries num único SaveChanges"]
+    answer -- "Link, Instagram, 6 e 49 (honra)" --> credit["Grava client_entries (status 1; entry_value em 4, 7, 8 e 22;<br/>answer_data em 46) e soma clients.total_entries num único SaveChanges"]
     credit --> ok(["sucesso: entriesEarned, totalEntries, completedAt"])
 ```
 
@@ -676,7 +778,7 @@ O frontend (`frontend/src/Services/entryMethodState.ts`) reflete as mesmas regra
 
 | Estado | Condição | Botão / texto de apoio |
 |---|---|---|
-| `pending` | Envio em análise (5, 16) sem aprovado. Vence até a campanha encerrada, porque a decisão ainda vem | "Em análise" (texto, não só cor), sem novo envio |
+| `pending` | Envio em análise (5 ou 16) sem aprovado. Vence até a campanha encerrada, porque a decisão ainda vem | "Em análise" (texto, não só cor), sem novo envio |
 | `closed` | Campanha fora do período ou encerrada | Desabilitado, "Campanha encerrada" |
 | `waitingEmail` | Campanha que exige confirmação, participante não confirmado e a tarefa não é a 50 (regra 4b) | Desabilitado com o motivo; aviso no topo com "Reenviar link" |
 | `waitingMandatory` | Tarefa não obrigatória e existe obrigatória não cumprida | Desabilitado, "Conclua as tarefas obrigatórias primeiro" |
@@ -686,7 +788,7 @@ O frontend (`frontend/src/Services/entryMethodState.ts`) reflete as mesmas regra
 | `doneToday` | Diária já cumprida hoje (fuso da campanha) | "Concluída hoje", "Disponível de novo amanhã" |
 | `done` | Não diária já cumprida (aprovada) | "Concluída" |
 | `rejected` | Último envio recusado | "Recusado: {motivo}" (texto puro), com novo envio |
-| `available` | Caso contrário | Botão com o texto da ação (`entryActions.<key>.cta`), campo + envio, formulário da pesquisa, caixa de consentimento, seletor de arquivo ou link de indicação |
+| `available` | Caso contrário | Botão com o texto da ação (`entryActions.<key>.cta`), campo + envio, formulário da pesquisa, caixa de consentimento, seletor de arquivo, link de indicação ou, no Instagram, "Abrir no Instagram" + "Já fiz" |
 
 Indicar amigos nunca fica "Concluída": o cartão conta as indicações que pontuaram (linhas aprovadas da tarefa) e fica `available` até o limite. Convidar amigos por e-mail funciona igual, contando os convites enviados.
 
@@ -755,6 +857,8 @@ As respostas são carregadas sob demanda, sem pesar a listagem.
 - **Aprovar** sem confirmação; **Recusar** abre um modal com o motivo opcional (até 300 caracteres); depois da decisão, o foco vai para o próximo pendente;
 - `409` (já analisado ou tarefa removida) aparece como mensagem na tela.
 
+As ações do Instagram não aparecem na aba Envios: os pontos delas entram na hora, sem moderação.
+
 **Exportar newsletter (CSV).** Quando a campanha tem tarefa Newsletter (4), o botão **Exportar newsletter (CSV)** baixa o arquivo de `GET api/Client/newsletter/{campaignId}`. Sem consentimentos, a tela avisa que a lista está vazia.
 
 A exportação das respostas em planilha ainda não faz parte desta versão.
@@ -786,14 +890,14 @@ O erro do campo é `eventEndAt: informe o fim do evento ou a data de término da
 
 ## Catálogo de ações
 
-Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam gravados como inteiro em `campaign_entries.entry_type`. No modal "Escolher ação" do construtor, as ações aparecem agrupadas por categoria (Redes sociais, Engajamento, Compras, Outros); dentro de cada grupo, as disponíveis vêm primeiro. Só as disponíveis são selecionáveis; as demais aparecem com o selo "Em breve".
+Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam gravados como inteiro em `campaign_entries.entry_type`. No modal "Escolher ação" do construtor, as ações aparecem agrupadas por categoria (Instagram, Redes sociais, Engajamento, Compras, Outros); dentro de cada grupo, as disponíveis vêm primeiro. Só as disponíveis são selecionáveis; as demais aparecem com o selo "Em breve".
 
-**Status nesta versão: 49 disponíveis (níveis 1, 2 e 3), 2 "Em breve" (nível 4).**
+**Status nesta versão: 55 disponíveis de 57 (níveis 1, 2 e 3 e as 7 do Instagram), 2 "Em breve" (nível 4: só 14 e 15).**
 
 | Valor | `EntryActionType` | Nome (pt) | Categoria | Nível | `kind` | Texto do botão (pt) | Status |
 |---|---|---|---|---|---|---|---|
 | 1 | `VisitPage` | Visitar página | Engajamento | 1 | `link` | Visitar página | **Disponível** |
-| 2 | `InstagramFollow` | Seguir no Instagram | Redes sociais | 1 | `link` | Seguir no Instagram | **Disponível** |
+| 2 | `InstagramFollow` | Seguir perfil | Instagram | Instagram | `instagram` | Seguir @marca | **Disponível** |
 | 3 | `ReferAFriend` | Indicar amigos | Engajamento | 3 | `referral` | Indicar amigos (o cartão mostra o link, sem botão de cumprir) | **Disponível** |
 | 4 | `NewsletterSubscription` | Assinar a newsletter | Engajamento | 3 | `newsletter` | Assinar a newsletter | **Disponível** |
 | 5 | `UploadFile` | Enviar arquivo | Engajamento | 3 | `upload` | Enviar arquivo | **Disponível** |
@@ -843,10 +947,16 @@ Os valores de `EntryActionType` são **fixos e nunca reutilizados**: ficam grava
 | 49 | `AddToCalendar` | Adicionar à agenda | Engajamento | 2 | `calendar` | Adicionar à agenda | **Disponível** |
 | 50 | `ConfirmEmail` | Confirmar e-mail | Engajamento | 3 | `confirmEmail` | Confirmar e-mail (o cartão mostra "Enviar link de confirmação") | **Disponível** |
 | 51 | `EmailInvite` | Convidar amigos por e-mail | Engajamento | 3 | `emailInvite` | Convidar amigos (formulário de até 5 e-mails) | **Disponível** |
+| 52 | `InstagramVisitProfile` | Visitar perfil | Instagram | Instagram | `instagram` | Visitar @marca | **Disponível** |
+| 53 | `InstagramLike` | Curtir publicação | Instagram | Instagram | `instagram` | Curtir a publicação | **Disponível** |
+| 54 | `InstagramComment` | Comentar em publicação | Instagram | Instagram | `instagram` | Comentar na publicação (com "Use a palavra: …") | **Disponível** |
+| 55 | `InstagramTagFriends` | Marcar amigos | Instagram | Instagram | `instagram` | Comentar marcando N amigos | **Disponível** |
+| 56 | `InstagramShare` | Compartilhar publicação | Instagram | Instagram | `instagram` | Compartilhar a publicação | **Disponível** |
+| 57 | `InstagramPublishPost` | Publicar post | Instagram | Instagram | `instagram` | Publicar com #marca (mostra as hashtags e o @ a mencionar) | **Disponível** |
 
-Os textos em inglês e espanhol ficam em `frontend/public/locales/{en,es}/translation.json`. O desenho dos botões e cartões está em `docs/design/entry-methods.md` (ações de e-mail em §11) e `docs/design/components.md` (cartões do nível 3 em §31–§33; cartões de e-mail, páginas de confirmação e aviso do painel em §34–§36).
+Os textos em inglês e espanhol ficam em `frontend/public/locales/{en,es}/translation.json`. O desenho dos botões e cartões está em `docs/design/entry-methods.md` (ações de e-mail em §11, Instagram em §12) e `docs/design/components.md` (cartões do nível 3 em §31–§33; cartões de e-mail, páginas de confirmação e aviso do painel em §34–§36; Instagram em §37–§39). As ações do Instagram usam o tile `primary` com o selo `faInstagram`, sem a cor de marca do Instagram.
 
-O valor 3 (Indicar amigos) coincide com tarefas do seed antigo, que passam a funcionar como Indicar amigos sem limite. O valor 2 (Instagram) passou a ser de link: tarefas antigas sem link seguem as regras de [tarefa de link sem URL](#ações-de-link).
+O valor 3 (Indicar amigos) coincide com tarefas do seed antigo, que passam a funcionar como Indicar amigos sem limite. O valor 2 foi mantido na feature 011 (era "Seguir no Instagram", de link) e passou a ser **Seguir perfil**, para que as conclusões antigas continuem apontando para a mesma tarefa; tarefas antigas sem link seguem as regras de [tarefa de link sem URL](#ações-de-link), e as diárias viraram "uma vez só" (veja [Frequência](#frequência)).
 
 ---
 
@@ -857,7 +967,7 @@ Cada ação nova terá a própria especificação (campos próprios, verificaç�
 | # | Onde | O que fazer | Responsável |
 |---|---|---|---|
 | 1 | `backend/Viralt.DTO/Campaign/EntryActionType.cs` (enum) | Usar o valor que já existe. Nunca renumerar nem reutilizar um valor | `dotnet-developer` |
-| 2 | `EntryActionTypes`, no mesmo arquivo | **Ação de link**: incluir o tipo em `LinkTypes` (ele entra em `Enabled` automaticamente, e passam a valer a URL obrigatória e a honra). **Outra ação**: incluir em `Enabled`; se o cumprimento guardar a resposta do participante para o modal Respostas, incluir também em `AnswerTypes`; se os pontos dependerem da aprovação do organizador (envio pelo `submit-entry`, aba Envios), incluir em **`ModeratedTypes`**; se a ação nunca puder ser diária, incluir em **`OnceOnlyTypes`** (o validador recusa `daily: true` e o cumprimento a trata como "uma vez só"). Estar em `Enabled` libera o `insert`/`update` e o cumprimento | `dotnet-developer` |
+| 2 | `EntryActionTypes`, no mesmo arquivo | **Ação de link**: incluir o tipo em `LinkTypes` (ele entra em `Enabled` automaticamente, e passam a valer a URL obrigatória e a honra). **Outra ação**: incluir em `Enabled`; se o cumprimento guardar a resposta do participante para o modal Respostas, incluir também em `AnswerTypes`; se os pontos dependerem da aprovação do organizador (envio pelo `submit-entry`, aba Envios), incluir em **`ModeratedTypes`**; se a ação nunca puder ser diária, incluir em **`OnceOnlyTypes`** (o validador recusa `daily: true` e o cumprimento a trata como "uma vez só"). Uma ação nova do Instagram entra em **`InstagramTypes`** (e em `InstagramProfileTypes` ou `InstagramPostTypes`, conforme o alvo) e é cumprida pelo `complete-entry`, como as demais de honra. Estar em `Enabled` libera o `insert`/`update` e o cumprimento | `dotnet-developer` |
 | 3 | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs` | Ação de link: nada a fazer (o bloco `When(IsLink)` já cobre). Outra ação: adicionar um bloco `When(x => x.EntryType == (int)EntryActionType.<Tipo>, ...)` com as regras dos campos próprios, uma mensagem por campo (estruturas aninhadas, como a pesquisa, usam validadores filhos, por exemplo `EntrySurveyValidators.cs`). Regras que dependem da campanha ficam no `CampaignEntryService` (e no `CampaignService`, se afetarem a publicação) | `dotnet-developer` |
 | 4 | `backend/Viralt.Domain/Services/EntryCompletionService.cs` | Se a ação conferir a entrada do participante, tratá-la em `CheckAnswer`, com um `code` de recusa novo em `EntryCompletionCodes` (`EntryCompletionResult.cs`). Ações moderadas passam pelo `EntrySubmissionService`. Ações de honra não precisam de mudança | `dotnet-developer` |
 | 5 | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs` e `ClientEntryType.cs` | Se a ação tiver um campo privado, garantir que ele está em `descriptor.Ignore(...)` (como `entryValue`, `fileKey`, `fileContentType` e `answerData`). Campos novos públicos são expostos explicitamente | `dotnet-developer` |
@@ -900,11 +1010,12 @@ flowchart LR
 
 1. Sem tarefas, o passo explica que o participante ganha pontos cumprindo tarefas e mostra o botão **Adicionar método de pontuar**.
 2. O botão abre o modal **Escolher ação**, com o catálogo agrupado por categoria, o ícone e a cor de cada plataforma e a busca por nome. Com uma tarefa de indicação, de confirmação de e-mail ou de convite por e-mail já adicionada, a ação correspondente aparece desabilitada com "Já adicionada".
-3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada. Diária fica desabilitada em Indicar amigos, Newsletter, Bônus de fidelidade, Confirmar e-mail e Convidar amigos por e-mail; Obrigatória, em Indicar amigos e Convidar amigos por e-mail.
-4. O código secreto é um campo de senha com o botão Mostrar/Ocultar.
-5. A Pesquisa tem um editor de perguntas: adicionar, reordenar e remover perguntas e opções, escolher o tipo (texto, escolha única, múltipla escolha) e marcar a pergunta como obrigatória.
-6. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link), a pergunta, "Código definido", a rede, a data do evento, "Sem limite" / "Até N indicações", o início do texto de consentimento ou da instrução de envio, "Comprovante" (+ "com número do pedido"), "N perguntas" ou "Quem participou de N campanha(s)".
-7. Erros e avisos aparecem junto do campo: link inválido, campo obrigatório vazio, texto longo demais, fim do evento antes do início, pontos menores que 1, limite ou mínimo fora da faixa, pergunta ou opção inválida e desbloqueio inalcançável (só aviso).
+3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada. Diária fica desabilitada em Indicar amigos, Newsletter, Bônus de fidelidade, Confirmar e-mail e Convidar amigos por e-mail, e oculta em Seguir perfil, Curtir publicação, Comentar em publicação e Marcar amigos ("Uma vez por participante"); Obrigatória, em Indicar amigos e Convidar amigos por e-mail.
+4. As ações do Instagram pedem só os campos da ação (perfil, link da publicação, palavra exigida, mínimo de amigos, hashtags), sem opção de verificação. O perfil e o link são validados ao sair do campo e, ao salvar, o perfil aparece normalizado (`@marca`).
+5. O código secreto é um campo de senha com o botão Mostrar/Ocultar.
+6. A Pesquisa tem um editor de perguntas: adicionar, reordenar e remover perguntas e opções, escolher o tipo (texto, escolha única, múltipla escolha) e marcar a pergunta como obrigatória.
+7. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link), a pergunta, "Código definido", a rede, a data do evento, "Sem limite" / "Até N indicações", o início do texto de consentimento ou da instrução de envio, "Comprovante" (+ "com número do pedido"), "N perguntas", "Quem participou de N campanha(s)" ou, no Instagram, o alvo (`@marca` ou "Publicação") e a contagem "N concluídos".
+8. Erros e avisos aparecem junto do campo: link inválido, perfil ou publicação que não é do Instagram, campo obrigatório vazio, texto longo demais, fim do evento antes do início, pontos menores que 1, limite ou mínimo fora da faixa, pergunta ou opção inválida e desbloqueio inalcançável (só aviso).
 
 ---
 
@@ -928,7 +1039,7 @@ A página pública (`/c/:slug`) é mobile-first: uma coluna centralizada, cartõ
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/api/CampaignEntry/list/{campaignId}` | Lista as tarefas da campanha, **incluindo o código secreto** (`entryValue`), para o construtor |
+| GET | `/api/CampaignEntry/list/{campaignId}` | Lista as tarefas da campanha, **incluindo o código secreto** (`entryValue`), para o construtor, com `stats: { approved, pending, rejected }` em cada tarefa |
 | POST | `/api/CampaignEntry/insert` | Cria uma tarefa |
 | POST | `/api/CampaignEntry/update` | Altera uma tarefa |
 | POST | `/api/CampaignEntry/reorder` | Grava a ordem das tarefas |
@@ -949,9 +1060,23 @@ Exemplos de corpo de `insert`/`update`:
   "entryId": 0, "campaignId": 12, "entryType": 2,
   "title": "Siga-nos no Instagram", "entries": 3,
   "daily": false, "mandatory": false, "unlockAfterPoints": 0,
-  "targetUrl": "https://instagram.com/exemplo", "sortOrder": 0
+  "targetUrl": "@exemplo", "sortOrder": 0
 }
 ```
+
+A resposta devolve `"targetUrl": "https://www.instagram.com/exemplo/"`. Marcar amigos:
+
+```json
+{
+  "entryId": 0, "campaignId": 12, "entryType": 55,
+  "title": "Marque 2 amigos", "entries": 3,
+  "daily": false, "mandatory": false, "unlockAfterPoints": 0,
+  "targetUrl": "https://www.instagram.com/p/C1a2B3c4D5e/?igsh=xyz",
+  "minMentions": 2, "sortOrder": 1
+}
+```
+
+Nas ações do Instagram, `requireVerification` pode ser omitido: o servidor grava sempre `false`.
 
 ```json
 {
@@ -1002,7 +1127,7 @@ Exemplos de corpo de `insert`/`update`:
 |---|---|---|
 | POST | `/api/Public/register` | Inscrição (aceita `language`: `pt`, `en` ou `es`, idioma dos e-mails). Com `?ref=` válido, registra a indicação e, se houver tarefa 3 liberada para quem indicou, credita os pontos dela; numa campanha que exige confirmação, o crédito espera o `confirm-email` do amigo. Envia boas-vindas e/ou o link de confirmação e marca o convite por e-mail como inscrito. A resposta não muda |
 | POST | `/api/Public/complete-entry` | Cumpre uma tarefa (anônimo, com o token secreto; campos opcionais `entryValue`, `consent`, `surveyAnswers`). Rate limit `entry`: 30/min por IP, `429` acima disso |
-| POST | `/api/Public/submit-entry` | Envia arquivo das tarefas 5 e 16 (anônimo, multipart: `token`, `entryId`, `file`, `orderNumber`). Rate limit `entry-upload`: 5/min por IP, `429` acima disso |
+| POST | `/api/Public/submit-entry` | Envia arquivo das tarefas 5 e 16 (anônimo, multipart: `token`, `entryId`, `file`, `orderNumber`). Não aceita tipos do Instagram (`entry_type_unavailable`). Rate limit `entry-upload`: 5/min por IP, `429` acima disso |
 | POST | `/api/Public/send-confirmation` | `{ token }`: envia o link de confirmação (1/min por participante). Rate limit `email` |
 | POST | `/api/Public/confirm-email` | `{ code }`: confirma o e-mail, credita a tarefa 50 e a indicação adiada. Sempre `200`. Rate limit `auth` |
 | POST | `/api/Public/invite-friends` | `{ token, entryId, emails[] }` (1 a 5): convites da tarefa 51, com status por e-mail. Rate limit `email` |
@@ -1022,12 +1147,12 @@ Exemplo de corpo de `insert` da tarefa 51:
 
 ### GraphQL
 
-- **Admin**: `campaignById(campaignId) { campaignEntries { entryId entryType title entries daily mandatory unlockAfterPoints sortOrder targetUrl icon entryLabel instructions eventStartAt eventEndAt referralLimit minPreviousCampaigns surveyData } }`, filtrado pelo dono.
+- **Admin**: `campaignById(campaignId) { campaignEntries { entryId entryType title entries daily mandatory unlockAfterPoints sortOrder targetUrl icon entryLabel instructions eventStartAt eventEndAt referralLimit minPreviousCampaigns surveyData minMentions requireVerification } }`, filtrado pelo dono.
 - **Público**: `campaign(slug) { campaignEntries { … os mesmos campos … } }`.
 - **`surveyData`** é uma **string JSON** com a definição da pesquisa (na API REST, o mesmo conteúdo é o objeto `survey`).
 - **Nunca expostos** (em nenhum schema): `entryValue` (código secreto), `externalProvider` e `externalEntryId` da tarefa; `fileKey`, `fileContentType` e `answerData` do cumprimento.
 - **Participante**: `myEntries(token)` devolve todas as linhas de cumprimento (`entryId`, `completedAt`, `entriesEarned`, `status`, `rejectionReason`). Uma tarefa diária pode ter várias linhas; Indicar amigos tem uma linha por indicação creditada e Convidar amigos por e-mail, uma por convite enviado.
-- **`myParticipant(token) { emailVerified }`** (feature 010): se o participante já confirmou o e-mail nesta campanha. Carregado junto de `myEntries`.
+- **`myParticipant(token) { emailVerified }`**: se o participante já confirmou o e-mail nesta campanha (feature 010). Carregado junto de `myEntries`.
 - **`myInvites(token) { maskedEmail createdAt registered }`** (feature 010): convites enviados pelo participante, com o e-mail **parcialmente oculto** (`f1***@x.com`); o e-mail completo do convidado nunca sai.
 
 ### Dados
@@ -1056,8 +1181,8 @@ erDiagram
         bool mandatory
         int unlock_after_points
         int sort_order
-        varchar target_url "link (nível 1) ou link opcional (6)"
-        varchar entry_label "pergunta (7), rede (22), evento (49), consentimento (4), rótulo do pedido (16)"
+        varchar target_url "link (nível 1), link opcional (6), perfil (2, 52, 57) ou publicação (53-56) do Instagram"
+        varchar entry_label "pergunta (7), rede (22), evento (49), consentimento (4), rótulo do pedido (16), palavra (54), hashtags (57)"
         varchar entry_value "código secreto (8), privado"
         varchar instructions "instrução (5, 6, 16), dica (8), introdução (46)"
         timestamp event_start_at "início do evento (49)"
@@ -1065,6 +1190,12 @@ erDiagram
         int referral_limit "limite de indicações (3) ou convites que pontuam (51)"
         int min_previous_campaigns "mínimo de campanhas anteriores (47)"
         jsonb survey_data "perguntas da pesquisa (46)"
+        int min_mentions "mínimo de amigos marcados (55)"
+        bool require_verification "sempre false no Instagram"
+    }
+    clients {
+        bigint client_id PK
+        bigint campaign_id FK
     }
     client_entries {
         bigint client_entry_id PK
@@ -1116,17 +1247,20 @@ erDiagram
 - `referrals.entry_id` tem o FK `fk_campaign_entry_referral` (`ClientSetNull`).
 - `completed_at`, `reviewed_at`, `event_start_at` e `event_end_at` são gravados em UTC (`timestamp without time zone`). A comparação de "mesmo dia" converte para o fuso da campanha.
 - Feature 010 (migration `AddTransactionalEmails`): `email_confirmation_tokens` guarda só o hash do código do link; `email_invites` tem índice único `ux_email_invites_campaign_email` em `(campaign_id, email)` (um convite por e-mail por campanha). Colunas novas: `clients.email_verified_at`, `clients.language` e `users.email_confirmed_at` (preenchida com `created_at` nas contas que já existiam). `clients.email_verified` já existia e passou a ser usada.
+- Feature 011 (migration `InstagramEntryMethods`): coluna `campaign_entries.min_mentions` (`integer null`) e o ajuste de dados `UPDATE campaign_entries SET daily = false WHERE entry_type = 2 AND daily = true`. `campaign_entries.require_verification` já existia e fica sempre `false` nos tipos do Instagram.
 
 ### Arquivos principais
 
 | Camada | Arquivo |
 |---|---|
-| Catálogo e conjuntos (`LinkTypes`, `AnswerTypes`, `ModeratedTypes`, `OnceOnlyTypes`, `Enabled`) e `ClientEntryStatus` | `backend/Viralt.DTO/Campaign/EntryActionType.cs` |
+| Catálogo e conjuntos (`LinkTypes`, `AnswerTypes`, `ModeratedTypes`, `OnceOnlyTypes`, `InstagramTypes`, `Enabled`) e `ClientEntryStatus` | `backend/Viralt.DTO/Campaign/EntryActionType.cs` |
 | Códigos de recusa | `backend/Viralt.DTO/Campaign/EntryCompletionResult.cs` |
 | Regras de arquivo (10 MB, pasta `submissions/`) | `backend/Viralt.DTO/Storage/SubmissionFileRules.cs` |
 | Validação | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs`, `EntrySurveyValidators.cs` |
 | Regras de cumprimento, código secreto, tentativas, pesquisa, newsletter, fidelidade e crédito de indicação | `backend/Viralt.Domain/Services/EntryCompletionService.cs` |
 | Envio de arquivo e moderação | `backend/Viralt.Domain/Services/EntrySubmissionService.cs` |
+| Normalização de perfil e publicação do Instagram | `backend/Viralt.Domain/Utils/InstagramUrl.cs` |
+| Contagens por tarefa (`stats`) | `backend/Viralt.DTO/Campaign/EntryStatsInfo.cs`, `backend/Viralt.Domain/Services/CampaignEntryService.cs`, `backend/Viralt.Infra/Repository/CampaignEntryRepository.cs` |
 | Exportação da newsletter (CSV) | `backend/Viralt.Domain/Services/NewsletterExportService.cs` |
 | Registro de indicação | `backend/Viralt.Domain/Services/ReferralService.cs` |
 | Regras que dependem da campanha (agenda sem fim, uma indicação por campanha) | `backend/Viralt.Domain/Services/CampaignEntryService.cs` |
@@ -1139,7 +1273,7 @@ erDiagram
 | Rate limits `entry`, `entry-upload` e `email` (`[EmailRateLimit]`) e `IMemoryCache` | `backend/Viralt.Application/Startup.cs`, `EmailRateLimitAttribute.cs` |
 | Endpoints | `backend/Viralt.API/Controllers/PublicController.cs`, `ClientController.cs`, `CampaignEntryController.cs` |
 | GraphQL (campos privados fora; `myParticipant`, `myInvites`) | `backend/Viralt.GraphQL/Types/CampaignEntryType.cs`, `ClientEntryType.cs`, `backend/Viralt.GraphQL/Public/PublicQuery.cs` |
-| Migrations | `backend/Viralt.Infra/Migrations/20261206205712_AddEntryEventDates.cs`, `20261207012520_AddLevel3EntryMethods.cs`, `20261207042152_AddTransactionalEmails.cs` |
+| Migrations | `backend/Viralt.Infra/Migrations/20261206205712_AddEntryEventDates.cs`, `20261207012520_AddLevel3EntryMethods.cs`, `20261207042152_AddTransactionalEmails.cs`, `20261207173035_InstagramEntryMethods.cs` |
 | Catálogo (frontend: `kind`, `ctaKey`, `onceOnly`, `moderated`, cores) | `frontend/src/Services/entryActionCatalog.ts` |
 | Estados do cartão e visibilidade de link sem URL | `frontend/src/Services/entryMethodState.ts` |
 | Evento de agenda (`.ics` e Google Agenda) | `frontend/src/Services/calendarLinks.ts` |
@@ -1149,5 +1283,5 @@ erDiagram
 | Página de confirmação do participante | `frontend/src/Pages/ConfirmParticipantEmailPage` |
 | Modal de respostas | `frontend/src/Pages/ParticipantListPage/AnswersModal.tsx` |
 | Aba Envios (moderação) | `frontend/src/Pages/ParticipantListPage/SubmissionsPanel.tsx` |
-| Especificações das features | `specs/005-campaign-entry-methods/`, `specs/008-simple-entry-methods/`, `specs/009-level3-entry-methods/`, `specs/010-transactional-emails/` |
+| Especificações das features | `specs/005-campaign-entry-methods/`, `specs/008-simple-entry-methods/`, `specs/009-level3-entry-methods/`, `specs/010-transactional-emails/`, `specs/011-instagram-entry-methods/` |
 | E-mails, modelos, links e limites | [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md) |
