@@ -149,3 +149,36 @@ Instagram.
 Versão anterior verificada com Chrome headless: **0 rolagem horizontal** a 375 e 1280 px nos 2
 mockups. A revisão só retirou conteúdo (seletor de modo, formulário de comprovante e moderação) e foi
 conferida em captura a 1280 px; a nova medição a 375 px e o axe-core ficam para o gate T008.
+
+## Página da campanha compacta (desktop e celular)
+
+Pedido: menos rolagem vertical na página `/c/:slug`, com aparência própria para desktop e celular.
+Sem token novo. **Status: aprovado e implementado em 09/12/2026** (decisões D1–D7 aprovadas com a
+proposta, §13 da spec; diferenças da implementação e medição real no §16).
+
+| Artefato | Propósito | Origem |
+|---|---|---|
+| [`campaign-page-layout.md`](./campaign-page-layout.md) | **Aprovado e implementado em 09/12/2026** (decisões D1–D7 no §13). Medição de antes (até 6,4 telas no celular e 5,6 no desktop), faixas `compact`/`split` pela largura do `@container/page`, grid de DOM único, hero com contador, cartão de tarefa compacto com acordeão, prêmios e ranking em lista, barra fixa do celular, estados (visitante, inscrito, tudo feito, encerrada), conteúdo longo, preview do construtor, metas e critério de aceite, arquivos afetados, textos pt e **§16: diferenças da implementação e medição na aplicação real** | `ui-ux-pro-max` |
+| [`components.md` §40](./components.md#40-página-da-campanha-compacta) | Resumo das mudanças por componente, como implementadas (`CampaignPageView`, `EntryMethodCard density="compact"`, `PrizeListItem`, `WinnerList`, `CountdownTimer` `compact`/`inline`, `LeaderboardTable` compacto, `CampaignJoinForm`); §27.8 e §31.8 marcados como superados no preview | `ui-styling` |
+| [`mockups/campaign-page-layout.html`](./mockups/campaign-page-layout.html) | Página inteira e fluida (1440 px = 2 colunas, 375 px = celular). Parâmetros `?state=visitor\|registered\|done\|closed`, `tone=light\|dark`, `bg=cover\|tile`, `data=rich\|demo`, `open={id}`; "Ver mais", acordeão, "Ver todos" e barra fixa interativos | `frontend-design` |
+
+Redução medida (mockup × página atual, `scrollHeight`, campanha com 9 tarefas e 5 prêmios):
+**375 × 812: 5215 → 2199 px (−58 %)**; **1440 × 900: 5031 → 1425 px (−72 %)**. Verificação com
+puppeteer + axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 375 e 1440 px em 10 cenários
+(4 estados, tons claro e escuro, imagem de fundo Cobrir e Mosaico, dados `demo`), mais a barra fixa
+visível: **0 violações e 0 rolagem horizontal** (também a 320, 768, 1024, 1280 e 1920 px). O tema do
+mockup foi copiado do `theme.css` atual; o `sync-theme.cjs` o mantém como os outros.
+
+**Medido na aplicação real (09/12/2026)**, `scrollHeight` antes → depois:
+
+| Campanha | 375 × 812 visitante | 375 × 812 inscrito | 1440 × 900 visitante | 1440 × 900 inscrito |
+|---|---|---|---|---|
+| `layout12` | 5215 → **2149** (−59 %) | 5051 → **2352** (−53 %) | 5031 → **1333** (−74 %) | 4895 → **1468** (−70 %) |
+| `demo` | 3325 → **1715** (−48 %) | 3446 → **1788** (−48 %) | 3293 → **1094** (−67 %) | 3414 → **1107** (−68 %) |
+
+A 375 × 812 a base do botão "Participar agora" fica a 800 px (visível sem rolar); axe-core **0
+violações** em todos os cenários; **0 rolagem horizontal** de 320 a 1920 px. Diferenças em relação
+à proposta: `CountdownTimer` `compact` (hero) e `inline` (widget, antiga `compact`); linhas de tarefa
+com motivo curto do bloqueio e ação `button` com só a primeira palavra do CTA; "Participar agora" e
+"inscreva-se para liberar" focam o primeiro campo; lista "Ganhadores" na campanha encerrada; preview
+com linhas de visitante; formulários dos painéis sem o lado a lado em `@md/task:` (melhoria futura).

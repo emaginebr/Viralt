@@ -774,7 +774,7 @@ flowchart TD
 
 ### Estados da tarefa na página pública
 
-O frontend (`frontend/src/Services/entryMethodState.ts`) reflete as mesmas regras para mostrar o estado de cada cartão. O primeiro estado que se aplica vence:
+O frontend (`frontend/src/Services/entryMethodState.ts`) reflete as mesmas regras para mostrar o estado de cada tarefa. Na página pública, cada tarefa é uma linha compacta (ícone, título, pontos, selos e estado); a coluna "Botão / texto de apoio" abaixo descreve o que aparece na linha ou, nas tarefas com formulário ou instruções, no painel que ela abre (veja [Layout da página pública](#layout-da-página-pública)). O primeiro estado que se aplica vence:
 
 | Estado | Condição | Botão / texto de apoio |
 |---|---|---|
@@ -794,7 +794,7 @@ Indicar amigos nunca fica "Concluída": o cartão conta as indicações que pont
 
 O cartão Confirmar e-mail tem estados internos além de `available` e `done`: "link enviado" (reenviar após 60 s) e "sem e-mail" (não pode ser cumprida). Veja [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#confirmação-do-participante).
 
-Um visitante não inscrito que toca numa tarefa é levado ao formulário de inscrição, com a dica "Inscreva-se para ganhar pontos".
+Um visitante não inscrito vê as linhas das tarefas sem as ações; ao tocar numa tarefa, é levado ao formulário de inscrição, com a dica "Inscreva-se para ganhar pontos".
 
 ---
 
@@ -1024,12 +1024,26 @@ flowchart LR
 Em todos os passos, o organizador vê um preview da página pública, montado a partir dos dados **ainda não salvos** (campanha, prêmios e tarefas na ordem da lista).
 
 - O preview usa o mesmo componente da página pública (`CampaignPageView`) em `mode="preview"`. Os botões, os campos de resposta, o formulário da pesquisa, a caixa de consentimento, o seletor de arquivo e o link de indicação ficam inertes: o preview não chama a API, não cria inscrições, não envia arquivos e não credita pontos.
-- Cada cartão mostra o ícone, o nome e o texto do botão da ação. Tarefas de link sem URL aparecem no preview, mas não na página pública.
+- O preview mostra sempre o layout de celular no estado de visitante: cada tarefa aparece como linha compacta (ícone, título, pontos e selos), sem painéis abertos, e nada é clicável. Tarefas de link sem URL aparecem no preview, mas não na página pública.
 - **Telas a partir de 1280 px**: o preview fica numa coluna fixa à direita do formulário, dentro de uma moldura de celular de 375 px.
 - **Telas menores**: o botão **Ver preview** abre o preview num modal em tela cheia. O modal fecha com `Esc` ou com o botão Fechar, e o foco volta ao botão.
 - As alterações aparecem no preview em até 1 segundo.
 
-A página pública (`/c/:slug`) é mobile-first: uma coluna centralizada, cartões de tarefa com botão de largura total e altura mínima de 44 px. No painel, o ícone de olho da lista de campanhas abre essa página em nova aba.
+No painel, o ícone de olho da lista de campanhas abre a página pública (`/c/:slug`) em nova aba.
+
+### Layout da página pública
+
+A página pública (`CampaignPageView`) usa um layout compacto (feature 012). O desenho completo está em [`docs/design/campaign-page-layout.md`](design/campaign-page-layout.md).
+
+- **Colunas pela largura do contêiner da página**, não da janela: uma coluna abaixo de 896 px; duas colunas a partir de 896 px, com a página limitada a 1152 px. O topo (capa com a contagem regressiva) ocupa as duas colunas; a coluna da esquerda tem a inscrição ou o progresso e as tarefas; a da direita, os prêmios, o ranking (ou os ganhadores) e os termos. A ordem de leitura e de teclado é a mesma em qualquer largura.
+- **Tarefas em linhas compactas**: ícone, título, pontos, selos e estado. Tarefas de link têm o botão na própria linha; tarefas com formulário ou instruções abrem como acordeão, uma de cada vez, sem perder o texto já digitado.
+- **Visitante**: vê 4 tarefas e o botão "Ver todas as N tarefas", sem ações até se inscrever.
+- **Concluídas**: a partir de 3 tarefas concluídas (não diárias), elas vão para o grupo recolhido "Concluídas (N)". Com tudo concluído, a lista fica atrás de "Ver tarefas concluídas (N)".
+- **Conteúdo resumido**: a descrição é cortada em 3 linhas com "Ver mais"; o vídeo do YouTube abre num modal ("Assistir ao vídeo"); os prêmios aparecem em linhas (3 no celular, 5 no desktop, mais "Ver todos"); o ranking mostra 3 ou 5 posições e "Ver os N primeiros"; os termos ficam numa única linha.
+- **Barra fixa no celular**: depois que o cartão de inscrição ou de progresso sai da tela, aparece uma barra no rodapé com "Participar agora" (visitante) ou com os pontos e "Próxima tarefa" (inscrito), que leva à próxima tarefa disponível, obrigatórias primeiro.
+- **Campanha encerrada**: aviso "Inscrições encerradas"; havendo ganhadores, a lista de ganhadores (nome e prêmio, só campos públicos) substitui o ranking. **Campanha pausada**: "A participação está pausada no momento."
+
+Com 9 tarefas e 5 prêmios, a página caiu de 5215 para 2149 px de altura no celular e de 5031 para 1333 px no desktop.
 
 ---
 

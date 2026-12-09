@@ -487,6 +487,11 @@ link. Ao lado do nome em texto: `alt=""`.
 
 Todos dentro de `CampaignPageView` (container queries `@…/page`, igual à feature 005).
 
+> **Layout compacto (desktop e celular)**: a disposição das seções, o hero, o contador, o estado de
+> sucesso e os cartões de tarefa e de prêmio da página pública passam a seguir o
+> [§40](#40-página-da-campanha-compacta) e [`campaign-page-layout.md`](./campaign-page-layout.md)
+> (implementado em 09/12/2026). As cores abaixo continuam valendo; o widget segue esta tabela.
+
 | Padrão | Classes no escuro |
 |---|---|
 | Hero | `data-tone="dark"` na própria `<section>` (texto claro sobre o scrim em qualquer tom de campanha) + `relative isolate overflow-hidden rounded-xl` (sem `border-2 border-foreground`), foto + scrim `bg-gradient-to-b from-overlay/10 via-overlay/70 to-overlay/90`; fallback sem foto `bg-surface-2` com o símbolo decorativo. Selo de tipo `bg-accent text-accent-foreground`. h1 `font-display font-bold` |
@@ -1132,6 +1137,10 @@ leitura do participante). Sem valor: só "Concluída".
 
 ### 27.8 Preview e widget
 
+> **Superado no preview** pela feature 012 ([`campaign-page-layout.md` §8](./campaign-page-layout.md#8-dentro-do-preview-do-construtor)):
+> o preview usa `EntryMethodCard density="compact"` e mostra as linhas de visitante (sem ação e sem
+> painel). O item abaixo vale só para a densidade `comfortable`.
+
 - **Preview** (`mode="preview"`, contêiner `inert`): o corpo do estado `available` + inscrito é
   mostrado **como se o participante estivesse inscrito**, com os campos vazios (placeholder) e o
   menu fechado, para o organizador ver a pergunta, a dica e o evento. Nada é enviado.
@@ -1634,6 +1643,11 @@ Mesmo formulário, com duas diferenças na compra (rótulo "Comprovante" e o nú
 "Concluída" nos tipos 5/16 = existe linha `status 1`. Linhas `status 3` não contam para nada (R2).
 
 ### 31.8 Preview e widget
+
+> **Superado no preview** pela feature 012 ([`campaign-page-layout.md` §8](./campaign-page-layout.md#8-dentro-do-preview-do-construtor)):
+> o preview não mostra mais o corpo "como se inscrito". Ele usa `EntryMethodCard
+> density="compact"` com as linhas de visitante (título, pontos e selos; sem ação e sem painel),
+> coerente com D6/US5. O item abaixo vale só para a densidade `comfortable`.
 
 - **Preview** (inerte): cada `kind` mostra o corpo `available` + inscrito com dados de exemplo:
   indicação com o link `https://…/c/{slug}?ref=…` e "0 de N indicações" (ou "Nenhuma indicação
@@ -2510,6 +2524,31 @@ Saem da feature 011: `HANDLE_REQUIRED`, `INVALID_INSTAGRAM_HANDLE`, `INSTAGRAM_H
 
 As chaves `submissions.ig*` e `submissions.igReq.*` saem. `submissions.emptyAll` volta ao texto
 do §33.3.
+
+---
+
+## 40. Página da campanha compacta
+
+Spec completa e medições em [`campaign-page-layout.md`](./campaign-page-layout.md); mockup
+[`mockups/campaign-page-layout.html`](./mockups/campaign-page-layout.html). Sem token novo.
+**Status: implementado em 09/12/2026** (diferenças em relação à proposta e medição real no §16 da
+spec). Resumo dos componentes:
+
+| Componente | Mudança | Spec |
+|---|---|---|
+| `CampaignPageView` | Faixas `compact` (< 56rem) e `split` (`@4xl/page:` 2 colunas, `@5xl/page:` lateral de 24rem); hero com contador; DOM único (hero → inscrição/progresso → tarefas → lateral); seções `gap-3` abaixo de 384 px de contêiner, `gap-4` a partir de `@sm/page:`. Partes em `CampaignHero`, `ProgressCard`, `TaskList`, `ClosedNotice`, `StickyBar`, `WinnerList` e `pageFocus.ts` | §3–§4 |
+| `PublicCampaignPage` | `max-w-xl` → `max-w-6xl` no header, `main` e rodapé | §3 |
+| `CountdownTimer` | Variantes `blocks` (padrão), **`inline`** (uma linha, cabeçalho do widget; era a antiga `compact`) e **`compact`** (cartão sólido do hero, `p-2.5 @sm/page:p-3`, blocos com número e unidade na mesma linha, "19 DIAS") | §6.2 |
+| `EntryMethodCard density="compact"` | Linha ≥ 64 px: tile `size-10`, título + selos `span` de 20 px (os pontos entram na linha de selos); inscrito vê o motivo curto do bloqueio ("Após as obrigatórias", "Falta(m) N ponto(s)"), com a frase inteira no painel; visitante vê só pontos e selos, sem ação e sem painel. Ação de link na própria linha como **`button`** (`window.open` + crédito) com só a primeira palavra do CTA e o resto em `sr-only`; disclosure (`aria-expanded`) com o corpo atual; acordeão de uma aberta por vez. Formulários do painel continuam empilhados (o lado a lado em `@md/task:` ficou para depois) | §6.4 |
+| `PrizeListItem` (novo) | Miniatura `size-14`, posição, nome `line-clamp-2`, quantidade; 1º prêmio com `brand-edge` | §6.5 |
+| `LeaderboardTable variant="compact"` | Lista `<ol>` de linhas `min-h-11`, 3/5 + "Ver os 10 primeiros" | §6.6 |
+| `WinnerList` (novo) | Campanha encerrada com ganhadores, no lugar do ranking: troféu, nome, título do prêmio, 3/5 + "Ver todos os N ganhadores", "(você)"; só campos públicos | §6.6a |
+| `CampaignJoinForm` | Campos em 2 colunas a partir de `@lg/join:` | §6.3 |
+| Barra fixa do celular | `sticky bottom-0` (nunca `fixed`), `@4xl/page:hidden`, só depois que o cartão de inscrição/progresso sai da tela. "Participar agora" (e o link "inscreva-se para liberar" das tarefas) foca direto o primeiro campo do formulário | §6.8 |
+
+Substitui, na página pública e no preview, as linhas Hero, CountdownTimer, Estado de sucesso,
+`EntryMethodCard` e `PrizeCard` do §21 (o widget continua com o §21). No preview, as tarefas são
+linhas de visitante, o que supera o "corpo como se inscrito" do §27.8 e do §31.8.
 
 ---
 

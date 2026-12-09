@@ -191,7 +191,7 @@ const WidgetPage = () => {
                 <span>
                   {t('public.ends_in')}{' '}
                   <span className="font-display text-base text-foreground tabular-nums">
-                    <CountdownTimer endDate={campaign.endTime} variant="compact" />
+                    <CountdownTimer endDate={campaign.endTime} variant="inline" />
                   </span>
                 </span>
               </p>

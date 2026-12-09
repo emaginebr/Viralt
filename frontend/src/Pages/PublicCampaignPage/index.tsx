@@ -9,13 +9,13 @@ import {
 } from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
-import type { LeaderboardEntry, ClientEntry, MyInviteInfo } from '../../Services/publicService';
+import type { LeaderboardEntry, ClientEntry, MyInviteInfo, PublicWinner } from '../../Services/publicService';
 import type {
   EmailInviteOutcome, EmailSendOutcome, EntryCompletionExtra, EntryCompletionOutcome, EntryMethodData,
   EntrySubmissionInput,
 } from '../../types/campaignEntry';
 import {
-  DONE_STATES, getEntryMethodState, hasPendingMandatory, isCampaignOpen,
+  DONE_STATES, getEntryMethodState, hasPendingMandatory, isCampaignEnded, isCampaignOpen,
   isEntryShownToParticipant, isInlineRefusal, latestCompletionValues, toCompletionOutcome,
 } from '../../Services/entryMethodState';
 import { getEntryActionKind } from '../../Services/entryActionCatalog';
@@ -45,6 +45,7 @@ const PublicCampaignPage = () => {
   const [prizes, setPrizes] = useState<PrizeInfo[]>([]);
   const [entryMethods, setEntryMethods] = useState<EntryMethodData[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [winners, setWinners] = useState<PublicWinner[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,6 +125,11 @@ const PublicCampaignPage = () => {
           const lb = await publicService.getLeaderboard(slug, 10);
           setLeaderboard(lb);
         } catch { /* leaderboard optional */ }
+
+        // Feature 012: an ended campaign shows its winners in place of the ranking (when drawn).
+        if (campaignData && isCampaignEnded(campaignData, Date.now())) {
+          publicService.getWinners(slug).then(setWinners).catch(() => { /* the ranking stays */ });
+        }
 
         if (campaignData) {
           // Track view
@@ -442,6 +448,8 @@ const PublicCampaignPage = () => {
   ]));
   // "N de M concluídas": approved tasks (a submission in review or rejected is not done yet).
   const completedCount = [...entryStates.values()].filter((result) => DONE_STATES.has(result.state)).length;
+  // The participant's own row of the ranking ("(você)"): server rows carry the client id (local ones 0).
+  const currentClientId = registered ? myEntries.find((row) => row.clientId > 0)?.clientId ?? null : null;
 
   // Logo by its resolved URL (`logoImageUrl`); a legacy link still works (feature 007).
   const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
@@ -464,7 +472,7 @@ const PublicCampaignPage = () => {
 
       {/* Public header (same column as the page); a full-width solid strip over a background image */}
       <header className={cn(hasBg && 'border-b border-border bg-surface shadow-sm')}>
-        <div className="mx-auto flex h-16 w-full max-w-xl items-center justify-between gap-4 px-4">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
             {logoSrc ? (
               <img src={logoSrc} alt="" className="h-9 w-auto max-w-32 object-contain" />
@@ -482,7 +490,8 @@ const PublicCampaignPage = () => {
         </div>
       </header>
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-xl flex-1 px-4 pb-16 focus:outline-none">
+      {/* Up to 1152 px (feature 012, D1): the view decides one or two columns by its own width. */}
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-2 focus:outline-none sm:px-6">
         <p className="sr-only" aria-live="polite">{liveMessage}</p>
 
         <CampaignPageView
@@ -498,6 +507,8 @@ const PublicCampaignPage = () => {
             referralLink,
           }}
           leaderboard={leaderboard}
+          winners={winners}
+          currentClientId={currentClientId}
           pendingMandatory={pendingMandatory}
           campaignOpen={campaignOpen}
           completingId={completingId}
@@ -524,7 +535,7 @@ const PublicCampaignPage = () => {
       </main>
 
       <footer className={cn('border-t border-border', hasBg && 'bg-surface')}>
-        <div className="mx-auto flex max-w-xl items-center justify-center px-4 py-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-6 sm:px-6">
           <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} />
         </div>
       </footer>

@@ -157,8 +157,14 @@ describe('public notice "Confirme seu e-mail para começar a ganhar pontos"', ()
     expect(await within(notice).findByText('confirmEmail.publicResent(email=ana@example.com)')).toBeInTheDocument();
     expect(within(notice).getByRole('button', { name: 'confirmEmail.publicResend' })).toHaveAttribute('aria-disabled', 'true');
     expect(within(notice).getByText('entryMethod.confirmEmail.wait(count=60)')).toBeInTheDocument();
-    // The confirm-e-mail card stays normal; the other task waits.
+    // The confirm-e-mail card stays normal; the other task waits. Feature 012: the page shows compact
+    // rows, so each task is opened (one at a time) to reach its content.
+    await user.click(screen.getByRole('button', { name: /^Tarefa 50\b/ }));
     expect(screen.getByRole('button', { name: /^entryMethod\.confirmEmail\.resendAfterSignup/ })).toBeInTheDocument();
+    const waiting = screen.getByRole('button', { name: /^Tarefa 2\b/ });
+    // The reason is on the row itself, before opening it.
+    expect(waiting).toHaveTextContent('entryMethod.state.waitingEmail');
+    await user.click(waiting);
     expect(screen.getByRole('button', { name: /entryActions\.instagramFollow\.cta/ })).toHaveAttribute('aria-disabled', 'true');
   });
 

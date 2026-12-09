@@ -105,6 +105,28 @@ const CAMPAIGN_ENTRY_FIELDS = `
 `;
 
 /** Leaderboard entry */
+/** Winner shown on the public page of an ended campaign (public-safe fields only). */
+export interface PublicWinner {
+  winnerId: number;
+  clientId: number;
+  /** Participant display name (the same shown by the ranking) */
+  name: string;
+  prizeId: number | null;
+  prizeTitle: string | null;
+  /** UTC `timestamp without time zone` */
+  selectedAt: string | null;
+}
+
+/** `winners(slug)` node as asked by `getWinners`. */
+interface WinnerNode {
+  winnerId: number;
+  clientId: number;
+  prizeId: number | null;
+  selectedAt: string | null;
+  client: { name: string | null } | null;
+  prize: { title: string | null } | null;
+}
+
 export interface LeaderboardEntry {
   clientId: number;
   name: string;
@@ -145,13 +167,6 @@ export interface ClientEntry {
  * feature 008 adds `WRONG_CODE`, `TOO_MANY_ATTEMPTS`, `INVALID_ANSWER` and `INVALID_WALLET`.
  */
 export type CompleteEntryCode = EntryCompletionCode;
-
-/** Winner info */
-export interface WinnerInfo {
-  clientId: number;
-  name: string;
-  prizeTitle: string;
-}
 
 /** Public campaign with its prizes and entry actions, both sorted by `sortOrder`. */
 export interface PublicCampaignDetails {
@@ -456,13 +471,6 @@ interface ClientEntryNode {
   entry?: { campaignId: number } | null;
 }
 
-/** `Winner` as returned by `winners`. */
-interface WinnerNode {
-  clientId: number;
-  client?: { name: string | null } | null;
-  prize?: { title: string | null } | null;
-}
-
 const bySortOrder = <T extends { sortOrder: number }>(a: T, b: T): number => (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
 
 const toPrizeInfo = (node: PrizeNode): PrizeInfo => ({ ...node, couponCode: null });
@@ -614,6 +622,39 @@ class PublicService {
   }
 
   /**
+   * Winners of an ended campaign (GraphQL `winners(slug)`, no auth), most recent draw first. Only
+   * public-safe fields: the participant's display name and the prize title — never e-mail, phone,
+   * claim data or tokens.
+   */
+  async getWinners(slug: string): Promise<PublicWinner[]> {
+    const query = `
+      query GetWinners($slug: String!) {
+        winners(slug: $slug) {
+          winnerId
+          clientId
+          prizeId
+          selectedAt
+          client {
+            name
+          }
+          prize {
+            title
+          }
+        }
+      }
+    `;
+    const data = await graphqlQuery<{ winners: WinnerNode[] | null }>(GRAPHQL_PUBLIC, query, { slug }, false);
+    return (data?.winners ?? []).map((node): PublicWinner => ({
+      winnerId: node.winnerId,
+      clientId: node.clientId,
+      name: node.client?.name ?? '',
+      prizeId: node.prizeId ?? null,
+      prizeTitle: node.prize?.title ?? null,
+      selectedAt: node.selectedAt ?? null,
+    }));
+  }
+
+  /**
    * Get every completion of a participant by token (GraphQL, no auth). Rows are not merged: a daily
    * action has one row per completion, each with its own `completedAt` (UTC without `Z`).
    */
@@ -651,31 +692,6 @@ class PublicService {
       status: node.status,
       rejectionReason: node.rejectionReason ?? null,
       reviewedAt: node.reviewedAt ?? null,
-    }));
-  }
-
-  /** Get winners for a campaign (GraphQL, no auth) */
-  async getWinners(slug: string): Promise<WinnerInfo[]> {
-    const query = `
-      query GetWinners($slug: String!) {
-        winners(slug: $slug) {
-          clientId
-          client {
-            name
-          }
-          prize {
-            title
-          }
-        }
-      }
-    `;
-    const data = await graphqlQuery<{ winners: WinnerNode[] | null }>(
-      GRAPHQL_PUBLIC, query, { slug }, false
-    );
-    return (data?.winners ?? []).map((node) => ({
-      clientId: node.clientId,
-      name: node.client?.name ?? '',
-      prizeTitle: node.prize?.title ?? '',
     }));
   }
 
