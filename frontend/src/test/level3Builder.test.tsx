@@ -103,7 +103,9 @@ describe('round trip of the level 3 fields', () => {
 });
 
 describe('preview of the 6 cards', () => {
-  it('renders every level 3 card with its body, inert (no submit, no link of a participant)', () => {
+  // Feature 012 (US5, FR-018): the preview is the one-column page of a visitor, so the level 3
+  // tasks are compact rows (title, points, badges) without action or form, 4 + "Ver todas".
+  it('renders every level 3 task as an inert visitor row (no form, no submit, no participant link)', () => {
     const form = {
       basic: { ...DEFAULT_BASIC, title: 'Café' },
       login: DEFAULT_LOGIN,
@@ -135,17 +137,24 @@ describe('preview of the 6 cards', () => {
     );
 
     const articles = screen.getAllByRole('article', { hidden: true });
-    const byTitle = (title: string) => articles.find((article) => within(article).queryByText(title)) as HTMLElement;
-    // Referral: example link; newsletter: the consent box unchecked; upload: the file field.
-    expect((within(byTitle('Indique')).getByLabelText('entryMethod.referral.linkLabel') as HTMLInputElement).value).toContain('?ref=…');
-    expect(within(byTitle('Newsletter')).getByRole('checkbox', { hidden: true })).not.toBeChecked();
-    expect(within(byTitle('Foto')).getByLabelText('entryMethod.upload.fileLabel')).toBeDisabled();
-    expect(within(byTitle('Compra')).getByLabelText('entryMethod.purchase.orderOptional')).toBeDisabled();
-    expect(within(byTitle('Pesquisa')).getByText('Onde?')).toBeInTheDocument();
-    expect(within(byTitle('Fidelidade')).getByRole('button', { name: /entryActions\.loyaltyBonus\.cta/, hidden: true })).toBeInTheDocument();
-    // Every form submit is disabled in the preview.
+    expect(articles.map((article) => within(article).getByRole('heading', { level: 3, hidden: true }).textContent))
+      .toEqual([
+        expect.stringContaining('Indique'),
+        expect.stringContaining('Newsletter'),
+        expect.stringContaining('Foto'),
+        expect.stringContaining('Compra'),
+        expect.stringContaining('Pesquisa'),
+        expect.stringContaining('Fidelidade'),
+      ]);
+    // The referral row keeps its "per referral" points badge.
+    expect(within(articles[0]).getByText('entryMethod.referral.pointsBadge')).toBeInTheDocument();
+    // No body in the preview: no form control, no submit, no referral link of a participant.
     articles.forEach((article) => {
-      article.querySelectorAll('button[type="submit"]').forEach((button) => expect(button).toBeDisabled());
+      expect(article.querySelectorAll('input, textarea, select, button, a')).toHaveLength(0);
     });
+    expect(screen.queryByDisplayValue(/\?ref=/)).not.toBeInTheDocument();
+    // A visitor sees 4 tasks and "Ver todas as 6 tarefas".
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: /public\.tasks_show_all/ })).toHaveAttribute('aria-expanded', 'false');
   });
 });

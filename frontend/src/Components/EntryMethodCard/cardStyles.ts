@@ -24,6 +24,25 @@ export const submitButtonClasses = (busy: boolean, blocked = false): string => c
   busy ? 'cursor-progress' : blocked ? 'cursor-default' : 'cursor-pointer',
 );
 
+/** State of a compact task row, which picks its border (docs/design/campaign-page-layout.md §6.4). */
+export type CompactRowTone = 'available' | 'mandatory' | 'done';
+
+/** Article of a compact row: available, pending mandatory (organizer color as a fill border) or done. */
+export const compactRowClasses = (tone: CompactRowTone): string => cn(
+  'rounded-lg shadow-sm',
+  tone === 'done' && 'border border-success/30 bg-success-subtle',
+  tone === 'mandatory' && 'border-2 border-primary bg-surface',
+  tone === 'available' && 'border border-border bg-surface',
+);
+
+/** Link action on the row itself ("Visitar", "Curtir", "Seguir"…), 44 px tall. */
+export const inlineActionClasses = (busy: boolean, blocked: boolean): string => cn(
+  'mr-3 inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-accent px-3 text-sm font-semibold text-accent-foreground shadow-pop-sm',
+  'transition-colors duration-150 hover:bg-accent-hover aria-disabled:shadow-none',
+  focusRing,
+  busy ? 'cursor-progress' : blocked ? 'cursor-default' : 'cursor-pointer',
+);
+
 /** Inline error/notice region of a card form (`{id}-msg`), emptied before each request. */
 export const messageClasses = (tone: 'error' | 'info'): string => cn(
   'empty:hidden',

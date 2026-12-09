@@ -1,28 +1,34 @@
-import type { Ref } from 'react';
+import { useCallback, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faArrowTrendUp, faArrowUpRightFromSquare, faCopy, faEnvelope, faFileContract, faHourglassHalf,
+  faArrowUpRightFromSquare, faChevronDown, faChevronUp, faFileContract,
 } from '@fortawesome/free-solid-svg-icons';
-import { faWhatsapp, faYoutube } from '@fortawesome/free-brands-svg-icons';
 import type { CampaignInfo } from '../../types/campaign';
 import type { PrizeInfo } from '../../types/prize';
 import type { EntryMethodData } from '../../types/campaignEntry';
-import type { LeaderboardEntry } from '../../Services/publicService';
-import type { EntryCompletionInput, EntryMethodStateResult } from '../../Services/entryMethodState';
+import type { LeaderboardEntry, PublicWinner } from '../../Services/publicService';
+import {
+  CLOSED_CAMPAIGN_STATUSES, DONE_STATES, type EntryCompletionInput, type EntryMethodStateResult,
+} from '../../Services/entryMethodState';
 import { getEntryActionKind } from '../../Services/entryActionCatalog';
-import { resolveImageSrc } from '../../Services/imageUrl';
+import { parseUtcDate } from '../../Services/apiHelpers';
+import { formatInstant } from '../../Services/calendarLinks';
+import { getPageBand, useContainerWidth, type PageBand } from '../../hooks/useContainerWidth';
 import { BG_PANEL_CLASSES, campaignBackgroundSrc } from '../CampaignBackground';
-import EntryMethodCard, { type EntryMethodCardProps } from '../EntryMethodCard';
-import PrizeCard from '../PrizeCard';
-import CountdownTimer from '../CountdownTimer';
+import type { EntryMethodCardProps } from '../EntryMethodCard';
+import PrizeListItem from '../PrizeListItem';
 import LeaderboardTable from '../LeaderboardTable';
 import CampaignJoinForm from '../CampaignJoinForm';
-import { CampaignStatusBadge } from '../CampaignStatusBadge';
-import { getYoutubeEmbedUrl } from '../campaignTheme';
-import BrandLogo from '../BrandLogo';
 import { BOLD_MARK, EmailNoticeBanner, withBoldValue } from '../EmailConfirmationBanner';
-import { Alert, Button, Input, buttonClasses, cn } from '../ui';
+import { Alert, cn, textLinkClasses } from '../ui';
+import CampaignHero, { type HeroCountdown } from './CampaignHero';
+import ProgressCard from './ProgressCard';
+import TaskList, { type TaskCardProps, type TaskListHandle } from './TaskList';
+import StickyBar from './StickyBar';
+import ClosedNotice from './ClosedNotice';
+import WinnerList from './WinnerList';
+import { assignRef, focusFirstField, scrollAndFocus } from './pageFocus';
 
 export type CampaignPageViewMode = 'live' | 'preview';
 
@@ -48,6 +54,10 @@ export interface CampaignPageViewProps {
   entryStates: ReadonlyMap<number, EntryMethodStateResult>;
   participant: CampaignPageParticipant;
   leaderboard: LeaderboardEntry[];
+  /** Winners of an ended campaign: shown in place of the ranking when there is at least one. */
+  winners?: readonly PublicWinner[];
+  /** Client id of the participant (marks "(você)" in the ranking); null when unknown. */
+  currentClientId?: number | null;
   /** Some mandatory action is still pending (shows the "start with the mandatory ones" hint) */
   pendingMandatory: boolean;
   /** Participation open now (published, in period, not ended/paused) */
@@ -91,15 +101,23 @@ export interface CampaignPageViewProps {
 
 const noop = (): void => undefined;
 
+/** Campaign `status` 4 = Paused (CampaignStatusBadge). */
+const STATUS_PAUSED = 4;
+
+/** Rows shown before "Ver todos" in prizes and ranking: 3 in one column, 5 in two (§9.4, §9.5). */
+const LIST_LIMIT: Record<PageBand, number> = { compact: 3, split: 5, 'split-wide': 5 };
+
 /**
  * Body of the public campaign page (`/c/:slug`), shared with the builder preview (research R11).
- * Pure: everything comes from props. One centered column at every width, in this order: hero →
- * status and countdown → registration or progress → tasks → prizes → ranking → terms
- * (docs/design/entry-methods.md §6).
+ * Pure: everything comes from props. One grid with a fixed DOM order at every width — hero →
+ * registration/progress → tasks → prizes → ranking → terms → mobile bar — so reading and tab
+ * order never change (docs/design/campaign-page-layout.md §4). From 896 px of container
+ * (`@4xl/page:`) the side column (`<aside>`) sits next to the main one; nothing is reordered.
  *
  * Inside the 375 px preview frame the viewport is still the desktop one, so this component only
- * uses container queries (`@container/page`, `@sm/page:`), never `sm:`/`md:`/`lg:`, and nothing
- * `fixed`, `sticky`, `min-h-dvh` or `h-screen` (§4.1).
+ * uses container queries (`@container/page`, `@…/page:`), never `sm:`/`md:`/`lg:`, and nothing
+ * `fixed`, `min-h-dvh` or `h-screen`; `sticky` only for the mobile bar (§8). The preview is always
+ * the `compact` band, with no bar and no observer.
  */
 const CampaignPageView = ({
   mode,
@@ -109,6 +127,8 @@ const CampaignPageView = ({
   entryStates,
   participant,
   leaderboard,
+  winners = [],
+  currentClientId = null,
   pendingMandatory,
   campaignOpen,
   completingId = null,
@@ -133,27 +153,71 @@ const CampaignPageView = ({
   onEmailRequired,
   onInviteFriends,
 }: CampaignPageViewProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isPreview = mode === 'preview';
-  const id = (name: string): string => `${idPrefix}${name}`;
+  const id = useCallback((name: string): string => `${idPrefix}${name}`, [idPrefix]);
   const { registered, totalPoints, completedCount, referralLink } = participant;
+
+  // Band by the width of this container (never the viewport); the preview is always `compact`.
+  const { ref: pageRef, width } = useContainerWidth();
+  const band: PageBand = isPreview ? 'compact' : getPageBand(width);
+  const listLimit = LIST_LIMIT[band];
+
+  const [showAllPrizes, setShowAllPrizes] = useState(false);
+  /** Registration or progress card: anchor of the mobile bar. */
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const joinElementRef = useRef<HTMLElement | null>(null);
+  const prizesRef = useRef<HTMLElement>(null);
+  const taskListRef = useRef<TaskListHandle>(null);
+
+  const joinRef = useCallback((node: HTMLElement | null): void => {
+    joinElementRef.current = node;
+    assignRef(joinSectionRef, node);
+    setAnchor(node);
+  }, [joinSectionRef]);
+  const progressRef = useCallback((node: HTMLElement | null): void => setAnchor(node), []);
+
+  const focusJoin = useCallback((): void => focusFirstField(joinElementRef.current), []);
+  const focusPrizes = useCallback((): void => scrollAndFocus(prizesRef.current), []);
+  const openNextTask = useCallback((): void => taskListRef.current?.openNext(), []);
+
+  // Campaign state (§7). The preview always shows an open campaign, as before.
+  const startMs = parseUtcDate(campaign.startTime);
+  const closedByStatus = CLOSED_CAMPAIGN_STATUSES.has(campaign.status);
+  const scheduled = !isPreview && !campaignOpen && !closedByStatus && Number.isFinite(startMs) && startMs > Date.now();
+  const closed = !isPreview && !campaignOpen && !scheduled;
+  const paused = campaign.status === STATUS_PAUSED;
+  const endMs = parseUtcDate(campaign.endTime);
+  const endLabel = Number.isFinite(endMs)
+    ? formatInstant(endMs, campaign.timezone, i18n.language, { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : null;
+  const countdown: HeroCountdown = {
+    show: !!campaign.endTime || scheduled || closed,
+    ended: closed,
+    startDate: scheduled ? campaign.startTime : null,
+  };
+
   // §35.4: notice for a registered participant with e-mail, not confirmed yet, in a campaign that
   // requires it (without e-mail the cards explain EMAIL_REQUIRED instead).
   const showsEmailNotice = !isPreview && registered && !!campaign.requireEmailVerification
     && emailVerified === false && participantHasEmail;
 
-  const youtubeEmbed = getYoutubeEmbedUrl(campaign.youtubeUrl);
-  // Cover by its resolved URL (`topImageUrl`); a legacy link still works, a bare key never is a src.
-  const coverSrc = resolveImageSrc(campaign.topImageUrl, campaign.topImage);
   // With a background image no text sits on it: the sections become solid panels (§24.3).
   const hasBg = !!campaignBackgroundSrc(campaign);
-  const panel = hasBg ? BG_PANEL_CLASSES : undefined;
-  const shareText = referralLink ? t('public.share_message', { link: referralLink }) : '';
-  const showActions = isPreview || registered || entryMethods.length > 0;
-  const showStatus = !!campaign.endTime;
-  // With a referral task, its card is the only place of the link (components.md §31.2): the
-  // "Indique amigos" block of the success panel goes away.
+  const sideCard = cn('rounded-xl border border-border bg-surface p-4 @sm/page:p-5', hasBg ? 'shadow-md' : 'shadow-sm');
+  // With a referral task, its card is the only place of the link (components.md §31.2).
   const hasReferralTask = entryMethods.some((entry) => getEntryActionKind(entry.entryType) === 'referral');
+  const stateOf = (entry: EntryMethodData) => entryStates.get(entry.entryMethodId)?.state ?? 'available';
+  const allDone = registered && entryMethods.length > 0 && entryMethods.every((entry) => DONE_STATES.has(stateOf(entry)));
+  const hasDaily = entryMethods.some((entry) => entry.daily);
+  // A visitor of a closed campaign has nothing to do: no task section (§7).
+  const showsTasks = (isPreview || registered || entryMethods.length > 0) && !(closed && !registered);
+  const showsBar = !isPreview && campaignOpen && (registered ? !allDone && entryMethods.length > 0 : true);
+  const totalUnits = prizes.reduce((sum, prize) => sum + (prize.quantity || 0), 0);
+  // Ended campaign with a draw: the winners take the place of the ranking (§7). Never in preview.
+  const showsWinners = !isPreview && closed && winners.length > 0;
+  const hasAside = prizes.length > 0 || leaderboard.length > 0 || showsWinners || !!campaign.termsUrl;
+
   const cardCampaign = {
     title: campaign.title,
     endTime: campaign.endTime,
@@ -161,84 +225,109 @@ const CampaignPageView = ({
     url: campaignUrl,
   };
 
-  return (
-    <div className="@container/page flex flex-col gap-8">
-      {/* 1. Hero */}
-      {/* Always the dark set: light text over the scrim or the surface-2 fallback, in any campaign tone. */}
-      <section aria-labelledby={id('campaign-title')} data-tone="dark">
-        <div className="relative isolate overflow-hidden rounded-xl bg-surface-2 text-foreground shadow-md">
-          {coverSrc ? (
-            <>
-              <img src={coverSrc} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 -z-10 bg-linear-to-b from-overlay/10 via-overlay/70 to-overlay/90"
-              />
-            </>
-          ) : (
-            <BrandLogo
-              variant="mark"
-              alt=""
-              className="pointer-events-none absolute right-5 top-5 -z-10 h-10"
-            />
-          )}
-          <div className="flex min-h-72 flex-col justify-end gap-3 p-5 @sm/page:min-h-80 @sm/page:p-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <CampaignStatusBadge status={campaign.status} hideUnknown />
-            </div>
-            <h1 id={id('campaign-title')} className="break-words font-display text-3xl font-bold @sm/page:text-4xl">
-              {campaign.title || (isPreview ? <span className="opacity-80">{t('campaignBuilder.preview.titlePlaceholder')}</span> : null)}
-            </h1>
-            {campaign.description && <p className="max-w-prose break-words text-base">{campaign.description}</p>}
-          </div>
+  const getCardProps = (entry: EntryMethodData): TaskCardProps => {
+    const entryState = entryStates.get(entry.entryMethodId);
+    return {
+      entry,
+      mode,
+      state: entryState?.state ?? 'available',
+      pointsToUnlock: entryState?.pointsMissing ?? 0,
+      joined: registered,
+      loading: completingId === entry.entryMethodId,
+      campaign: cardCampaign,
+      completionValue: completionValues?.get(entry.entryMethodId) ?? null,
+      completions: isPreview ? undefined : completions,
+      referralLink: isPreview ? null : referralLink,
+      participantEmail: isPreview ? null : participantEmail,
+      onComplete: isPreview ? undefined : onCompleteEntry,
+      onSubmitFile: isPreview ? undefined : onSubmitEntryFile,
+      onJoinFirst: isPreview ? undefined : onJoinFirst,
+      participantHasEmail: isPreview ? true : participantHasEmail,
+      emailVerified: isPreview ? null : emailVerified,
+      requireEmailVerification: !!campaign.requireEmailVerification,
+      invites: isPreview ? undefined : invites,
+      onSendConfirmation: isPreview ? undefined : onSendConfirmation,
+      onEmailConfirmedElsewhere: isPreview ? undefined : onEmailConfirmedElsewhere,
+      onEmailRequired: isPreview ? undefined : onEmailRequired,
+      onInviteFriends: isPreview ? undefined : onInviteFriends,
+    };
+  };
+
+  const notices = (
+    <>
+      {showsEmailNotice && (
+        <EmailNoticeBanner
+          idPrefix={id('email-notice')}
+          variant="public"
+          className="mt-2"
+          title={t('confirmEmail.publicBannerTitle')}
+          text={participantEmail
+            ? withBoldValue(t('confirmEmail.publicBannerText', { email: BOLD_MARK }), participantEmail)
+            : t('confirmEmail.publicBannerTextNoValue')}
+          texts={{
+            resend: t('confirmEmail.publicResend'),
+            resending: t('entryMethod.confirmEmail.sending'),
+            resent: participantEmail
+              ? t('confirmEmail.publicResent', { email: participantEmail })
+              : t('confirmEmail.publicResentNoValue'),
+            wait: (count) => t('entryMethod.confirmEmail.wait', { count }),
+            availableIn: (time) => t('auth.confirmEmail.availableIn', { time }),
+            ready: t('entryMethod.confirmEmail.ready'),
+            limited: (time) => t('entryMethod.errors.CONFIRMATION_RATE_LIMITED', { time }),
+            failed: t('entryMethod.errors.network'),
+            announceSent: t('entryMethod.confirmEmail.announceResent', {
+              email: participantEmail ?? t('entryMethod.confirmEmail.yourEmail'),
+            }),
+            announceWait: (count) => t('entryMethod.confirmEmail.announceWait', { count }),
+          }}
+          onResend={onSendConfirmation}
+          onAlreadyConfirmed={onEmailConfirmedElsewhere}
+        />
+      )}
+      {registered && pendingMandatory && campaignOpen && !showsEmailNotice && (
+        // Compact one-line notice (§6.4): `px-3 py-2` override the Alert's `p-4` (shorthand first).
+        <Alert variant="info" className="mt-2 px-3 py-2">{t('entryMethod.mandatoryFirst')}</Alert>
+      )}
+    </>
+  );
+
+  // 2. Registration, progress, or the closed/paused notice.
+  const primaryCard = (() => {
+    if (closed) {
+      return (
+        <ClosedNotice id={id} paused={paused} endLabel={endLabel} registered={registered} totalPoints={totalPoints} />
+      );
+    }
+    if (registered) {
+      return (
+        <ProgressCard
+          id={id}
+          sectionRef={progressRef}
+          titleRef={successTitleRef}
+          totalPoints={totalPoints}
+          done={completedCount}
+          total={entryMethods.length}
+          allDone={allDone}
+          hasDaily={hasDaily}
+          referralLink={referralLink}
+          hasReferralTask={hasReferralTask}
+          campaignTitle={campaign.title}
+          onCopyLink={onCopyLink}
+        />
+      );
+    }
+    return (
+      <section
+        id={id('join')}
+        ref={joinRef}
+        aria-labelledby={id('join-title')}
+        className="@container/join brand-edge scroll-mt-4 rounded-lg p-4 text-surface-foreground shadow-pop @sm/page:p-5"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h2 id={id('join-title')} className="font-display text-xl font-bold @sm/page:text-2xl">{t('public.join_title')}</h2>
+          <p className="text-xs text-muted-foreground">{t('public.join_required_note')}</p>
         </div>
-      </section>
-
-      {/* Campaign video (after the hero, before the status) */}
-      {youtubeEmbed && (
-        <section aria-label={t('public.video_title')}>
-          <div className="aspect-video overflow-hidden rounded-xl border border-border bg-surface-2 shadow-md">
-            {isPreview ? (
-              <div className="grid size-full place-items-center text-muted-foreground" aria-hidden="true">
-                <FontAwesomeIcon icon={faYoutube} className="text-4xl" />
-              </div>
-            ) : (
-              <iframe src={youtubeEmbed} title={t('public.video_title')} allowFullScreen className="size-full border-0" />
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* 2. Status and countdown */}
-      {showStatus && (
-        <section
-          aria-labelledby={id('countdown-title')}
-          className={cn('rounded-lg border border-border bg-surface p-5', hasBg ? 'shadow-md' : 'shadow-sm')}
-        >
-          <h2 id={id('countdown-title')} className="mb-3 flex items-center gap-2 font-sans text-sm font-semibold">
-            <FontAwesomeIcon icon={faHourglassHalf} className="text-link" aria-hidden="true" />
-            {t('public.ends_in')}
-          </h2>
-          {campaign.endTime && <CountdownTimer endDate={campaign.endTime} />}
-          {campaign.totalParticipants > 0 && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              <b className="font-semibold text-foreground tabular-nums">{campaign.totalParticipants.toLocaleString()}</b>{' '}
-              {t('public.participants_suffix')}
-            </p>
-          )}
-        </section>
-      )}
-
-      {/* 3. Registration, or the participant's progress */}
-      {!registered ? (
-        <section
-          id={id('join')}
-          ref={joinSectionRef}
-          aria-labelledby={id('join-title')}
-          className="brand-edge rounded-lg p-5 text-surface-foreground shadow-pop @sm/page:p-6"
-        >
-          <h2 id={id('join-title')} className="font-display text-2xl font-bold">{t('public.join_title')}</h2>
-          <p className="mb-5 mt-1 text-sm text-muted-foreground">{t('public.join_required_note')}</p>
+        <div className="mt-2">
           <CampaignJoinForm
             campaign={campaign}
             refToken={refToken}
@@ -246,216 +335,168 @@ const CampaignPageView = ({
             idPrefix={id('join')}
             labelledBy={id('join-title')}
           />
-        </section>
-      ) : (
-        <section aria-labelledby={id('success-title')} className="brand-edge rounded-lg text-surface-foreground shadow-pop">
-          <div className="rounded-t-[calc(var(--radius-lg)-2px)] bg-success-subtle p-5 text-center @sm/page:p-6">
-            <span
-              aria-hidden="true"
-              className="mx-auto grid size-14 place-items-center rounded-full bg-accent text-2xl text-accent-foreground shadow-pop-sm motion-safe:animate-rise-in"
-            >
-              <FontAwesomeIcon icon={faArrowTrendUp} />
-            </span>
-            <h2 id={id('success-title')} ref={successTitleRef} tabIndex={-1} className="mt-3 font-display text-2xl font-bold focus:outline-none">
-              {t('public.success_title')}
-            </h2>
-            <p className="mt-1 text-sm">{t('public.success_description')}</p>
-          </div>
-          <div className="perforation mx-5" />
-          <div className="flex flex-wrap items-center justify-between gap-4 p-5 @sm/page:px-6">
-            <div>
-              <p className="text-sm text-muted-foreground">{t('public.points_label')}</p>
-              <p className="font-display text-4xl font-bold tabular-nums text-gradient-brand">
-                {t('public.points_value', { count: totalPoints })}
-              </p>
-            </div>
-            <p className="max-w-48 text-sm text-muted-foreground @sm/page:text-right">{t('public.points_hint')}</p>
-          </div>
+        </div>
+      </section>
+    );
+  })();
 
-          {referralLink && !hasReferralTask && (
-            <div className="border-t border-border p-5 @sm/page:px-6">
-              <h3 className="font-sans text-sm font-semibold">{t('public.refer_title')}</h3>
-              <p className="mb-2 mt-1 text-sm text-muted-foreground">{t('public.refer_description')}</p>
-              <Input
-                id={id('ref-link')}
-                label={t('public.referral_link_label')}
-                hideLabel
-                readOnly
-                value={referralLink}
-                className="font-mono text-sm"
-                onFocus={(e) => e.currentTarget.select()}
-                rightAddon={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<FontAwesomeIcon icon={faCopy} aria-hidden="true" />}
-                    onClick={() => onCopyLink?.(referralLink)}
-                  >
-                    {t('public.copy_link')}
-                  </Button>
-                }
-              />
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClasses({ variant: 'outline', size: 'sm' })}
-                >
-                  <FontAwesomeIcon icon={faWhatsapp} aria-hidden="true" />
-                  {t('public.share_whatsapp')}
-                  <span className="sr-only"> {t('shared.opensNewTab')}</span>
-                </a>
-                <a
-                  href={`mailto:?subject=${encodeURIComponent(campaign.title)}&body=${encodeURIComponent(shareText)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClasses({ variant: 'outline', size: 'sm' })}
-                >
-                  <FontAwesomeIcon icon={faEnvelope} aria-hidden="true" />
-                  {t('public.share_email')}
-                </a>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+  const prizesListId = id('prizes-list');
 
-      {/* 4. Tasks (entry actions) */}
-      {showActions && (
-        <section aria-labelledby={id('actions-title')} className={panel}>
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id={id('actions-title')} className="font-display text-2xl font-bold">{t('public.actions_title')}</h2>
-            {entryMethods.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {registered
-                  ? t('public.actions_progress', { done: completedCount, total: entryMethods.length })
-                  : t('public.actions_locked_hint')}
-              </p>
-            )}
-          </div>
-          {showsEmailNotice && (
-            <EmailNoticeBanner
-              idPrefix={id('email-notice')}
-              variant="public"
-              className="mt-4"
-              title={t('confirmEmail.publicBannerTitle')}
-              text={participantEmail
-                ? withBoldValue(t('confirmEmail.publicBannerText', { email: BOLD_MARK }), participantEmail)
-                : t('confirmEmail.publicBannerTextNoValue')}
-              texts={{
-                resend: t('confirmEmail.publicResend'),
-                resending: t('entryMethod.confirmEmail.sending'),
-                resent: participantEmail
-                  ? t('confirmEmail.publicResent', { email: participantEmail })
-                  : t('confirmEmail.publicResentNoValue'),
-                wait: (count) => t('entryMethod.confirmEmail.wait', { count }),
-                availableIn: (time) => t('auth.confirmEmail.availableIn', { time }),
-                ready: t('entryMethod.confirmEmail.ready'),
-                limited: (time) => t('entryMethod.errors.CONFIRMATION_RATE_LIMITED', { time }),
-                failed: t('entryMethod.errors.network'),
-                announceSent: t('entryMethod.confirmEmail.announceResent', {
-                  email: participantEmail ?? t('entryMethod.confirmEmail.yourEmail'),
-                }),
-                announceWait: (count) => t('entryMethod.confirmEmail.announceWait', { count }),
-              }}
-              onResend={onSendConfirmation}
-              onAlreadyConfirmed={onEmailConfirmedElsewhere}
+  return (
+    <div ref={isPreview ? undefined : pageRef} className="@container/page" data-page-band={band}>
+      <div
+        className={cn(
+          'mx-auto grid max-w-2xl gap-3 @sm/page:gap-4 @4xl/page:max-w-none @4xl/page:gap-6 @5xl/page:gap-8',
+          hasAside && '@4xl/page:grid-cols-[minmax(0,1fr)_20rem] @5xl/page:grid-cols-[minmax(0,1fr)_24rem]',
+        )}
+      >
+        {/* 1. Hero (both columns) */}
+        <CampaignHero
+          campaign={campaign}
+          prizes={prizes}
+          band={band}
+          isPreview={isPreview}
+          id={id}
+          countdown={countdown}
+          onPrizeTeaser={focusPrizes}
+        />
+
+        {/* Main column: registration/progress + tasks */}
+        <div className="flex min-w-0 flex-col gap-3 @sm/page:gap-4 @4xl/page:gap-6">
+          {primaryCard}
+          {showsTasks && (
+            <TaskList
+              ref={taskListRef}
+              id={id}
+              entries={entryMethods}
+              entryStates={entryStates}
+              registered={registered}
+              mode={mode}
+              closed={closed}
+              allDone={allDone}
+              completedCount={completedCount}
+              className={hasBg ? BG_PANEL_CLASSES : undefined}
+              notices={notices}
+              onJoinLink={focusJoin}
+              getCardProps={getCardProps}
             />
           )}
-          {registered && pendingMandatory && campaignOpen && !showsEmailNotice && (
-            <Alert variant="info" className="mt-4">{t('entryMethod.mandatoryFirst')}</Alert>
-          )}
-          {entryMethods.length === 0 ? (
-            isPreview ? (
-              <p className="mt-4 rounded-lg border-2 border-dashed border-input px-4 py-6 text-center text-sm text-muted-foreground">
-                {t('campaignBuilder.preview.emptyTasks')}
-              </p>
-            ) : (
-              <p className="mt-4 text-muted-foreground">{t('public.actions_empty')}</p>
-            )
-          ) : (
-            <ul className="mt-4 flex flex-col gap-3">
-              {entryMethods.map((entry) => {
-                const entryState = entryStates.get(entry.entryMethodId);
-                return (
-                  <li key={entry.entryMethodId}>
-                    <EntryMethodCard
-                      entry={entry}
-                      mode={mode}
-                      state={entryState?.state ?? 'available'}
-                      pointsToUnlock={entryState?.pointsMissing ?? 0}
-                      joined={registered}
-                      loading={completingId === entry.entryMethodId}
-                      campaign={cardCampaign}
-                      completionValue={completionValues?.get(entry.entryMethodId) ?? null}
-                      completions={isPreview ? undefined : completions}
-                      referralLink={isPreview ? null : referralLink}
-                      participantEmail={isPreview ? null : participantEmail}
-                      onComplete={isPreview ? undefined : onCompleteEntry}
-                      onSubmitFile={isPreview ? undefined : onSubmitEntryFile}
-                      onJoinFirst={isPreview ? undefined : onJoinFirst}
-                      participantHasEmail={isPreview ? true : participantHasEmail}
-                      emailVerified={isPreview ? null : emailVerified}
-                      requireEmailVerification={!!campaign.requireEmailVerification}
-                      invites={isPreview ? undefined : invites}
-                      onSendConfirmation={isPreview ? undefined : onSendConfirmation}
-                      onEmailConfirmedElsewhere={isPreview ? undefined : onEmailConfirmedElsewhere}
-                      onEmailRequired={isPreview ? undefined : onEmailRequired}
-                      onInviteFriends={isPreview ? undefined : onInviteFriends}
+        </div>
+
+        {/* Side column (two columns) / continuation (one column): prizes, ranking, terms */}
+        {hasAside && (
+          <aside aria-label={t('public.aside_label')} className="flex min-w-0 flex-col gap-3 @sm/page:gap-4 @4xl/page:gap-6">
+            {prizes.length > 0 && (
+              <section
+                id={id('prizes')}
+                ref={prizesRef}
+                tabIndex={-1}
+                aria-labelledby={id('prizes-title')}
+                className={cn(sideCard, 'scroll-mt-4 focus:outline-none')}
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <h2 id={id('prizes-title')} className="font-display text-xl font-bold">{t('public.prizes_title')}</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t('public.prizes_summary', {
+                      prizes: t('public.prizes_count', { count: prizes.length }),
+                      units: t('public.units_count', { count: totalUnits }),
+                    })}
+                  </p>
+                </div>
+                <ol id={prizesListId} className="mt-3 flex flex-col gap-2">
+                  {prizes.map((prize, index) => (
+                    <PrizeListItem
+                      key={prize.prizeId}
+                      prize={prize}
+                      position={index + 1}
+                      highlight={index === 0}
+                      hidden={!showAllPrizes && index >= listLimit}
                     />
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
+                  ))}
+                </ol>
+                {prizes.length > listLimit && (
+                  <button
+                    type="button"
+                    aria-expanded={showAllPrizes}
+                    aria-controls={prizesListId}
+                    onClick={() => setShowAllPrizes((open) => !open)}
+                    className={cn(textLinkClasses, 'mt-2 gap-2 text-sm')}
+                  >
+                    {showAllPrizes ? t('public.show_less') : t('public.prizes_show_all', { count: prizes.length })}
+                    <FontAwesomeIcon icon={showAllPrizes ? faChevronUp : faChevronDown} className="text-xs" aria-hidden="true" />
+                  </button>
+                )}
+              </section>
+            )}
 
-      {/* 5. Prizes (one column) */}
-      {prizes.length > 0 && (
-        <section aria-labelledby={id('prizes-title')} className={panel}>
-          <h2 id={id('prizes-title')} className="font-display text-2xl font-bold">{t('public.prizes_title')}</h2>
-          <ul className="mt-4 flex flex-col gap-5">
-            {prizes.map((prize, index) => (
-              <li key={prize.prizeId}>
-                <PrizeCard prize={prize} position={index + 1} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+            {showsWinners && (
+              <section aria-labelledby={id('winners-title')} className={sideCard}>
+                <h2 id={id('winners-title')} className="font-display text-xl font-bold">{t('public.winners_title')}</h2>
+                <WinnerList
+                  winners={winners}
+                  limit={listLimit}
+                  currentClientId={registered ? currentClientId : null}
+                  listId={id('winners-list')}
+                />
+              </section>
+            )}
 
-      {/* 6. Ranking */}
-      {leaderboard.length > 0 && (
-        <section aria-labelledby={id('lb-title')} className={panel}>
-          <h2 id={id('lb-title')} className="mb-4 font-display text-2xl font-bold">{t('public.leaderboard_title')}</h2>
-          <LeaderboardTable entries={leaderboard} />
-        </section>
-      )}
+            {!showsWinners && leaderboard.length > 0 && (
+              <section aria-labelledby={id('lb-title')} className={sideCard}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 id={id('lb-title')} className="font-display text-xl font-bold">{t('public.leaderboard_title')}</h2>
+                  <span className="text-xs text-muted-foreground" aria-hidden="true">{t('leaderboard.points')}</span>
+                </div>
+                <LeaderboardTable
+                  variant="compact"
+                  entries={leaderboard}
+                  limit={listLimit}
+                  currentClientId={registered ? currentClientId : null}
+                  listId={id('lb-list')}
+                />
+              </section>
+            )}
 
-      {/* 7. Terms */}
-      {campaign.termsUrl && (
-        <section
-          aria-labelledby={id('terms-title')}
-          className={cn('rounded-lg border border-border bg-surface p-5', hasBg && 'shadow-md')}
-        >
-          <h2 id={id('terms-title')} className="flex items-center gap-2 font-display text-lg font-bold">
-            <FontAwesomeIcon icon={faFileContract} className="text-muted-foreground" aria-hidden="true" />
-            {t('public.terms')}
-          </h2>
-          <a
-            href={campaign.termsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1 inline-flex min-h-11 items-center gap-2 break-all rounded-sm font-semibold text-link underline underline-offset-2 hover:text-link-hover focus-ring"
-          >
-            {t('public.terms_read')}
-            <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
-            <span className="sr-only"> {t('shared.opensNewTab')}</span>
-          </a>
-        </section>
-      )}
+            {campaign.termsUrl && (
+              <section
+                aria-labelledby={id('terms-title')}
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-border bg-surface px-4 py-2 @sm/page:px-5',
+                  hasBg ? 'shadow-md' : 'shadow-sm',
+                )}
+              >
+                <h2 id={id('terms-title')} className="flex items-center gap-2 font-sans text-sm font-semibold">
+                  <FontAwesomeIcon icon={faFileContract} className="text-muted-foreground" aria-hidden="true" />
+                  {t('public.terms')}
+                </h2>
+                <a
+                  href={campaign.termsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-2 break-all rounded-sm text-sm font-semibold text-link underline underline-offset-2 hover:text-link-hover focus-ring"
+                >
+                  {t('public.terms_read')}
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-xs" aria-hidden="true" />
+                  <span className="sr-only"> {t('shared.opensNewTab')}</span>
+                </a>
+              </section>
+            )}
+          </aside>
+        )}
+
+        {/* Mobile bar: last child of the grid, `sticky` (never `fixed`), live mode only */}
+        {showsBar && (
+          <StickyBar
+            anchor={anchor}
+            registered={registered}
+            totalPoints={totalPoints}
+            done={completedCount}
+            total={entryMethods.length}
+            onJoin={focusJoin}
+            onNext={openNextTask}
+          />
+        )}
+      </div>
     </div>
   );
 };

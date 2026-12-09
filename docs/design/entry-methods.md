@@ -394,9 +394,15 @@ preview mostraria o layout de desktop. Por isso:
 - toda responsividade interna usa variantes de container (`@sm/page:`, `@md/page:`), nunca `sm:`,
   `md:`, `lg:`;
 - nada de `fixed`, `min-h-dvh`, `h-screen` ou `sticky` dentro do `CampaignPageView` (o header e o
-  skip link ficam na `PublicCampaignPage`, fora dele).
+  skip link ficam na `PublicCampaignPage`, fora dele). **Exceção desde a feature 012**: a barra do
+  celular ([`campaign-page-layout.md` §6.8](./campaign-page-layout.md#68-barra-fixa-do-celular)) é
+  `sticky bottom-0` (nunca `fixed`) e gruda no fundo da tela do preview, que é o contêiner com
+  rolagem. Nenhum outro `sticky` é permitido.
 
-Com a coluna única `max-w-xl` (§6), quase não há variação: só o tamanho do `h1` e o padding do hero.
+~~Com a coluna única `max-w-xl` (§6), quase não há variação.~~ Desde a feature 012 a página tem as
+faixas `compact` / `split` pela largura do `@container/page` ([`campaign-page-layout.md`
+§3](./campaign-page-layout.md#3-faixas-pela-largura-do-contêiner)); o preview (343 px de contêiner)
+fica sempre na `compact` e mostra as tarefas como linhas de visitante (§8 daquele documento).
 
 ### 4.2 Layout do construtor (≥ 1280 px, `xl`)
 
@@ -526,6 +532,12 @@ Pendência sem tarefa: link "Adicione pelo menos um método de pontuar" que leva
 ---
 
 ## 6. Página pública (`CampaignPageView`, `/c/:slug`)
+
+> **Substituído** por [`campaign-page-layout.md`](./campaign-page-layout.md) (feature 012,
+> implementada em 09/12/2026): duas colunas a partir de 56rem de contêiner, hero com contador,
+> cartões de tarefa e de prêmio compactos, ganhadores no lugar do ranking na campanha encerrada e
+> barra fixa no celular. O texto abaixo é só histórico; o `WidgetPage` continua com o cartão
+> `comfortable`.
 
 Coluna única, centralizada, em **todas** as larguras.
 

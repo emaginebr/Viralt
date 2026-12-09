@@ -33,7 +33,9 @@ import InviteFriendsForm, { InviteList } from './InviteFriendsForm';
 import ReferralCard, { ReferralCounter } from './ReferralCard';
 import SurveyForm from './SurveyForm';
 import UploadForm from './UploadForm';
-import { BUTTON_TONES, buttonBase, messageClasses, type CardTone } from './cardStyles';
+import {
+  BUTTON_TONES, buttonBase, compactRowClasses, inlineActionClasses, messageClasses, type CardTone,
+} from './cardStyles';
 
 export type { EntryMethodData } from '../../types/campaignEntry';
 
@@ -107,7 +109,39 @@ export interface EntryMethodCardProps {
   onEmailRequired?: () => void;
   /** `invite-friends` (e-mail invite card). */
   onInviteFriends?: (entryMethodId: number, emails: string[]) => Promise<EmailInviteOutcome>;
+  // --- Feature 012: compact row of the public page (docs/design/campaign-page-layout.md §6.4) ---
+  /**
+   * `comfortable` (default): the full card (widget, existing uses). `compact`: one row with the
+   * link action on it; the rest of the card is a disclosure panel, always mounted (typed text stays).
+   */
+  density?: EntryMethodCardDensity;
+  /** `compact`: panel open (controlled by the task list). Uncontrolled when omitted. */
+  expanded?: boolean;
+  /** `compact`: the row's disclosure button was activated. */
+  onToggle?: () => void;
+  /** `compact`: an error came back for this task (the list opens it to show the message). */
+  onRequestOpen?: () => void;
 }
+
+export type EntryMethodCardDensity = 'compact' | 'comfortable';
+
+/** Kinds completed by the row's own link action (the organizer link opens in a new tab). */
+const isLinkKind = (kind: string | null): boolean => kind === 'link' || kind === null;
+
+/** Organizer instruction shown under the title of a link task (not a copy of the title). */
+const hasLinkDescription = (entry: EntryMethodData): boolean =>
+  !!entry.description && entry.description !== entry.title;
+
+/**
+ * Compact row with a disclosure panel (§6.4 "Expansível"): every kind with a body (forms,
+ * instructions, referral, Instagram steps…) and a link task with a description. Only for a
+ * registered participant: a visitor's rows have no action and no panel.
+ */
+export const isCompactExpandable = (entry: EntryMethodData, joined: boolean): boolean => {
+  if (!joined) return false;
+  const kind = getEntryAction(entry.entryType)?.kind ?? null;
+  return isLinkKind(kind) ? hasLinkDescription(entry) : true;
+};
 
 interface StateView {
   tone: CardTone;
@@ -158,6 +192,7 @@ const EntryMethodCard = ({
   onComplete, onSubmitFile, onJoinFirst,
   participantHasEmail = true, emailVerified = null, requireEmailVerification = false, invites = [],
   onSendConfirmation, onEmailConfirmedElsewhere, onEmailRequired, onInviteFriends,
+  density = 'comfortable', expanded, onToggle, onRequestOpen,
 }: EntryMethodCardProps) => {
   const { t, i18n } = useTranslation();
   const action = getEntryAction(entry.entryType);
@@ -177,6 +212,24 @@ const EntryMethodCard = ({
   const isPreview = mode === 'preview';
   const isReferral = kind === 'referral';
   const isModerated = kind === 'upload' || kind === 'purchase';
+  const compact = density === 'compact';
+  const bodyId = `em-${entry.entryMethodId}-body`;
+  const toggleId = `em-${entry.entryMethodId}-toggle`;
+  const actionId = `em-${entry.entryMethodId}-action`;
+
+  /** Compact panel state when the parent does not control it. */
+  const [ownExpanded, setOwnExpanded] = useState(false);
+  const isExpanded = expanded ?? ownExpanded;
+  const toggleExpanded = (): void => {
+    if (onToggle) onToggle();
+    else setOwnExpanded((open) => !open);
+  };
+  /** A refusal came back: a compact row opens so its inline message is seen (FR-010). */
+  const requestOpen = (): void => {
+    if (!compact) return;
+    if (onRequestOpen) onRequestOpen();
+    else setOwnExpanded(true);
+  };
 
   /** EMAIL_REQUIRED came back (newsletter, loyalty): the card turns into the "no e-mail" state. */
   const [noEmail, setNoEmail] = useState(false);
@@ -382,10 +435,14 @@ const EntryMethodCard = ({
     focusDoneRef.current = true;
     try {
       const outcome = (await send()) as EntryCompletionOutcome | undefined;
-      if (outcome && !outcome.ok) focusDoneRef.current = false;
+      if (outcome && !outcome.ok) {
+        focusDoneRef.current = false;
+        requestOpen();
+      }
       return outcome;
     } catch (error) {
       focusDoneRef.current = false;
+      requestOpen();
       throw error;
     }
   };
@@ -701,7 +758,13 @@ const EntryMethodCard = ({
       invites={isPreview ? [] : invites}
       ownEmail={participantEmail}
       timezone={timezone}
-      onInvite={onInviteFriends ? (emails) => onInviteFriends(entry.entryMethodId, emails) : undefined}
+      onInvite={onInviteFriends
+        ? async (emails: string[]): Promise<EmailInviteOutcome> => {
+          const outcome = await onInviteFriends(entry.entryMethodId, emails);
+          if (!outcome.ok) requestOpen();
+          return outcome;
+        }
+        : undefined}
     />
   );
 
@@ -728,56 +791,41 @@ const EntryMethodCard = ({
     />
   );
 
-  return (
-    <article
-      aria-labelledby={titleId}
-      className={cn(
-        'flex flex-col gap-3 rounded-lg p-4 shadow-sm',
-        isDone ? 'border border-success/30 bg-success-subtle' : 'bg-surface',
-        !isDone && (isMandatoryStart ? 'border-2 border-primary' : 'border border-border'),
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className={cn(
-            'relative grid size-11 shrink-0 place-items-center rounded-md text-xl',
-            isDone ? 'bg-surface text-success' : tileStyle ? 'ring-1 ring-inset ring-foreground/10' : 'bg-surface-2 text-accent',
-          )}
-          style={tileStyle}
-        >
-          <FontAwesomeIcon icon={isDone ? faCircleCheck : icon} />
-          {/* Instagram (§37.1): tile in the campaign primary + the faInstagram badge, never the brand color. */}
-          {isInstagram && !isDone && <InstagramBadge />}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h3 id={titleId} className="break-words font-sans text-base font-semibold">{entry.title}</h3>
-          {showDescription && (
-            <p className="break-words text-sm text-muted-foreground">{entry.description}</p>
-          )}
-          {(entry.mandatory || entry.daily) && (
-            <div className="flex flex-wrap gap-1.5">
-              {entry.mandatory && (
-                // Solid fill: the organizer color is never used as text (tokens.md §8.3).
-                <Badge variant="primarySolid" icon={<FontAwesomeIcon icon={faAsterisk} />}>
-                  {t('entryMethod.state.mandatory')}
-                </Badge>
-              )}
-              {entry.daily && (
-                <Badge variant="info" icon={<FontAwesomeIcon icon={faRotate} />}>{t('entryMethod.state.daily')}</Badge>
-              )}
-            </div>
-          )}
-        </div>
-        <Badge variant="points" className={cn('shrink-0', popped && 'motion-safe:animate-pop-in')}>
-          {isReferral
-            ? t('entryMethod.referral.pointsBadge', { count: entry.points })
-            : isEmailInvite
-              ? t('entryMethod.emailInvite.pointsBadge', { count: entry.points })
-              : t('entryMethod.points', { count: entry.points })}
-        </Badge>
-      </div>
+  const pointsText = isReferral
+    ? t('entryMethod.referral.pointsBadge', { count: entry.points })
+    : isEmailInvite
+      ? t('entryMethod.emailInvite.pointsBadge', { count: entry.points })
+      : t('entryMethod.points', { count: entry.points });
 
+  const tile = (sizeClasses: string) => (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'relative grid shrink-0 place-items-center rounded-md',
+        sizeClasses,
+        isDone ? 'bg-surface text-success' : tileStyle ? 'ring-1 ring-inset ring-foreground/10' : 'bg-surface-2 text-accent',
+      )}
+      style={tileStyle}
+    >
+      <FontAwesomeIcon icon={isDone ? faCircleCheck : icon} />
+      {/* Instagram (§37.1): tile in the campaign primary + the faInstagram badge, never the brand color. */}
+      {isInstagram && !isDone && <InstagramBadge />}
+    </span>
+  );
+
+  const mandatoryBadge = (
+    // Solid fill: the organizer color is never used as text (tokens.md §8.3).
+    <Badge variant="primarySolid" icon={<FontAwesomeIcon icon={faAsterisk} />}>
+      {t('entryMethod.state.mandatory')}
+    </Badge>
+  );
+  const dailyBadge = (
+    <Badge variant="info" icon={<FontAwesomeIcon icon={faRotate} />}>{t('entryMethod.state.daily')}</Badge>
+  );
+
+  /** Everything below the header: forms, steps, recaps, main button and its messages. */
+  const bodyContent = (
+    <>
       {howToBlock}
 
       {showsInstagramAsk && <InstagramAsk entry={entry} id={askId} preview={isPreview} />}
@@ -893,6 +941,187 @@ const EntryMethodCard = ({
       {isEmailInvite && !showsInvite && !isPreview && (
         <InviteList invites={invites} timezone={timezone} idPrefix={`em-${entry.entryMethodId}`} />
       )}
+    </>
+  );
+
+  if (compact) {
+    const linkTask = isLinkKind(kind);
+    const expandable = isCompactExpandable(entry, joined);
+    // The link action stays on the row (same click as the comfortable button), registered only.
+    const showsInlineAction = linkTask && joined && isAvailable && !blockedByEmail;
+    const tone = isDone ? 'done' : isMandatoryStart ? 'mandatory' : 'available';
+
+    /**
+     * State on the row: done ("Concluída", "Feita hoje · volte amanhã"), in review, or a short lock
+     * reason (the long sentence stays in the panel). A visitor is not "waiting for the mandatory
+     * ones" yet: the section header already says to sign up.
+     */
+    const rowState = ((): { icon: IconDefinition; text: string; done: boolean } | null => {
+      if (isDone) {
+        const text = state === 'doneToday' ? t('entryMethod.state.doneTodayRow') : t(view.labelKey ?? 'entryMethod.state.done');
+        return { icon: faCheck, text, done: true };
+      }
+      if (state === 'pending') return { icon: faHourglassHalf, text: t('entryMethod.state.pending'), done: false };
+      if (state === 'waitingMandatory' && !blockedByEmail) {
+        return joined ? { icon: faLock, text: t('entryMethod.state.waitingMandatoryRow'), done: false } : null;
+      }
+      if (state === 'locked' && !blockedByEmail) {
+        return { icon: faLock, text: t('entryMethod.state.lockedRow', { count: pointsToUnlock }), done: false };
+      }
+      if (view.tone === 'blocked' && view.support) return { icon: view.support.icon, text: view.support.text, done: false };
+      return null;
+    })();
+
+    // Short verb on the row ("Curtir", "Inscrever-se", "Visitar"; §6.4) so the title keeps its width;
+    // the rest of the CTA stays in the accessible name, which starts with the visible text (2.5.3).
+    const ctaWords = ctaLabel.trim().split(/\s+/);
+    const ctaShort = ctaWords[0] ?? ctaLabel;
+    const ctaRest = ctaWords.length > 1 ? ` ${ctaWords.slice(1).join(' ')}` : '';
+
+    // Row badges are a size smaller than `Badge` (20 px tall) so the row stays ≈ 72 px (§6.4).
+    const rowBadge = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold';
+
+    const head = (
+      <>
+        {tile('size-10 text-lg')}
+        <span className="block min-w-0 flex-1">
+          <span id={titleId} className="line-clamp-2 break-words font-semibold leading-snug">{entry.title}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+            {rowState?.done ? (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
+                <FontAwesomeIcon icon={rowState.icon} aria-hidden="true" />
+                {rowState.text}
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  rowBadge,
+                  'bg-accent font-display tabular-nums text-accent-foreground',
+                  popped && 'motion-safe:animate-pop-in',
+                )}
+              >
+                {pointsText}
+              </span>
+            )}
+            {entry.mandatory && !isDone && (
+              // Solid fill: the organizer color is never used as text (tokens.md §8.3).
+              <span className={cn(rowBadge, 'bg-primary text-primary-foreground')}>
+                <FontAwesomeIcon icon={faAsterisk} aria-hidden="true" />
+                {t('entryMethod.state.mandatory')}
+              </span>
+            )}
+            {entry.daily && state !== 'doneToday' && (
+              <span className={cn(rowBadge, 'bg-info-subtle text-info')}>
+                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+                {t('entryMethod.state.daily')}
+              </span>
+            )}
+            {rowState && !rowState.done && (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <FontAwesomeIcon icon={rowState.icon} aria-hidden="true" />
+                {rowState.text}
+              </span>
+            )}
+          </span>
+        </span>
+      </>
+    );
+
+    return (
+      <article aria-labelledby={titleId} className={compactRowClasses(tone)}>
+        <div className="flex items-center">
+          {expandable ? (
+            <h3 className="min-w-0 flex-1 font-sans text-base">
+              <button
+                id={toggleId}
+                type="button"
+                aria-expanded={isExpanded}
+                aria-controls={bodyId}
+                onClick={toggleExpanded}
+                className="flex min-h-16 w-full items-center gap-3 rounded-lg p-3 text-left focus-ring"
+              >
+                {head}
+                <FontAwesomeIcon
+                  icon={faChevronDown}
+                  className={cn(
+                    'shrink-0 text-sm text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
+                    isExpanded && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </h3>
+          ) : (
+            <h3 className="flex min-h-16 min-w-0 flex-1 items-center gap-3 p-3 font-sans text-base">{head}</h3>
+          )}
+          {showsInlineAction && (
+            <button
+              id={actionId}
+              ref={buttonRef}
+              type="button"
+              aria-disabled={mode === 'live' && !interactive ? true : undefined}
+              aria-busy={loading || undefined}
+              onClick={handleClick}
+              className={inlineActionClasses(loading, !interactive)}
+            >
+              {loading && <Spinner size="sm" decorative />}
+              <span>
+                {loading ? t('entryMethod.state.registering') : ctaShort}
+                {!loading && (
+                  <span className="sr-only">
+                    {ctaRest}
+                    {platformSuffix}
+                    {': '}
+                    {t('entryMethod.state.actionDetails', { title: entry.title, count: entry.points })}
+                    {opensTab && ` ${t('shared.opensNewTab')}`}
+                  </span>
+                )}
+              </span>
+              {!loading && entry.url && <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-xs" aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+        {expandable && (
+          // Always mounted: closing keeps what was typed (FR-009); `hidden` keeps it out of the tree.
+          <div id={bodyId} hidden={!isExpanded} className="@container/task flex flex-col gap-3 border-t border-border p-3">
+            {linkTask
+              ? <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{entry.description}</p>
+              : bodyContent}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  return (
+    <article
+      aria-labelledby={titleId}
+      className={cn(
+        'flex flex-col gap-3 rounded-lg p-4 shadow-sm',
+        isDone ? 'border border-success/30 bg-success-subtle' : 'bg-surface',
+        !isDone && (isMandatoryStart ? 'border-2 border-primary' : 'border border-border'),
+      )}
+    >
+      <div className="flex items-start gap-3">
+        {tile('size-11 text-xl')}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h3 id={titleId} className="break-words font-sans text-base font-semibold">{entry.title}</h3>
+          {showDescription && (
+            <p className="break-words text-sm text-muted-foreground">{entry.description}</p>
+          )}
+          {(entry.mandatory || entry.daily) && (
+            <div className="flex flex-wrap gap-1.5">
+              {entry.mandatory && mandatoryBadge}
+              {entry.daily && dailyBadge}
+            </div>
+          )}
+        </div>
+        <Badge variant="points" className={cn('shrink-0', popped && 'motion-safe:animate-pop-in')}>
+          {pointsText}
+        </Badge>
+      </div>
+
+      {bodyContent}
     </article>
   );
 };

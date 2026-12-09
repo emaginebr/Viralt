@@ -204,12 +204,15 @@ describe('CampaignPreview', () => {
       expect.stringContaining('Primeira'),
       expect.stringContaining('Segunda'),
     ]);
-    expect(within(content).getByText('entryMethod.state.locked')).toBeInTheDocument();
+    // Feature 012: the compact row shows the short lock reason.
+    expect(within(content).getByText('entryMethod.state.lockedRow')).toBeInTheDocument();
     expect(within(content).getByText('public.terms_read')).toBeInTheDocument();
 
-    // A click on a task (inert in the browser) still does nothing in preview mode.
+    // Feature 012: the preview shows the visitor's compact rows (no action, no disclosure), and a
+    // click on a task (inert in the browser) still does nothing in preview mode.
+    expect(within(content).queryAllByRole('button', { name: /entryActions\.visitPage\.cta/, hidden: true })).toHaveLength(0);
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
-    await userEvent.click(within(content).getAllByRole('button', { name: /entryActions\.visitPage\.cta/, hidden: true })[0]);
+    await userEvent.click(within(content).getByText('Primeira'));
     expect(openSpy).not.toHaveBeenCalled();
 
     await new Promise((resolve) => setTimeout(resolve, 0));

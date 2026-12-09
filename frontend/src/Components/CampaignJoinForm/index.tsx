@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLock, faTicket } from '@fortawesome/free-solid-svg-icons';
 import { publicService, toParticipantLanguage, type RegisterData } from '../../Services/publicService';
 import type { CampaignInfo } from '../../types/campaign';
-import { Alert, Button, Checkbox, Input, cn } from '../ui';
+import { Alert, Button, Checkbox, Input } from '../ui';
 
 interface CampaignJoinFormProps {
   campaign: CampaignInfo;
@@ -127,7 +127,7 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
       noValidate
       onSubmit={handleSubmit}
       aria-labelledby={labelledBy}
-      className={cn('flex flex-col', compact ? 'gap-4' : 'gap-5')}
+      className="flex flex-col gap-4"
     >
       {serverError && (
         <Alert
@@ -141,54 +141,57 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
         </Alert>
       )}
 
-      <Input
-        ref={refs.name}
-        id={`${idPrefix}-name`}
-        name="name"
-        autoComplete="name"
-        label={campaign.nameRequired ? t('public.name_label') : <>{t('public.name_label')} {optional}</>}
-        required={campaign.nameRequired}
-        placeholder={t('public.name_placeholder')}
-        value={name}
-        error={errors.name}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={() => revalidate('name')}
-      />
-
-      <Input
-        ref={refs.email}
-        id={`${idPrefix}-email`}
-        name="email"
-        type="email"
-        autoComplete="email"
-        inputMode="email"
-        label={campaign.emailRequired ? t('public.email_label') : <>{t('public.email_label')} {optional}</>}
-        required={campaign.emailRequired}
-        placeholder={t('public.email_placeholder')}
-        hint={compact ? undefined : t('public.email_hint')}
-        value={email}
-        error={errors.email}
-        onChange={(e) => setEmail(e.target.value)}
-        onBlur={() => revalidate('email')}
-      />
-
-      {campaign.phoneRequired && (
+      {/* Side by side when the `@container/join` card (public page) is wide enough (§6.3). */}
+      <div className="grid gap-4 @lg/join:grid-cols-2">
         <Input
-          ref={refs.phone}
-          id={`${idPrefix}-phone`}
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          inputMode="tel"
-          label={t('public.phone_label')}
-          required
-          placeholder={t('public.phone_placeholder')}
-          value={phone}
-          error={errors.phone}
-          onChange={(e) => setPhone(e.target.value)}
-          onBlur={() => revalidate('phone')}
+          ref={refs.name}
+          id={`${idPrefix}-name`}
+          name="name"
+          autoComplete="name"
+          label={campaign.nameRequired ? t('public.name_label') : <>{t('public.name_label')} {optional}</>}
+          required={campaign.nameRequired}
+          placeholder={t('public.name_placeholder')}
+          value={name}
+          error={errors.name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => revalidate('name')}
         />
-      )}
+
+        <Input
+          ref={refs.email}
+          id={`${idPrefix}-email`}
+          name="email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          label={campaign.emailRequired ? t('public.email_label') : <>{t('public.email_label')} {optional}</>}
+          required={campaign.emailRequired}
+          placeholder={t('public.email_placeholder')}
+          hint={compact ? undefined : t('public.email_hint')}
+          value={email}
+          error={errors.email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={() => revalidate('email')}
+        />
+
+        {campaign.phoneRequired && (
+          <Input
+            ref={refs.phone}
+            id={`${idPrefix}-phone`}
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            inputMode="tel"
+            label={t('public.phone_label')}
+            required
+            placeholder={t('public.phone_placeholder')}
+            value={phone}
+            error={errors.phone}
+            onChange={(e) => setPhone(e.target.value)}
+            onBlur={() => revalidate('phone')}
+          />
+        )}
+      </div>
 
       {campaign.termsUrl && (
         <Checkbox
@@ -218,25 +221,29 @@ const CampaignJoinForm = ({ campaign, refToken, onRegistered, idPrefix, compact 
         />
       )}
 
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        pop
-        fullWidth
-        loading={submitting}
-        loadingText={t('public.joining')}
-        leftIcon={<FontAwesomeIcon icon={faTicket} aria-hidden="true" />}
-      >
-        {t('public.join_button')}
-      </Button>
+      {/* Footer: button + privacy note, in one row on a wide join card (§6.3). */}
+      <div className="flex flex-col gap-2 @lg/join:flex-row @lg/join:items-center @lg/join:justify-between">
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          pop
+          fullWidth
+          loading={submitting}
+          loadingText={t('public.joining')}
+          leftIcon={<FontAwesomeIcon icon={faTicket} aria-hidden="true" />}
+          className={compact ? undefined : '@lg/join:w-auto'}
+        >
+          {t('public.join_button')}
+        </Button>
 
-      {!compact && (
-        <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
-          <FontAwesomeIcon icon={faLock} aria-hidden="true" />
-          {t('public.privacy_note')}
-        </p>
-      )}
+        {!compact && (
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground @lg/join:justify-start @lg/join:text-left">
+            <FontAwesomeIcon icon={faLock} aria-hidden="true" />
+            {t('public.privacy_note')}
+          </p>
+        )}
+      </div>
     </form>
   );
 };

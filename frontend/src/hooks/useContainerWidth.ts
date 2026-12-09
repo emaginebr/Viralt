@@ -18,6 +18,25 @@ export const getBuilderBand = (width: number): BuilderBand => {
   return 'narrow';
 };
 
+/**
+ * Band of the public campaign page, decided by the width of the `@container/page` element of
+ * `CampaignPageView` (docs/design/campaign-page-layout.md §3), never by the viewport: the same
+ * component lives in the 375 px builder preview.
+ */
+export type PageBand = 'compact' | 'split' | 'split-wide';
+
+/** 56rem (`@4xl/page:`): two columns from here. */
+export const PAGE_SPLIT_MIN = 896;
+/** 64rem (`@5xl/page:`): wider side column. */
+export const PAGE_SPLIT_WIDE_MIN = 1024;
+
+/** `split-wide` ≥ 1024 px, `split` 896–1023 px, `compact` < 896 px (and before any measurement). */
+export const getPageBand = (width: number): PageBand => {
+  if (width >= PAGE_SPLIT_WIDE_MIN) return 'split-wide';
+  if (width >= PAGE_SPLIT_MIN) return 'split';
+  return 'compact';
+};
+
 export interface ContainerWidth {
   /** Callback ref: attach it to the element whose width is observed. */
   ref: (node: HTMLElement | null) => void;

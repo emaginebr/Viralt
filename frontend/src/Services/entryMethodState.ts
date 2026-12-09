@@ -202,6 +202,21 @@ export const isCampaignOpen = (campaign: CampaignOpenInput, now: Date | number):
   return true;
 };
 
+/** Campaign statuses of a finished campaign (3 Ended, 5 Archived): its winners may be drawn. */
+export const ENDED_CAMPAIGN_STATUSES: ReadonlySet<number> = new Set([3, 5]);
+
+/**
+ * Whether the campaign has ended (feature 012: the page shows the winners instead of the ranking):
+ * status Ended/Archived, or `endTime` already in the past. A paused campaign has not ended.
+ */
+export const isCampaignEnded = (campaign: CampaignOpenInput, now: Date | number): boolean => {
+  if (ENDED_CAMPAIGN_STATUSES.has(campaign.status)) return true;
+  if (campaign.status === 4) return false;
+  const time = typeof now === 'number' ? now : now.getTime();
+  const end = parseUtcDate(campaign.endTime);
+  return !Number.isNaN(end) && time > end;
+};
+
 /**
  * State of an entry action for the participant. Rules are evaluated in the order of data-model §6;
  * the first that applies wins: closed → waitingEmail → waitingMandatory → locked → doneToday → done

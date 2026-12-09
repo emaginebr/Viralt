@@ -216,6 +216,51 @@ describe('publicService.getCampaign', () => {
   });
 });
 
+// Feature 012 (T028): winners of an ended campaign, public-safe fields only.
+describe('publicService.getWinners', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('queries winners(slug) anonymously, without private fields, and maps name and prize', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      data: {
+        winners: [
+          { winnerId: 2, clientId: 11, prizeId: 5, selectedAt: '2026-12-01T10:00:00', client: { name: 'Ana' }, prize: { title: 'Fone' } },
+          { winnerId: 1, clientId: 12, prizeId: null, selectedAt: null, client: null, prize: null },
+        ],
+      },
+    }));
+
+    const winners = await publicService.getWinners('layout12');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/graphql$/);
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    const body = JSON.parse(init.body as string) as GraphQLBody;
+    expect(body.variables).toEqual({ slug: 'layout12' });
+    expect(body.query).toMatch(/\bwinners\(slug: \$slug\)/);
+    expect(body.query).not.toMatch(/\b(email|phone|token|claimData|ipAddress|couponCode)\b/i);
+
+    expect(winners).toEqual([
+      { winnerId: 2, clientId: 11, name: 'Ana', prizeId: 5, prizeTitle: 'Fone', selectedAt: '2026-12-01T10:00:00' },
+      { winnerId: 1, clientId: 12, name: '', prizeId: null, prizeTitle: null, selectedAt: null },
+    ]);
+  });
+
+  it('returns an empty list when the campaign has no winners', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { winners: null } }));
+    await expect(publicService.getWinners('layout12')).resolves.toEqual([]);
+  });
+});
+
 describe('publicService REST (PublicController)', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
