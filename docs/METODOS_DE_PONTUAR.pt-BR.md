@@ -3,7 +3,7 @@
 > Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) de e-mail (confirmar e-mail e convidar amigos por e-mail) e do Instagram ("Abrir no Instagram" + "Já fiz"), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
 
 **Created:** 2026-12-01
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-10
 
 ---
 
@@ -375,14 +375,14 @@ Na página pública, o cartão mostra "Em análise" (estado `pending`, que vence
 
 ### Privacidade dos arquivos
 
-Arquivos de participantes (comprovantes podem ter dados pessoais) seguem o oposto das imagens de campanha, que são públicas e permanentes:
+Arquivos de participantes (comprovantes podem ter dados pessoais) seguem o oposto das imagens de campanha, que são públicas (gravadas com ACL `public-read`, veja [`IMAGENS.pt-BR.md`](IMAGENS.pt-BR.md#armazenamento)) e permanentes:
 
 - **ACL privada**: o arquivo vai para o mesmo bucket (`emagine`, prefixo `viralt/`), em `submissions/{campaignId}/{guid}.{ext}`, com `S3CannedACL.Private` (`IImageAppService.UploadSubmissionAsync`). O GUID de 128 bits torna a chave impossível de adivinhar.
 - **A chave nunca é exposta**: o banco guarda só a chave relativa (`client_entries.file_key`) e o tipo detectado (`file_content_type`). Nenhuma resposta pública, do painel ou do GraphQL traz a chave ou a URL.
 - **Proxy autenticado**: o organizador abre o arquivo por `GET api/Client/submission-file/{clientEntryId}`, que confere o dono da campanha, lê o objeto do S3 (`OpenReadAsync`) e devolve o conteúdo com o tipo gravado no envio, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`. Outro dono recebe `404`; falha do S3, `502`.
 - Os arquivos ficam guardados enquanto a campanha existir; não há rotina de expiração nesta versão. Se a gravação do envio falhar depois do upload, o arquivo é apagado (sem órfão).
 
-> **Pendência de produção.** Na validação da feature 009, a privacidade foi conferida pelo desenho e pelo teste unitário (`PutObjectRequest.CannedACL`), porque o emulador usado na época não aplicava ACL. Hoje o Viralt usa o bucket real em todos os ambientes (sem S3 falso ou local; veja [`IMAGENS.pt-BR.md`](IMAGENS.pt-BR.md#configuração)), então a conferência pode ser feita também a partir de um ambiente local com as chaves preenchidas. Falta confirmar no DigitalOcean Spaces que um objeto `Private` sob `viralt/submissions/` responde `403` pela URL pública (uma bucket policy pode tornar tudo público). Registro em `specs/009-level3-entry-methods/validation.md`.
+> **Pendência de produção.** Na validação da feature 009, a privacidade foi conferida pelo desenho e pelo teste unitário (`PutObjectRequest.CannedACL`), porque o emulador usado na época não aplicava ACL. Hoje o Viralt usa o bucket real em todos os ambientes (sem S3 falso ou local; veja [`IMAGENS.pt-BR.md`](IMAGENS.pt-BR.md#configuração)), então a conferência pode ser feita também a partir de um ambiente local com as chaves preenchidas. A privacidade não depende de bucket policy: o bucket `emagine` não tem nenhuma (confirmado em 2026-12-10, quando as imagens de campanha sem ACL pública respondiam `403 AccessDenied` pela URL pública), então quem decide a leitura é a ACL de cada objeto. As imagens de campanha passaram a ser gravadas com ACL `public-read`, e os envios dos participantes continuam com ACL `private`. Esse comportamento indica que um objeto `Private` sob `viralt/submissions/` responde `403` pela URL pública, mas ainda vale conferir isso diretamente com um envio real. Não crie uma bucket policy de leitura pública sobre o prefixo `viralt/`: ela tornaria os comprovantes públicos. Registro em `specs/009-level3-entry-methods/validation.md`.
 
 ### Pesquisa
 

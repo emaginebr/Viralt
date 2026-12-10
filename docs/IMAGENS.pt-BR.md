@@ -3,7 +3,7 @@
 > Como funciona o upload de imagens da campanha (logo, capa, fundo e prêmio): formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, opções do fundo e configuração.
 
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-10
 
 ---
 
@@ -99,7 +99,12 @@ No frontend, `Services/imageService.ts` (`uploadCampaignImage`) envia com `XMLHt
 - **Bucket e prefixo:** bucket `emagine`, prefixo `viralt/` (`S3__BucketName`, `S3__Prefix`). Nenhum serviço intermediário: a API grava direto no S3 (ou compatível) por `IImageAppService` / `ImageAppService`, em `Viralt.Infra/AppServices`.
 - **Chave:** `campaigns/{userId}/{guid}.{ext}`, relativa ao prefixo. O `guid` tem 32 caracteres hexadecimais minúsculos e a `ext` vem do tipo detectado. No bucket, o objeto fica em `viralt/campaigns/{userId}/{guid}.{ext}`.
 - **Proteção de caminho:** a chave nunca contém `..`, `\`, barra inicial nem esquema de URL, e toda operação confere que `Prefix + chave` continua dentro do prefixo.
-- **Leitura pública** pela política do bucket (nenhuma ACL é definida por objeto).
+- **Leitura pública pela ACL do objeto:** cada imagem é gravada com a ACL `public-read` (`S3CannedACL.PublicRead`). O bucket `emagine` não tem bucket policy, e a chave do Spaces usada pelo Viralt não tem permissão para definir uma (a tentativa responde `403`), mas pode definir a ACL de cada objeto. Sem bucket policy e sem ACL pública, a URL pública da imagem responde `403 AccessDenied`.
+- **Arquivos de participantes continuam privados:** os envios da feature 009 (`viralt/submissions/`) são gravados com ACL `private` e não são afetados por esta regra (veja [Privacidade dos arquivos](METODOS_DE_PONTUAR.pt-BR.md#privacidade-dos-arquivos)). Por isso, **não** se deve criar uma bucket policy de leitura pública que cubra todo o prefixo `viralt/`: ela tornaria públicos também os comprovantes.
+
+### Imagens enviadas antes da ACL pública
+
+As imagens gravadas antes desta mudança ficaram sem ACL pública e respondem `403` pela URL pública. Cada uma precisa ter a ACL ajustada para `public-read` **uma única vez** (por exemplo, pelo painel do DigitalOcean Spaces ou por um cliente S3 com a chave do Viralt). As 8 imagens das campanhas de exemplo 52 e 53 já foram corrigidas em 2026-12-10. Imagens enviadas depois da mudança já nascem públicas e não exigem nenhuma ação.
 
 ### O banco guarda a chave, a leitura expõe a URL
 
@@ -152,7 +157,7 @@ flowchart TD
     client -- sim --> up["POST /api/image/campaign"]
     up --> sig{"Assinatura JPG/PNG/GIF/WEBP e até 5 MB?"}
     sig -- não --> e400["400 com o motivo"]
-    sig -- sim --> s3["Grava viralt/campaigns/{userId}/{guid}.{ext} no S3"]
+    sig -- sim --> s3["Grava viralt/campaigns/{userId}/{guid}.{ext} no S3<br/>com ACL public-read"]
     s3 -- falha --> e502["502 genérico"]
     s3 --> resp["200: key + url"]
     resp --> form["Formulário guarda key e exibe url no preview"]
@@ -223,7 +228,7 @@ Os valores não secretos acima já são o padrão em `appsettings`, `docker-comp
 
 A configuração é validada no **primeiro uso** (upload ou exclusão), não na subida da API: sem ela, o envio falha com `502` e a causa vai para o log.
 
-> **Não existe S3 falso ou local.** O Viralt usa o bucket real em todos os ambientes; não há MinIO, s3mock nem outro emulador. Rodando localmente (`dotnet run` ou Docker Compose), os uploads vão para o bucket `emagine` de verdade, sob o prefixo `viralt/`. Por isso, para enviar imagens localmente é preciso preencher `VIRALT_S3_ACCESS_KEY` / `VIRALT_S3_SECRET_KEY` no `.env`; no cluster, elas vêm dos secrets do environment `production` do GitHub. Os arquivos enviados pelos participantes (comprovantes e uploads, feature 009) ficam no mesmo bucket, em `viralt/submissions/`, com **ACL privada** (veja [Privacidade dos arquivos](METODOS_DE_PONTUAR.pt-BR.md#privacidade-dos-arquivos)).
+> **Não existe S3 falso ou local.** O Viralt usa o bucket real em todos os ambientes; não há MinIO, s3mock nem outro emulador. Rodando localmente (`dotnet run` ou Docker Compose), os uploads vão para o bucket `emagine` de verdade, sob o prefixo `viralt/`. Por isso, para enviar imagens localmente é preciso preencher `VIRALT_S3_ACCESS_KEY` / `VIRALT_S3_SECRET_KEY` no `.env`; no cluster, elas vêm dos secrets do environment `production` do GitHub. Os arquivos enviados pelos participantes (comprovantes e uploads, feature 009) ficam no mesmo bucket, em `viralt/submissions/`, com **ACL privada**, enquanto as imagens de campanha usam ACL `public-read` (veja [Privacidade dos arquivos](METODOS_DE_PONTUAR.pt-BR.md#privacidade-dos-arquivos)).
 
 ### Docker Compose (`.env`)
 

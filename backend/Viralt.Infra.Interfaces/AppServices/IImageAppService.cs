@@ -10,7 +10,8 @@ public interface IImageAppService
 {
     /// <summary>
     /// Detects the image type by its signature (JPEG, PNG, GIF, WEBP), stores it as
-    /// <c>{subFolder}/{guid:N}.{ext}</c> with the detected Content-Type and returns the relative key.
+    /// <c>{subFolder}/{guid:N}.{ext}</c> with the detected Content-Type and a <b>public-read</b> ACL
+    /// (served directly by <see cref="GetImageUrl"/>), and returns the relative key.
     /// </summary>
     /// <exception cref="InvalidImageException">Empty content, SVG or any unsupported type.</exception>
     /// <exception cref="System.ArgumentException">Invalid sub folder (<c>..</c>, <c>\</c>, leading slash).</exception>
