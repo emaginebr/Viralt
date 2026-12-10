@@ -19,6 +19,24 @@ public class PrizeController : ViraltControllerBase
         _prizeService = prizeService;
     }
 
+    /// <summary>
+    /// Full prize of the current organizer (the same <see cref="PrizeInfo"/> returned by insert/update,
+    /// including <c>couponCode</c>, which the GraphQL schema hides). Used as the base of full updates
+    /// (MCP <c>prize_update</c>, feature 013). Prize of another owner or missing → 404.
+    /// </summary>
+    [HttpGet("get/{id}")]
+    public IActionResult Get(long id)
+    {
+        try
+        {
+            return Ok(_prizeService.GetById(id, CurrentUserId));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
     [HttpPost("insert")]
     public IActionResult Insert([FromBody] PrizeInsertInfo dto)
     {

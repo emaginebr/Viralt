@@ -1723,5 +1723,183 @@
     "success_points_other": "You have {{count}} points.",
     "copy_referral": "Copy referral link",
     "open_full_page": "See the full campaign"
+  },
+  "access_tokens": {
+    "menu": "Access tokens",
+    "breadcrumb": "Account",
+    "title": "Access tokens",
+    "description": "Connect AI assistants to your Viralt account through MCP. Each token has a name and an expiration date.",
+    "counter": "{{count}} of {{max}} active",
+    "create": "Create token",
+    "create_first": "Create your first token",
+    "list": {
+      "title": "Your tokens",
+      "description": "Only the start of each token is stored. The full value is shown only once, when you create it.",
+      "caption": "Your access tokens"
+    },
+    "columns": {
+      "name": "Name",
+      "prefix": "Prefix",
+      "status": "Status",
+      "created": "Created",
+      "expires": "Expires",
+      "last_used": "Last used",
+      "actions": "Actions"
+    },
+    "prefix_aria": "Starts with {{prefix}}",
+    "never_used": "Never used",
+    "no_action": "No actions",
+    "status": {
+      "active": "Active",
+      "expiring": "Expiring soon",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "status_since": "on {{date}}",
+    "revoke": "Revoke",
+    "revoke_aria": "Revoke the token {{name}}",
+    "empty": {
+      "title": "You don't have any tokens yet",
+      "body": "Create a token to connect your AI assistant (Claude, Cursor, VS Code…) to your account. See how to use it below."
+    },
+    "limit": {
+      "title": "Active token limit reached",
+      "body": "You have {{max}} active tokens, the maximum allowed. Revoke a token you no longer use to create another one."
+    },
+    "load_error": "Your tokens could not be loaded.",
+    "retry": "Try again",
+    "revoke_confirm": {
+      "title": "Revoke the token “{{name}}”?",
+      "description": "Anyone using this token loses access immediately. This cannot be undone.",
+      "confirm": "Revoke token",
+      "cancel": "Cancel"
+    },
+    "revoke_success": "Token “{{name}}” revoked.",
+    "revoke_not_found": "This token was not found. The list has been refreshed.",
+    "revoke_error": "The token could not be revoked. Please try again.",
+    "create_modal": {
+      "title": "Create access token",
+      "description": "Give it a name that reminds you where it will be used and choose when it should expire.",
+      "name_label": "Token name",
+      "name_placeholder": "E.g.: Claude on my laptop",
+      "name_hint": "Up to 60 characters. {{count}}/60",
+      "expiry_legend": "Expiration",
+      "expiry_7": "7 days",
+      "expiry_30": "30 days",
+      "expiry_90": "90 days",
+      "expiry_365": "1 year",
+      "expiry_custom": "Custom date",
+      "date_label": "Expiration date",
+      "date_hint": "Between tomorrow and {{max}}.",
+      "expires_preview": "The token will expire on {{date}} at 11:59 PM.",
+      "submit": "Create token",
+      "submitting": "Creating…",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "NAME_REQUIRED": "Enter a name for the token.",
+      "NAME_TOO_LONG": "The name can have at most 60 characters.",
+      "EXPIRES_AT_INVALID": "Choose an expiration date between tomorrow and 1 year from now.",
+      "TOO_MANY_TOKENS": "You already have 10 active tokens. Revoke one to create another.",
+      "INTERACTIVE_SESSION_REQUIRED": "This action can only be done in the dashboard with a regular sign-in.",
+      "generic": "The token could not be created. Please try again."
+    },
+    "created": {
+      "title": "Copy your token",
+      "description": "Token “{{name}}” created. It expires on {{date}}.",
+      "warning_title": "This value won't be shown again",
+      "warning_body": "Copy it now and keep it somewhere safe, like a password manager. If you lose it, revoke this token and create another one.",
+      "token_label": "Your token",
+      "how_to_title": "How to use this token",
+      "filled_note": "These blocks already include your token. After you close this, they will show {{placeholder}} again.",
+      "done": "Done"
+    },
+    "copy": {
+      "label": "Copy",
+      "done": "Copied",
+      "token_aria": "Copy token",
+      "url_aria": "Copy server address",
+      "block_aria": "Copy {{label}}",
+      "token_copied": "Token copied.",
+      "url_copied": "Address copied.",
+      "block_copied": "Configuration copied.",
+      "failed": "Could not copy. The text is selected: press Ctrl+C (or Cmd+C)."
+    },
+    "how_to": {
+      "title": "How to use",
+      "what_title": "What MCP is",
+      "what_body": "MCP (Model Context Protocol) is an open standard that connects AI assistants to other systems. With the Viralt MCP server, the assistant runs your account for you, with the same rules and limits as the dashboard. You ask in plain language and it uses Viralt's tools.",
+      "can_do_title": "What you can do",
+      "can_do": {
+        "campaigns": "<b>Campaigns</b>: list, create, edit, duplicate, publish and delete",
+        "tasks": "<b>Tasks</b> (entry methods): create, edit, reorder and delete",
+        "prizes": "<b>Prizes</b> and form fields",
+        "participants": "<b>Participants</b>: list, view ranking, disqualify and export to CSV",
+        "moderation": "<b>Moderation</b>: approve or reject submissions and view answers",
+        "draw": "<b>Draw</b>: pick winners and send the notices",
+        "numbers": "<b>Numbers</b> for the dashboard and each campaign"
+      },
+      "url_label": "Server address",
+      "url_hint": "HTTP transport (Streamable HTTP). Authentication through the Authorization header with your token.",
+      "url_fallback": "The address could not be confirmed; check with support if the connection fails.",
+      "clients_label": "Assistant you use",
+      "tab": {
+        "claude_code": "Claude Code",
+        "claude_desktop": "Claude Desktop",
+        "cursor_vscode": "Cursor and VS Code",
+        "other": "Other client"
+      },
+      "placeholder": "YOUR_TOKEN_HERE",
+      "placeholder_note": "Replace {{placeholder}} with your token value.",
+      "claude_code": {
+        "step1": "Create a token above and copy its value.",
+        "step2": "In the terminal, run the command below (replace the placeholder with your token if it appears).",
+        "step3": "Open Claude Code and type /mcp: the viralt server should show as connected.",
+        "block": "Claude Code command"
+      },
+      "claude_desktop": {
+        "step1": "Install Node.js 18 or newer (Claude Desktop uses the mcp-remote connector).",
+        "step2": "In Claude Desktop, open Settings › Developer › Edit Config. This opens the claude_desktop_config.json file.",
+        "step3": "Paste the block below (if the file already has mcpServers, add only the viralt entry) and save.",
+        "step4": "Quit and reopen Claude Desktop. Viralt shows up in the tools list.",
+        "block": "Claude Desktop configuration (claude_desktop_config.json)"
+      },
+      "cursor": {
+        "step1": "Cursor: create (or open) .cursor/mcp.json in the project, or ~/.cursor/mcp.json for all projects, paste the block and save. In Settings › MCP, Viralt should show as enabled.",
+        "block": "Cursor configuration (.cursor/mcp.json)"
+      },
+      "vscode": {
+        "step1": "VS Code: create (or open) .vscode/mcp.json in the project, paste the second block, save and click Start above the viralt entry. Use Agent mode in chat.",
+        "block": "VS Code configuration (.vscode/mcp.json)"
+      },
+      "other": {
+        "step1": "In your assistant's settings, look for the option to add a remote (HTTP) MCP server.",
+        "step2": "Fill in the details below.",
+        "step3": "If the client only accepts local (command) servers, use the mcp-remote connector as in Claude Desktop.",
+        "url": "Address",
+        "transport": "Transport",
+        "header": "Header",
+        "block": "Connection details"
+      },
+      "examples_title": "Example requests",
+      "examples": {
+        "1": "List my active campaigns and how many participants each one has.",
+        "2": "Create a giveaway campaign for a pair of headphones ending Friday at 6 PM, with the tasks follow on Instagram and refer friends.",
+        "3": "How many participants does the Black Friday campaign have? Show the top 10 of the ranking.",
+        "4": "Add the prize \"$100 gift card\" to the Christmas 2026 campaign.",
+        "5": "Show the pending submissions of the Photo Contest campaign so I can approve or reject them.",
+        "6": "Draw 1 winner for the Christmas 2026 campaign and show me who it is before sending the notice.",
+        "7": "Export the newsletter subscribers of the Black Friday campaign to CSV."
+      },
+      "security_title": "Security tips",
+      "security": {
+        "share": "<b>Don't share the token.</b> Anyone who has it acts as you.",
+        "full_access": "<b>The token gives access to your whole account</b>: campaigns, participants, draws and deletions. The assistant asks for confirmation before irreversible actions, but the decision is yours.",
+        "short_expiry": "<b>Prefer a short expiration</b> and create one token per assistant or computer.",
+        "revoke_leak": "<b>Revoke it right away if it leaks</b> (for example, in a repository or a screenshot). Revocation takes effect immediately.",
+        "password": "<b>Changing your password doesn't revoke tokens.</b> Revoke any you don't recognize.",
+        "email": "We'll email you 7 days before a token expires."
+      }
+    }
   }
 }

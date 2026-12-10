@@ -22,6 +22,17 @@ public static class EmailTemplateSamples
     public const string PARTICIPANT_CONFIRM_LINK = SITE_URL + "/c/kit-verao/confirm-email?code=q9X2mB7rTz4Kc1VwH8nL0pYd3sEa6fGj5uRi2oQ7xZk";
     public const string REFERRAL_LINK = SITE_URL + "/c/kit-verao?ref=K7P2QX";
     public const string PRIZE_TITLE = "Kit Verão completo (cadeira, guarda-sol e bolsa térmica)";
+    public const string TOKEN_NAME = "Claude no notebook & casa";
+    public const string TOKEN_PREFIX = "vrt_pat_Ab3x";
+    public const string TOKEN_DAYS = "7";
+    public const string MANAGE_TOKENS_URL = SITE_URL + "/account/access-tokens";
+
+    private static readonly IReadOnlyDictionary<string, string> TOKEN_EXPIRES_AT = new Dictionary<string, string>
+    {
+        ["pt"] = "16/12/2026 às 23:59 (horário de Brasília)",
+        ["en"] = "Dec 16, 2026, 11:59 PM (Brasília time)",
+        ["es"] = "16/12/2026 a las 23:59 (hora de Brasilia)"
+    };
 
     private static readonly IReadOnlyDictionary<string, string> WELCOME_TEXT = new Dictionary<string, string>
     {
@@ -83,6 +94,17 @@ public static class EmailTemplateSamples
                 ["name"] = PARTICIPANT_NAME,
                 ["campaignTitle"] = CAMPAIGN_TITLE,
                 ["prizeTitle"] = PRIZE_TITLE
+            },
+            EmailTemplateIds.ACCESS_TOKEN_EXPIRING => new Dictionary<string, string>
+            {
+                ["name"] = alternative ? string.Empty : ORGANIZER_NAME,
+                ["tokenName"] = TOKEN_NAME,
+                ["tokenPrefix"] = TOKEN_PREFIX,
+                ["expiresAt"] = TOKEN_EXPIRES_AT.TryGetValue((language ?? "pt").Trim().ToLowerInvariant(), out var expiresAt)
+                    ? expiresAt
+                    : TOKEN_EXPIRES_AT["pt"],
+                ["days"] = TOKEN_DAYS,
+                ["manageUrl"] = MANAGE_TOKENS_URL
             },
             _ => new Dictionary<string, string>()
         };

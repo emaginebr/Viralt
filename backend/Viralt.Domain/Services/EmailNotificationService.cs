@@ -21,6 +21,7 @@ public class EmailNotificationService : IEmailNotificationService
     public const string ACCOUNT_CONFIRM_PATH = "/account/confirm-email";
     public const string RESET_PASSWORD_PATH = "/account/reset-password";
     public const string RECOVERY_PASSWORD_PATH = "/account/recovery-password";
+    public const string ACCESS_TOKENS_PATH = "/account/access-tokens";
     /// <summary>Organizer e-mails are pt-BR only (data-model "Modelos de e-mail").</summary>
     public const string ORGANIZER_LANGUAGE = "pt";
 
@@ -120,6 +121,19 @@ public class EmailNotificationService : IEmailNotificationService
                 ["inviterName"] = inviter.Name?.Trim(),
                 ["campaignTitle"] = campaign.Title,
                 ["campaignLink"] = CampaignLink(campaign, inviter.ReferralToken)
+            }));
+
+    public Task<bool> SendAccessTokenExpiringAsync(User user, PersonalAccessToken token, int days) =>
+        TrySendAsync(EmailTemplateIds.ACCESS_TOKEN_EXPIRING, RECIPIENT_USER, user?.UserId, () => BuildMail(
+            EmailTemplateIds.ACCESS_TOKEN_EXPIRING, ORGANIZER_LANGUAGE, user.Email, user.Name,
+            new Dictionary<string, string>
+            {
+                ["name"] = user.Name,
+                ["tokenName"] = token.Name,
+                ["tokenPrefix"] = token.TokenPrefix,
+                ["expiresAt"] = FormatOrganizerDate(token.ExpiresAt),
+                ["days"] = days.ToString(CultureInfo.InvariantCulture),
+                ["manageUrl"] = $"{BaseUrl()}{ACCESS_TOKENS_PATH}"
             }));
 
     public async Task SendWinnerNotificationAsync(Client client, Campaign campaign, Prize prize)

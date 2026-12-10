@@ -96,6 +96,8 @@ public static class Startup
         #endregion
 
         services.Configure<FrontendSetting>(configuration.GetSection(FrontendSetting.SECTION));
+        // Feature 013: public address of the MCP server shown by the panel (Mcp__PublicUrl, default empty).
+        services.Configure<McpSettings>(configuration.GetSection(McpSettings.SECTION));
         services.AddSingleton(TimeProvider.System);
         // Singleton IMemoryCache: wrong secret code streaks of EntryCompletionService (feature 008).
         services.AddMemoryCache();
@@ -127,6 +129,7 @@ public static class Startup
         services.AddScoped<IPasswordResetTokenRepository<PasswordResetToken>, PasswordResetTokenRepository>();
         services.AddScoped<IEmailConfirmationTokenRepository<EmailConfirmationToken>, EmailConfirmationTokenRepository>();
         services.AddScoped<IEmailInviteRepository<EmailInvite>, EmailInviteRepository>();
+        services.AddScoped<IPersonalAccessTokenRepository<PersonalAccessToken>, PersonalAccessTokenRepository>();
         #endregion
 
         #region AppServices
@@ -158,6 +161,8 @@ public static class Startup
         services.AddScoped<IEmailNotificationService, EmailNotificationService>();
         services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
         services.AddScoped<IEmailInviteService, EmailInviteService>();
+        // Personal access tokens (feature 013): used by the MCP server through the API.
+        services.AddScoped<IAccessTokenService, AccessTokenService>();
         // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
         services.AddScoped<IDevSeedService, DevSeedService>();
         #endregion

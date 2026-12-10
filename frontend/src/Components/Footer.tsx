@@ -90,6 +90,7 @@ const Footer = () => {
               <>
                 <li><Link to="/account/edit-account" className={linkClasses}>{t('edit_account')}</Link></li>
                 <li><Link to="/account/change-password" className={linkClasses}>{t('change_password')}</Link></li>
+                <li><Link to="/account/access-tokens" className={linkClasses}>{t('access_tokens.menu')}</Link></li>
               </>
             ) : (
               <>

@@ -315,6 +315,18 @@ class CampaignService {
     };
   }
 
+  /**
+   * Full campaign of the current organizer (REST GET /api/Campaign/get/{id}): every DTO field,
+   * including the ones GraphQL hides (`userId`, `password`, `geoCountries`, `welcomeEmailSubject`,
+   * `welcomeEmailBody`). Use it as the base of a full update. Another owner's or missing → 404 (throws).
+   */
+  async getFull(id: number): Promise<CampaignGetResult> {
+    const response = await fetch(`${API_BASE}/get/${id}`, {
+      method: 'GET', headers: getHeaders(true),
+    });
+    return this.toGetResult(await this.handleResponse<CampaignDto | FailureBody>(response));
+  }
+
   /** Get a campaign by slug (GraphQL `campaignBySlug` is a list: first item or null) */
   async getBySlug(slug: string): Promise<CampaignGetResult> {
     const query = `

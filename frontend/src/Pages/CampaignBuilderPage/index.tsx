@@ -18,7 +18,7 @@ import type {
 import { getSessionUserId } from '../../Services/apiHelpers';
 import { hasEntryMethodErrors } from '../../Services/entryMethodValidation';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
-import type { PrizeInsertInfo } from '../../types/prize';
+import type { PrizeInfo, PrizeInsertInfo } from '../../types/prize';
 import type { ImageValue } from '../../types/image';
 import EntriesStep from './steps/EntriesStep';
 import BasicStep from './steps/BasicStep';
@@ -64,8 +64,8 @@ const CampaignBuilderPage = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
   const isEditing = !!campaignId;
 
-  const { getCampaignById, insertCampaign, updateCampaign } = useCampaign();
-  const { loadPrizesByCampaign, prizes: existingPrizes, insertPrize, updatePrize, deletePrize } = usePrize();
+  const { getCampaignById, getCampaignFull, insertCampaign, updateCampaign } = useCampaign();
+  const { listByCampaign: listPrizes, getPrizeById, insertPrize, updatePrize, deletePrize } = usePrize();
   const {
     listEntryMethods, insertEntryMethod, updateEntryMethod, reorderEntryMethods, deleteEntryMethod,
   } = useCampaignEntry();
@@ -78,6 +78,12 @@ const CampaignBuilderPage = () => {
   const [success, setSuccess] = useState<string | null>(null);
   // Edit mode: campaign as loaded, so fields without a form control are sent back unchanged
   const [loadedCampaign, setLoadedCampaign] = useState<CampaignInfo | null>(null);
+  /**
+   * Edit mode: campaign, tasks and prizes fully loaded. Until then saving is blocked — the update
+   * overwrites the whole row, so saving a half-loaded form would erase the saved values.
+   */
+  const [editLoaded, setEditLoaded] = useState(false);
+  const loadPending = isEditing && !editLoaded;
 
   // Form state, one object per step (the steps receive it by props).
   const [basic, setBasic] = useState<BuilderBasicValues>(DEFAULT_BASIC);
@@ -116,84 +122,97 @@ const CampaignBuilderPage = () => {
   const persistedPrizeIdsRef = useRef<Set<number>>(new Set());
   const createdCampaignRef = useRef<CampaignInfo | null>(null);
 
-  // Load existing campaign data for editing
+  // Load existing campaign data for editing. The campaign and the prizes are read through REST
+  // (`api/Campaign/get`, `api/Prize/get`): GraphQL hides `password`, `geoCountries`, the welcome
+  // e-mail and `couponCode`, and the update overwrites the whole row — loading them empty would
+  // erase them on the next save.
   useEffect(() => {
-    if (isEditing) {
-      const id = parseInt(campaignId!, 10);
-      // The tasks come from the organizer REST list, which carries the secret code (GraphQL never
-      // does); if it fails, the GraphQL tasks are used (a secret code then has to be typed again).
-      const loadEntries = async (fallback: EntryMethod[]): Promise<EntryMethod[]> => {
-        try {
-          const listed = await listEntryMethods(id);
-          return listed.sucesso ? listed.entryMethods : fallback;
-        } catch {
-          return fallback;
-        }
-      };
-      getCampaignById(id).then(async (result) => {
-        if (result.sucesso && result.campaign) {
-          const c = result.campaign;
-          setLoadedCampaign(c);
-          setBasic({
-            title: c.title || '',
-            description: c.description || '',
-            startTime: c.startTime || '',
-            endTime: c.endTime || '',
-            timezone: c.timezone || '',
-            // An unknown loaded value (e.g. 0) is kept as is: no option is checked and the review
-            // shows "unknown" until the organizer picks a type.
-            entryType: c.entryType ?? DEFAULT_ENTRY_TYPE,
-            winnerCount: c.winnerCount ?? 1,
-            password: c.password || '',
-          });
-          setLogin({
-            nameRequired: c.nameRequired,
-            emailRequired: c.emailRequired || c.requireEmailVerification,
-            phoneRequired: c.phoneRequired,
-            requireEmailVerification: c.requireEmailVerification,
-          });
-          setAppearance({
-            themePrimaryColor: c.themePrimaryColor || DEFAULT_APPEARANCE.themePrimaryColor,
-            themeSecondaryColor: c.themeSecondaryColor || DEFAULT_APPEARANCE.themeSecondaryColor,
-            // The legacy white default (and null) is the brand default now ('').
-            themeBgColor: isBrandDefaultBg(c.themeBgColor) ? '' : (c.themeBgColor ?? ''),
-            themeFont: c.themeFont || '',
-            // Key from the raw field, display URL from `logoImageUrl` (feature 007).
-            logoImage: toImageValue(c.logoImage, c.logoImageUrl),
-            topImage: toImageValue(c.topImage, c.topImageUrl),
-            bgImage: toImageValue(c.bgImage, c.bgImageUrl),
-            bgImageMode: toBgImageMode(c.bgImageMode),
-            bgOverlay: toBgOverlay(c.bgOverlay),
-            customCss: c.customCss || '',
-          });
-          setSettings({
-            termsUrl: c.termsUrl || '',
-            redirectUrl: c.redirectUrl || '',
-            geoCountries: c.geoCountries || '',
-            blockVpn: c.blockVpn,
-            welcomeEmailEnabled: c.welcomeEmailEnabled,
-            welcomeEmailSubject: c.welcomeEmailSubject || '',
-            welcomeEmailBody: c.welcomeEmailBody || '',
-            gaTrackingId: c.gaTrackingId || '',
-            fbPixelId: c.fbPixelId || '',
-            tiktokPixelId: c.tiktokPixelId || '',
-            gtmId: c.gtmId || '',
-          });
-          const entries = await loadEntries(result.entryMethods ?? []);
-          persistedEntryIdsRef.current = new Set(entries.map((entry) => entry.entryId));
-          setEntryItems(entries.map((entry) => toEntryFormItem(entry, c.timezone)));
-        }
-      }).catch(() => setError(t('campaignBuilder.loadFailed')));
+    if (!isEditing) return undefined;
+    const id = parseInt(campaignId!, 10);
+    let cancelled = false;
 
-      loadPrizesByCampaign(id).catch(() => { /* ignore */ });
-    }
-  }, [campaignId, isEditing, getCampaignById, listEntryMethods, loadPrizesByCampaign, t]);
+    // The tasks come from the organizer REST list, which carries the secret code (GraphQL never
+    // does); if it fails, the GraphQL tasks are used (a secret code then has to be typed again).
+    const loadEntries = async (): Promise<EntryMethod[]> => {
+      try {
+        const listed = await listEntryMethods(id);
+        if (listed.sucesso) return listed.entryMethods;
+      } catch {
+        // falls back to GraphQL below
+      }
+      const detail = await getCampaignById(id);
+      return detail.entryMethods ?? [];
+    };
 
-  // Sync existing prizes into form
-  useEffect(() => {
-    if (isEditing && existingPrizes.length > 0 && prizeItems.length === 0) {
-      persistedPrizeIdsRef.current = new Set(existingPrizes.map((p) => p.prizeId));
-      setPrizeItems(existingPrizes.map((p) => ({
+    // The prize list comes from GraphQL (no `couponCode`); each prize is then read in full.
+    const loadPrizes = async (): Promise<PrizeInfo[]> => {
+      const listed = await listPrizes(id);
+      if (!listed.sucesso) throw new Error(listed.mensagem || 'Failed to load prizes');
+      return Promise.all(listed.prizes.map(async (prize) => {
+        const full = await getPrizeById(prize.prizeId);
+        if (!full.sucesso || !full.prize) throw new Error(full.mensagem || 'Failed to load prize');
+        return full.prize;
+      }));
+    };
+
+    const load = async () => {
+      const result = await getCampaignFull(id);
+      if (!result.sucesso || !result.campaign) throw new Error(result.mensagem || 'Failed to load campaign');
+      const [entries, prizes] = await Promise.all([loadEntries(), loadPrizes()]);
+      if (cancelled) return;
+
+      const c = result.campaign;
+      setLoadedCampaign(c);
+      setBasic({
+        title: c.title || '',
+        description: c.description || '',
+        startTime: c.startTime || '',
+        endTime: c.endTime || '',
+        timezone: c.timezone || '',
+        // An unknown loaded value (e.g. 0) is kept as is: no option is checked and the review
+        // shows "unknown" until the organizer picks a type.
+        entryType: c.entryType ?? DEFAULT_ENTRY_TYPE,
+        winnerCount: c.winnerCount ?? 1,
+        password: c.password || '',
+      });
+      setLogin({
+        nameRequired: c.nameRequired,
+        emailRequired: c.emailRequired || c.requireEmailVerification,
+        phoneRequired: c.phoneRequired,
+        requireEmailVerification: c.requireEmailVerification,
+      });
+      setAppearance({
+        themePrimaryColor: c.themePrimaryColor || DEFAULT_APPEARANCE.themePrimaryColor,
+        themeSecondaryColor: c.themeSecondaryColor || DEFAULT_APPEARANCE.themeSecondaryColor,
+        // The legacy white default (and null) is the brand default now ('').
+        themeBgColor: isBrandDefaultBg(c.themeBgColor) ? '' : (c.themeBgColor ?? ''),
+        themeFont: c.themeFont || '',
+        // Key from the raw field, display URL from `logoImageUrl` (feature 007).
+        logoImage: toImageValue(c.logoImage, c.logoImageUrl),
+        topImage: toImageValue(c.topImage, c.topImageUrl),
+        bgImage: toImageValue(c.bgImage, c.bgImageUrl),
+        bgImageMode: toBgImageMode(c.bgImageMode),
+        bgOverlay: toBgOverlay(c.bgOverlay),
+        customCss: c.customCss || '',
+      });
+      setSettings({
+        termsUrl: c.termsUrl || '',
+        redirectUrl: c.redirectUrl || '',
+        geoCountries: c.geoCountries || '',
+        blockVpn: c.blockVpn,
+        welcomeEmailEnabled: c.welcomeEmailEnabled,
+        welcomeEmailSubject: c.welcomeEmailSubject || '',
+        welcomeEmailBody: c.welcomeEmailBody || '',
+        gaTrackingId: c.gaTrackingId || '',
+        fbPixelId: c.fbPixelId || '',
+        tiktokPixelId: c.tiktokPixelId || '',
+        gtmId: c.gtmId || '',
+      });
+      persistedEntryIdsRef.current = new Set(entries.map((entry) => entry.entryId));
+      setEntryItems(entries.map((entry) => toEntryFormItem(entry, c.timezone)));
+
+      persistedPrizeIdsRef.current = new Set(prizes.map((p) => p.prizeId));
+      setPrizeItems(prizes.map((p) => ({
         key: ++prizeKeyCounter,
         prizeId: p.prizeId,
         minEntriesRequired: p.minEntriesRequired,
@@ -205,8 +224,14 @@ const CampaignBuilderPage = () => {
         couponCode: p.couponCode || '',
         sortOrder: p.sortOrder,
       })));
-    }
-  }, [existingPrizes, isEditing, prizeItems.length]);
+      setEditLoaded(true);
+    };
+
+    load().catch(() => {
+      if (!cancelled) setError(t('campaignBuilder.loadFailed'));
+    });
+    return () => { cancelled = true; };
+  }, [campaignId, isEditing, getCampaignById, getCampaignFull, listEntryMethods, listPrizes, getPrizeById, t]);
 
   const addPrize = useCallback(() => {
     setPrizeItems((prev) => [...prev, {
@@ -260,7 +285,7 @@ const CampaignBuilderPage = () => {
 
   const formState: CampaignBuilderFormState = { basic, login, appearance, settings, entryItems, prizeItems };
   const pendings = getReviewPendings(formState);
-  const canPublish = pendings.length === 0;
+  const canPublish = pendings.length === 0 && !loadPending;
   const entriesInvalid = hasEntryMethodErrors(entryItems, { campaignEndTime: basic.endTime });
   const missingEntries = entryItems.length === 0;
   const missingPrizes = basic.entryType === ENTRY_TYPE_DRAW && prizeItems.length === 0;
@@ -306,7 +331,7 @@ const CampaignBuilderPage = () => {
   };
 
   const handlePublish = async () => {
-    if (uploadsPending) return;
+    if (uploadsPending || loadPending) return;
     setSubmitting(true);
     setError(null);
     setSuccess(null);
@@ -365,8 +390,9 @@ const CampaignBuilderPage = () => {
       };
 
       // The backend overwrites the whole row: fields without a form control (status, slug, video,
-      // counters…) come from the saved campaign; userId from the session (it is not readable
-      // through GraphQL). Images and background options come from the form.
+      // counters…) come from the saved campaign (read in full through REST, so the fields GraphQL
+      // hides — password, countries, welcome e-mail — reach the form and go back unchanged);
+      // userId falls back to the session. Images and background options come from the form.
       const buildUpdate = (id: number, base: CampaignInfo | null, isPublished: boolean): CampaignUpdateInfo => ({
         ...campaignData,
         campaignId: id,
@@ -462,7 +488,7 @@ const CampaignBuilderPage = () => {
   };
 
   const requestPublish = async () => {
-    if (uploadsPending) return;
+    if (uploadsPending || loadPending) return;
     const confirmed = await confirm({
       title: isEditing
         ? t('campaignBuilder.confirmUpdateTitle', { title: basic.title })

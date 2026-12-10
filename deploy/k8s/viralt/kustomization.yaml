@@ -19,11 +19,17 @@ resources:
   - api-service.yaml
   - web-deployment.yaml
   - web-service.yaml
+  - mcp-configmap.yaml
+  - mcp-deployment.yaml
+  - mcp-service.yaml
   - ingress.yaml
+  - ingress-stream.yaml
 
 # `latest` é só um marcador: a pipeline troca as tags por `sha-<commit>` antes do apply.
 images:
   - name: ghcr.io/emaginebr/viralt-api
     newTag: latest
   - name: ghcr.io/emaginebr/viralt-web
+    newTag: latest
+  - name: ghcr.io/emaginebr/viralt-mcp
     newTag: latest

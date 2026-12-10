@@ -59,8 +59,10 @@ public class EmailTemplateServiceTests
     [Fact]
     public void All_ShouldListTheEightTemplatesOfTheDataModel()
     {
-        Assert.Equal(8, EmailTemplateIds.ALL.Count);
-        Assert.Equal(OrganizerTemplates.Concat(ParticipantTemplates).OrderBy(x => x), EmailTemplateIds.ALL.OrderBy(x => x));
+        // 8 of feature 010 + access-token-expiring (feature 013).
+        Assert.Equal(9, EmailTemplateIds.ALL.Count);
+        Assert.Equal(OrganizerTemplates.Concat(ParticipantTemplates).Append(EmailTemplateIds.ACCESS_TOKEN_EXPIRING).OrderBy(x => x),
+            EmailTemplateIds.ALL.OrderBy(x => x));
     }
 
     [Theory]

@@ -1,0 +1,17 @@
+<title>Your Viralt access token expires in {{days}} days</title>
+<meta name="preheader" content="The token {{tokenName}} stops working on {{expiresAt}}.">
+<meta name="reason" content="You received this email because an access token of your Viralt account is about to expire.">
+<h1 class="vx-h1" style="margin:0 0 16px;font-family:'Fredoka','Trebuchet MS','Segoe UI',Arial,sans-serif;font-size:26px;line-height:1.25;font-weight:700;color:#1a1030;">Your access token is about to expire</h1>
+<p style="margin:0 0 16px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1030;">{{#name}}Hi, {{name}}! {{/name}}{{^name}}Hi! {{/name}}An access token of your account expires in <strong style="font-weight:700;color:#1a1030;">{{days}} days</strong>. After that, the AI assistants that use this token can no longer access your account.</p>
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-collapse:separate;">
+  <tr><td style="padding:16px 20px;background-color:#f6f2fb;border-left:4px solid #7b2cf0;border-radius:0 8px 8px 0;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1a1030;"><strong style="font-weight:700;color:#1a1030;">Name:</strong> {{tokenName}}<br><strong style="font-weight:700;color:#1a1030;">Starts with:</strong> {{tokenPrefix}}…<br><strong style="font-weight:700;color:#1a1030;">Expires on:</strong> {{expiresAt}}</td></tr>
+</table>
+<p style="margin:0 0 16px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1030;">To keep using your assistant, create a new token in Account &gt; Access tokens and replace the token in the assistant settings. If you no longer use this token, there is nothing to do.</p>
+<table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:8px 0 12px;">
+  <tr><td align="center" bgcolor="#c70f5e" style="border-radius:8px;background-color:#c70f5e;">
+    <!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{manageUrl}}" style="height:50px;v-text-anchor:middle;width:240px;" arcsize="16%" stroke="f" fillcolor="#c70f5e"><w:anchorlock/><center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">Manage tokens</center></v:roundrect><![endif]-->
+    <!--[if !mso]><!--><a href="{{manageUrl}}" target="_blank" style="display:inline-block;padding:15px 28px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;background-color:#c70f5e;">Manage tokens</a><!--<![endif]-->
+  </td></tr>
+</table>
+<p style="margin:0 0 20px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#554a6b;">If the button does not work, copy and paste this address into your browser:<br><a href="{{manageUrl}}" target="_blank" style="color:#b30d5e;text-decoration:underline;word-break:break-all;">{{manageUrl}}</a></p>
+<p style="margin:16px 0 0;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#554a6b;">Viralt never asks for the value of your token by email. Do not share tokens with anyone.</p>

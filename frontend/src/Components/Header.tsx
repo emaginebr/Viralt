@@ -12,6 +12,7 @@ import {
     faGaugeHigh,
     faHouse,
     faImage,
+    faKey,
     faLock,
     faPen,
     faPlus,
@@ -295,6 +296,11 @@ const Header = ({ variant = 'panel', sidebarCollapsed = false, onToggleSidebar }
             icon: <FontAwesomeIcon icon={faLock} className="w-4 text-muted-foreground" />,
             onSelect: () => navigate("/account/change-password"),
         },
+        {
+            label: t('access_tokens.menu'),
+            icon: <FontAwesomeIcon icon={faKey} className="w-4 text-muted-foreground" />,
+            onSelect: () => navigate("/account/access-tokens"),
+        },
         { type: 'separator' },
         {
             label: t('logout'),
@@ -553,6 +559,14 @@ const Header = ({ variant = 'panel', sidebarCollapsed = false, onToggleSidebar }
                                             onClick={() => { closeDrawerOnNavigate(); navigate("/account/change-password"); }}
                                         >
                                             {t('change_password')}
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            className="justify-start"
+                                            leftIcon={<FontAwesomeIcon icon={faKey} aria-hidden="true" />}
+                                            onClick={() => { closeDrawerOnNavigate(); navigate("/account/access-tokens"); }}
+                                        >
+                                            {t('access_tokens.menu')}
                                         </Button>
                                         <div className="my-1 h-px bg-border" role="separator" />
                                         <Button

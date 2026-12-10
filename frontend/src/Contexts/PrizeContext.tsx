@@ -13,6 +13,8 @@ interface PrizeContextType {
   error: string | null;
   // API Methods
   listByCampaign: (campaignId: number) => Promise<PrizeListResult>;
+  /** Full prize (REST, with `couponCode`, which GraphQL hides): base of a full update. */
+  getPrizeById: (id: number) => Promise<PrizeGetResult>;
   insertPrize: (data: PrizeInsertInfo) => Promise<PrizeGetResult>;
   updatePrize: (data: PrizeUpdateInfo) => Promise<PrizeGetResult>;
   deletePrize: (id: number) => Promise<PrizeStatusResult>;
@@ -40,6 +42,11 @@ export const PrizeProvider = ({ children }: PropsWithChildren) => {
 
   const listByCampaign = useCallback(async (campaignId: number): Promise<PrizeListResult> => {
     try { setError(null); return await prizeService.listByCampaign(campaignId); }
+    catch (err) { return handleError(err); }
+  }, []);
+
+  const getPrizeById = useCallback(async (id: number): Promise<PrizeGetResult> => {
+    try { setError(null); return await prizeService.getById(id); }
     catch (err) { return handleError(err); }
   }, []);
 
@@ -99,7 +106,7 @@ export const PrizeProvider = ({ children }: PropsWithChildren) => {
 
   const value: PrizeContextType = {
     prizes, selectedPrize, loading, error,
-    listByCampaign, insertPrize, updatePrize, deletePrize,
+    listByCampaign, getPrizeById, insertPrize, updatePrize, deletePrize,
     loadPrizesByCampaign, setSelectedPrize, clearError,
   };
 

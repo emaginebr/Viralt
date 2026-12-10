@@ -33,8 +33,12 @@ public class DomainValidationException : Exception
 {
     public IReadOnlyList<string> Errors { get; }
 
-    public DomainValidationException(string message, IEnumerable<string> errors = null) : base(message)
+    /// <summary>Optional machine-readable code returned with the 400 (e.g. <c>TOO_MANY_TOKENS</c>).</summary>
+    public string Code { get; }
+
+    public DomainValidationException(string message, IEnumerable<string> errors = null, string code = null) : base(message)
     {
         Errors = (errors ?? Enumerable.Empty<string>()).ToList();
+        Code = code;
     }
 }

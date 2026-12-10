@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using AppStartup = Viralt.Application.Startup;
+using Viralt.API.Auth;
 using Viralt.Application;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Services;
@@ -83,6 +84,7 @@ public class AuthController : ViraltControllerBase
 
     /// <summary>Updates name and e-mail of the current organizer.</summary>
     [HttpPut("me")]
+    [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
     [ProducesResponseType(typeof(UserInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status409Conflict)]
@@ -100,6 +102,7 @@ public class AuthController : ViraltControllerBase
 
     /// <summary>Changes the password; requires the current one.</summary>
     [HttpPost("change-password")]
+    [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordInfo info)
@@ -183,6 +186,7 @@ public class AuthController : ViraltControllerBase
     /// failure → 502 <c>SEND_FAILED</c>.
     /// </summary>
     [HttpPost("resend-confirmation")]
+    [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
     [EmailRateLimit]
     [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status400BadRequest)]

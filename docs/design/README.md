@@ -182,3 +182,16 @@ violações** em todos os cenários; **0 rolagem horizontal** de 320 a 1920 px. 
 com motivo curto do bloqueio e ação `button` com só a primeira palavra do CTA; "Participar agora" e
 "inscreva-se para liberar" focam o primeiro campo; lista "Ganhadores" na campanha encerrada; preview
 com linhas de visitante; formulários dos painéis sem o lado a lado em `@md/task:` (melhoria futura).
+
+## Feature 013: tokens de acesso e "Como usar" (MCP)
+
+Entrega do `ux-designer` para `specs/013-mcp-server` (T001, contrato `contracts/frontend-ui.md`).
+Sem token novo: usa o `theme.css` atual. **Status: aguardando revisão** (bloqueia T023/T027).
+
+| Artefato | Propósito | Origem |
+|---|---|---|
+| [`access-tokens.md`](./access-tokens.md) | Página `/account/access-tokens`: cabeçalho com contador "{n} de 10 ativos", lista em tabela (≥ md) e cartões (< md), selos Ativo/Expira em breve/Expirado/Revogado, "Nunca usado", estados vazio, limite, carregando e falha; modal Criar (nome 1–60, atalhos 7/30/90 dias/1 ano/data personalizada, padrão 90) com erros por `code` e passo "Copie seu token"; Revogar com `useConfirm`; seção "Como usar" (o que é o MCP, endereço, abas Claude Code/Claude Desktop/Cursor e VS Code/Outro cliente com blocos copiáveis, 7 exemplos, 6 cuidados); comportamento do Copiar; acessibilidade; **chaves `access_tokens.*` em pt, en e es** (§12) | `ui-ux-pro-max`, `ui-styling` |
+| [`mockups/access-tokens.html`](./mockups/access-tokens.html) | Quadros A (1180 px) e B (375 px) da página completa, C vazio, D limite, E–G modal (passo 1, erros, passo 2 preenchido), H revogar. Abas, Copiar com `aria-live`, expiração e validação interativos | `frontend-design` |
+
+Verificação com puppeteer + axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 1280 e 375 px:
+**0 violações, 0 rolagem horizontal, nenhum alvo < 44 × 44 px**.
