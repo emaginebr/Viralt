@@ -30,7 +30,7 @@ data:
   Mcp__PublicUrl: https://viralt.site/mcp
 
   # E-mail (MailerSend). O token é secret (VIRALT_MAILERSEND_API_TOKEN).
-  MailerSend__FromEmail: noreply@viralt.com
+  MailerSend__FromEmail: noreply@viralt.site
   MailerSend__FromName: Viralt
 
   # Armazenamento (S3). As chaves de acesso são secrets (VIRALT_S3_ACCESS_KEY / VIRALT_S3_SECRET_KEY).

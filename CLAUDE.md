@@ -152,7 +152,7 @@ Panel routes (`/campaigns/*`, `/admin/*`, `/account/edit-account`, `/account/cha
 - `Jwt__Secret` (secret, ≥ 32 bytes — API refuses to start without it), `Jwt__Issuer` / `Jwt__Audience` (`viralt`), `Jwt__ExpirationDays` (90)
 - `Mcp__PublicUrl` — MCP address shown on the access tokens page (`GET api/AccessToken/settings`; local `http://localhost:5100/mcp`)
 - `Frontend__BaseUrl` — base of the password-reset link; `Cors__AllowedOrigins__N` — allowed origins outside Development; `Database__MigrateOnStartup` — apply EF migrations at startup (true in the cluster)
-- `MailerSend__ApiToken` (secret), `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` — direct MailerSend e-mail (winner notifications)
+- `MailerSend__ApiToken` (secret), `MailerSend__FromEmail` (`noreply@viralt.site`, verified domain), `MailerSend__FromName`, `MailerSend__ApiUrl` — direct MailerSend e-mail (winner notifications)
 - `S3__BucketName` (`emagine`), `S3__Prefix` (`viralt/`), `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey` / `S3__SecretKey` (secrets; in `.env` as `VIRALT_S3_ACCESS_KEY` / `VIRALT_S3_SECRET_KEY`, old `S3_ACCESS_KEY` / `S3_SECRET_KEY` still accepted by `docker-compose.yml`) — direct S3 storage
 
 **Real S3 in every environment** (Development, local Docker, Production): DigitalOcean Spaces `nyc3`, bucket `emagine`, prefix `viralt/`, `S3__ServiceUrl=https://nyc3.digitaloceanspaces.com`, `S3__PublicBaseUrl=https://emagine.nyc3.digitaloceanspaces.com` (defaults in appsettings, `docker-compose.yml`, `.env.example` and the k8s configmap). Never use MinIO, s3mock or any fake S3, not even in local validation; only the keys `VIRALT_S3_ACCESS_KEY` / `VIRALT_S3_SECRET_KEY` vary per environment.

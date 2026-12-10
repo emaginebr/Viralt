@@ -393,7 +393,7 @@ O que acontece em cada fluxo:
 | Chave da API | Variável do `.env` (docker-compose) | Uso |
 |---|---|---|
 | `MailerSend__ApiToken` | `MAILERSEND_API_TOKEN` | Token da MailerSend (**secret**). Sem ele, o envio falha no primeiro uso, não na subida |
-| `MailerSend__FromEmail` | `MAILERSEND_FROM_EMAIL` | Remetente (padrão `noreply@viralt.com`) |
+| `MailerSend__FromEmail` | `MAILERSEND_FROM_EMAIL` | Remetente (padrão `noreply@viralt.site`; o domínio `viralt.site` precisa estar verificado na MailerSend) |
 | `MailerSend__FromName` | `MAILERSEND_FROM_NAME` | Nome do remetente (padrão `Viralt`) |
 | `MailerSend__ApiUrl` | — | URL da API (padrão `https://api.mailersend.com/v1/`). Nos testes locais, aponta para um receptor falso |
 | `MailerSend__TimeoutSeconds` | — | Timeout das chamadas (padrão 30 s) |
