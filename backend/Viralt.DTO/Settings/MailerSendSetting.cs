@@ -3,7 +3,7 @@ namespace Viralt.DTO.Settings
     public class MailerSendSetting
     {
         public string ApiToken { get; set; } = string.Empty;
-        public string FromEmail { get; set; } = "noreply@viralt.com";
+        public string FromEmail { get; set; } = "noreply@viralt.site";
         public string FromName { get; set; } = "Viralt";
         public const string DEFAULT_API_URL = "https://api.mailersend.com/v1/";
 
