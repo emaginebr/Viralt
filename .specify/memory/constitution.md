@@ -1,7 +1,14 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 4.0.2 → 4.0.3
+Version change: 4.0.3 → 4.0.4
+Bump rationale 4.0.4: PATCH — padrão de `MailerSend__FromEmail` passa de `noreply@viralt.com` para
+  `noreply@viralt.site` (domínio de produção viralt.site, verificado na MailerSend). Sem mudança de
+  princípio.
+Templates: ✅ sem impacto (plan/spec/tasks não citam o remetente). ✅ CLAUDE.md, docs/EMAILS.pt-BR.md,
+  appsettings, configmap, docker-compose e .env.example já atualizados (PR #18).
+
+Histórico 4.0.2 → 4.0.3
 Bump rationale 4.0.3: PATCH — TODO(A11Y) resolvido pela feature 004: painel auditado com axe (WCAG 2.1 AA) com
   dados reais, 0 violações em 16 telas × 2 larguras, e roteiro só por teclado concluído
   (specs/004-constitution-transition/a11y.md).
@@ -259,7 +266,7 @@ usado (nem o pacote NuGet, nem a API, nem a configuração).
 | `Jwt__Issuer` / `Jwt__Audience` | Não | Padrão: `viralt` |
 | `Jwt__ExpirationDays` | Não | Expiração do token em dias (padrão `90`) |
 | `MailerSend__ApiToken` | Sim | Token da API do MailerSend; nunca versionado |
-| `MailerSend__FromEmail` | Não | Remetente padrão (padrão `noreply@viralt.com`) |
+| `MailerSend__FromEmail` | Não | Remetente padrão (padrão `noreply@viralt.site`, domínio verificado na MailerSend) |
 | `MailerSend__FromName` | Não | Nome do remetente (padrão `Viralt`) |
 | `MailerSend__ApiUrl` | Não | Base da API (padrão `https://api.mailersend.com/v1/`) |
 | `S3__BucketName` | Sim | Bucket compartilhado (padrão `emagine`) |
@@ -411,4 +418,4 @@ constitution** e nenhuma mudança pode ampliar o legado:
 - Todo plano (`/speckit.plan`) e toda revisão de código DEVEM verificar conformidade com estes
   princípios; desvios precisam de justificativa explícita no plano ("Complexity Tracking").
 
-**Version**: 4.0.3 | **Ratified**: 2026-04-02 | **Last Amended**: 2026-11-28
+**Version**: 4.0.4 | **Ratified**: 2026-04-02 | **Last Amended**: 2026-12-10
