@@ -16,18 +16,18 @@ data:
   Jwt__ExpirationDays: "90"
 
   # Base do link de redefinição de senha (mesmo host do Ingress)
-  Frontend__BaseUrl: https://viralt.emagine.com.br
+  Frontend__BaseUrl: https://viralt.site
 
   # Primeiro deploy com banco vazio sobe sem passo manual (a startupProbe cobre o Migrate()).
   Database__MigrateOnStartup: "true"
 
   # Origens permitidas fora de Development (lista: __0, __1, ...). O painel e o widget servido
   # pelo próprio frontend são da mesma origem; inclua aqui os sites que embarcam o widget, se houver.
-  Cors__AllowedOrigins__0: https://viralt.emagine.com.br
+  Cors__AllowedOrigins__0: https://viralt.site
 
   # Endereço público do servidor MCP (feature 013), mostrado na tela "Tokens de acesso".
   # Mesmo host do Ingress: o path /mcp vai para o Service viralt-mcp (ingress-stream.yaml).
-  Mcp__PublicUrl: https://viralt.emagine.com.br/mcp
+  Mcp__PublicUrl: https://viralt.site/mcp
 
   # E-mail (MailerSend). O token é secret (VIRALT_MAILERSEND_API_TOKEN).
   MailerSend__FromEmail: noreply@viralt.com

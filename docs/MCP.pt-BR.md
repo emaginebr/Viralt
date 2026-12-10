@@ -34,7 +34,7 @@ O **servidor MCP** (Model Context Protocol) deixa o organizador operar a própri
 | Ambiente | Endereço do MCP |
 |---|---|
 | Local (Docker Compose) | `http://localhost:5100/mcp` |
-| Produção | `https://viralt.emagine.com.br/mcp` |
+| Produção | `https://viralt.site/mcp` |
 
 ---
 
@@ -121,7 +121,7 @@ Um token, portanto, nunca cria, lista nem revoga tokens. `GET api/auth/me` aceit
 
 ## Como conectar
 
-Troque `SEU_TOKEN` pelo valor copiado na criação e `{mcpUrl}` pelo endereço do ambiente (`http://localhost:5100/mcp` ou `https://viralt.emagine.com.br/mcp`). Logo após criar um token, a tela "Como usar" já mostra os blocos preenchidos.
+Troque `SEU_TOKEN` pelo valor copiado na criação e `{mcpUrl}` pelo endereço do ambiente (`http://localhost:5100/mcp` ou `https://viralt.site/mcp`). Logo após criar um token, a tela "Como usar" já mostra os blocos preenchidos.
 
 ### Claude Code
 

@@ -105,17 +105,17 @@ axe; o `EmailTemplateService` deve dar o mesmo resultado para os dados do §5.
 
 ## 5. Dados de exemplo (pré-visualização, R12, e teste "não sobra `{{`")
 
-`siteUrl` = `https://viralt.emagine.com.br`. O título com `&` testa o escape: no assunto sai
+`siteUrl` = `https://viralt.site`. O título com `&` testa o escape: no assunto sai
 `Kit Verão & Praia`; no HTML, `Kit Verão &amp; Praia`.
 
 | Modelo | Dados (pt) |
 |---|---|
-| `account-welcome`, `account-confirm-email` | `name` "Marina Costa"; `confirmLink` `https://viralt.emagine.com.br/account/confirm-email?code=Hk3pV9sQ1xL7bT2mW5zR8cN4dF6gJ0aYuE1iO3qP9tS` |
-| `password-reset` | `name` "Marina Costa"; `resetLink` `https://viralt.emagine.com.br/account/reset-password?token=Zr8tB2nM6vC1xL4kJ7hG0fD3sA9pQ5wE2rT8yU1iO6` |
-| `password-changed` | `name` "Marina Costa"; `changedAt` "07/12/2026 às 14:32 (horário de Brasília)"; `forgotLink` `https://viralt.emagine.com.br/account/recovery-password` |
-| `participant-confirm-email` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `confirmLink` `https://viralt.emagine.com.br/c/kit-verao/confirm-email?code=q9X2mB7rTz4Kc1VwH8nL0pYd3sEa6fGj5uRi2oQ7xZk` |
-| `participant-welcome` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `subject` "" (vazio → padrão); `bodyText` "Oi! Que bom ter você com a gente.⏎O sorteio será no dia 20/12, ao vivo no nosso Instagram.⏎Boa sorte & até lá!"; `body` = o mesmo escapado com `<br>`; `referralLink` `https://viralt.emagine.com.br/c/kit-verao?ref=K7P2QX`; `confirmLink` (o mesmo do modelo anterior; testar também sem) |
-| `friend-invite` | `inviterName` "Ana Souza" (testar também vazio); `campaignTitle` "Kit Verão & Praia"; `campaignLink` `https://viralt.emagine.com.br/c/kit-verao?ref=K7P2QX` |
+| `account-welcome`, `account-confirm-email` | `name` "Marina Costa"; `confirmLink` `https://viralt.site/account/confirm-email?code=Hk3pV9sQ1xL7bT2mW5zR8cN4dF6gJ0aYuE1iO3qP9tS` |
+| `password-reset` | `name` "Marina Costa"; `resetLink` `https://viralt.site/account/reset-password?token=Zr8tB2nM6vC1xL4kJ7hG0fD3sA9pQ5wE2rT8yU1iO6` |
+| `password-changed` | `name` "Marina Costa"; `changedAt` "07/12/2026 às 14:32 (horário de Brasília)"; `forgotLink` `https://viralt.site/account/recovery-password` |
+| `participant-confirm-email` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `confirmLink` `https://viralt.site/c/kit-verao/confirm-email?code=q9X2mB7rTz4Kc1VwH8nL0pYd3sEa6fGj5uRi2oQ7xZk` |
+| `participant-welcome` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `subject` "" (vazio → padrão); `bodyText` "Oi! Que bom ter você com a gente.⏎O sorteio será no dia 20/12, ao vivo no nosso Instagram.⏎Boa sorte & até lá!"; `body` = o mesmo escapado com `<br>`; `referralLink` `https://viralt.site/c/kit-verao?ref=K7P2QX`; `confirmLink` (o mesmo do modelo anterior; testar também sem) |
+| `friend-invite` | `inviterName` "Ana Souza" (testar também vazio); `campaignTitle` "Kit Verão & Praia"; `campaignLink` `https://viralt.site/c/kit-verao?ref=K7P2QX` |
 | `winner-notification` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `prizeTitle` "Kit Verão completo (cadeira, guarda-sol e bolsa térmica)" |
 
 en/es: os mesmos valores, com `bodyText` en "Hi! Great to have you with us.⏎The draw is on Dec 20,

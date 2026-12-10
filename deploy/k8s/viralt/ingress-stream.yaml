@@ -1,4 +1,4 @@
-# Rota do servidor MCP (feature 013): https://viralt.emagine.com.br/mcp → Service viralt-mcp.
+# Rota do servidor MCP (feature 013): https://viralt.site/mcp → Service viralt-mcp.
 # Fica num Ingress separado do `viralt` (ingress.yaml) porque as anotações valem por objeto Ingress:
 # o Streamable HTTP do MCP pode responder em text/event-stream (SSE), então as respostas vão sem
 # buffer e com timeouts longos, sem afetar /api, /graphql e a SPA.
@@ -23,7 +23,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: viralt.emagine.com.br
+    - host: viralt.site
       http:
         paths:
           - path: /mcp
