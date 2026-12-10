@@ -28,6 +28,21 @@ public class UnauthorizedException : Exception
     public UnauthorizedException(string message = DEFAULT_MESSAGE) : base(message) { }
 }
 
+/// <summary>
+/// Authenticated, but the business rules do not allow the action yet (HTTP 403), e.g. creating a
+/// campaign before confirming the account e-mail (<c>EMAIL_NOT_CONFIRMED</c>).
+/// </summary>
+public class ForbiddenException : Exception
+{
+    /// <summary>Machine-readable code returned with the 403.</summary>
+    public string Code { get; }
+
+    public ForbiddenException(string message, string code = null) : base(message)
+    {
+        Code = code;
+    }
+}
+
 /// <summary>Invalid input or business rule violation (HTTP 400).</summary>
 public class DomainValidationException : Exception
 {

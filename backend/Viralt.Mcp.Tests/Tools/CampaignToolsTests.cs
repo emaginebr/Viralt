@@ -182,6 +182,22 @@ public class CampaignToolsTests
         McpHarness.Structured(result)["mensagem"]!.GetValue<string>().Should().Be("Slug em uso");
     }
 
+    private const string EMAIL_NOT_CONFIRMED_BODY =
+        """{"sucesso":false,"mensagem":"Confirme seu e-mail para criar campanhas.","erros":[],"code":"EMAIL_NOT_CONFIRMED"}""";
+
+    [Fact]
+    public async Task CampaignCreate_ShouldForwardEmailNotConfirmed_WhenTheApiAnswers403()
+    {
+        _h.Api.On("POST", "api/Campaign/insert", HttpStatusCode.Forbidden, EMAIL_NOT_CONFIRMED_BODY);
+
+        var result = await _sut.CampaignCreate(new CampaignInput { Title = "Nova" });
+
+        result.IsError.Should().BeTrue();
+        McpHarness.ErrorCode(result).Should().Be("EMAIL_NOT_CONFIRMED");
+        McpHarness.Text(result).Should().Be("EMAIL_NOT_CONFIRMED: Confirme seu e-mail para criar campanhas.");
+        McpHarness.Structured(result)["mensagem"]!.GetValue<string>().Should().Be("Confirme seu e-mail para criar campanhas.");
+    }
+
     // ---------------------------------------------------------------- update (patch)
 
     [Fact]
@@ -321,6 +337,32 @@ public class CampaignToolsTests
         var result = await _sut.CampaignDuplicate(7);
 
         McpHarness.Structured(result)["campaignId"]!.GetValue<int>().Should().Be(8);
+    }
+
+    [Fact]
+    public async Task CampaignDuplicate_ShouldForwardEmailNotConfirmed_WhenTheApiAnswers403()
+    {
+        _h.Api.On("POST", "api/Campaign/duplicate/7", HttpStatusCode.Forbidden, EMAIL_NOT_CONFIRMED_BODY);
+
+        var result = await _sut.CampaignDuplicate(7);
+
+        result.IsError.Should().BeTrue();
+        McpHarness.ErrorCode(result).Should().Be("EMAIL_NOT_CONFIRMED");
+        McpHarness.Text(result).Should().Be("EMAIL_NOT_CONFIRMED: Confirme seu e-mail para criar campanhas.");
+    }
+
+    [Theory]
+    [InlineData("campaign_create")]
+    [InlineData("campaign_duplicate")]
+    public void CreationTools_ShouldMentionEmailNotConfirmedInTheDescription(string toolName)
+    {
+        var method = typeof(CampaignTools).GetMethods()
+            .Single(m => m.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false)
+                .Cast<ModelContextProtocol.Server.McpServerToolAttribute>().Any(a => a.Name == toolName));
+        var description = method.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
+            .Cast<System.ComponentModel.DescriptionAttribute>().Single().Description;
+
+        description.Should().Contain("EMAIL_NOT_CONFIRMED").And.Contain("confirmed account e-mail");
     }
 
     [Fact]

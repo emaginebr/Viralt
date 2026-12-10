@@ -15,7 +15,10 @@ import type {
   BuilderAppearanceValues, BuilderBasicValues, BuilderLoginValues, BuilderSettingsValues, CampaignBuilderFormState,
   PrizeFormItem,
 } from '../../types/campaignBuilder';
-import { getSessionUserId } from '../../Services/apiHelpers';
+import { ApiError, getSessionUserId } from '../../Services/apiHelpers';
+import { useAuth } from '../../hooks/useAuth';
+import EmailConfirmationBanner from '../../Components/EmailConfirmationBanner';
+import EmailRequiredNotice from './EmailRequiredNotice';
 import { hasEntryMethodErrors } from '../../Services/entryMethodValidation';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
 import type { PrizeInfo, PrizeInsertInfo } from '../../types/prize';
@@ -52,9 +55,13 @@ const UPLOADS_PENDING_HINT_ID = 'builder-uploads-pending';
 
 let prizeKeyCounter = 0;
 
-const CampaignBuilderPage = () => {
+/** Refusal of `POST api/Campaign/insert` (403) while the organizer's e-mail is not confirmed. */
+export const EMAIL_NOT_CONFIRMED = 'EMAIL_NOT_CONFIRMED';
+
+const CampaignBuilder = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { loadProfile } = useAuth();
   const confirm = useConfirm();
   // Band decided by the width of the builder container, never the viewport
   // (docs/design/builder-layout.md §2.5): `wide` → vertical steps + preview at 100 %; `medium` →
@@ -479,6 +486,13 @@ const CampaignBuilderPage = () => {
       setSuccess(isEditing ? t('campaignBuilder.updated') : t('campaignBuilder.published'));
       setTimeout(() => navigate('/campaigns'), 1500);
     } catch (err) {
+      // The session said "confirmed" but the API refuses: show the refusal and reload GET /me, so
+      // the "Confirme seu e-mail" notice (with "Reenviar") shows above the form, which is kept.
+      if (err instanceof ApiError && err.code === EMAIL_NOT_CONFIRMED) {
+        toast.error(err.message || t('campaignBuilder.emailRequired.title'));
+        void loadProfile();
+        return;
+      }
       toast.error(t('campaignBuilder.errorTitle'), {
         description: err instanceof Error && err.message ? err.message : t('campaignBuilder.genericError'),
       });
@@ -705,6 +719,9 @@ const CampaignBuilderPage = () => {
         }
       />
 
+      {/* New campaign: the panel shell hides its notice here, so a 403 EMAIL_NOT_CONFIRMED shows it. */}
+      {!isEditing && <EmailConfirmationBanner className="mb-6" />}
+
       {error && (
         <Alert
           variant="danger"
@@ -748,6 +765,44 @@ const CampaignBuilderPage = () => {
       </div>
     </PageContainer>
   );
+};
+
+/**
+ * `/campaigns/new` and `/campaigns/:id/edit`. Creating a campaign needs a confirmed e-mail (the API
+ * answers 403 `EMAIL_NOT_CONFIRMED`): on `/campaigns/new` the account is reloaded (`GET /me`, so a
+ * confirmation made in another tab counts) and, while unconfirmed, the builder is replaced by
+ * `EmailRequiredNotice`. Editing is never blocked. Once the form is shown it is kept (a later 403
+ * keeps what was typed and shows the panel notice above it).
+ */
+const CampaignBuilderPage = () => {
+  const { campaignId } = useParams<{ campaignId: string }>();
+  const isEditing = !!campaignId;
+  const { isAuthenticated, emailConfirmed, loadProfile } = useAuth();
+  const [refreshing, setRefreshing] = useState(!isEditing && isAuthenticated);
+  const formShownRef = useRef(false);
+
+  useEffect(() => {
+    if (isEditing || !isAuthenticated) {
+      setRefreshing(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setRefreshing(true);
+    loadProfile().finally(() => {
+      if (!cancelled) setRefreshing(false);
+    });
+    return () => { cancelled = true; };
+    // Once per page (and per sign-in): loadProfile is stable.
+  }, [isEditing, isAuthenticated, loadProfile]);
+
+  const blocked = !isEditing && isAuthenticated && !emailConfirmed && !formShownRef.current;
+
+  // After the refresh, the decision is final for this visit.
+  useEffect(() => {
+    if (!blocked && !refreshing) formShownRef.current = true;
+  });
+
+  return blocked ? <EmailRequiredNotice /> : <CampaignBuilder />;
 };
 
 export default CampaignBuilderPage;

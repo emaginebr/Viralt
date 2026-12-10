@@ -61,7 +61,8 @@ vi.mock('react-i18next', async () => {
 });
 
 const projectName = import.meta.env.VITE_PROJECT_NAME || 'Viralt';
-const NAV_LABELS = ['layout.nav.dashboard', 'layout.nav.campaigns', 'layout.nav.newCampaign'];
+const NAV_LABELS = ['layout.nav.dashboard', 'layout.nav.campaigns', 'layout.nav.newCampaign', 'layout.nav.accessTokens'];
+const GROUP_LABELS = ['layout.groups.campaigns', 'layout.groups.account'];
 
 const signIn = (): void => {
   saveSession({
@@ -111,7 +112,25 @@ describe('Collapsible panel sidebar', () => {
     expect(sidebar).toHaveClass('w-64');
     expect(shell()).toHaveClass('lg:pl-64');
     expect(within(sidebar).getByRole('img', { name: projectName }).getAttribute('src')).toMatch(/viralt-logo\.png$/);
-    expect(within(sidebar).getByText('layout.groups.campaigns')).not.toHaveClass('sr-only');
+    for (const group of GROUP_LABELS) {
+      expect(within(sidebar).getByText(group)).not.toHaveClass('sr-only');
+    }
+  }, 20000);
+
+  it('lists "Tokens de acesso" in the "Conta" group and marks it active on its page', async () => {
+    const sidebar = await renderPanel();
+    const nav = within(sidebar).getByRole('navigation', { name: 'layout.mainNav' });
+
+    const accountList = within(nav).getByRole('list', { name: 'layout.groups.account' });
+    const link = within(accountList).getByRole('link', { name: 'layout.nav.accessTokens' });
+    expect(link).toHaveAttribute('href', '/account/access-tokens');
+    expect(link).not.toHaveAttribute('aria-current');
+
+    await userEvent.setup().click(link);
+    await waitFor(() => expect(link).toHaveAttribute('aria-current', 'page'), { timeout: 10000 });
+    // The page stays inside the panel shell (sidebar still rendered).
+    expect(document.getElementById(PANEL_SIDEBAR_ID)).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'layout.nav.dashboard' })).not.toHaveAttribute('aria-current');
   }, 20000);
 
   it('collapses to the mark + icons, keeps accessible names and persists the state', async () => {
@@ -142,7 +161,9 @@ describe('Collapsible panel sidebar', () => {
       expect(within(link).getByText(label)).toHaveClass('sr-only');
     }
     expect(within(nav).getByRole('link', { name: 'layout.nav.dashboard' })).toHaveAttribute('aria-current', 'page');
-    expect(within(sidebar).getByText('layout.groups.campaigns')).toHaveClass('sr-only');
+    for (const group of GROUP_LABELS) {
+      expect(within(sidebar).getByText(group)).toHaveClass('sr-only');
+    }
 
     expect(localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY)).toBe('true');
 

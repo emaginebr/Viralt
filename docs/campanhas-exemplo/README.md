@@ -21,7 +21,9 @@
 
 1. Revisar `avabot.md` e `pontua.md` e marcar o checklist da seção 8 de cada um.
 2. Com a aprovação, o assistente executa o roteiro da seção 7 (uploads, `campaign_create`,
-   `entry_create`, `prize_create`) e deixa a campanha como **rascunho**.
+   `entry_create`, `prize_create`) e deixa a campanha como **rascunho**. A conta dona do token
+   precisa estar com o e-mail confirmado; senão `campaign_create` falha com `EMAIL_NOT_CONFIRMED`
+   (veja [`../MCP.pt-BR.md`](../MCP.pt-BR.md#erros)).
 3. A publicação (`campaign_set_published`) só acontece depois de uma segunda aprovação, com o
    preview conferido.
 

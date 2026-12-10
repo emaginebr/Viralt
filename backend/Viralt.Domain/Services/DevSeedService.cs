@@ -164,7 +164,15 @@ public class DevSeedService : IDevSeedService
     {
         var existing = await _userRepository.GetByEmailAsync(User.NormalizeEmail(DEMO_EMAIL));
         if (existing != null)
+        {
+            // Demo accounts of older seeds may be unconfirmed: creating campaigns requires a confirmed e-mail.
+            if (!existing.EmailConfirmed)
+            {
+                existing.EmailConfirmedAt = existing.CreatedAt;
+                await _userRepository.UpdateAsync(existing);
+            }
             return existing.UserId;
+        }
 
         var result = await _authService.RegisterAsync(new RegisterInfo
         {
@@ -173,7 +181,8 @@ public class DevSeedService : IDevSeedService
             Password = DEMO_PASSWORD
         });
 
-        // Feature 010: the demo account starts with a confirmed e-mail (no panel notice).
+        // Feature 010: the demo account starts with a confirmed e-mail (no panel notice); creating
+        // campaigns requires it.
         var created = await _userRepository.GetByIdAsync(result.User.UserId);
         if (created != null && !created.EmailConfirmed)
         {

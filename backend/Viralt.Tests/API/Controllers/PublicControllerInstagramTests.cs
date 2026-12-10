@@ -77,7 +77,7 @@ public class PublicControllerInstagramTests : IDisposable
 
         _public = new PublicController(
             new ClientService(clientRepository, campaignRepository),
-            new CampaignService(campaignRepository, new BrandRepository(_context), entryRepository, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator()),
+            new CampaignService(campaignRepository, new BrandRepository(_context), entryRepository, new UserRepository(_context), new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator()),
             new ReferralService(new ReferralRepository(_context), clientRepository),
             completion,
             new Mock<ICampaignViewRepository<CampaignView>>().Object,

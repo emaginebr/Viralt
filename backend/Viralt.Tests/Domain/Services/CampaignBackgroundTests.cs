@@ -1,3 +1,4 @@
+using Viralt.Tests.Helpers;
 using System.Text.Json;
 using Moq;
 using Viralt.Domain.Exceptions;
@@ -41,7 +42,7 @@ public class CampaignBackgroundTests
             string.IsNullOrEmpty(v) ? string.Empty
             : v.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? v
             : "https://cdn.example.com/viralt/" + v);
-        _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, _image.Object,
+        _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), _image.Object,
             new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
     }
 

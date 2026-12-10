@@ -3,7 +3,7 @@
 > O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 42 ferramentas, limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-10
 
 ---
 
@@ -219,11 +219,13 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 |---|---|---|---|
 | `campaigns_list` | L | Lista as campanhas, mais recentes primeiro, com filtros `search` e `status` | GraphQL `campaigns` |
 | `campaign_get` | L | Campanha completa por `campaignId` ou `slug`, com tarefas, campos e prêmios | GraphQL `campaignById` / `campaignBySlug` |
-| `campaign_create` | E | Cria uma campanha não publicada (só `title` é obrigatório) | `POST api/Campaign/insert` |
+| `campaign_create` | E | Cria uma campanha não publicada (só `title` é obrigatório). Exige e-mail da conta confirmado | `POST api/Campaign/insert` |
 | `campaign_update` | E | Altera a campanha (patch) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
 | `campaign_set_published` | E | Publica ou despublica (publicar exige ao menos uma tarefa) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
-| `campaign_duplicate` | E | Cria uma cópia não publicada ("(Copy)", slug novo, contadores zerados) | `POST api/Campaign/duplicate/{id}` |
+| `campaign_duplicate` | E | Cria uma cópia não publicada ("(Copy)", slug novo, contadores zerados). Exige e-mail da conta confirmado | `POST api/Campaign/duplicate/{id}` |
 | `campaign_delete` | D | Exclui a campanha e as imagens dela | `DELETE api/Campaign/delete/{id}` |
+
+**E-mail confirmado para criar.** Se o e-mail da conta dona do token não estiver confirmado (`users.email_confirmed_at` nulo), `campaign_create` e `campaign_duplicate` falham com `EMAIL_NOT_CONFIRMED` (a API responde `403` com a mensagem "Confirme seu e-mail para criar campanhas."). A API lê a confirmação no banco a cada chamada, então a criação volta a funcionar logo depois que o organizador abre o link, sem trocar de token. Trocar o e-mail da conta zera a confirmação. As demais ferramentas (`campaign_update`, `campaign_set_published`, `campaign_delete` etc.) continuam liberadas. O MCP não reenvia o link: `resend-confirmation` exige a sessão do painel (veja [Rotas que exigem a sessão do painel](#rotas-que-exigem-a-sessão-do-painel)); `account_get_profile` mostra se o e-mail está confirmado. Detalhes em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#criar-campanha-exige-e-mail-confirmado).
 
 ### Tarefas (métodos de pontuar)
 
@@ -335,6 +337,7 @@ Toda falha volta como resultado com `isError: true`, texto `"{code}: {mensagem}"
 | `UPSTREAM_ERROR` | `5xx` da API ou falha de rede, sem detalhes |
 | `RATE_LIMITED`, `TOO_MANY_INVALID_TOKENS` | Limites acima |
 | `INVALID_ARGUMENT`, `FILE_TOO_LARGE` | Validação feita no próprio MCP (parâmetro ausente, base64 inválido, arquivo grande) |
+| `EMAIL_NOT_CONFIRMED` | `403` da API em `campaign_create` e `campaign_duplicate`: o e-mail da conta ainda não foi confirmado. O organizador precisa abrir o link de confirmação (reenvio pelo painel) e tentar de novo, sem trocar de token |
 | Códigos da API | Passam sem mudança: os mesmos do painel, por exemplo os do validador de tarefas, `SUBMISSION_PENDING`, `INVALID_SURVEY`, `EXPIRES_AT_INVALID` |
 
 ---
