@@ -1,0 +1,11 @@
+# Configuração do servidor MCP (feature 013), injetada como variáveis de ambiente (envFrom; no .NET
+# `__` = `:`). O MCP não tem secrets: o token de acesso vem de cada requisição do assistente e é
+# repassado à API; por isso não há Secret viralt-mcp-*.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: viralt-mcp-env
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  # Chamadas internas à API pelo Service ClusterIP (sem passar pelo ingress/Cloudflare).
+  ViraltApi__BaseUrl: http://viralt-api:8080

@@ -1,26 +1,27 @@
 # E-mails transacionais
 
-> Quais e-mails o Viralt envia, quando e para quem; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador e do participante; convites por e-mail; limites de envio; falhas do provedor e configuração.
+> Quais e-mails o Viralt envia, quando e para quem; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador e do participante; convites por e-mail; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
 
 **Created:** 2026-12-07
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-09
 
 ---
 
 ## Sumário
 
 1. [Visão geral](#visão-geral)
-2. [Os 8 e-mails](#os-8-e-mails)
+2. [Os 9 e-mails](#os-9-e-mails)
 3. [Pasta de modelos](#pasta-de-modelos)
 4. [Links e validade](#links-e-validade)
 5. [Confirmação da conta do organizador](#confirmação-da-conta-do-organizador)
 6. [Confirmação do participante](#confirmação-do-participante)
 7. [Campanha que exige confirmação de e-mail](#campanha-que-exige-confirmação-de-e-mail)
 8. [Convites por e-mail](#convites-por-e-mail)
-9. [Limites de envio](#limites-de-envio)
-10. [Falhas do provedor](#falhas-do-provedor)
-11. [Configuração](#configuração)
-12. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+9. [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso)
+10. [Limites de envio](#limites-de-envio)
+11. [Falhas do provedor](#falhas-do-provedor)
+12. [Configuração](#configuração)
+13. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -46,7 +47,7 @@ flowchart LR
 
 ---
 
-## Os 8 e-mails
+## Os 9 e-mails
 
 | Id do modelo | Quem recebe | Quando sai | Idiomas | Campos |
 |---|---|---|---|---|
@@ -58,6 +59,7 @@ flowchart LR
 | `participant-welcome` | Participante | Inscrição com "E-mail de boas-vindas" ligado. Se a campanha exige confirmação, o link vai neste mesmo e-mail (um e-mail só) | pt, en, es | `name`, `campaignTitle`, `subject`, `body`, `bodyText`, `referralLink`, `confirmLink` (bloco opcional) |
 | `friend-invite` | Amigo convidado | Tarefa "Convidar amigos por e-mail" (`invite-friends`), um e-mail por amigo aceito | pt, en, es (idioma de quem convidou) | `inviterName`, `campaignTitle`, `campaignLink` |
 | `winner-notification` | Ganhador | Aviso ao ganhador pelo painel | pt, en, es | `name`, `campaignTitle`, `prizeTitle` |
+| `access-token-expiring` | Organizador | Token de acesso pessoal (MCP, feature 013) a 7 dias ou menos de expirar, uma vez por token. Veja [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso) | pt (en e es existem na pasta, mas o organizador recebe pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` |
 
 Detalhes que valem para todos:
 
@@ -67,7 +69,7 @@ Detalhes que valem para todos:
 - **`friend-invite`** não tem texto livre do participante (para reduzir o uso como spam): sai em nome do Viralt ("Ana convidou você para…"), com o link de indicação de quem convidou.
 - **`winner-notification`** não tem link; `prizeTitle` pode vir vazio.
 
-Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!".
+Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!" · "Seu token de acesso do Viralt expira em {{days}} dias".
 
 ---
 
@@ -76,9 +78,9 @@ Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e
 ```
 backend/Viralt.Infra/EmailTemplates/
 ├── README.md                        ← lista dos modelos, campos e dados de exemplo (não é embutido)
-├── pt/  _layout.html  _layout.txt   + os 8 modelos (.html + .txt)
-├── en/  _layout.html  _layout.txt   + os 4 modelos do participante
-└── es/  _layout.html  _layout.txt   + os 4 modelos do participante
+├── pt/  _layout.html  _layout.txt   + os 9 modelos (.html + .txt)
+├── en/  _layout.html  _layout.txt   + os 4 modelos do participante + access-token-expiring
+└── es/  _layout.html  _layout.txt   + os 4 modelos do participante + access-token-expiring
 ```
 
 - Os `.html` e `.txt` são **recursos embutidos** do `Viralt.Infra` (via `LogicalName` no `Viralt.Infra.csproj`), lidos uma vez pelo `EmailTemplateService` (singleton). Não dependem do sistema de arquivos do container. Depois de editar, basta recompilar.
@@ -134,7 +136,7 @@ GET /api/dev/email-preview/participant-welcome?variant=alt     (partes opcionais
 
 `backend/Viralt.Tests/Infra/AppServices/EmailTemplateServiceTests.cs` cobre o motor e os modelos:
 
-- os 8 modelos existem e cada um renderiza, em todos os idiomas, com os dados de exemplo, **sem sobrar `{{`**, com versão em texto e assunto;
+- os 9 modelos (os 8 da feature 010 + `access-token-expiring`) existem e cada um renderiza, em todos os idiomas, com os dados de exemplo, **sem sobrar `{{`**, com versão em texto e assunto;
 - os assuntos pt são os documentados;
 - escape de `&`, `<`, aspas e do nome do participante só no HTML; assunto decodificado;
 - blocos `#` e `^`, `{{{campo}}}`, `nl2br`, valores com `{{` que ficam literais;
@@ -322,6 +324,30 @@ sequenceDiagram
 
 ---
 
+## Aviso de expiração de token de acesso
+
+Desde a feature 013, o organizador pode criar **tokens de acesso pessoais** (`vrt_pat_…`) para usar o servidor MCP com assistentes de IA (veja [`MCP.pt-BR.md`](MCP.pt-BR.md)). O modelo `access-token-expiring` avisa que um desses tokens está perto de expirar.
+
+- **Quando sai**: o `AccessTokenExpiryNoticeService` (serviço em background hospedado na API) roda na subida e depois **a cada 1 hora**. Ele pega os tokens **ativos** (não revogados, não expirados) que expiram em **7 dias ou menos** e ainda não receberam o aviso.
+- **Uma vez por token**: antes de enviar, o serviço marca o token com `UPDATE … WHERE expiry_notice_sent_at IS NULL`. Assim o aviso sai uma vez só, mesmo com mais de uma réplica. Falha de envio vai para o log (só o `pat_id`) e **não é repetida**.
+- **Sem aviso**: token criado já com 7 dias ou menos de validade, token revogado ou expirado, e conta inativa ou sem e-mail.
+- **Idioma**: **pt**, como todo e-mail do organizador. Os arquivos `en/` e `es/` existem na pasta de modelos, mas não são usados por enquanto.
+- **Assunto**: "Seu token de acesso do Viralt expira em {{days}} dias".
+- **Nunca leva o valor do token**, só o nome e o prefixo. O botão leva à tela de tokens, onde o organizador cria outro e revoga o antigo.
+
+| Campo | Conteúdo |
+|---|---|
+| `name` | Nome do organizador (vazio → saudação neutra) |
+| `tokenName` | Nome dado ao token (ex.: "Claude no notebook") |
+| `tokenPrefix` | Início do token, 12 caracteres (`vrt_pat_Ab3x`); o modelo mostra seguido de "…" |
+| `expiresAt` | Data e hora da expiração no formato do organizador: `dd/MM/yyyy às HH:mm (horário de Brasília)` |
+| `days` | Dias que faltam, arredondados para cima (mínimo 1) |
+| `manageUrl` | `{Frontend__BaseUrl}/account/access-tokens` |
+
+O modelo aparece na pré-visualização de Development (`GET /api/dev/email-preview/access-token-expiring?lang=pt`), com os dados de exemplo de `EmailTemplateSamples`.
+
+---
+
 ## Limites de envio
 
 | Limite | Onde | Valor | Acima do limite |
@@ -354,6 +380,7 @@ O que acontece em cada fluxo:
 | `send-confirmation` | `200` com `sucesso: false`, `code: SEND_FAILED` |
 | `invite-friends` | Aquele e-mail volta `SEND_FAILED`, com o convite e os pontos desfeitos; os demais seguem |
 | Aviso ao ganhador | O ganhador fica como não notificado e entra na lista de falhas do "notificar todos" |
+| Aviso de expiração de token de acesso | O token já fica marcado como avisado; a falha vai para o log e o aviso não é reenviado |
 
 **O que vai para o log**: `LogError` com o **id do modelo**, o tipo de destinatário (usuário ou participante) e o **id** dele, mais a exceção (cujas mensagens só descrevem a falha, por exemplo "MailerSend: limite de requisições por minuto atingido").
 
@@ -424,6 +451,7 @@ Migration **`AddTransactionalEmails`**:
 | Convites por e-mail | `backend/Viralt.Domain/Services/EmailInviteService.cs`, `Viralt.Domain/Utils/EmailMasker.cs` |
 | Limites por participante e organizador | `backend/Viralt.Domain/Services/EmailSendLimiter.cs` |
 | Confirmação da conta, reenvio e avisos de senha | `backend/Viralt.Domain/Services/AuthService.cs` |
+| Aviso de expiração de token de acesso | `backend/Viralt.API/Services/AccessTokenExpiryNoticeService.cs` |
 | Regra 4b, tipos 50 e 51 e indicação adiada | `backend/Viralt.Domain/Services/EntryCompletionService.cs` |
 | Policy `email` e atributo | `backend/Viralt.Application/Startup.cs`, `EmailRateLimitAttribute.cs` |
 | Endpoints | `backend/Viralt.API/Controllers/AuthController.cs`, `PublicController.cs`, `DevEmailPreviewController.cs` |

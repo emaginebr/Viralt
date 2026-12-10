@@ -1,0 +1,14 @@
+Tu token de acceso está por vencer
+
+{{#name}}¡Hola, {{name}}!{{/name}}{{^name}}¡Hola!{{/name}} Un token de acceso de tu cuenta vence en {{days}} días. Después, los asistentes de IA que usan ese token ya no podrán acceder a tu cuenta.
+
+Nombre: {{tokenName}}
+Empieza con: {{tokenPrefix}}…
+Vence el: {{expiresAt}}
+
+Para seguir usando el asistente, crea un nuevo token en Cuenta > Tokens de acceso y reemplaza el token en la configuración del asistente. Si ya no usas ese token, no necesitas hacer nada.
+
+Gestiona tus tokens en:
+{{manageUrl}}
+
+Viralt nunca pide el valor de tu token por correo. No compartas tus tokens con nadie.

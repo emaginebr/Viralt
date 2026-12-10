@@ -31,6 +31,13 @@ public abstract class ViraltControllerBase : ControllerBase
             Erros = Array.Empty<string>()
         }),
         ConflictException => Conflict(Fail(ex.Message)),
+        DomainValidationException { Code: not null } coded => BadRequest(new CodedStatusResult
+        {
+            Sucesso = false,
+            Mensagem = coded.Message,
+            Code = coded.Code,
+            Erros = coded.Errors
+        }),
         DomainValidationException validation => BadRequest(new StatusResult
         {
             Sucesso = false,

@@ -1,0 +1,35 @@
+# Rota do servidor MCP (feature 013): https://viralt.emagine.com.br/mcp → Service viralt-mcp.
+# Fica num Ingress separado do `viralt` (ingress.yaml) porque as anotações valem por objeto Ingress:
+# o Streamable HTTP do MCP pode responder em text/event-stream (SSE), então as respostas vão sem
+# buffer e com timeouts longos, sem afetar /api, /graphql e a SPA.
+# - Mesmo host do Ingress `viralt`: o ingress-nginx junta as regras e escolhe o prefixo mais longo,
+#   então /mcp vence o catch-all `/` do frontend. Prefix casa por segmento (/mcp e /mcp/x, não /mcpx).
+# - O /health do MCP NÃO é publicado (/health continua sendo o da API, em ingress.yaml).
+# - proxy-body-size 10m: `image_upload_campaign` manda a imagem (≤ 5 MB) em base64 no corpo JSON.
+# - A Cloudflare corta requisições sem resposta por mais de ~100 s (erro 524); o MCP é stateless
+#   (cada POST termina com a resposta), então isso só limita ferramentas muito lentas.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: viralt-stream
+  annotations:
+    # Sem TLS no ingress: o HTTPS termina na Cloudflare e o túnel chega aqui por HTTP.
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: viralt.emagine.com.br
+      http:
+        paths:
+          - path: /mcp
+            pathType: Prefix
+            backend:
+              service:
+                name: viralt-mcp
+                port:
+                  number: 8080

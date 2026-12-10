@@ -1,0 +1,70 @@
+# Servidor MCP (feature 013, backend/Viralt.Mcp): .NET 8 na porta 8080, Streamable HTTP em /mcp
+# (stateless: cada POST termina com a resposta, sem estado em memória entre requisições — pode ter
+# mais de uma réplica, mas o rate limit por token e o bloqueio por IP ficam por pod). Sem banco e sem
+# secrets. Rolling update sem queda: o pod novo só recebe tráfego quando /health responde.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: viralt-mcp
+  labels:
+    app: viralt-mcp
+spec:
+  replicas: 1
+  progressDeadlineSeconds: 300
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: viralt-mcp
+  template:
+    metadata:
+      labels:
+        app: viralt-mcp
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: mcp
+          # Tag definida pela pipeline (kustomization.yaml → images)
+          image: ghcr.io/emaginebr/viralt-mcp
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: viralt-mcp-env
+          # Sem migrations: a porta abre em segundos (5 s × 12 = 1 min).
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          # TCP: uma queda da API não deve reiniciar o MCP.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            # UID do usuário `app` das imagens .NET 8 (ver backend/Viralt.Mcp/Dockerfile).
+            runAsUser: 1654
+            allowPrivilegeEscalation: false

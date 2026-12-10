@@ -1,0 +1,33 @@
+namespace Viralt.Mcp.Tests;
+
+/// <summary>The 42 tools of specs/013-mcp-server/contracts/mcp-tools.md (FR-017) and their kind.</summary>
+public static class ContractTools
+{
+    public static readonly string[] ReadOnly =
+    {
+        "account_get_profile", "dashboard_get_analytics", "campaigns_list", "campaign_get", "campaign_get_analytics",
+        "entry_types_catalog", "entries_list", "prizes_list",
+        "participants_list", "participant_get", "participants_leaderboard", "participants_export", "answers_list", "newsletter_export",
+        "entry_submissions_list", "entry_submission_get_file", "gallery_submissions_list", "winners_list"
+    };
+
+    /// <summary>Marked <b>D</b> in the contract.</summary>
+    public static readonly string[] Destructive =
+    {
+        "campaign_delete", "entry_delete", "field_delete", "prize_delete",
+        "participant_disqualify", "participant_delete", "entry_submission_reject",
+        "winners_draw", "winner_notify", "winners_notify_all"
+    };
+
+    public static readonly string[] Write =
+    {
+        "campaign_create", "campaign_update", "campaign_set_published", "campaign_duplicate",
+        "entry_create", "entry_update", "entries_reorder",
+        "field_create", "field_update",
+        "prize_create", "prize_update",
+        "image_upload_campaign",
+        "entry_submission_approve", "gallery_submission_moderate"
+    };
+
+    public static IEnumerable<string> All => ReadOnly.Concat(Destructive).Concat(Write);
+}

@@ -1,0 +1,14 @@
+Seu token de acesso vai expirar
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} Um token de acesso da sua conta expira em {{days}} dias. Depois disso, os assistentes de IA que usam esse token deixam de acessar sua conta.
+
+Nome: {{tokenName}}
+Começa com: {{tokenPrefix}}…
+Expira em: {{expiresAt}}
+
+Para continuar usando o assistente, crie um novo token em Conta > Tokens de acesso e troque o token na configuração do assistente. Se não usa mais esse token, não precisa fazer nada.
+
+Gerencie seus tokens em:
+{{manageUrl}}
+
+O Viralt nunca pede o valor do seu token por e-mail. Não compartilhe tokens com ninguém.

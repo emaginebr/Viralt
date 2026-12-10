@@ -24,6 +24,24 @@ public class CampaignController : ViraltControllerBase
         _winnerService = winnerService;
     }
 
+    /// <summary>
+    /// Full campaign of the current organizer (the same <see cref="CampaignInfo"/> returned by insert/update,
+    /// including the fields the GraphQL schema hides: password, geoCountries, welcome e-mail texts).
+    /// Used as the base of full updates (MCP patch tools, feature 013). Other owner or missing → 404.
+    /// </summary>
+    [HttpGet("get/{id}")]
+    public IActionResult Get(long id)
+    {
+        try
+        {
+            return Ok(_campaignService.GetById(id, CurrentUserId));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
     [HttpPost("insert")]
     public IActionResult Insert([FromBody] CampaignInfo campaign)
     {

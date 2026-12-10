@@ -11,6 +11,8 @@ using System;
 using System.Linq;
 using System.Net.Mime;
 using System.Text.Json;
+using Viralt.API.Auth;
+using Viralt.API.Services;
 using Viralt.Application;
 using Viralt.Infra.Context;
 
@@ -37,6 +39,11 @@ public class Startup
         services.ConfigureServices(connectionString, Configuration);
         // JWT Bearer + rate limiter. Throws at startup when Jwt:Secret is missing or < 32 bytes.
         services.AddViraltAuthentication(Configuration);
+        // Feature 013: personal access tokens (vrt_pat_…) next to the JWT, default policy scheme
+        // "Smart" and the "InteractiveSession" policy (routes that refuse tokens).
+        services.AddPersonalAccessTokenAuthentication();
+        // Feature 013: e-mail 7 days before a personal access token expires (every hour).
+        services.AddHostedService<AccessTokenExpiryNoticeService>();
 
         services.AddControllers();
         services.AddHealthChecks()
@@ -64,7 +71,7 @@ public class Startup
                 Type = SecuritySchemeType.ApiKey,
                 Name = "Authorization",
                 In = ParameterLocation.Header,
-                Description = "JWT do organizador no formato: Bearer {token}"
+                Description = "JWT do organizador ou token de acesso pessoal, no formato: Bearer {token}"
             });
             c.AddSecurityRequirement(new OpenApiSecurityRequirement
             {
@@ -139,6 +146,8 @@ public class Startup
         app.UseRateLimiter();
 
         app.UseAuthentication();
+        // Invalid personal access token → 401 TOKEN_INVALID on every route (also /graphql).
+        app.UseRejectInvalidPersonalAccessToken();
         app.UseAuthorization();
 
         app.UseEndpoints(endpoints =>

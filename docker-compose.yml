@@ -39,11 +39,27 @@ services:
       BazzucaMedia__ApiKey: ${BazzucaMedia__ApiKey:-}
       Recaptcha__SiteKey: ${Recaptcha__SiteKey:-}
       Recaptcha__SecretKey: ${Recaptcha__SecretKey:-}
+      # Endereço público do servidor MCP mostrado na tela "Tokens de acesso" (feature 013)
+      Mcp__PublicUrl: ${MCP_PUBLIC_URL:-http://localhost:5100/mcp}
     ports:
       - "${API_PORT:-5000}:8080"
     depends_on:
       viralt-db:
         condition: service_healthy
+
+  # Servidor MCP (feature 013): sem banco e sem secrets; repassa o token do assistente à API.
+  viralt-mcp:
+    build:
+      context: ./backend
+      dockerfile: Viralt.Mcp/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ASPNETCORE_URLS: http://+:8080
+      ViraltApi__BaseUrl: http://viralt-api:8080
+    ports:
+      - "${MCP_PORT:-5100}:8080"
+    depends_on:
+      - viralt-api
 
   viralt-app:
     build:

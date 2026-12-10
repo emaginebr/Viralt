@@ -35,6 +35,7 @@ public partial class ViraltContext : DbContext
     public virtual DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
     public virtual DbSet<EmailConfirmationToken> EmailConfirmationTokens { get; set; }
     public virtual DbSet<EmailInvite> EmailInvites { get; set; }
+    public virtual DbSet<PersonalAccessToken> PersonalAccessTokens { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -608,6 +609,33 @@ public partial class ViraltContext : DbContext
                 .HasForeignKey(d => d.EntryId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_campaign_entry_email_invite");
+        });
+
+        // Feature 013 (data-model): personal access tokens of the organizers (MCP). Only the SHA-256 is stored.
+        modelBuilder.Entity<PersonalAccessToken>(entity =>
+        {
+            entity.HasKey(e => e.PatId).HasName("personal_access_tokens_pkey");
+            entity.ToTable("personal_access_tokens");
+
+            entity.Property(e => e.PatId).HasColumnName("pat_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(60).HasColumnName("name");
+            entity.Property(e => e.TokenPrefix).IsRequired().HasMaxLength(16).HasColumnName("token_prefix");
+            entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(64).HasColumnName("token_hash");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone").HasColumnName("expires_at");
+            entity.Property(e => e.LastUsedAt).HasColumnType("timestamp without time zone").HasColumnName("last_used_at");
+            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone").HasColumnName("revoked_at");
+            entity.Property(e => e.ExpiryNoticeSentAt).HasColumnType("timestamp without time zone").HasColumnName("expiry_notice_sent_at");
+            entity.Ignore(e => e.IsRevoked);
+
+            entity.HasIndex(e => e.TokenHash).IsUnique().HasDatabaseName("ix_personal_access_tokens_token_hash");
+            entity.HasIndex(e => e.UserId).HasDatabaseName("ix_personal_access_tokens_user_id");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_personal_access_token");
         });
 
         OnModelCreatingPartial(modelBuilder);

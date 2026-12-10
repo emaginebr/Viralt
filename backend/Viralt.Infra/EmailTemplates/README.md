@@ -30,6 +30,7 @@ EmailTemplates/
 | `participant-welcome` | participante | pt, en, es | `name`, `campaignTitle`, `subject`, `body`, `bodyText`, `referralLink`, `confirmLink` (bloco opcional) | inscrição com "E-mail de boas-vindas" ligado |
 | `friend-invite` | amigo convidado | pt, en, es | `inviterName`, `campaignTitle`, `campaignLink` | tarefa "Convidar amigos por e-mail" |
 | `winner-notification` | ganhador | pt, en, es | `name`, `campaignTitle`, `prizeTitle` | aviso ao ganhador pelo painel |
+| `access-token-expiring` | organizador | pt, en, es (enviado em pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` | 7 dias antes de um token de acesso pessoal expirar (feature 013, `AccessTokenExpiryNoticeService`) |
 
 Os ids estão em `EmailTemplateIds` (`Viralt.Infra.Interfaces/AppServices/IEmailTemplateService.cs`) e os
 campos são montados pelo `EmailNotificationService` (`Viralt.Domain/Services`).
@@ -73,6 +74,7 @@ campos são montados pelo `EmailNotificationService` (`Viralt.Domain/Services`).
 | `participant-welcome` | `subject` sempre enviado (vazio → assunto padrão do idioma); `body` = texto do organizador escapado com `<br>`; `bodyText` = o mesmo texto puro; `referralLink` = `/c/{slug}?ref={referral_token}`; `confirmLink` só quando a campanha exige verificação (vazio = sem bloco) |
 | `friend-invite` | sem texto livre do participante; `campaignLink` = link de indicação de quem convidou |
 | `winner-notification` | sem link; `prizeTitle` pode vir vazio |
+| `access-token-expiring` | `manageUrl` = `{Frontend__BaseUrl}/account/access-tokens`; `expiresAt` no formato de `changedAt`; `days` = dias até expirar; nunca o valor do token |
 
 ## 5. Dados de exemplo
 

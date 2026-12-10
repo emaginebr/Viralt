@@ -103,6 +103,17 @@ class PrizeService {
     return { sucesso: true, mensagem: '', erros: null, prizes: (data?.prizesByCampaign ?? []).map(fromNode) };
   }
 
+  /**
+   * Full prize of the current organizer (REST GET /api/Prize/get/{id}), including `couponCode`
+   * (hidden by GraphQL). Another owner's or missing → 404 (throws).
+   */
+  async getById(id: number): Promise<PrizeGetResult> {
+    const response = await fetch(`${API_BASE}/get/${id}`, {
+      method: 'GET', headers: getHeaders(true),
+    });
+    return this.toGetResult(await this.handleResponse<PrizeDto | FailureBody>(response));
+  }
+
   /** Create a new prize (REST POST /api/Prize/insert) */
   async insert(data: PrizeInsertInfo): Promise<PrizeGetResult> {
     const response = await fetch(`${API_BASE}/insert`, {

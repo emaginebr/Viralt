@@ -42,7 +42,8 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 - 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante (a indicação só pontua pela tarefa "Indicar amigos"; não há mais ponto fixo). Na lista de participantes, o organizador vê as respostas de cada um (pergunta bônus, código secreto, carteira e pesquisa) e exporta em CSV quem assinou a newsletter
 - 🛡️ **Moderação** - aba Envios na lista de participantes: o organizador abre o arquivo ou comprovante (guardado com ACL privada e servido só por proxy autenticado), aprova ou recusa com motivo; os pontos entram só na aprovação e a recusa permite reenviar. Cada tarefa mostra quantos concluíram, estão pendentes ou foram recusados
 - 🏆 **Sorteio de ganhadores** - seleção e notificação por e-mail (MailerSend)
-- ✉️ **E-mails transacionais** - 8 e-mails montados a partir de modelos versionados (`backend/Viralt.Infra/EmailTemplates/`, HTML + texto, pt/en/es): boas-vindas e confirmação da conta, redefinição de senha, aviso de senha alterada, confirmação de e-mail e boas-vindas do participante, convite de amigo e aviso ao ganhador. Links de confirmação de 24 h e uso único (só o hash fica no banco). A conta não confirmada não bloqueia nada no painel (só mostra o aviso com reenvio). A opção "Exigir confirmação de e-mail" da campanha recusa tarefas até o participante confirmar e adia a indicação até o amigo confirmar. Limites de envio por IP, por participante e por conta; falha do provedor nunca derruba cadastro, inscrição nem troca de senha. Pré-visualização dos modelos só em Development. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md)
+- 🤖 **Servidor MCP e tokens de acesso** - o organizador opera a conta por assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou outro cliente MCP) com 42 ferramentas: campanhas, tarefas, campos, prêmios, imagens, participantes, moderação, sorteio e números. O acesso é por token pessoal (`vrt_pat_…`) criado em Conta > Tokens de acesso, com expiração de 1 hora a 366 dias, até 10 ativos, revogação imediata e aviso por e-mail 7 dias antes de expirar. A tela ensina a conectar cada assistente. O MCP roda em container próprio (`viralt-mcp`), sem banco e sem secrets, como cliente da API: mesmas regras, mesmos erros e só os dados do dono do token. Veja [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md)
+- ✉️ **E-mails transacionais** - 9 e-mails montados a partir de modelos versionados (`backend/Viralt.Infra/EmailTemplates/`, HTML + texto, pt/en/es): boas-vindas e confirmação da conta, redefinição de senha, aviso de senha alterada, confirmação de e-mail e boas-vindas do participante, convite de amigo, aviso ao ganhador e aviso de token de acesso perto de expirar. Links de confirmação de 24 h e uso único (só o hash fica no banco). A conta não confirmada não bloqueia nada no painel (só mostra o aviso com reenvio). A opção "Exigir confirmação de e-mail" da campanha recusa tarefas até o participante confirmar e adia a indicação até o amigo confirmar. Limites de envio por IP, por participante e por conta; falha do provedor nunca derruba cadastro, inscrição nem troca de senha. Pré-visualização dos modelos só em Development. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md)
 - 📊 **Painel** - dashboard com métricas das campanhas
 - 🔐 **Contas de organizador** - cadastro com confirmação de e-mail, login, edição de perfil, troca e recuperação de senha, com JWT Bearer. Cada organizador vê só as próprias campanhas
 - 🌐 **Idiomas** - português, inglês e espanhol (pt, en, es)
@@ -56,6 +57,7 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 - **.NET 8** - API REST (`Viralt.API`) e worker (`Viralt.BackgroundService`)
 - **EF Core 9 + Npgsql** - acesso ao PostgreSQL, migrations em `Viralt.Infra`
 - **HotChocolate** - GraphQL (`Viralt.GraphQL`)
+- **ModelContextProtocol.AspNetCore** - servidor MCP (`Viralt.Mcp`, Streamable HTTP em `/mcp`)
 - **JWT Bearer (HS256)** - autenticação própria, senhas com hash PBKDF2
 
 ### Frontend
@@ -115,7 +117,7 @@ Viralt/
 ├── specs/                   # Especificações das features (Spec Kit)
 ├── SQL/                     # Backups do banco
 ├── iLanding/                # Template estático de landing page
-├── docker-compose.yml       # Ambiente local (banco, API e web)
+├── docker-compose.yml       # Ambiente local (banco, API, web e MCP)
 ├── .env.example             # Modelo de variáveis do docker-compose.yml
 └── README.md                # Este arquivo
 ```
@@ -127,6 +129,7 @@ Viralt/
 ```mermaid
 flowchart LR
     user(["Organizador ou participante"])
+    ai(["Assistente de IA<br/>(cliente MCP)"])
 
     subgraph Frontend
         web["viralt-web<br/>React + nginx"]
@@ -134,6 +137,7 @@ flowchart LR
 
     subgraph Backend
         api["viralt-api<br/>.NET 8 REST + GraphQL"]
+        mcp["viralt-mcp<br/>servidor MCP"]
     end
 
     subgraph Dados
@@ -147,12 +151,14 @@ flowchart LR
 
     user -->|HTTPS| web
     web -->|"/api e /graphql"| api
+    ai -->|"/mcp + token vrt_pat_"| mcp
+    mcp -->|"REST e /graphql<br/>(repassa o token)"| api
     api -->|EF Core| db
     api -->|HTTPS| mail
     api -->|HTTPS| s3
 ```
 
-O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/graphql` e `/health` para a API e o resto para o nginx do frontend. No ambiente local, o `nginx.conf` da imagem web faz o proxy de `/api/` e `/graphql` para o container `viralt-api`.
+O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/graphql` e `/health` para a API e o resto para o nginx do frontend. No ambiente local, o `nginx.conf` da imagem web faz o proxy de `/api/` e `/graphql` para o container `viralt-api`. O `/mcp` vai para o `viralt-mcp` (no cluster, por um Ingress próprio; no ambiente local, na porta 5100), que não tem banco nem secrets e chama a API com o token do assistente.
 
 ---
 
@@ -163,7 +169,8 @@ O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/gr
 | [`frontend/README.md`](frontend/README.md) | Detalhes do frontend: scripts, variáveis, estrutura e build |
 | [`docs/design/README.md`](docs/design/README.md) | Design system "Viralt — noite em ascensão" (tema escuro, paleta da logo, Fredoka + Figtree) |
 | [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) de e-mail (confirmar e-mail e convidar amigos) e do Instagram (sistema de honra com "Abrir no Instagram" + "Já fiz"), regras de cumprimento, mapa de complexidade do catálogo, respostas, envios e exportação para o organizador e fluxo de criação em 7 passos |
-| [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md) | E-mails transacionais: os 8 modelos, pasta de modelos e como editar, links e validade, confirmação da conta e do participante, campanha que exige confirmação, convites por e-mail, limites de envio, falhas do provedor e configuração |
+| [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md) | Servidor MCP e tokens de acesso: arquitetura, tokens, como conectar cada assistente, as 42 ferramentas, limites, erros, logs e regra de manutenção |
+| [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md) | E-mails transacionais: os 9 modelos, pasta de modelos e como editar, links e validade, confirmação da conta e do participante, campanha que exige confirmação, convites por e-mail, limites de envio, falhas do provedor e configuração |
 | [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md) | Upload de imagens da campanha: formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, modo e camada do fundo |
 | [`docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md`](docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md) | Especificação funcional da plataforma |
 | [`deploy/k8s/README.md`](deploy/k8s/README.md) | Deploy e operação no cluster Kubernetes |
@@ -191,6 +198,8 @@ Preencha o `.env`. As principais variáveis são:
 | `S3_BUCKET_NAME`, `S3_PREFIX`, `S3_REGION`, `S3_SERVICE_URL`, `S3_PUBLIC_BASE_URL` | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl` | Armazenamento de imagens no DigitalOcean Spaces. Os padrões já vêm preenchidos (bucket `emagine`, prefixo `viralt/`, região `nyc3`, endpoint `https://nyc3.digitaloceanspaces.com`, URL pública `https://emagine.nyc3.digitaloceanspaces.com`) |
 | `VIRALT_S3_ACCESS_KEY`, `VIRALT_S3_SECRET_KEY` | `S3__AccessKey`, `S3__SecretKey` | Credenciais do S3 (secrets, só no `.env`). Não há S3 falso ou local: o ambiente local grava no bucket real, sob `viralt/`, então as chaves são necessárias para enviar imagens. Os nomes antigos `S3_ACCESS_KEY` / `S3_SECRET_KEY` ainda são aceitos como fallback. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md#configuração) |
 | `API_PORT`, `APP_PORT`, `VITE_API_URL` | — | Portas publicadas e URL da API usada no build do frontend |
+| `MCP_PORT` | — | Porta publicada do servidor MCP (padrão `5100`) |
+| `MCP_PUBLIC_URL` | `Mcp__PublicUrl` | Endereço do MCP mostrado na tela "Tokens de acesso" (padrão `http://localhost:5100/mcp`) |
 
 ### Configuração da API (`appsettings` ou variáveis de ambiente)
 
@@ -202,6 +211,7 @@ Preencha o `.env`. As principais variáveis são:
 | `Frontend__BaseUrl` | Origem do frontend, usada em todos os links dos e-mails. Sem ela, os e-mails falham (a ação principal segue) |
 | `Cors__AllowedOrigins` | Lista de origens liberadas no CORS (`Cors__AllowedOrigins__0`, `__1`...) |
 | `Database__MigrateOnStartup` | Aplica as migrations no startup (padrão `false`; `true` no cluster) |
+| `Mcp__PublicUrl` | Endereço público do servidor MCP, devolvido por `GET api/AccessToken/settings` (produção: `https://viralt.emagine.com.br/mcp`) |
 | `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` | E-mail. Sem o token, o envio falha no primeiro uso. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md#configuração) |
 | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento (bucket real do DigitalOcean Spaces em todos os ambientes; só as chaves variam). Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
 
@@ -226,7 +236,10 @@ docker compose logs -f viralt-api
 | Frontend (`viralt-app`) | http://localhost:3000 |
 | API (`viralt-api`) | http://localhost:5000 |
 | Health da API | http://localhost:5000/health |
+| Servidor MCP (`viralt-mcp`) | http://localhost:5100/mcp (health em http://localhost:5100/health) |
 | PostgreSQL (`viralt-db`) | `localhost:5432` |
+
+O `viralt-mcp` não tem banco nem secrets: só recebe `ViraltApi__BaseUrl=http://viralt-api:8080`. Para usar, crie um token em Conta > Tokens de acesso e siga [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md#como-conectar).
 
 | Ação | Comando |
 |---|---|
@@ -250,6 +263,7 @@ cd backend
 dotnet build Viralt.sln
 dotnet ef database update --project Viralt.Infra --startup-project Viralt.API
 dotnet run --project Viralt.API
+dotnet run --project Viralt.Mcp   # opcional: servidor MCP (ViraltApi:BaseUrl aponta para a API)
 ```
 
 Configure `Jwt:Secret` (32 bytes ou mais) no `appsettings.Development.json` local ou na variável de ambiente `Jwt__Secret` antes de subir a API.
@@ -325,6 +339,19 @@ sequenceDiagram
 
 As demais rotas autenticadas (campanhas, ações, campos, prêmios, ganhadores, participantes, envios e o GraphQL admin) só retornam recursos do organizador logado. Um recurso de outro dono responde `404`.
 
+### Tokens de acesso pessoais (MCP)
+
+Além do JWT do login, as rotas autenticadas e o `/graphql` aceitam `Authorization: Bearer vrt_pat_…`, um token pessoal criado pelo organizador para o servidor MCP. Ele gera as mesmas claims do JWT, então valem as mesmas regras de dono. Token inválido, expirado ou revogado → `401` `TOKEN_INVALID`. Algumas rotas exigem a sessão do painel e recusam token com `403` `INTERACTIVE_SESSION_REQUIRED`: `PUT api/auth/me`, `change-password`, `resend-confirmation` e `api/AccessToken/*`.
+
+| Método | Rota | Descrição | Auth |
+|---|---|---|---|
+| GET | `/api/AccessToken/settings` | Endereço do MCP, prefixo e limites | Sessão do painel |
+| GET | `/api/AccessToken/list` | Tokens do organizador (só o prefixo, nunca o valor) | Sessão do painel |
+| POST | `/api/AccessToken/insert` | Cria um token (`name`, `expiresAt`); o valor aparece só nesta resposta | Sessão do painel |
+| POST | `/api/AccessToken/revoke/{patId}` | Revoga um token na hora | Sessão do painel |
+
+Detalhes em [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md).
+
 ### Indicação
 
 O link de indicação é `/c/{slug}?ref={código}`, em que o código é o **código público** do participante (`referralLink` na resposta de `POST /api/Public/register`). O token secreto do participante nunca aparece no link e não é aceito como código de indicação.
@@ -340,6 +367,7 @@ O link de indicação é `/c/{slug}?ref={código}`, em que o código é o **cód
 - **Código secreto** das tarefas: conferido só no servidor e nunca enviado à página pública nem ao GraphQL. Após 5 erros seguidos, o participante espera 10 minutos.
 - **Mensagens genéricas** no login e na recuperação de senha, sem revelar se o e-mail existe.
 - **Isolamento por organizador** em todas as rotas autenticadas.
+- **Tokens de acesso (MCP)**: o banco guarda só o hash SHA-256; o valor aparece uma única vez. O MCP limita 60 chamadas por minuto por token e bloqueia por 5 minutos o IP com 10 tokens inválidos em 1 minuto. Os logs registram só o prefixo do token.
 
 ---
 
@@ -357,7 +385,8 @@ flowchart LR
     deploy -->|falha| undo["kubectl rollout undo"]
 ```
 
-- **Imagens**: `ghcr.io/emaginebr/viralt-api` e `ghcr.io/emaginebr/viralt-web`, com a tag `sha-<commit>`.
+- **Imagens**: `ghcr.io/emaginebr/viralt-api`, `ghcr.io/emaginebr/viralt-web` e `ghcr.io/emaginebr/viralt-mcp`, com a tag `sha-<commit>`.
+- **MCP**: `https://viralt.emagine.com.br/mcp`, por um Ingress próprio (`ingress-stream.yaml`, sem buffer e com timeouts longos). Sem secrets.
 - **API**: porta 8080, health em `/health` (inclui o banco). Aplica as migrations no startup com `Database__MigrateOnStartup=true`.
 - **Web**: nginx não root na porta 8080, health em `/healthz`. É construída com `VITE_API_URL` vazio (mesma origem).
 - **Secrets**: criados pela pipeline a partir dos secrets `VIRALT_*` do environment `production` do GitHub. Nenhuma credencial é versionada.

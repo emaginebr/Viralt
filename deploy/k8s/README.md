@@ -3,7 +3,8 @@
 Cluster DOKS `do-nyc2-emagine-k8s`, namespace `viralt`. Tráfego: **Cloudflare** (TLS público,
 proxy) → **Cloudflare Tunnel compartilhado** `emagine-k8s` (pods `cloudflared` no namespace
 `cloudflared`, conexão de saída, sem IP público nem Load Balancer) → **ingress-nginx compartilhado**
-(interno, Service ClusterIP, HTTP) → Services `viralt-api` (8080) e `viralt-web` (80 → container
+(interno, Service ClusterIP, HTTP) → Services `viralt-api` (8080), `viralt-mcp` (8080, servidor MCP
+da feature 013) e `viralt-web` (80 → container
 8080, nginx não root). O banco PostgreSQL é externo ao cluster (gerenciado da DigitalOcean ou
 instância existente) e é pré-requisito operacional: a connection string vem do secret.
 
@@ -46,9 +47,13 @@ cliente → Cloudflare (HTTPS, Always Use HTTPS, Redirect Rule do www)
         → túnel emagine-k8s → pods cloudflared
         → http://ingress-nginx-controller.ingress-nginx.svc.cluster.local:80
         → Ingress viralt (/api, /graphql e /health → viralt-api:8080; / → viralt-web:80)
+        → Ingress viralt-stream (/mcp → viralt-mcp:8080, sem buffer)
 ```
 
-- Sem rotas SSE/streaming: não há `ingress-stream.yaml`.
+- `ingress-stream.yaml` (Ingress `viralt-stream`): só `/mcp` → `viralt-mcp`, com `proxy-buffering`
+  desligado e timeouts longos (o Streamable HTTP do MCP pode responder em SSE). O MCP não tem banco
+  nem secrets (ConfigMap `viralt-mcp-env`: `ViraltApi__BaseUrl=http://viralt-api:8080`) e chama a
+  API pelo Service interno; o `/health` dele é só da probe, não é publicado.
 - O frontend é construído com `VITE_API_URL` vazio (mesma origem): o próprio Ingress envia `/api` e
   `/graphql` para a API. Os proxies `/api/` e `/graphql` do `frontend/nginx.conf` só servem ao
   `docker-compose.yml` local.
@@ -122,7 +127,7 @@ export KUBECONFIG="$HOME/.kube/do-nyc2-emagine-k8s.kubeconfig"
 
 Só manual (um push em `main` não publica): Actions → **Deploy Production** → `ref` = `main` (ou
 uma tag). A pipeline roda os testes (`dotnet test` em `backend/`, `npm ci && npm test && npm run
-build` em `frontend/`), publica as imagens `ghcr.io/emaginebr/viralt-api` e `viralt-web` com as
+build` em `frontend/`), publica as imagens `ghcr.io/emaginebr/viralt-api`, `viralt-web` e `viralt-mcp` com as
 tags `sha-<commit>`, `<ref>` e, em `main`, `latest`, cria os Secrets do cluster, aplica
 `deploy/k8s/viralt` e espera o rollout. Se o rollout falhar, a pipeline imprime o diagnóstico
 (describe e logs) e faz `kubectl rollout undo` para a revisão de antes do deploy em cada
@@ -180,7 +185,7 @@ proxies de outros servidores e remover do GitHub os secrets do deploy antigo (ex
 | Deploy | manual: Actions → Deploy Production (`ref`) |
 | Atenção no rollback | as migrations rodam no startup e não são desfeitas: voltar a uma imagem anterior a uma migration só é seguro se o schema novo for compatível com ela |
 | Rollback rápido | Deploy Production com a tag anterior e `skip_tests=true` (a imagem já existe, o build é pulado) |
-| Rollback de emergência | `kubectl -n viralt rollout undo deployment/viralt-api` (e `viralt-web`) |
+| Rollback de emergência | `kubectl -n viralt rollout undo deployment/viralt-api` (e `viralt-web`, `viralt-mcp`) |
 | Logs | `kubectl -n viralt logs deploy/viralt-api --tail=200 -f` |
 | Status | `kubectl -n viralt get deploy,pods,ingress -o wide` / `kubectl -n viralt describe pod <pod>` |
 | Túnel | `kubectl -n cloudflared logs deploy/cloudflared --tail=50` (erro 1033 na Cloudflare = túnel sem conector) |

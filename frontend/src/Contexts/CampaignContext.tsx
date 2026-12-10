@@ -15,6 +15,8 @@ interface CampaignContextType {
   listCampaigns: (take: number) => Promise<CampaignListResult>;
   listByUser: (userId: number) => Promise<CampaignListResult>;
   getCampaignById: (id: number) => Promise<CampaignGetResult>;
+  /** Full campaign (REST, with the fields GraphQL hides): base of a full update. */
+  getCampaignFull: (id: number) => Promise<CampaignGetResult>;
   insertCampaign: (data: CampaignInsertInfo) => Promise<CampaignGetResult>;
   updateCampaign: (data: CampaignUpdateInfo) => Promise<CampaignGetResult>;
   deleteCampaign: (id: number) => Promise<StatusResult>;
@@ -53,6 +55,11 @@ export const CampaignProvider = ({ children }: PropsWithChildren) => {
 
   const getCampaignById = useCallback(async (id: number): Promise<CampaignGetResult> => {
     try { setError(null); return await campaignService.getById(id); }
+    catch (err) { return handleError(err); }
+  }, []);
+
+  const getCampaignFull = useCallback(async (id: number): Promise<CampaignGetResult> => {
+    try { setError(null); return await campaignService.getFull(id); }
     catch (err) { return handleError(err); }
   }, []);
 
@@ -123,7 +130,7 @@ export const CampaignProvider = ({ children }: PropsWithChildren) => {
 
   const value: CampaignContextType = {
     campaigns, selectedCampaign, loading, error,
-    listCampaigns, listByUser, getCampaignById, insertCampaign, updateCampaign, deleteCampaign,
+    listCampaigns, listByUser, getCampaignById, getCampaignFull, insertCampaign, updateCampaign, deleteCampaign,
     loadCampaigns, loadCampaignsByUser, setSelectedCampaign, clearError,
   };
 

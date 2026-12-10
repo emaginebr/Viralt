@@ -73,6 +73,7 @@ const ROUTES = [
   '/account/edit-account',
   '/account/recovery-password',
   '/account/change-password',
+  '/account/access-tokens',
   '/account/reset-password',
   '/account/reset-password?token=abc',
   '/account/confirm-email?code=abc',
@@ -117,6 +118,7 @@ const PROTECTED_ROUTES = [
   '/admin/dashboard',
   '/account/edit-account',
   '/account/change-password',
+  '/account/access-tokens',
 ];
 
 /** Stores a valid (non-expired) organizer session, as the login does. */

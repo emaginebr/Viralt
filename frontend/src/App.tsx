@@ -8,6 +8,7 @@ import { PrizeProvider } from './Contexts/PrizeContext';
 import { CampaignEntryProvider } from './Contexts/CampaignEntryContext';
 import { WinnerProvider } from './Contexts/WinnerContext';
 import { PublicCampaignProvider } from './Contexts/PublicCampaignContext';
+import { AccessTokenProvider } from './Contexts/AccessTokenContext';
 import RouteFallback from './Components/RouteFallback';
 import RequireAuth from './Components/RequireAuth';
 import { ConfirmProvider } from './Components/ui/ConfirmModal';
@@ -19,6 +20,7 @@ const Layout = lazy(() => import('./Components/Layout'));
 const HomePage = lazy(() => import('./Pages/HomePage'));
 const UserPage = lazy(() => import('./Pages/UserPage'));
 const PasswordPage = lazy(() => import('./Pages/PasswordPage'));
+const AccessTokenPage = lazy(() => import('./Pages/AccessTokenPage'));
 const LoginPage = lazy(() => import('./Pages/LoginPage'));
 const RecoveryPage = lazy(() => import('./Pages/RecoveryPage'));
 const ResetPasswordPage = lazy(() => import('./Pages/ResetPasswordPage'));
@@ -37,7 +39,7 @@ const ConfirmAccountEmailPage = lazy(() => import('./Pages/ConfirmAccountEmailPa
 
 /**
  * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Campaign →
- * Client → Prize → CampaignEntry → Winner → PublicCampaign.
+ * Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
  */
 function App() {
   return (
@@ -49,6 +51,7 @@ function App() {
               <CampaignEntryProvider>
                 <WinnerProvider>
                   <PublicCampaignProvider>
+                    <AccessTokenProvider>
                     <ConfirmProvider>
                       <Suspense fallback={<RouteFallback />}>
                         <Routes>
@@ -71,6 +74,8 @@ function App() {
                               </Route>
                               <Route path="account/edit-account" element={<UserPage />} />
                               <Route path="account/change-password" element={<PasswordPage />} />
+                              {/* Feature 013: personal access tokens + MCP "how to use" */}
+                              <Route path="account/access-tokens" element={<AccessTokenPage />} />
                             </Route>
                             <Route path="account">
                               <Route index element={<LoginPage />} />
@@ -90,6 +95,7 @@ function App() {
                         </Routes>
                       </Suspense>
                     </ConfirmProvider>
+                    </AccessTokenProvider>
                     <Toaster />
                   </PublicCampaignProvider>
                 </WinnerProvider>

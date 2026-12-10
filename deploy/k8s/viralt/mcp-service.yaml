@@ -1,0 +1,17 @@
+# Só o ingress fala com o MCP (ClusterIP): por isso ele pode confiar em X-Forwarded-For (bloqueio
+# por IP, research R5).
+apiVersion: v1
+kind: Service
+metadata:
+  name: viralt-mcp
+  labels:
+    app: viralt-mcp
+spec:
+  type: ClusterIP
+  selector:
+    app: viralt-mcp
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

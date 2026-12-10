@@ -61,10 +61,16 @@ public static class EmailTemplateIds
     public const string FRIEND_INVITE = "friend-invite";
     /// <summary>Winner, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>prizeTitle</c>.</summary>
     public const string WINNER_NOTIFICATION = "winner-notification";
+    /// <summary>
+    /// Organizer, pt/en/es (sent in pt, like every organizer e-mail; feature 013): <c>name</c>,
+    /// <c>tokenName</c>, <c>tokenPrefix</c>, <c>expiresAt</c>, <c>days</c>, <c>manageUrl</c>.
+    /// </summary>
+    public const string ACCESS_TOKEN_EXPIRING = "access-token-expiring";
 
     public static readonly IReadOnlyList<string> ALL = new[]
     {
         ACCOUNT_WELCOME, ACCOUNT_CONFIRM_EMAIL, PASSWORD_RESET, PASSWORD_CHANGED,
-        PARTICIPANT_CONFIRM_EMAIL, PARTICIPANT_WELCOME, FRIEND_INVITE, WINNER_NOTIFICATION
+        PARTICIPANT_CONFIRM_EMAIL, PARTICIPANT_WELCOME, FRIEND_INVITE, WINNER_NOTIFICATION,
+        ACCESS_TOKEN_EXPIRING
     };
 }

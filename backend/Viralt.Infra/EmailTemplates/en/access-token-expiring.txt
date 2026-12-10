@@ -1,0 +1,14 @@
+Your access token is about to expire
+
+{{#name}}Hi, {{name}}!{{/name}}{{^name}}Hi!{{/name}} An access token of your account expires in {{days}} days. After that, the AI assistants that use this token can no longer access your account.
+
+Name: {{tokenName}}
+Starts with: {{tokenPrefix}}…
+Expires on: {{expiresAt}}
+
+To keep using your assistant, create a new token in Account > Access tokens and replace the token in the assistant settings. If you no longer use this token, there is nothing to do.
+
+Manage your tokens at:
+{{manageUrl}}
+
+Viralt never asks for the value of your token by email. Do not share tokens with anyone.

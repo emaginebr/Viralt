@@ -38,6 +38,7 @@ env:
   NAMESPACE: viralt
   API_IMAGE: ghcr.io/emaginebr/viralt-api
   WEB_IMAGE: ghcr.io/emaginebr/viralt-web
+  MCP_IMAGE: ghcr.io/emaginebr/viralt-mcp
 
 jobs:
   # Backend: Viralt.sln (testes xUnit em Viralt.Tests; o teste S3Integration é pulado sem
@@ -63,6 +64,10 @@ jobs:
           dotnet restore Viralt.sln
           dotnet build Viralt.sln --configuration Release --no-restore
           dotnet test Viralt.Tests/Viralt.Tests.csproj --configuration Release --no-build
+          # Testes do servidor MCP (feature 013), quando o projeto existir na solução.
+          if [[ -f Viralt.Mcp.Tests/Viralt.Mcp.Tests.csproj ]]; then
+            dotnet test Viralt.Mcp.Tests/Viralt.Mcp.Tests.csproj --configuration Release --no-build
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -181,8 +186,12 @@ jobs:
           SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
-          for name in api web; do
-            if [[ "$name" == "api" ]]; then image="$API_IMAGE"; else image="$WEB_IMAGE"; fi
+          for name in api web mcp; do
+            case "$name" in
+              api) image="$API_IMAGE" ;;
+              web) image="$WEB_IMAGE" ;;
+              mcp) image="$MCP_IMAGE" ;;
+            esac
             if docker manifest inspect "$image:sha-$SHA" > /dev/null 2>&1; then
               echo "$image:sha-$SHA já existe — build pulado."
               echo "$name=true" >> "$GITHUB_OUTPUT"
@@ -192,7 +201,7 @@ jobs:
           done
 
       - name: Setup Buildx
-        if: ${{ steps.exists.outputs.api != 'true' || steps.exists.outputs.web != 'true' }}
+        if: ${{ steps.exists.outputs.api != 'true' || steps.exists.outputs.web != 'true' || steps.exists.outputs.mcp != 'true' }}
         uses: docker/setup-buildx-action@v3
 
       - name: Build e push — API
@@ -226,6 +235,21 @@ jobs:
             ${{ steps.meta.outputs.latest == 'true' && format('{0}:latest', env.WEB_IMAGE) || '' }}
           cache-from: type=gha,scope=viralt-web
           cache-to: type=gha,mode=max,scope=viralt-web
+
+      # Servidor MCP (feature 013): mesmo contexto da API (backend/), Dockerfile próprio.
+      - name: Build e push — MCP
+        if: ${{ steps.exists.outputs.mcp != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Viralt.Mcp/Dockerfile
+          push: true
+          tags: |
+            ${{ env.MCP_IMAGE }}:sha-${{ steps.meta.outputs.sha }}
+            ${{ env.MCP_IMAGE }}:${{ steps.meta.outputs.reftag }}
+            ${{ steps.meta.outputs.latest == 'true' && format('{0}:latest', env.MCP_IMAGE) || '' }}
+          cache-from: type=gha,scope=viralt-mcp
+          cache-to: type=gha,mode=max,scope=viralt-mcp
 
   deploy:
     name: Deploy no Kubernetes
@@ -362,14 +386,15 @@ jobs:
           if command -v kustomize > /dev/null 2>&1; then
             kustomize edit set image "$API_IMAGE=$API_IMAGE:sha-$SHA"
             kustomize edit set image "$WEB_IMAGE=$WEB_IMAGE:sha-$SHA"
+            kustomize edit set image "$MCP_IMAGE=$MCP_IMAGE:sha-$SHA"
           else
             echo "kustomize não encontrado no runner; usando sed no kustomization.yaml."
-            for image in "$API_IMAGE" "$WEB_IMAGE"; do
+            for image in "$API_IMAGE" "$WEB_IMAGE" "$MCP_IMAGE"; do
               sed -i "\#- name: ${image}\$#{n;s#newTag: .*#newTag: sha-${SHA}#}" kustomization.yaml
             done
           fi
           rendered="$(kubectl kustomize .)"
-          for image in "$API_IMAGE" "$WEB_IMAGE"; do
+          for image in "$API_IMAGE" "$WEB_IMAGE" "$MCP_IMAGE"; do
             if ! grep -qF "image: $image:sha-$SHA" <<< "$rendered"; then
               echo "::error::A imagem $image:sha-$SHA não aparece nos manifestos renderizados."
               exit 1
@@ -382,7 +407,7 @@ jobs:
       - name: Revisões antes do deploy
         run: |
           set -euo pipefail
-          for deploy in viralt-api viralt-web; do
+          for deploy in viralt-api viralt-web viralt-mcp; do
             rev="$(kubectl -n "$NAMESPACE" get deployment "$deploy" \
               -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}' 2>/dev/null || true)"
             var="REV_BEFORE_$(printf '%s' "${deploy#viralt-}" | tr '[:lower:]' '[:upper:]')"
@@ -400,6 +425,9 @@ jobs:
       - name: Rollout — frontend
         run: kubectl -n "$NAMESPACE" rollout status deployment/viralt-web --timeout=10m
 
+      - name: Rollout — MCP
+        run: kubectl -n "$NAMESPACE" rollout status deployment/viralt-mcp --timeout=5m
+
       # Diagnóstico do pod novo; o anterior segue atendendo (maxUnavailable: 0). Sem Secrets.
       - name: Diagnóstico da falha
         if: ${{ failure() }}
@@ -409,10 +437,11 @@ jobs:
             exit 0
           fi
           kubectl -n "$NAMESPACE" get pods -o wide || true
-          kubectl -n "$NAMESPACE" describe deploy viralt-api viralt-web || true
-          kubectl -n "$NAMESPACE" describe pods -l 'app in (viralt-api,viralt-web)' || true
+          kubectl -n "$NAMESPACE" describe deploy viralt-api viralt-web viralt-mcp || true
+          kubectl -n "$NAMESPACE" describe pods -l 'app in (viralt-api,viralt-web,viralt-mcp)' || true
           kubectl -n "$NAMESPACE" logs -l app=viralt-api --tail=100 --all-containers --prefix || true
           kubectl -n "$NAMESPACE" logs -l app=viralt-web --tail=100 --all-containers --prefix || true
+          kubectl -n "$NAMESPACE" logs -l app=viralt-mcp --tail=100 --all-containers --prefix || true
 
       # Rollout falhou depois do apply: volta à revisão de antes do deploy cada Deployment cuja
       # revisão mudou (depois do diagnóstico, para os logs serem do pod novo). Deployment sem
@@ -421,7 +450,7 @@ jobs:
       - name: Rollback (rollout undo)
         if: ${{ failure() && steps.apply.outcome == 'success' }}
         run: |
-          for deploy in viralt-api viralt-web; do
+          for deploy in viralt-api viralt-web viralt-mcp; do
             var="REV_BEFORE_$(printf '%s' "${deploy#viralt-}" | tr '[:lower:]' '[:upper:]')"
             before="${!var:-}"
             now="$(kubectl -n "$NAMESPACE" get deployment "$deploy" \
@@ -455,7 +484,7 @@ jobs:
             echo "- URL: https://viralt.emagine.com.br"
             echo "- Ref: \`$INPUT_REF\`"
             echo "- Commit: \`$SHA\`"
-            echo "- Imagens: \`$API_IMAGE:sha-$SHA\`, \`$WEB_IMAGE:sha-$SHA\`"
+            echo "- Imagens: \`$API_IMAGE:sha-$SHA\`, \`$WEB_IMAGE:sha-$SHA\`, \`$MCP_IMAGE:sha-$SHA\`"
             echo "- Tag da ref (aplicada quando a imagem foi gerada nesta execução): \`$REFTAG\`"
             echo "- Disparado por: \`$ACTOR\`"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: tokens de acesso e Como usar (MCP) | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: expandem as classes de Button/Badge/Card/Input de components.md e access-tokens.md. */
+@layer components {
+  .m-focus { @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-primary { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-base font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60; }
+  .m-primary-sm { @apply inline-flex min-h-11 min-w-[6.5rem] cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-transparent px-4 text-base font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline-sm { @apply inline-flex min-h-11 min-w-[6.5rem] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-surface px-3 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-revoke { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-danger bg-transparent px-3 text-sm font-semibold text-danger hover:bg-danger-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-danger { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-danger px-4 text-base font-semibold text-danger-foreground hover:bg-danger-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-icon-btn { @apply inline-grid size-11 shrink-0 cursor-pointer place-items-center rounded-md bg-transparent text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap; }
+  .m-card { @apply rounded-lg border border-border bg-surface shadow-sm; }
+  .m-label { @apply text-sm font-semibold text-foreground; }
+  .m-hint { @apply text-sm text-muted-foreground; }
+  .m-error { @apply flex items-center gap-1.5 text-sm font-medium text-danger; }
+  .m-control { @apply min-h-11 w-full min-w-0 rounded-md border border-input bg-surface px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[invalid=true]:border-danger aria-[invalid=true]:border-2; }
+  .m-pill { @apply flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input bg-surface px-4 text-sm font-semibold text-foreground hover:bg-surface-2 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring; }
+  .m-pill input { @apply sr-only; }
+  .m-pill .m-check { @apply hidden text-primary; }
+  .m-pill:has(:checked) .m-check { @apply inline; }
+  .m-tab { @apply inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-selected:border-primary aria-selected:text-foreground; }
+  .m-code { @apply min-w-0 rounded-md border border-border bg-surface-2; }
+  .m-pre { @apply overflow-x-auto p-3 font-mono text-sm leading-relaxed text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-h3 { @apply font-display text-lg font-semibold; }
+  .m-state { @apply mb-3 text-sm font-semibold text-muted-foreground; }
+  .m-scrim { @apply absolute inset-0 bg-overlay/70; }
+  .m-dialog { @apply relative mx-auto my-6 flex max-h-none w-[calc(100%-1.5rem)] max-w-2xl flex-col rounded-lg border border-border bg-surface shadow-lg; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Viralt · feature 013 · T001</p>
+  <h1 class="font-display text-3xl font-bold">Tokens de acesso e “Como usar” (MCP)</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Especificação em <a class="text-link underline" href="../access-tokens.md">access-tokens.md</a> (textos pt/en/es no §12). Página <code class="font-mono text-sm">/account/access-tokens</code> no tema claro do painel. Quadros A e B usam o mesmo HTML: a lista vira tabela a partir de 768 px (aqui por container query <code class="font-mono text-sm">@3xl/page</code>; no app, <code class="font-mono text-sm">md:</code>). C–D: vazio e limite. E–G: modal Criar (passo 1, erros, passo 2). H: confirmação de revogar.</p>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Interativo: abas do “Como usar”, botões Copiar (anúncio “Copiado” em <code class="font-mono text-sm">aria-live</code>), escolha da expiração (mostra a data personalizada e atualiza o resumo), validação do nome no envio (E) e Revogar (abre a confirmação de H). Data de hoje no mockup: 9 de dez. de 2026.</p>
+</header>
+
+<main class="flex flex-wrap items-start gap-12 px-4 pb-16 sm:px-10">
+  <section class="w-full min-w-0 max-w-[1180px]"><h2 class="m-state">A · página com 4 tokens (um por situação) · 1180 px</h2>
+    <div data-frame data-tpl="tpl-page" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6"></div></section>
+  <section class="w-full min-w-0 max-w-[375px]"><h2 class="m-state">B · mesma página · 375 px (cartões)</h2>
+    <div data-frame data-tpl="tpl-page" class="rounded-lg bg-background p-3 ring-1 ring-border"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="m-state">C · vazio</h2>
+    <div data-frame data-tpl="tpl-empty" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6"></div></section>
+  <section class="w-full min-w-0 max-w-[900px]"><h2 class="m-state">D · limite de 10 ativos atingido</h2>
+    <div data-frame data-tpl="tpl-limit" class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6"></div></section>
+  <section class="w-full min-w-0 max-w-[720px]"><h2 class="m-state">E · modal Criar, passo 1 (padrão 90 dias; experimente “Data personalizada” e enviar sem nome)</h2>
+    <div data-frame data-tpl="tpl-create" class="relative overflow-hidden rounded-lg bg-background ring-1 ring-border"></div></section>
+  <section class="w-full min-w-0 max-w-[720px]"><h2 class="m-state">F · passo 1 com erros: NAME_TOO_LONG, EXPIRES_AT_INVALID e TOO_MANY_TOKENS</h2>
+    <div data-frame data-tpl="tpl-create-errors" class="relative overflow-hidden rounded-lg bg-background ring-1 ring-border"></div></section>
+  <section class="w-full min-w-0 max-w-[720px]"><h2 class="m-state">G · passo 2 “Copie seu token” (blocos já preenchidos)</h2>
+    <div data-frame data-tpl="tpl-created" class="relative overflow-hidden rounded-lg bg-background ring-1 ring-border"></div></section>
+  <section class="w-full min-w-0 max-w-[560px]"><h2 class="m-state">H · confirmar revogação (useConfirm, tone danger)</h2>
+    <div data-frame data-tpl="tpl-revoke" id="revoke-frame" class="relative overflow-hidden rounded-lg bg-background ring-1 ring-border"></div></section>
+</main>
+
+<!-- ================================================================
+     A/B · Página completa
+     ================================================================ -->
+<template id="tpl-page">
+  <div class="@container/page flex flex-col gap-8">
+    <p class="sr-only" aria-live="polite" data-live></p>
+    {HEADER:2}
+    <section class="m-card" aria-labelledby="{F}-list-title">
+      <div class="flex flex-col gap-1 border-b border-border p-5">
+        <h2 id="{F}-list-title" class="font-display text-xl font-semibold">Seus tokens</h2>
+        <p class="m-hint">Só o início de cada token fica guardado. O valor completo aparece uma única vez, ao criar.</p>
+      </div>
+      <div class="p-4 @3xl/page:p-5">{LIST}</div>
+    </section>
+    {HOWTO}
+  </div>
+</template>
+
+<!-- C · vazio -->
+<template id="tpl-empty">
+  <div class="@container/page flex flex-col gap-6">
+    {HEADER:0}
+    <section class="m-card" aria-labelledby="{F}-list-title">
+      <div class="flex flex-col gap-1 border-b border-border p-5">
+        <h2 id="{F}-list-title" class="font-display text-xl font-semibold">Seus tokens</h2>
+        <p class="m-hint">Só o início de cada token fica guardado. O valor completo aparece uma única vez, ao criar.</p>
+      </div>
+      <div class="flex flex-col items-center gap-3 px-5 py-10 text-center">
+        <span class="grid size-14 place-items-center rounded-full bg-primary-subtle text-2xl text-primary" aria-hidden="true"><i class="fa-solid fa-key"></i></span>
+        <h3 class="font-display text-lg font-semibold">Você ainda não tem tokens</h3>
+        <p class="max-w-sm text-sm text-muted-foreground">Crie um token para conectar seu assistente de IA (Claude, Cursor, VS Code…) à sua conta. Veja como usar logo abaixo.</p>
+        <button type="button" class="m-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i>Criar primeiro token</button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<!-- D · limite -->
+<template id="tpl-limit">
+  <div class="@container/page flex flex-col gap-6">
+    {HEADER:10}
+    <section class="m-card" aria-labelledby="{F}-list-title">
+      <div class="flex flex-col gap-1 border-b border-border p-5">
+        <h2 id="{F}-list-title" class="font-display text-xl font-semibold">Seus tokens</h2>
+        <p class="m-hint">Só o início de cada token fica guardado. O valor completo aparece uma única vez, ao criar.</p>
+      </div>
+      <div class="flex flex-col gap-4 p-4 @3xl/page:p-5">
+        <div id="{F}-limit" class="flex gap-3 rounded-md border border-warning/40 bg-warning-subtle p-4 text-foreground">
+          <i class="fa-solid fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i>
+          <div class="min-w-0"><p class="font-semibold">Limite de tokens ativos atingido</p>
+          <p class="text-sm">Você tem 10 tokens ativos, o máximo permitido. Revogue um token que não usa mais para criar outro.</p></div>
+        </div>
+        <p class="text-sm text-muted-foreground"><i class="fa-solid fa-ellipsis mr-1.5" aria-hidden="true"></i>(10 linhas “Ativo” / “Expira em breve” como no quadro A)</p>
+      </div>
+    </section>
+  </div>
+</template>
+
+<!-- E · modal criar, passo 1 -->
+<template id="tpl-create">
+  <div class="m-scrim" aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="{F}-dlg-title" aria-describedby="{F}-dlg-desc" class="m-dialog">
+    <div class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div class="min-w-0">
+        <h2 id="{F}-dlg-title" class="font-display text-xl font-semibold">Criar token de acesso</h2>
+        <p id="{F}-dlg-desc" class="mt-1 text-sm text-muted-foreground">Dê um nome que lembre onde ele será usado e escolha quando ele deve expirar.</p>
+      </div>
+      <button type="button" class="m-icon-btn" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <p class="sr-only" aria-live="polite" data-live></p>
+    <form novalidate data-create-form id="{F}-form" class="flex flex-col gap-5 px-5 py-5">
+      <div data-form-alert hidden></div>
+      {NAME_FIELD}
+      {EXPIRY_FIELD}
+    </form>
+    <div class="flex flex-col-reverse gap-2 border-t border-border px-5 py-4 sm:flex-row sm:justify-end">
+      <button type="button" class="m-outline">Cancelar</button>
+      <button type="submit" form="{F}-form" class="m-primary"><i class="fa-solid fa-key" aria-hidden="true"></i>Criar token</button>
+    </div>
+  </div>
+</template>
+
+<!-- F · passo 1 com erros -->
+<template id="tpl-create-errors">
+  <div class="m-scrim" aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="{F}-dlg-title" class="m-dialog">
+    <div class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div class="min-w-0">
+        <h2 id="{F}-dlg-title" class="font-display text-xl font-semibold">Criar token de acesso</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Dê um nome que lembre onde ele será usado e escolha quando ele deve expirar.</p>
+      </div>
+      <button type="button" class="m-icon-btn" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="flex flex-col gap-5 px-5 py-5">
+      <div role="alert" tabindex="-1" class="flex gap-3 rounded-md border border-danger/40 bg-danger-subtle p-4 text-foreground">
+        <i class="fa-solid fa-circle-exclamation mt-0.5 text-danger" aria-hidden="true"></i>
+        <p class="text-sm">Você já tem 10 tokens ativos. Revogue um token para criar outro.</p>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="{F}-name2" class="m-label">Nome do token <span class="text-danger" aria-hidden="true">*</span></label>
+        <input id="{F}-name2" class="m-control" aria-invalid="true" aria-describedby="{F}-name2-err {F}-name2-hint" required data-text="longName">
+        <p id="{F}-name2-err" class="m-error"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>O nome pode ter no máximo 60 caracteres.</p>
+        <p id="{F}-name2-hint" class="m-hint">Até 60 caracteres. <span class="tabular-nums">64/60</span></p>
+      </div>
+      <fieldset class="flex flex-col gap-2" aria-describedby="{F}-exp2-err">
+        <legend class="m-label mb-2">Expiração</legend>
+        <div class="flex flex-wrap gap-2">
+          <label class="m-pill"><input type="radio" name="{F}-exp2">7 dias</label>
+          <label class="m-pill"><input type="radio" name="{F}-exp2">30 dias</label>
+          <label class="m-pill"><input type="radio" name="{F}-exp2">90 dias</label>
+          <label class="m-pill"><input type="radio" name="{F}-exp2">1 ano</label>
+          <label class="m-pill"><input type="radio" name="{F}-exp2" checked><i class="fa-solid fa-check m-check" aria-hidden="true"></i>Data personalizada</label>
+        </div>
+        <div class="mt-2 flex max-w-xs flex-col gap-1.5">
+          <label for="{F}-date2" class="m-label">Data de expiração</label>
+          <input id="{F}-date2" type="date" class="m-control" min="2026-12-10" max="2027-12-09" value="2026-12-09" aria-invalid="true" aria-describedby="{F}-exp2-err {F}-date2-hint">
+          <p id="{F}-exp2-err" class="m-error"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Escolha uma data de expiração entre amanhã e daqui a 1 ano.</p>
+          <p id="{F}-date2-hint" class="m-hint">Entre amanhã e 9 de dez. de 2027.</p>
+        </div>
+      </fieldset>
+    </div>
+    <div class="flex flex-col-reverse gap-2 border-t border-border px-5 py-4 sm:flex-row sm:justify-end">
+      <button type="button" class="m-outline">Cancelar</button>
+      <button type="button" class="m-primary" disabled><i class="fa-solid fa-key" aria-hidden="true"></i>Criar token</button>
+    </div>
+  </div>
+</template>
+
+<!-- G · passo 2 -->
+<template id="tpl-created">
+  <div class="m-scrim" aria-hidden="true"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="{F}-dlg-title" aria-describedby="{F}-dlg-desc" class="@container/page m-dialog">
+    <p class="sr-only" aria-live="polite" data-live></p>
+    <div class="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+      <div class="min-w-0">
+        <h2 id="{F}-dlg-title" class="font-display text-xl font-semibold">Copie seu token</h2>
+        <p id="{F}-dlg-desc" class="mt-1 text-sm text-muted-foreground">Token “<span data-text="t1name"></span>” criado. Expira em 9 de mar. de 2027.</p>
+      </div>
+      <button type="button" class="m-icon-btn" aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="flex flex-col gap-5 px-5 py-5">
+      <div class="flex gap-3 rounded-md border border-warning/40 bg-warning-subtle p-4 text-foreground">
+        <i class="fa-solid fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i>
+        <div class="min-w-0"><p class="font-semibold">Este valor não será mostrado de novo</p>
+        <p class="text-sm">Copie agora e guarde num lugar seguro, como um gerenciador de senhas. Se perder, revogue este token e crie outro.</p></div>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="{F}-token" class="m-label">Seu token</label>
+        <div class="flex flex-col gap-2 @md/page:flex-row">
+          <input id="{F}-token" readonly spellcheck="false" class="m-control font-mono text-sm" data-select data-text="tokenValue">
+          <button type="button" class="m-primary-sm" data-copy="token" data-copied-msg="Token copiado." aria-label="Copiar token"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copiar</span></button>
+        </div>
+      </div>
+      <div class="flex flex-col gap-3 border-t border-border pt-5">
+        <h3 class="m-h3">Como usar este token</h3>
+        {TABS:real}
+        <p class="text-xs text-muted-foreground">Estes blocos já trazem o seu token. Depois de fechar, eles voltam a mostrar <code class="font-mono">SEU_TOKEN_AQUI</code>.</p>
+      </div>
+    </div>
+    <div class="flex justify-end border-t border-border px-5 py-4">
+      <button type="button" class="m-primary">Concluir</button>
+    </div>
+  </div>
+</template>
+
+<!-- H · confirmar revogação -->
+<template id="tpl-revoke">
+  <div class="m-scrim" aria-hidden="true"></div>
+  <div role="alertdialog" aria-modal="true" aria-labelledby="{F}-rv-title" aria-describedby="{F}-rv-desc" class="m-dialog max-w-md">
+    <div class="flex flex-col gap-4 p-5">
+      <div class="flex items-start gap-4">
+        <span class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-danger-subtle text-xl text-danger" aria-hidden="true"><i class="fa-solid fa-ban"></i></span>
+        <div class="min-w-0">
+          <h2 id="{F}-rv-title" class="font-display text-xl font-semibold break-words">Revogar o token “<span data-rv-name data-text="t1name"></span>”?</h2>
+          <p id="{F}-rv-desc" class="mt-1 text-sm text-muted-foreground">Quem estiver usando este token perde o acesso na hora. Isso não pode ser desfeito.</p>
+        </div>
+      </div>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" class="m-outline">Cancelar</button>
+        <button type="button" class="m-danger">Revogar token</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+  // Valores como chegam da API (não confiáveis): SEMPRE por textContent / value.
+  const MCP_URL = 'https://viralt.emagine.com.br/mcp';
+  const PLACEHOLDER = 'SEU_TOKEN_AQUI';
+  const TOKEN_VALUE = 'vrt_pat_Ab3xQ9mT2kLwV7nR4sZp8cYhE1uJ6fGd0oBiKqNtWy5';
+  const TEXT = {
+    t1name: 'Claude no notebook', t2name: 'Cursor do trabalho', t3name: 'Teste do Claude Desktop', t4name: 'Script antigo de relatórios',
+    tokenValue: TOKEN_VALUE,
+    longName: 'Claude Desktop no computador do escritório da loja do centro 2026',
+  };
+  const TOKENS = [
+    { n: 't1name', p: 'vrt_pat_Ab3x', s: 'active', c: '9 de dez. de 2026', e: '9 de mar. de 2027', u: 'hoje, 14:32' },
+    { n: 't2name', p: 'vrt_pat_Q7mK', s: 'expiring', c: '16 de set. de 2026', e: '14 de dez. de 2026', rel: 'em 5 dias', u: '8 de dez. de 2026, 09:10' },
+    { n: 't3name', p: 'vrt_pat_x9Lp', s: 'expired', c: '24 de nov. de 2026', e: '1 de dez. de 2026', since: 'em 1 de dez. de 2026', u: null },
+    { n: 't4name', p: 'vrt_pat_7tRw', s: 'revoked', c: '2 de out. de 2026', e: '2 de out. de 2027', since: 'em 20 de nov. de 2026', u: '19 de nov. de 2026, 22:47' },
+  ];
+  const BADGE = {
+    active: ['bg-success-subtle text-success', 'fa-circle-check', 'Ativo'],
+    expiring: ['bg-warning-subtle text-warning', 'fa-clock', 'Expira em breve'],
+    expired: ['bg-muted text-foreground', 'fa-calendar-xmark', 'Expirado'],
+    revoked: ['bg-danger-subtle text-danger', 'fa-ban', 'Revogado'],
+  };
+  const badge = (s) => `<span class="m-badge ${BADGE[s][0]}"><i class="fa-solid ${BADGE[s][1]}" aria-hidden="true"></i>${BADGE[s][2]}</span>`;
+  const canRevoke = (t) => t.s === 'active' || t.s === 'expiring';
+  const statusCell = (t) => badge(t.s) + (t.since ? `<span class="mt-1 block text-xs text-muted-foreground">${t.since}</span>` : '');
+  const expiresCell = (t) => t.e + (t.rel ? `<span class="block text-xs font-semibold text-warning">${t.rel}</span>` : '');
+  const usedCell = (t) => t.u ? t.u : '<span class="text-muted-foreground">Nunca usado</span>';
+  const revokeBtn = (t, full) => canRevoke(t)
+    ? `<button type="button" class="m-revoke ${full ? 'w-full' : ''}" data-revoke="${t.n}"><i class="fa-solid fa-ban" aria-hidden="true"></i>Revogar<span class="sr-only"> o token <span data-text="${t.n}"></span></span></button>`
+    : '<span class="sr-only">Nenhuma ação</span>';
+
+  const LIST = `
+    <div class="hidden @3xl/page:block">
+      <div class="overflow-x-auto rounded-lg border border-border bg-surface">
+        <table class="w-full text-left text-sm">
+          <caption class="sr-only">Seus tokens de acesso</caption>
+          <thead class="bg-muted text-foreground">
+            <tr>
+              <th scope="col" class="px-4 py-3 font-semibold">Nome</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Prefixo</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Situação</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Criado em</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Expira em</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Último uso</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            ${TOKENS.map((t) => `
+            <tr class="align-top hover:bg-surface-2">
+              <th scope="row" class="max-w-[14rem] px-4 py-3 font-semibold break-words ${canRevoke(t) ? 'text-foreground' : 'text-muted-foreground'}"><span data-text="${t.n}"></span></th>
+              <td class="px-4 py-3"><code class="font-mono text-sm" aria-label="Começa com ${t.p}">${t.p}…</code></td>
+              <td class="px-4 py-3">${statusCell(t)}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${t.c}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${expiresCell(t)}</td>
+              <td class="px-4 py-3">${usedCell(t)}</td>
+              <td class="px-4 py-2 text-right">${revokeBtn(t, false)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <ul class="flex flex-col gap-3 @3xl/page:hidden" aria-label="Seus tokens de acesso">
+      ${TOKENS.map((t) => `
+      <li class="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <h3 class="min-w-0 font-sans text-base font-semibold break-words ${canRevoke(t) ? '' : 'text-muted-foreground'}"><span data-text="${t.n}"></span></h3>
+          ${badge(t.s)}
+        </div>
+        <code class="font-mono text-sm" aria-label="Começa com ${t.p}">${t.p}…</code>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt class="text-muted-foreground">Criado em</dt><dd>${t.c}</dd>
+          <dt class="text-muted-foreground">Expira em</dt><dd>${t.e}${t.rel ? ` <span class="font-semibold text-warning">(${t.rel})</span>` : ''}</dd>
+          ${t.since ? `<dt class="text-muted-foreground">${BADGE[t.s][2]}</dt><dd>${t.since}</dd>` : ''}
+          <dt class="text-muted-foreground">Último uso</dt><dd>${usedCell(t)}</dd>
+        </dl>
+        ${canRevoke(t) ? revokeBtn(t, true) : ''}
+      </li>`).join('')}
+    </ul>`;
+
+  const header = (n) => {
+    const full = n >= 10;
+    return `
+    <div class="flex flex-col gap-4 @2xl/page:flex-row @2xl/page:items-end @2xl/page:justify-between">
+      <div class="min-w-0">
+        <p class="text-sm text-muted-foreground">Conta</p>
+        <h1 class="font-display text-3xl font-bold" tabindex="-1">Tokens de acesso</h1>
+        <p class="mt-1 max-w-2xl text-sm text-muted-foreground">Conecte assistentes de IA à sua conta do Viralt pelo MCP. Cada token tem nome e data de expiração.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="m-badge tabular-nums ${full ? 'bg-warning-subtle text-warning' : 'bg-muted text-foreground'}"><i class="fa-solid ${full ? 'fa-circle-exclamation' : 'fa-key'}" aria-hidden="true"></i>${n} de 10 ativos</span>
+        <button type="button" class="m-primary w-full @sm/page:w-auto" ${full ? 'disabled aria-describedby="{F}-limit"' : ''}><i class="fa-solid fa-plus" aria-hidden="true"></i>Criar token</button>
+      </div>
+    </div>`;
+  };
+
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // Blocos de configuração (contracts/frontend-ui.md). {T} = token ou marcador.
+  const BLOCKS = {
+    cc: 'claude mcp add --transport http viralt {URL} --header "Authorization: Bearer {T}"',
+    cd: '{\n  "mcpServers": {\n    "viralt": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", "{URL}", "--header", "Authorization:${VIRALT_AUTH}"],\n      "env": { "VIRALT_AUTH": "Bearer {T}" }\n    }\n  }\n}',
+    cu: '{\n  "mcpServers": {\n    "viralt": {\n      "url": "{URL}",\n      "headers": { "Authorization": "Bearer {T}" }\n    }\n  }\n}',
+    vs: '{\n  "servers": {\n    "viralt": {\n      "type": "http",\n      "url": "{URL}",\n      "headers": { "Authorization": "Bearer {T}" }\n    }\n  }\n}',
+    ot: 'URL: {URL}\nTransporte: Streamable HTTP\nCabeçalho: Authorization: Bearer {T}',
+  };
+  const fill = (key, tok) => BLOCKS[key].replaceAll('{URL}', MCP_URL).replaceAll('{T}', tok);
+  const codeBlock = (key, label, real) => {
+    const tok = real ? TOKEN_VALUE : PLACEHOLDER;
+    let html = esc(fill(key, tok));
+    if (!real) html = html.replaceAll(PLACEHOLDER, `<mark class="rounded-sm bg-accent-subtle px-0.5 text-foreground">${PLACEHOLDER}</mark>`);
+    return `
+      <figure class="m-code">
+        <div class="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
+          <figcaption class="min-w-0 text-xs font-semibold text-muted-foreground break-words">${label}</figcaption>
+          <button type="button" class="m-outline-sm" data-copy="block" data-block="${key}" data-real="${real ? 1 : 0}" data-copied-msg="Configuração copiada." aria-label="Copiar ${label}"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copiar</span></button>
+        </div>
+        <pre class="m-pre" tabindex="0" role="region" aria-label="${label}">${html}</pre>
+      </figure>`;
+  };
+  const tabs = (real) => {
+    const items = [
+      ['cc', 'Claude Code', `
+        <ol class="flex list-decimal flex-col gap-2 pl-5 text-sm">
+          <li>Crie um token acima e copie o valor.</li>
+          <li>No terminal, rode o comando abaixo (troque o marcador pelo token, se ele aparecer).</li>
+          <li>Abra o Claude Code e digite <code class="font-mono">/mcp</code>: o servidor <b>viralt</b> deve aparecer como conectado.</li>
+        </ol>${codeBlock('cc', 'Comando do Claude Code', real)}`],
+      ['cd', 'Claude Desktop', `
+        <ol class="flex list-decimal flex-col gap-2 pl-5 text-sm">
+          <li>Instale o Node.js 18 ou mais novo (o Claude Desktop usa o conector <code class="font-mono">mcp-remote</code>).</li>
+          <li>No Claude Desktop, abra <b>Configurações › Desenvolvedor › Editar configuração</b>. Isso abre o arquivo <code class="font-mono break-all">claude_desktop_config.json</code>.</li>
+          <li>Cole o bloco abaixo (se o arquivo já tiver <code class="font-mono">mcpServers</code>, acrescente só a entrada <code class="font-mono">viralt</code>) e salve.</li>
+          <li>Feche e abra o Claude Desktop de novo. O Viralt aparece na lista de ferramentas.</li>
+        </ol>${codeBlock('cd', 'Configuração do Claude Desktop (claude_desktop_config.json)', real)}`],
+      ['cu', 'Cursor e VS Code', `
+        <ol class="flex list-decimal flex-col gap-2 pl-5 text-sm">
+          <li><b>Cursor</b>: crie (ou abra) o arquivo <code class="font-mono">.cursor/mcp.json</code> no projeto, ou <code class="font-mono">~/.cursor/mcp.json</code> para todos os projetos, cole o bloco e salve. Em <b>Settings › MCP</b>, o Viralt deve aparecer ativo.</li>
+          <li><b>VS Code</b>: crie (ou abra) <code class="font-mono">.vscode/mcp.json</code> no projeto, cole o segundo bloco, salve e clique em <b>Start</b> acima da entrada <code class="font-mono">viralt</code>. Use o modo <b>Agent</b> do chat.</li>
+        </ol>
+        <h4 class="text-sm font-semibold">Cursor</h4>${codeBlock('cu', 'Configuração do Cursor (.cursor/mcp.json)', real)}
+        <h4 class="text-sm font-semibold">VS Code</h4>${codeBlock('vs', 'Configuração do VS Code (.vscode/mcp.json)', real)}`],
+      ['ot', 'Outro cliente', `
+        <ol class="flex list-decimal flex-col gap-2 pl-5 text-sm">
+          <li>Procure nas configurações do seu assistente a opção de adicionar um servidor MCP remoto (HTTP).</li>
+          <li>Preencha com os dados abaixo.</li>
+          <li>Se o cliente só aceita servidores locais (comando), use o conector <code class="font-mono">mcp-remote</code> como no Claude Desktop.</li>
+        </ol>
+        <dl class="grid grid-cols-1 gap-x-4 gap-y-1 text-sm @md/page:grid-cols-[auto_1fr]">
+          <dt class="text-muted-foreground">Endereço</dt><dd class="font-mono break-all">${MCP_URL}</dd>
+          <dt class="text-muted-foreground">Transporte</dt><dd class="font-mono">Streamable HTTP</dd>
+          <dt class="text-muted-foreground">Cabeçalho</dt><dd class="font-mono break-all">Authorization: Bearer ${real ? TOKEN_VALUE : PLACEHOLDER}</dd>
+        </dl>${codeBlock('ot', 'Dados de conexão', real)}`],
+    ];
+    return `
+      <div data-tabs>
+        <div role="tablist" aria-label="Assistente que você usa" class="flex gap-1 overflow-x-auto border-b border-border">
+          ${items.map(([id, label], i) => `<button type="button" role="tab" id="{F}-tab-${id}" aria-controls="{F}-panel-${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" class="m-tab">${label}</button>`).join('')}
+        </div>
+        ${items.map(([id, , body], i) => `<div role="tabpanel" id="{F}-panel-${id}" aria-labelledby="{F}-tab-${id}" tabindex="0" class="m-focus mt-4 flex flex-col gap-3 rounded-sm" ${i === 0 ? '' : 'hidden'}>${body}</div>`).join('')}
+      </div>`;
+  };
+
+  const HOWTO = `
+    <section class="m-card" aria-labelledby="{F}-howto-title">
+      <div class="border-b border-border p-5">
+        <h2 id="{F}-howto-title" class="flex items-center gap-2 font-display text-xl font-semibold"><i class="fa-solid fa-book-open text-primary" aria-hidden="true"></i>Como usar</h2>
+      </div>
+      <div class="flex flex-col gap-8 p-5">
+        <div class="flex flex-col gap-3">
+          <h3 class="m-h3">O que é o MCP</h3>
+          <p class="max-w-3xl text-sm">O MCP (Model Context Protocol) é um padrão aberto que conecta assistentes de IA a outros sistemas. Com o servidor MCP do Viralt, o assistente opera a sua conta por você, com as mesmas regras e limites do painel. Você pede em linguagem natural e ele usa as ferramentas do Viralt.</p>
+          <h3 class="m-h3 mt-2">O que dá para fazer</h3>
+          <ul class="grid gap-2 text-sm @xl/page:grid-cols-2">
+            <li class="flex gap-2"><i class="fa-solid fa-bullhorn mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Campanhas</b>: listar, criar, editar, duplicar, publicar e excluir</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-list-check mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Tarefas</b> (métodos de pontuar): criar, editar, reordenar e excluir</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-gift mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Prêmios</b> e campos do formulário</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-users mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Participantes</b>: listar, ver ranking, desclassificar e exportar em CSV</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-clipboard-check mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Moderação</b>: aprovar ou recusar envios e ver respostas</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-trophy mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Sorteio</b>: sortear ganhadores e enviar os avisos</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-chart-line mt-0.5 w-4 text-primary" aria-hidden="true"></i><span><b>Números</b> do painel e de cada campanha</span></li>
+          </ul>
+        </div>
+
+        <div class="flex max-w-2xl flex-col gap-1.5">
+          <label for="{F}-url" class="m-label">Endereço do servidor</label>
+          <div class="flex flex-col gap-2 @md/page:flex-row">
+            <input id="{F}-url" readonly spellcheck="false" class="m-control font-mono text-sm" value="${MCP_URL}" data-select aria-describedby="{F}-url-hint">
+            <button type="button" class="m-outline-sm" data-copy="url" data-copied-msg="Endereço copiado." aria-label="Copiar endereço do servidor"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>Copiar</span></button>
+          </div>
+          <p id="{F}-url-hint" class="m-hint">Transporte HTTP (Streamable HTTP). Autenticação pelo cabeçalho Authorization com o seu token.</p>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <h3 class="m-h3">Conectar o seu assistente</h3>
+          ${tabs(false)}
+          <p class="text-xs text-muted-foreground">Troque <code class="font-mono">${PLACEHOLDER}</code> pelo valor do seu token.</p>
+        </div>
+
+        <div class="grid gap-6 @3xl/page:grid-cols-2">
+          <div class="flex flex-col gap-3">
+            <h3 class="m-h3">Exemplos de pedidos</h3>
+            <ul class="flex flex-col gap-2 text-sm">
+              ${['Liste minhas campanhas ativas e quantos participantes cada uma tem.',
+                 'Crie uma campanha de sorteio de um fone de ouvido que termina na sexta às 18h, com as tarefas seguir no Instagram e indicar amigos.',
+                 'Quantos participantes a campanha Black Friday tem? Mostre os 10 primeiros do ranking.',
+                 'Adicione o prêmio “Vale-compras de R$ 100” à campanha Natal 2026.',
+                 'Mostre os envios pendentes da campanha Concurso de Fotos para eu aprovar ou recusar.',
+                 'Sorteie 1 ganhador da campanha Natal 2026 e me mostre quem foi antes de enviar o aviso.',
+                 'Exporte em CSV os inscritos na newsletter da campanha Black Friday.']
+                .map((q) => `<li class="flex gap-2 rounded-md bg-surface-2 px-3 py-2"><i class="fa-regular fa-comment mt-0.5 text-secondary" aria-hidden="true"></i><span>“${q}”</span></li>`).join('')}
+            </ul>
+          </div>
+          <div class="flex flex-col gap-3 self-start rounded-lg border border-border bg-surface-2 p-4">
+            <h3 class="m-h3 flex items-center gap-2"><i class="fa-solid fa-shield-halved text-secondary" aria-hidden="true"></i>Cuidados de segurança</h3>
+            <ul class="flex flex-col gap-3 text-sm">
+              <li class="flex gap-2"><i class="fa-solid fa-user-lock mt-0.5 w-4 text-foreground" aria-hidden="true"></i><span><b>Não compartilhe o token.</b> Quem tiver o valor age como você.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-unlock-keyhole mt-0.5 w-4 text-foreground" aria-hidden="true"></i><span><b>O token dá acesso a toda a sua conta</b>: campanhas, participantes, sorteios e exclusões. O assistente pede confirmação antes de ações que não têm volta, mas a decisão é sua.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-hourglass-half mt-0.5 w-4 text-foreground" aria-hidden="true"></i><span><b>Prefira expiração curta</b> e crie um token por assistente ou computador.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-ban mt-0.5 w-4 text-foreground" aria-hidden="true"></i><span><b>Revogue na hora se ele vazar</b> (por exemplo, se aparecer num repositório ou print). A revogação vale imediatamente.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-key mt-0.5 w-4 text-foreground" aria-hidden="true"></i><span><b>Trocar a senha não revoga os tokens.</b> Revogue os que não reconhecer.</span></li>
+              <li class="flex gap-2"><i class="fa-solid fa-envelope mt-0.5 w-4 text-foreground" aria-hidden="true"></i><span>Avisamos por e-mail 7 dias antes de um token expirar.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>`;
+
+  const NAME_FIELD = `
+      <div class="flex flex-col gap-1.5">
+        <label for="{F}-name" class="m-label">Nome do token <span class="text-danger" aria-hidden="true">*</span></label>
+        <input id="{F}-name" class="m-control" required maxlength="60" autocomplete="off" placeholder="Ex.: Claude no notebook" aria-describedby="{F}-name-hint" data-name>
+        <p id="{F}-name-err" class="m-error" hidden><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>Informe um nome para o token.</p>
+        <p id="{F}-name-hint" class="m-hint">Até 60 caracteres. <span class="tabular-nums" data-count>0/60</span></p>
+      </div>`;
+  const EXPIRY_FIELD = `
+      <fieldset class="flex flex-col gap-2">
+        <legend class="m-label mb-2">Expiração</legend>
+        <div class="flex flex-wrap gap-2">
+          ${[['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['365', '1 ano'], ['custom', 'Data personalizada']]
+            .map(([v, l]) => `<label class="m-pill"><input type="radio" name="{F}-exp" value="${v}" data-exp ${v === '90' ? 'checked' : ''}><i class="fa-solid fa-check m-check" aria-hidden="true"></i>${l}</label>`).join('')}
+        </div>
+        <div class="mt-2 flex max-w-xs flex-col gap-1.5" data-custom hidden>
+          <label for="{F}-date" class="m-label">Data de expiração</label>
+          <input id="{F}-date" type="date" class="m-control" min="2026-12-10" max="2027-12-09" value="2027-03-09" aria-describedby="{F}-date-hint" data-date>
+          <p id="{F}-date-hint" class="m-hint">Entre amanhã e 9 de dez. de 2027.</p>
+        </div>
+        <p class="mt-1 flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite"><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>O token vai expirar em <b class="text-foreground" data-preview>9 de mar. de 2027</b>, às 23:59.</span></p>
+      </fieldset>`;
+
+  // Monta os quadros.
+  document.querySelectorAll('[data-frame]').forEach((frame, i) => {
+    let html = document.getElementById(frame.dataset.tpl).innerHTML
+      .replace(/\{HEADER:(\d+)\}/g, (_, n) => header(Number(n)))
+      .replace('{LIST}', LIST).replace('{HOWTO}', HOWTO)
+      .replace('{TABS:real}', tabs(true))
+      .replace('{NAME_FIELD}', NAME_FIELD).replace('{EXPIRY_FIELD}', EXPIRY_FIELD);
+    frame.insertAdjacentHTML('beforeend', html.replaceAll('{F}', 'f' + i));
+    frame.querySelectorAll('[data-text]').forEach((el) => {
+      if ('value' in el && el.tagName === 'INPUT') el.value = TEXT[el.dataset.text]; else el.textContent = TEXT[el.dataset.text];
+    });
+  });
+
+  const say = (scope, msg) => {
+    const r = scope.querySelector('[data-live]') || document.querySelector('[data-live]');
+    r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 50);
+  };
+  const fmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'UTC' });
+  const TODAY = Date.UTC(2026, 11, 9);
+  const plusDays = (d) => fmt.format(new Date(TODAY + d * 864e5));
+
+  document.addEventListener('focusin', (e) => { if (e.target.matches('[data-select]')) e.target.select(); });
+
+  document.addEventListener('click', async (e) => {
+    // Abas
+    const tab = e.target.closest('[role=tab]');
+    if (tab) {
+      const list = tab.closest('[role=tablist]');
+      list.querySelectorAll('[role=tab]').forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+      return;
+    }
+    // Copiar
+    const btn = e.target.closest('[data-copy]');
+    if (btn) {
+      const kind = btn.dataset.copy;
+      const text = kind === 'token' ? TOKEN_VALUE : kind === 'url' ? MCP_URL
+        : fill(btn.dataset.block, btn.dataset.real === '1' ? TOKEN_VALUE : PLACEHOLDER);
+      const scope = btn.closest('[role=dialog]') || btn.closest('[data-frame]');
+      try { await navigator.clipboard.writeText(text); } catch { /* mockup: anuncia mesmo assim */ }
+      const label = btn.querySelector('span'); const icon = btn.querySelector('i');
+      label.textContent = 'Copiado'; icon.className = 'fa-solid fa-check';
+      say(scope, btn.dataset.copiedMsg);
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => { label.textContent = 'Copiar'; icon.className = 'fa-solid fa-copy'; }, 2000);
+      return;
+    }
+    // Revogar → atualiza o quadro H
+    const rv = e.target.closest('[data-revoke]');
+    if (rv) {
+      const h = document.getElementById('revoke-frame');
+      h.querySelector('[data-rv-name]').textContent = TEXT[rv.dataset.revoke];
+      h.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      h.querySelector('.m-danger').focus({ preventScroll: true });
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.matches('[data-name]')) {
+      const f = e.target.closest('form');
+      f.querySelector('[data-count]').textContent = e.target.value.length + '/60';
+      if (e.target.value.trim()) {
+        e.target.removeAttribute('aria-invalid');
+        f.querySelector('[id$="-name-err"]').hidden = true;
+        e.target.setAttribute('aria-describedby', e.target.id + '-hint');
+      }
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const f = e.target.closest('form'); if (!f) return;
+    if (e.target.matches('[data-exp]') || e.target.matches('[data-date]')) {
+      const v = f.querySelector('[data-exp]:checked').value;
+      f.querySelector('[data-custom]').hidden = v !== 'custom';
+      let label;
+      if (v === 'custom') {
+        const d = f.querySelector('[data-date]').value;
+        label = d ? fmt.format(new Date(d + 'T00:00:00Z')) : '—';
+      } else label = plusDays(Number(v));
+      f.querySelector('[data-preview]').textContent = label;
+    }
+  });
+
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-create-form]'); if (!f) return;
+    e.preventDefault();
+    const name = f.querySelector('[data-name]');
+    if (!name.value.trim()) {
+      const err = f.querySelector('[id$="-name-err"]');
+      err.hidden = false;
+      name.setAttribute('aria-invalid', 'true');
+      name.setAttribute('aria-describedby', err.id + ' ' + name.id + '-hint');
+      name.focus();
+      return;
+    }
+    const dlg = f.closest('[role=dialog]');
+    say(dlg.closest('[data-frame]'), 'Mockup: aqui o modal passa ao passo 2 (quadro G).');
+    document.querySelector('[data-tpl="tpl-created"]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+</script>
+</body>
+</html>

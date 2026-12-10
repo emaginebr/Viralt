@@ -43,4 +43,10 @@ public interface IEmailNotificationService
     /// as notified after the provider accepted the e-mail); it is also logged without the body.
     /// </summary>
     Task SendWinnerNotificationAsync(Client client, Campaign campaign, Prize prize);
+
+    /// <summary>
+    /// <c>access-token-expiring</c> (feature 013): a personal access token expires in
+    /// <paramref name="days"/> days. Link only to the token page; never the token value.
+    /// </summary>
+    Task<bool> SendAccessTokenExpiringAsync(User user, PersonalAccessToken token, int days);
 }

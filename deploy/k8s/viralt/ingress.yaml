@@ -3,8 +3,8 @@
 # - Só o host principal. O www NÃO entra aqui nem no túnel: uma Redirect Rule da Cloudflare faz o
 #   301 www → viralt.emagine.com.br na borda. Não use `from-to-www-redirect`: atrás do túnel ele gera
 #   https://viralt.emagine.com.br:80/.
-# - O Viralt não tem rotas SSE/streaming, por isso não há ingress-stream.yaml. Se surgirem, elas
-#   vão num Ingress separado (anotações de buffer/timeout valem por objeto Ingress).
+# - Rotas com streaming (/mcp, servidor MCP da feature 013) ficam em ingress-stream.yaml, Ingress
+#   separado (anotações de buffer/timeout valem por objeto Ingress); /mcp NÃO entra aqui.
 # - proxy-body-size 10m: upload de imagens das campanhas (/api/Image).
 # - `pathType: Prefix` casa por SEGMENTO (/api casa /api e /api/x, não /apix). Para caminhos que
 #   não são um segmento inteiro, liste cada caminho exato com Prefix, por exemplo:

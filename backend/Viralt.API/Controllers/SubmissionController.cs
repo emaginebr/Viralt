@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Viralt.Domain.Interfaces.Services;
@@ -61,13 +60,4 @@ public class SubmissionController : ViraltControllerBase
             return HandleException(ex);
         }
     }
-}
-
-public class ModerateSubmissionRequest
-{
-    [JsonPropertyName("submissionId")]
-    public long SubmissionId { get; set; }
-
-    [JsonPropertyName("status")]
-    public int Status { get; set; }
 }

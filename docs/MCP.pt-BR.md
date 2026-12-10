@@ -1,0 +1,414 @@
+# Servidor MCP e tokens de acesso
+
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 42 ferramentas, limites, erros, logs e a regra de manutenção.
+
+**Created:** 2026-12-09
+**Last Updated:** 2026-12-09
+
+---
+
+## Sumário
+
+1. [O que é](#o-que-é)
+2. [Arquitetura](#arquitetura)
+3. [Tokens de acesso pessoais](#tokens-de-acesso-pessoais)
+4. [Como conectar](#como-conectar)
+5. [Ferramentas](#ferramentas)
+6. [Limites](#limites)
+7. [Erros](#erros)
+8. [Logs](#logs)
+9. [Regra de manutenção](#regra-de-manutenção)
+10. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+
+---
+
+## O que é
+
+O **servidor MCP** (Model Context Protocol) deixa o organizador operar a própria conta do Viralt a partir de assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou qualquer cliente MCP): criar e editar campanhas, tarefas, prêmios e campos do formulário, enviar imagens, consultar números e participantes, moderar envios, sortear e avisar ganhadores.
+
+- O acesso é feito por um **token de acesso pessoal** (`vrt_pat_…`), criado pelo organizador em **Conta > Tokens de acesso** (`/account/access-tokens`).
+- Toda ferramenta age **em nome do dono do token**, com as mesmas regras, validações, códigos de erro e limites do painel. Registro de outro organizador responde "não encontrado".
+- O MCP é só para o **organizador**. Ações do participante (inscrever-se, cumprir tarefas, votar, convidar), cadastro, login, senha, confirmação de e-mail e gestão de tokens ficam de fora.
+- A tela "Tokens de acesso" tem a seção **Como usar**, com o endereço do servidor e os blocos de configuração prontos para copiar.
+
+| Ambiente | Endereço do MCP |
+|---|---|
+| Local (Docker Compose) | `http://localhost:5100/mcp` |
+| Produção | `https://viralt.emagine.com.br/mcp` |
+
+---
+
+## Arquitetura
+
+O MCP é um serviço separado (`backend/Viralt.Mcp`, container `viralt-mcp`) que funciona como **cliente da API**:
+
+- **Sem banco e sem secrets**: não recebe connection string, `Jwt__Secret`, chaves do S3 nem da MailerSend. A única configuração é o endereço da API (`ViraltApi__BaseUrl`).
+- Cada ferramenta chama a API do Viralt por HTTP, **repassando o token** recebido do cliente no cabeçalho `Authorization: Bearer`. Quem valida o token é a API.
+- Leituras usam as consultas fixas do GraphQL admin (`/graphql`) e os `GET` REST; escritas usam os `POST`/`DELETE` REST. O assistente nunca envia GraphQL livre.
+- Referencia só `Viralt.DTO` (contratos JSON). Nenhuma regra de negócio é duplicada.
+- Transporte **Streamable HTTP**, modo **stateless** (SDK oficial `ModelContextProtocol.AspNetCore`), em `POST /mcp`. `GET /health` responde `200` sem chamar a API.
+- Se o MCP cair, a API e o painel continuam funcionando.
+
+```mermaid
+flowchart LR
+    cliente(["Cliente MCP<br/>(Claude, Cursor, VS Code...)"])
+    mcp["viralt-mcp<br/>/mcp (sem banco, sem secrets)"]
+    api["viralt-api<br/>REST + GraphQL"]
+    db[("PostgreSQL")]
+
+    cliente -->|"Authorization: Bearer vrt_pat_..."| mcp
+    mcp -->|"repassa o token<br/>(REST e /graphql)"| api
+    api -->|"valida o token e aplica as regras"| db
+```
+
+No cluster, `/mcp` fica num Ingress separado (`deploy/k8s/viralt/ingress-stream.yaml`, objeto `viralt-stream`), no mesmo host do Viralt, com respostas sem buffer, timeouts longos (o Streamable HTTP pode responder em `text/event-stream`) e `proxy-body-size 10m` (a imagem vai em base64 no corpo). O `/health` do MCP não é publicado; `/health` continua sendo o da API.
+
+---
+
+## Tokens de acesso pessoais
+
+### Formato e armazenamento
+
+- Valor: `vrt_pat_` + 32 bytes aleatórios em base64url, **51 caracteres** no total. O prefixo fixo facilita a detecção em varreduras de segredos.
+- O banco (tabela `personal_access_tokens`) guarda só o **hash SHA-256** (`token_hash`, índice único) e o **prefixo de exibição** (`token_prefix`, os 12 primeiros caracteres, por exemplo `vrt_pat_Ab3x`).
+- O valor completo aparece **uma única vez**, na resposta da criação. Depois a tela mostra só o prefixo.
+
+### Regras
+
+| Regra | Valor |
+|---|---|
+| Nome | 1 a 60 caracteres |
+| Expiração | Obrigatória: de **1 hora** a **366 dias** a partir de agora (a tela oferece 7, 30, 90 dias, 1 ano ou data personalizada). Não existe token sem expiração |
+| Tokens ativos por organizador | Até **10** (`TOO_MANY_TOKENS` acima disso) |
+| Revogação | Imediata e definitiva; vale na chamada seguinte. Revogar de novo é idempotente |
+| Situação | Ativo, Expira em breve (≤ 7 dias), Expirado, Revogado |
+| Último uso | Atualizado com precisão de minutos |
+| Aviso por e-mail | `access-token-expiring`, **7 dias antes** da expiração, uma vez por token (veja [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#aviso-de-expiração-de-token-de-acesso)) |
+| Troca de senha | Os tokens continuam válidos (são independentes da senha) |
+| Conta removida ou inativa | Todos os tokens deixam de funcionar |
+
+Erros da criação (`400`, com `code`): `NAME_REQUIRED`, `NAME_TOO_LONG`, `EXPIRES_AT_INVALID`, `TOO_MANY_TOKENS`.
+
+### Autenticação na API
+
+A API tem um esquema `PersonalAccessToken` ao lado do JWT do painel. Um policy scheme escolhe pelo cabeçalho: `Bearer vrt_pat_…` vai para o token pessoal; o resto, para o JWT. O token gera as **mesmas claims** do JWT (`sub`, `email`, `name`, mais `auth_method = pat` e `pat_id`), então `User.GetUserId()`, `[Authorize]`, o GraphQL e o escopo por dono funcionam sem mudança.
+
+Token inválido, expirado, revogado ou de usuário inexistente recebe sempre a mesma resposta: `401` com `WWW-Authenticate: Bearer error="invalid_token"` e `code: TOKEN_INVALID` ("Token inválido, expirado ou revogado. Crie um novo em Conta > Tokens de acesso.").
+
+### Rotas que exigem a sessão do painel
+
+Estas rotas usam a política `InteractiveSession` (só JWT do login). Chamadas com token pessoal recebem `403` `INTERACTIVE_SESSION_REQUIRED`:
+
+| Método | Rota |
+|---|---|
+| PUT | `api/auth/me` |
+| POST | `api/auth/change-password` |
+| POST | `api/auth/resend-confirmation` |
+| * | `api/AccessToken/*` (`settings`, `list`, `insert`, `revoke/{patId}`) |
+
+Um token, portanto, nunca cria, lista nem revoga tokens. `GET api/auth/me` aceita token (ferramenta `account_get_profile`).
+
+### Endpoints de gestão
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `api/AccessToken/settings` | `mcpUrl` (de `Mcp__PublicUrl`), `tokenPrefix`, `maxActive` (10), `maxDays` (366) |
+| GET | `api/AccessToken/list` | Tokens do organizador, mais recentes primeiro, com `activeCount` (nunca o valor nem o hash) |
+| POST | `api/AccessToken/insert` | `{ name, expiresAt }` → `{ token, value }`; único momento em que `value` existe |
+| POST | `api/AccessToken/revoke/{patId}` | Revoga; token de outro organizador → `404` |
+
+---
+
+## Como conectar
+
+Troque `SEU_TOKEN` pelo valor copiado na criação e `{mcpUrl}` pelo endereço do ambiente (`http://localhost:5100/mcp` ou `https://viralt.emagine.com.br/mcp`). Logo após criar um token, a tela "Como usar" já mostra os blocos preenchidos.
+
+### Claude Code
+
+```bash
+claude mcp add --transport http viralt {mcpUrl} --header "Authorization: Bearer SEU_TOKEN"
+```
+
+### Claude Desktop
+
+Em `claude_desktop_config.json`, pelo conector `mcp-remote` (via `npx`, exige Node.js):
+
+```json
+{
+  "mcpServers": {
+    "viralt": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "{mcpUrl}", "--header", "Authorization:${VIRALT_AUTH}"],
+      "env": { "VIRALT_AUTH": "Bearer SEU_TOKEN" }
+    }
+  }
+}
+```
+
+O cabeçalho vai pela variável de ambiente `VIRALT_AUTH` porque o Windows quebra o argumento no espaço de `Bearer SEU_TOKEN` (recomendação do README do `mcp-remote`). Funciona igual no macOS e no Linux. Reinicie o Claude Desktop depois de salvar.
+
+### Cursor
+
+Em `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "viralt": {
+      "url": "{mcpUrl}",
+      "headers": { "Authorization": "Bearer SEU_TOKEN" }
+    }
+  }
+}
+```
+
+### VS Code
+
+Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
+
+```json
+{
+  "servers": {
+    "viralt": {
+      "type": "http",
+      "url": "{mcpUrl}",
+      "headers": { "Authorization": "Bearer SEU_TOKEN" }
+    }
+  }
+}
+```
+
+### Outro cliente MCP
+
+- URL: `{mcpUrl}`
+- Transporte: **Streamable HTTP**
+- Cabeçalho: `Authorization: Bearer SEU_TOKEN`
+
+### Cuidados de segurança
+
+- O token dá acesso a **toda a conta**: não compartilhe e não versione arquivos de configuração com ele.
+- Prefira expiração curta e um token por assistente/computador (nomes como "Claude no notebook").
+- Se vazar, revogue na hora em Conta > Tokens de acesso.
+
+---
+
+## Ferramentas
+
+São **42 ferramentas**. Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+
+Convenções:
+
+- **Listas** aceitam `skip` (padrão 0) e `take` (padrão 50, máximo 200) e devolvem `{ items, totalCount, hasMore, nextSkip }`.
+- **Atualizações são patch**: a ferramenta lê o registro atual, aplica só os campos informados e envia o objeto completo ao `update` da API.
+- Resultado em `structuredContent` (JSON camelCase igual ao da API) mais um texto curto. Datas em ISO 8601 UTC.
+- Exportações (participantes e newsletter) voltam como **texto CSV**, nunca como link. O arquivo de envio moderado volta como conteúdo embutido, nunca por endereço público.
+
+Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-mail).
+
+### Conta e números
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `account_get_profile` | L | Perfil do dono do token (id, nome, e-mail, e-mail confirmado, criação) | `GET api/auth/me` |
+| `dashboard_get_analytics` | L | Totais da conta: campanhas ativas, participantes e pontos | GraphQL `dashboardAnalytics` |
+| `campaign_get_analytics` | L | Números de uma campanha: participantes, pontos, visualizações, conversão e indicações | GraphQL `campaignAnalytics` (+ `campaignById`) |
+
+### Campanhas
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `campaigns_list` | L | Lista as campanhas, mais recentes primeiro, com filtros `search` e `status` | GraphQL `campaigns` |
+| `campaign_get` | L | Campanha completa por `campaignId` ou `slug`, com tarefas, campos e prêmios | GraphQL `campaignById` / `campaignBySlug` |
+| `campaign_create` | E | Cria uma campanha não publicada (só `title` é obrigatório) | `POST api/Campaign/insert` |
+| `campaign_update` | E | Altera a campanha (patch) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
+| `campaign_set_published` | E | Publica ou despublica (publicar exige ao menos uma tarefa) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
+| `campaign_duplicate` | E | Cria uma cópia não publicada ("(Copy)", slug novo, contadores zerados) | `POST api/Campaign/duplicate/{id}` |
+| `campaign_delete` | D | Exclui a campanha e as imagens dela | `DELETE api/Campaign/delete/{id}` |
+
+### Tarefas (métodos de pontuar)
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `entry_types_catalog` | L | Tipos de tarefa habilitados, campos exigidos por tipo, únicos e diários | Estático no MCP (`EntryActionTypes.Enabled`, de `Viralt.DTO`) |
+| `entries_list` | L | Tarefas da campanha na ordem salva, com `stats` (aprovados/pendentes/recusados) e o código secreto, como no painel | `GET api/CampaignEntry/list/{campaignId}` |
+| `entry_create` | E | Adiciona uma tarefa (`entryType`, `title`, `entries` + campos do tipo) | `POST api/CampaignEntry/insert` (+ `list`) |
+| `entry_update` | E | Altera uma tarefa (patch) | `GET api/CampaignEntry/list/{campaignId}` + `POST api/CampaignEntry/update` |
+| `entries_reorder` | E | Define a ordem (`[{ entryId, sortOrder }]`) | `POST api/CampaignEntry/reorder` |
+| `entry_delete` | D | Exclui uma tarefa | `DELETE api/CampaignEntry/delete/{id}` |
+
+### Campos do formulário
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `field_create` | E | Adiciona um campo extra ao formulário de inscrição | `POST api/CampaignField/insert` |
+| `field_update` | E | Altera um campo (patch) | GraphQL `campaignById` + `POST api/CampaignField/update` |
+| `field_delete` | D | Exclui um campo | `DELETE api/CampaignField/delete/{id}` |
+
+### Prêmios
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `prizes_list` | L | Prêmios da campanha por `sortOrder` (o cupom não aparece) | GraphQL `prizesByCampaign` (+ `campaignById`) |
+| `prize_create` | E | Adiciona um prêmio (físico, digital ou cupom) | `POST api/Prize/insert` |
+| `prize_update` | E | Altera um prêmio (patch; o cupom é preservado se não informado) | `GET api/Prize/get/{id}` + `POST api/Prize/update` |
+| `prize_delete` | D | Exclui o prêmio (e a imagem, se não for mais usada) | `DELETE api/Prize/delete/{id}` |
+
+### Imagens
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `image_upload_campaign` | E | Envia uma imagem (`fileName` + `contentBase64`; JPG, PNG, GIF ou WEBP, até 5 MB, tipo pelo conteúdo) e devolve `key` e `url`. A `key` vai nos campos de imagem da campanha ou do prêmio | `POST api/Image/campaign` (multipart) |
+
+### Participantes
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `participants_list` | L | Participantes com filtros (`search`, `isWinner`, `isDisqualified`, `emailVerified`) e ordem `recent` ou `points` | GraphQL `clientsByCampaign` (+ `campaignById`) |
+| `participant_get` | L | Um participante (sem e-mail e telefone) | GraphQL `clientById` |
+| `participants_leaderboard` | L | Ranking por pontos, sem desclassificados (`take` ≤ 100, padrão 10) | GraphQL `clientsByCampaign` (+ `campaignById`) |
+| `participants_export` | L | Todos os participantes em CSV (contém dados pessoais) | `GET api/Client/export/{campaignId}` |
+| `participant_disqualify` | D | Desclassifica (fora do sorteio e do ranking) | `POST api/Client/disqualify/{id}` |
+| `participant_delete` | D | Exclui o participante e os dados dele | `DELETE api/Client/delete/{id}` |
+| `answers_list` | L | Respostas das tarefas 7, 8, 22 e 46 (pergunta, código, carteira e pesquisa) | `GET api/Client/answers/{campaignId}` |
+| `newsletter_export` | L | Consentimentos da newsletter (tarefa 4) em CSV | `GET api/Client/newsletter/{campaignId}` |
+
+### Moderação
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `entry_submissions_list` | L | Envios das tarefas moderadas (5 e 16), com filtro `status` 1 aprovado / 2 pendente / 3 recusado | `GET api/Client/submissions/{campaignId}` |
+| `entry_submission_get_file` | L | Arquivo privado do envio (imagem ou PDF, até 10 MB) como conteúdo embutido | `GET api/Client/submission-file/{clientEntryId}` |
+| `entry_submission_approve` | E | Aprova o envio; os pontos entram na hora | `POST api/Client/submissions/{clientEntryId}/approve` |
+| `entry_submission_reject` | D | Recusa o envio com motivo opcional (até 300 caracteres); o participante pode reenviar | `POST api/Client/submissions/{clientEntryId}/reject` |
+| `gallery_submissions_list` | L | Envios da galeria (concursos/UGC) | `GET api/Submission/listbycampaign/{campaignId}` |
+| `gallery_submission_moderate` | E | Aprova (1) ou recusa (2) um envio da galeria | `POST api/Submission/moderate` |
+
+### Ganhadores
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `winners_list` | L | Ganhadores, mais recentes primeiro (método, notificado, resgatado) | GraphQL `winnersByCampaign` (+ `campaignById`) |
+| `winners_draw` | D | Sorteia `winnerCount` ganhadores (1 aleatório ponderado por pontos, 2 ranking) | `POST api/Campaign/draw/{id}` |
+| `winner_notify` | D (envia e-mail) | Avisa um ganhador por e-mail; chamar de novo envia outro | `POST api/Winner/notify/{winnerId}` |
+| `winners_notify_all` | D (envia e-mail) | Avisa todos os ganhadores da campanha | `POST api/Winner/notifyall/{campaignId}` |
+
+### Leituras novas na API
+
+A feature 013 criou duas leituras REST para as ferramentas de patch, porque o GraphQL esconde campos que o `update` precisa receber de volta:
+
+| Rota | Devolve | Usada por |
+|---|---|---|
+| `GET api/Campaign/get/{id}` | `CampaignInfo` completo (inclui senha da página, países permitidos e textos do e-mail de boas-vindas) | `campaign_update`, `campaign_set_published` |
+| `GET api/Prize/get/{id}` | `PrizeInfo` completo (inclui `couponCode`) | `prize_update` |
+
+As duas são escopadas ao dono: registro de outro organizador ou inexistente responde `404`.
+
+### Fora do MCP
+
+`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
+
+---
+
+## Limites
+
+| Limite | Valor | Resposta |
+|---|---|---|
+| Chamadas por token | **60 por minuto** (janela fixa, particionada pelo SHA-256 do token) | `429` `RATE_LIMITED` + `Retry-After` |
+| Tokens inválidos por IP | **10 respostas `401` em 1 minuto** bloqueiam o IP por **5 minutos** | `429` `TOO_MANY_INVALID_TOKENS` + `Retry-After` |
+| Token já recusado pela API | Lembrado por 10 minutos: a próxima chamada com ele recebe `401` sem ir à API | `401` `TOKEN_INVALID` |
+| Paginação | `take` padrão 50, máximo 200 (ranking: padrão 10, máximo 100) | — |
+| Imagem | até 5 MB decodificada | Erro da API |
+
+Os limites ficam no MCP porque é ele quem vê o IP do cliente (a API vê só o IP do pod do MCP). Os contadores são em memória, por réplica. Os limites da própria API continuam valendo.
+
+---
+
+## Erros
+
+Toda falha volta como resultado com `isError: true`, texto `"{code}: {mensagem}"` e `structuredContent { code, mensagem, erros }`, sem detalhes internos.
+
+| `code` | Quando |
+|---|---|
+| `TOKEN_REQUIRED` | Sem cabeçalho `Authorization: Bearer vrt_pat_…` ou com formato inválido (`401` antes de chamar a API) |
+| `TOKEN_INVALID` | Token inválido, expirado ou revogado (`401`); a mensagem orienta a criar outro token |
+| `NOT_FOUND` | `404` da API: registro inexistente ou de outro organizador |
+| `UPSTREAM_ERROR` | `5xx` da API ou falha de rede, sem detalhes |
+| `RATE_LIMITED`, `TOO_MANY_INVALID_TOKENS` | Limites acima |
+| `INVALID_ARGUMENT`, `FILE_TOO_LARGE` | Validação feita no próprio MCP (parâmetro ausente, base64 inválido, arquivo grande) |
+| Códigos da API | Passam sem mudança: os mesmos do painel, por exemplo os do validador de tarefas, `SUBMISSION_PENDING`, `INVALID_SURVEY`, `EXPIRES_AT_INVALID` |
+
+---
+
+## Logs
+
+O MCP registra cada chamada de ferramenta (categoria `Viralt.Mcp.ToolCalls`) com:
+
+```
+MCP tool call token={TokenPrefix} tool={Tool} status={Status} durationMs={DurationMs}
+```
+
+- `token` é só o **prefixo de 12 caracteres** (`vrt_pat_XXXX`); `status` é `ok` ou o código do erro.
+- **Nunca** vão para o log: o valor do token, os argumentos, o conteúdo de arquivos, as respostas nem dados pessoais de participantes. O `HttpClient` do MCP não registra cabeçalhos.
+- Na API, o handler do token registra só o `pat_id`.
+
+---
+
+## Regra de manutenção
+
+**Todo endpoint novo do organizador na API ganha a ferramenta MCP correspondente na mesma entrega** (FR-026). Rotas que ficam de fora de propósito entram na lista de exclusões com o motivo.
+
+- O mapa único ferramenta → rotas fica em `backend/Viralt.Mcp/Tools/ToolRouteMap.cs` (`Tools` e `Excluded`); as rotas REST são as constantes de `backend/Viralt.Mcp/Api/ApiRoutes.cs`.
+- O teste **`RouteCoverageTests`** (`Viralt.Mcp.Tests`) lê por reflexão todas as rotas `[Authorize]` dos controllers da API e **falha** se aparecer rota que não está em `ToolRouteMap.Tools` nem em `ToolRouteMap.Excluded`.
+
+Passo a passo para um endpoint novo:
+
+1. Crie a constante da rota em `ApiRoutes.cs`.
+2. Crie a ferramenta em `backend/Viralt.Mcp/Tools/` (nome `snake_case` `<área>_<ação>`, descrição e parâmetros em inglês, anotações `ReadOnly`/`Destructive`/`Idempotent` corretas).
+3. Registre-a em `ToolRouteMap.Tools` (ou, se for fora do escopo, em `Excluded` com o motivo).
+4. Atualize a tabela de [Ferramentas](#ferramentas) deste documento.
+5. Rode `dotnet test`.
+
+---
+
+## Referência para desenvolvimento
+
+### Execução local
+
+```bash
+# Docker (no WSL2): sobe banco, API, web e MCP
+docker compose up -d --build
+curl http://localhost:5100/health
+
+# Sem Docker
+cd backend
+dotnet run --project Viralt.Mcp
+```
+
+O serviço `viralt-mcp` do `docker-compose.yml` publica `${MCP_PORT:-5100}:8080` e aponta para `ViraltApi__BaseUrl=http://viralt-api:8080`. Para inspecionar as ferramentas, use o MCP Inspector contra `http://localhost:5100/mcp` com o cabeçalho `Authorization`.
+
+### Configuração
+
+| Chave | Onde | Uso |
+|---|---|---|
+| `ViraltApi__BaseUrl` | MCP | Endereço interno da API (compose: `http://viralt-api:8080`) |
+| `Mcp__PublicUrl` | API | Endereço público do MCP mostrado na tela de tokens (`GET api/AccessToken/settings`); no `.env`, `MCP_PUBLIC_URL` (padrão `http://localhost:5100/mcp`); no cluster, configmap da API |
+| `MCP_PORT` | `.env` | Porta local do MCP (padrão `5100`) |
+
+### Arquivos principais
+
+| Camada | Arquivo |
+|---|---|
+| Servidor MCP | `backend/Viralt.Mcp/Program.cs` |
+| Repasse do token e formato | `backend/Viralt.Mcp/Auth/BearerPassthrough.cs` |
+| Limites | `backend/Viralt.Mcp/Limits/McpLimits.cs`, `AuthFailureTracker.cs` |
+| Cliente da API, rotas e consultas | `backend/Viralt.Mcp/Api/ViraltApiClient.cs`, `ApiRoutes.cs`, `GraphQLQueries.cs` |
+| Ferramentas e mapa de rotas | `backend/Viralt.Mcp/Tools/*Tools.cs`, `ToolRouteMap.cs` |
+| Catálogo de tipos de tarefa | `backend/Viralt.Mcp/Catalog/EntryTypesCatalog.cs` |
+| Log das chamadas | `backend/Viralt.Mcp/Logging/ToolCallLogger.cs` |
+| Token: modelo, serviço e validador | `backend/Viralt.Domain/Models/PersonalAccessToken.cs`, `Services/AccessTokenService.cs`, `Validators/AccessTokenInsertValidator.cs` |
+| Autenticação na API | `backend/Viralt.API/Auth/` |
+| Endpoints de tokens | `backend/Viralt.API/Controllers/AccessTokenController.cs` |
+| Aviso de expiração | `backend/Viralt.API/Services/AccessTokenExpiryNoticeService.cs` |
+| Tela "Tokens de acesso" | `frontend/src/Pages/AccessTokenPage/` (design em `docs/design/access-tokens.md`) |
+| Container e cluster | `backend/Viralt.Mcp/Dockerfile`, `docker-compose.yml`, `deploy/k8s/viralt/ingress-stream.yaml` |
+| Especificação | `specs/013-mcp-server/` |
