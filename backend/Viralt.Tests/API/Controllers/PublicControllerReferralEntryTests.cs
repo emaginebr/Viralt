@@ -34,7 +34,7 @@ public class PublicControllerReferralEntryTests : IDisposable
 
         _sut = new PublicController(
             new ClientService(clientRepository, campaignRepository),
-            new CampaignService(campaignRepository, new BrandRepository(_db.Context), campaignEntryRepository, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator()),
+            new CampaignService(campaignRepository, new BrandRepository(_db.Context), campaignEntryRepository, new UserRepository(_db.Context), new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator()),
             new ReferralService(new ReferralRepository(_db.Context), clientRepository),
             new EntryCompletionService(clientRepository, campaignEntryRepository, campaignRepository, new ClientEntryRepository(_db.Context)),
             new Mock<ICampaignViewRepository<CampaignView>>().Object,

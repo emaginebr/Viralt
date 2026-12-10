@@ -7,9 +7,12 @@ import { cn } from './ui/cn';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
 /** Organizer routes get the panel shell (sidebar); the rest gets the public header. */
-const PANEL_PREFIXES = ['/campaigns', '/admin'];
+const PANEL_PREFIXES = ['/campaigns', '/admin', '/account/access-tokens'];
 
-const getLayoutVariant = (path: string): HeaderVariant =>
+/** Campaign builder for a new campaign: it renders the "Confirme seu e-mail" notice itself. */
+const NEW_CAMPAIGN_PATH = /^\/campaigns\/new\/?$/;
+
+const getLayoutVariant =(path: string): HeaderVariant =>
   PANEL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? 'panel' : 'public';
 
 /**
@@ -55,7 +58,8 @@ const Layout = () => {
     <div className={shellClasses}>
       <Header variant={variant} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar} />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-        {variant === 'panel' && (
+        {/* `/campaigns/new` shows its own notice (creating a campaign needs a confirmed e-mail). */}
+        {variant === 'panel' && !NEW_CAMPAIGN_PATH.test(pathname) && (
           // Feature 010 (components.md §35.3): above the page h1 while the e-mail is not confirmed.
           // Same width and padding as PageContainer; empty (hidden) once the e-mail is confirmed.
           <div className="mx-auto w-full max-w-7xl px-4 pt-6 empty:hidden sm:px-6 lg:px-8 lg:pt-8">

@@ -1,3 +1,4 @@
+using Viralt.Tests.Helpers;
 using Moq;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Models;
@@ -30,7 +31,7 @@ public class CampaignPublishTests
         _campaignRepo.Setup(r => r.Insert(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _campaignRepo.Setup(r => r.Update(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _entryRepo.Setup(r => r.ListEntries(It.IsAny<long>())).Returns(new List<CampaignEntry>());
-        _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
+        _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
     }
 
     private void GivenStoredCampaign(bool isPublished) =>

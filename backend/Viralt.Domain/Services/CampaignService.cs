@@ -14,11 +14,13 @@ public class CampaignService : ICampaignService
     public const string BRAND_NOT_FOUND = "Marca não encontrada";
     public const string PUBLISH_WITHOUT_ENTRIES = "A campanha precisa de ao menos um método de pontuar para ser publicada.";
     public const string INVALID_CAMPAIGN = "Campanha inválida";
+    public const string EMAIL_NOT_CONFIRMED = "Confirme seu e-mail para criar campanhas.";
     public const string PUBLISH_CALENDAR_WITHOUT_END = "A ação \"Adicionar à agenda\" precisa do fim do evento ou da data de término da campanha.";
 
     private readonly ICampaignRepository<Campaign> _repository;
     private readonly IBrandRepository<Brand> _brandRepository;
     private readonly ICampaignEntryRepository<CampaignEntry> _entryRepository;
+    private readonly IUserRepository<User> _userRepository;
     private readonly IImageAppService _imageAppService;
     private readonly ICampaignImageCleanupService _imageCleanup;
     private readonly IValidator<CampaignInfo> _validator;
@@ -27,6 +29,7 @@ public class CampaignService : ICampaignService
         ICampaignRepository<Campaign> repository,
         IBrandRepository<Brand> brandRepository,
         ICampaignEntryRepository<CampaignEntry> entryRepository,
+        IUserRepository<User> userRepository,
         IImageAppService imageAppService,
         ICampaignImageCleanupService imageCleanup,
         IValidator<CampaignInfo> validator)
@@ -34,6 +37,7 @@ public class CampaignService : ICampaignService
         _repository = repository;
         _brandRepository = brandRepository;
         _entryRepository = entryRepository;
+        _userRepository = userRepository;
         _imageAppService = imageAppService;
         _imageCleanup = imageCleanup;
         _validator = validator;
@@ -47,6 +51,7 @@ public class CampaignService : ICampaignService
     /// </param>
     private CampaignInfo Insert(CampaignInfo dto, long userId, bool validateImages)
     {
+        EnsureEmailConfirmed(userId);
         Validate(dto);
         if (validateImages)
             ValidateImages(dto, null, userId);
@@ -105,6 +110,8 @@ public class CampaignService : ICampaignService
 
     public CampaignInfo Duplicate(long campaignId, long userId)
     {
+        // Checked before reading the source: an unconfirmed organizer gets the same 403 for any id.
+        EnsureEmailConfirmed(userId);
         var existing = MapToDto(_repository.GetOwnedCampaign(campaignId, userId));
 
         existing.CampaignId = 0;
@@ -116,6 +123,18 @@ public class CampaignService : ICampaignService
         existing.ViewCount = 0;
 
         return Insert(existing, userId, validateImages: false);
+    }
+
+    /// <summary>
+    /// Creating a campaign (insert or duplicate) requires a confirmed account e-mail. Read from the
+    /// database on every call (never from a token claim): the organizer may confirm after logging in.
+    /// Editing, publishing and deleting existing campaigns are not affected.
+    /// </summary>
+    private void EnsureEmailConfirmed(long userId)
+    {
+        var user = _userRepository.GetByIdAsync(userId).GetAwaiter().GetResult();
+        if (user == null || !user.EmailConfirmed)
+            throw new ForbiddenException(EMAIL_NOT_CONFIRMED, CampaignCodes.EMAIL_NOT_CONFIRMED);
     }
 
     public void Delete(long campaignId, long userId)

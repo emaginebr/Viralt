@@ -85,7 +85,9 @@ public sealed class CampaignTools : ToolBase
 
     [McpServerTool(Name = "campaign_create", Title = "Create campaign", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a campaign as a draft (not published). Only title is required; defaults: giveaway type (entryType 1), status 2, name and e-mail required, 1 winner. " +
-                 "Then add entry methods (entry_create), prizes (prize_create) and publish with campaign_set_published. Returns the created campaign (with campaignId and slug).")]
+                 "Then add entry methods (entry_create), prizes (prize_create) and publish with campaign_set_published. Returns the created campaign (with campaignId and slug). " +
+                 "Requires a confirmed account e-mail: otherwise the API refuses with code EMAIL_NOT_CONFIRMED (403); ask the user to confirm the e-mail " +
+                 "(link sent on sign-up, or resend it in the Viralt panel) and try again.")]
     public Task<CallToolResult> CampaignCreate(
         [Description("Campaign fields. title is required.")] CampaignInput campaign,
         CancellationToken cancellationToken = default) => Run(async () =>
@@ -166,7 +168,9 @@ public sealed class CampaignTools : ToolBase
     });
 
     [McpServerTool(Name = "campaign_duplicate", Title = "Duplicate campaign", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates an unpublished copy of a campaign (title + \" (Copy)\", new slug, counters reset). Returns the new campaign.")]
+    [Description("Creates an unpublished copy of a campaign (title + \" (Copy)\", new slug, counters reset). Returns the new campaign. " +
+                 "Requires a confirmed account e-mail: otherwise the API refuses with code EMAIL_NOT_CONFIRMED (403); ask the user to confirm the e-mail " +
+                 "(link sent on sign-up, or resend it in the Viralt panel) and try again.")]
     public Task<CallToolResult> CampaignDuplicate(
         [Description("Id of the campaign to copy (from campaigns_list).")] long campaignId,
         CancellationToken cancellationToken = default) => Run(async () =>

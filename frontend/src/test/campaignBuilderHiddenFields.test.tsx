@@ -128,6 +128,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../hooks/useCampaign', () => ({ useCampaign: () => mocks.campaign }));
 vi.mock('../hooks/usePrize', () => ({ usePrize: () => mocks.prize }));
 vi.mock('../hooks/useCampaignEntry', () => ({ useCampaignEntry: () => mocks.entry }));
+// Organizer with a confirmed e-mail (editing is never blocked anyway).
+vi.mock('../hooks/useAuth', () => {
+  const auth = {
+    isAuthenticated: true,
+    emailConfirmed: true,
+    user: { userId: 1, name: 'Ana', email: 'ana@example.com', emailConfirmed: true },
+    resendConfirmation: vi.fn(),
+    loadProfile: vi.fn(async () => ({ sucesso: true, mensagem: null, erros: null, status: 200 })),
+  };
+  return { useAuth: () => auth, default: () => auth };
+});
 
 const STEPS = ['basic', 'entries', 'prizes', 'login', 'appearance', 'settings', 'review'];
 

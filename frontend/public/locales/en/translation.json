@@ -14,14 +14,16 @@
     "languageCurrent": ", language: {{language}}. Change language",
     "signIn": "Sign in",
     "groups": {
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "account": "Account"
     },
     "nav": {
       "home": "Home",
       "myCampaigns": "My campaigns",
       "dashboard": "Dashboard",
       "campaigns": "Campaigns",
-      "newCampaign": "New campaign"
+      "newCampaign": "New campaign",
+      "accessTokens": "Access tokens"
     }
   },
   "footer": {
@@ -148,6 +150,16 @@
     "newTitle": "New campaign",
     "editTitle": "Edit campaign",
     "pageDescription": "Fill in the steps and publish when you are ready.",
+    "emailRequired": {
+      "description": "One step left before you create your first campaign.",
+      "title": "Confirm your email to create campaigns",
+      "text": "We sent a confirmation link to {{email}}. Open the email and click the link, then come back here to create the campaign.",
+      "checkAgain": "I have confirmed",
+      "checking": "Checking…",
+      "stillPending": "Your email is not confirmed yet. Open the link we sent or ask for a new email.",
+      "checkFailed": "We could not check right now. Check your connection and try again.",
+      "back": "Back to campaigns"
+    },
     "stepsLabel": "Campaign steps",
     "stepComplete": "complete",
     "stepError": "has errors",

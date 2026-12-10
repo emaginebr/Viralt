@@ -14,14 +14,16 @@
     "languageCurrent": ", idioma: {{language}}. Trocar idioma",
     "signIn": "Entrar",
     "groups": {
-      "campaigns": "Campanhas"
+      "campaigns": "Campanhas",
+      "account": "Conta"
     },
     "nav": {
       "home": "Início",
       "myCampaigns": "Minhas campanhas",
       "dashboard": "Painel",
       "campaigns": "Campanhas",
-      "newCampaign": "Nova campanha"
+      "newCampaign": "Nova campanha",
+      "accessTokens": "Tokens de acesso"
     }
   },
   "footer": {
@@ -148,6 +150,16 @@
     "newTitle": "Nova campanha",
     "editTitle": "Editar campanha",
     "pageDescription": "Preencha as etapas e publique quando estiver pronto.",
+    "emailRequired": {
+      "description": "Falta um passo antes de criar sua primeira campanha.",
+      "title": "Confirme seu e-mail para criar campanhas",
+      "text": "Enviamos um link de confirmação para {{email}}. Abra o e-mail e clique no link; depois volte aqui para criar a campanha.",
+      "checkAgain": "Já confirmei",
+      "checking": "Verificando…",
+      "stillPending": "Seu e-mail ainda não foi confirmado. Abra o link que enviamos ou peça um novo e-mail.",
+      "checkFailed": "Não foi possível verificar agora. Verifique a conexão e tente de novo.",
+      "back": "Voltar para campanhas"
+    },
     "stepsLabel": "Etapas da campanha",
     "stepComplete": "concluída",
     "stepError": "com erros",

@@ -3,7 +3,7 @@
 > Quais e-mails o Viralt envia, quando e para quem; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador e do participante; convites por e-mail; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
 
 **Created:** 2026-12-07
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-10
 
 ---
 
@@ -190,9 +190,44 @@ O `confirm-email` público **responde sempre `200`**, com `sucesso: false` nos e
 ## Confirmação da conta do organizador
 
 - Coluna `users.email_confirmed_at` (nula = não confirmado). `login`, `register` e `GET api/auth/me` devolvem `emailConfirmed`.
-- **Contas antigas são confirmadas**: a migration `AddTransactionalEmails` preencheu `email_confirmed_at = created_at` em todas as contas que já existiam.
+- **Contas antigas são confirmadas**: a migration `AddTransactionalEmails` preencheu `email_confirmed_at = created_at` em todas as contas que já existiam. A conta demo do seed (`demo@viralt.local`) também é criada confirmada.
 - **Cadastro**: a conta nasce não confirmada e recebe **um único** e-mail `account-welcome` com o link.
-- **Sem bloqueio**: a falta de confirmação **não impede nada** no painel. O organizador cria e publica campanhas normalmente; só vê o aviso "Confirme seu e-mail" (`Components/EmailConfirmationBanner`) com o botão **Reenviar e-mail de confirmação**. Com `429`, o aviso mostra quanto tempo falta.
+- **Aviso no painel**: enquanto não confirma, o organizador vê o aviso "Confirme seu e-mail" (`Components/EmailConfirmationBanner`) com o botão **Reenviar e-mail de confirmação**. Com `429`, o aviso mostra quanto tempo falta.
+
+### Criar campanha exige e-mail confirmado
+
+Sem e-mail confirmado, o organizador **não cria campanhas**. É a única ação bloqueada pela falta de confirmação.
+
+| Ação | Sem e-mail confirmado |
+|---|---|
+| Criar campanha (`POST api/Campaign/insert`, tool MCP `campaign_create`) | **Bloqueada** |
+| Duplicar campanha (`POST api/Campaign/duplicate/{id}`, tool MCP `campaign_duplicate`) | **Bloqueada** |
+| Editar, publicar, despublicar e excluir campanhas existentes | Liberada |
+| Tarefas, prêmios, campos, imagens, participantes, moderação, sorteio e demais ações | Liberadas |
+
+- **Resposta**: `403` com `{ sucesso: false, mensagem: "Confirme seu e-mail para criar campanhas.", code: "EMAIL_NOT_CONFIRMED" }`.
+- **Leitura do banco**: a API confere `users.email_confirmed_at` no banco a cada pedido, não no token. Por isso, a criação é liberada **logo depois de abrir o link**, sem novo login. A regra vale igual para o JWT do login e para o token pessoal (`vrt_pat_…`) usado pelo MCP.
+- **Troca de e-mail** zera a confirmação (veja abaixo): a criação volta a ficar bloqueada até o organizador confirmar o endereço novo.
+- **No painel**: "Nova campanha" (menu, botões e rota `/campaigns/new`) mostra um aviso com o e-mail da conta e os botões **Reenviar e-mail de confirmação**, **Já confirmei** (recarrega a conta e libera se já confirmou) e **Voltar para campanhas**. Se a confirmação acontecer em outra aba, a página é liberada sozinha. Se o `403` ocorrer ao salvar, aparece um aviso e o formulário é mantido.
+- **Duplicar** existe só pela API e pelo MCP (`campaign_duplicate`); o painel não tem essa ação.
+
+```mermaid
+flowchart TD
+    A[Organizador abre Nova campanha] --> B{E-mail confirmado?}
+    B -- Sim --> C[Construtor liberado]
+    B -- Não --> D[Aviso com o e-mail da conta]
+    D --> E[Reenviar e-mail de confirmação]
+    E --> F[Organizador abre o link]
+    F --> G[Já confirmei ou confirmação em outra aba]
+    G --> C
+    C --> H[Salvar: POST api/Campaign/insert]
+    H --> I{users.email_confirmed_at preenchido?}
+    I -- Sim --> J[Campanha criada]
+    I -- Não --> K[403 EMAIL_NOT_CONFIRMED: aviso, formulário mantido]
+```
+
+### Reenvio e troca de e-mail
+
 - **Reenvio** (`POST api/auth/resend-confirmation`, autenticado): 1 por minuto e 5 por hora por conta, mais a policy `email` por IP. Respostas:
 
 | Situação | Resposta |
@@ -203,7 +238,7 @@ O `confirm-email` público **responde sempre `200`**, com `sucesso: false` nos e
 | Falha do provedor | `502` `SEND_FAILED` |
 
 - **O envio automático consome a vaga do limite**: o e-mail do cadastro e o da troca de e-mail contam como um pedido. Por isso, um reenvio logo depois do cadastro responde `429` com `retryAfterSeconds: 60`.
-- **Troca de e-mail** (`PUT api/auth/me` com endereço diferente): a conta volta a não confirmada, o endereço novo recebe `account-confirm-email` e a tela "Editar conta" avisa "Enviamos um link para o novo e-mail". Um link enviado ao endereço antigo deixa de valer.
+- **Troca de e-mail** (`PUT api/auth/me` com endereço diferente): a conta volta a não confirmada (e a criação de campanhas fica bloqueada até confirmar), o endereço novo recebe `account-confirm-email` e a tela "Editar conta" avisa "Enviamos um link para o novo e-mail". Um link enviado ao endereço antigo deixa de valer.
 - **Página `/account/confirm-email?code=`** (`Pages/ConfirmAccountEmailPage`, pública): chama a API uma vez e mostra carregando, sucesso ou vencido/usado/inválido. Logado, atualiza o estado no `AuthContext` e o aviso some; sem sessão, oferece "Entrar".
 
 ---
@@ -415,6 +450,7 @@ Para testar sem enviar e-mail real, aponte `MailerSend__ApiUrl` para um receptor
 | PUT | `/api/auth/me` | Sim | — | E-mail diferente → `emailConfirmed: false` e `account-confirm-email` |
 | POST | `/api/auth/confirm-email` | Não | `auth` | `{ code }` → `200` / `400` com `code` |
 | POST | `/api/auth/resend-confirmation` | Sim | `email` | Novo link da conta (`200`, `400`, `429`, `502`) |
+| POST | `/api/Campaign/insert`, `/api/Campaign/duplicate/{id}` | Sim | — | Conta sem e-mail confirmado → `403` `EMAIL_NOT_CONFIRMED` |
 | POST | `/api/auth/forgot-password` | Não | `auth` + `email` | `password-reset` |
 | POST | `/api/auth/change-password`, `/api/auth/reset-password` | Sim / Não | — / `auth` | Depois do sucesso, `password-changed` |
 | POST | `/api/Public/register` | Não | — | Aceita `language` (`pt`, `en`, `es`); boas-vindas e/ou confirmação; marca o convite como inscrito |

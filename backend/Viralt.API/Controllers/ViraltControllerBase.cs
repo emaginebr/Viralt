@@ -23,6 +23,13 @@ public abstract class ViraltControllerBase : ControllerBase
     {
         NotFoundException => NotFound(Fail(ex.Message)),
         UnauthorizedException => Unauthorized(Fail(ex.Message)),
+        ForbiddenException forbidden => StatusCode(StatusCodes.Status403Forbidden, new CodedStatusResult
+        {
+            Sucesso = false,
+            Mensagem = forbidden.Message,
+            Code = forbidden.Code,
+            Erros = Array.Empty<string>()
+        }),
         ConflictException { Code: not null } conflict => Conflict(new CodedStatusResult
         {
             Sucesso = false,

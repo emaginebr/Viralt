@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faCircleCheck, faCircleExclamation, faClock, faEnvelopeCircleCheck, faRotateRight,
@@ -189,6 +190,20 @@ export const EmailNoticeBanner = ({
   );
 };
 
+/** Texts of the organizer's re-send (`api/auth/resend-confirmation`), shared by every panel notice. */
+export const accountEmailNoticeTexts = (t: TFunction): EmailNoticeTexts => ({
+  resend: t('auth.confirmEmail.resend'),
+  resending: t('auth.confirmEmail.resending'),
+  resent: t('auth.confirmEmail.resent'),
+  wait: (count) => t('auth.confirmEmail.wait', { count }),
+  availableIn: (time) => t('auth.confirmEmail.availableIn', { time }),
+  ready: t('auth.confirmEmail.ready'),
+  limited: (time) => t('auth.errors.CONFIRMATION_RATE_LIMITED', { time }),
+  failed: t('auth.confirmEmail.resendFailed'),
+  announceSent: t('auth.confirmEmail.announceSent'),
+  announceWait: (count) => t('auth.confirmEmail.announceWait', { count }),
+});
+
 /**
  * Panel notice "Confirme seu e-mail" (components.md §35.3): shown while the organizer's e-mail is not
  * confirmed (`AuthContext.emailConfirmed === false`), with "Reenviar e-mail de confirmação".
@@ -207,18 +222,7 @@ const EmailConfirmationBanner = ({ className }: { className?: string }) => {
 
   if (!isAuthenticated || emailConfirmed !== false) return null;
 
-  const texts: EmailNoticeTexts = {
-    resend: t('auth.confirmEmail.resend'),
-    resending: t('auth.confirmEmail.resending'),
-    resent: t('auth.confirmEmail.resent'),
-    wait: (count) => t('auth.confirmEmail.wait', { count }),
-    availableIn: (time) => t('auth.confirmEmail.availableIn', { time }),
-    ready: t('auth.confirmEmail.ready'),
-    limited: (time) => t('auth.errors.CONFIRMATION_RATE_LIMITED', { time }),
-    failed: t('auth.confirmEmail.resendFailed'),
-    announceSent: t('auth.confirmEmail.announceSent'),
-    announceWait: (count) => t('auth.confirmEmail.announceWait', { count }),
-  };
+  const texts = accountEmailNoticeTexts(t);
 
   return (
     <EmailNoticeBanner

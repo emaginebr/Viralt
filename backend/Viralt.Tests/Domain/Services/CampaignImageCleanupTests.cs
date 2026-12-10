@@ -1,3 +1,4 @@
+using Viralt.Tests.Helpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Viralt.Domain.Exceptions;
@@ -52,7 +53,7 @@ public class CampaignImageCleanupTests
     }
 
     private CampaignService CampaignSut() =>
-        new(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, _image.Object, _cleanup, new CampaignValidator());
+        new(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), _image.Object, _cleanup, new CampaignValidator());
 
     private PrizeService PrizeSut() => new(_prizeRepo.Object, _campaignRepo.Object, _image.Object, _cleanup);
 

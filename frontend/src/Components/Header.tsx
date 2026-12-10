@@ -82,6 +82,18 @@ const PANEL_NAV: NavGroup[] = [
             { to: '/campaigns/new', labelKey: 'layout.nav.newCampaign', icon: faPlus },
         ],
     },
+    {
+        id: 'account',
+        labelKey: 'layout.groups.account',
+        items: [
+            {
+                to: '/account/access-tokens',
+                labelKey: 'layout.nav.accessTokens',
+                icon: faKey,
+                match: startsWith('/account/access-tokens'),
+            },
+        ],
+    },
 ];
 
 const PUBLIC_NAV: NavItem[] = [
