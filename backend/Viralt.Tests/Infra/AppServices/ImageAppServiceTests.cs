@@ -98,13 +98,13 @@ public class ImageAppServiceTests
     }
 
     [Fact]
-    public void UploadFile_ShouldNotSetCannedAcl_WhenUploading()
+    public void UploadFile_ShouldSetPublicReadAcl_WhenUploading()
     {
         // Act
         var request = UploadAndCapture("foto.PNG", out _);
 
         // Assert
-        Assert.Null(request.CannedACL);
+        Assert.Equal(S3CannedACL.PublicRead, request.CannedACL);
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public class ImageAppServiceTests
         var request = Assert.Single(_putRequests);
         Assert.Equal("emagine", request.BucketName);
         Assert.Equal("viralt/" + result.Key, request.Key);
-        Assert.Null(request.CannedACL);
+        Assert.Equal(S3CannedACL.PublicRead, request.CannedACL);
     }
 
     [Fact]

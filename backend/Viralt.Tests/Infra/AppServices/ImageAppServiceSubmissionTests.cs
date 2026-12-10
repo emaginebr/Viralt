@@ -193,11 +193,24 @@ public class ImageAppServiceSubmissionTests
     }
 
     [Fact]
-    public async Task UploadAsync_ShouldStillNotSetAcl_ForCampaignImages()
+    public async Task UploadAsync_ShouldSetPublicReadAcl_ForCampaignImages()
     {
         await CreateSut().UploadAsync(new MemoryStream(PngBytes()), "campaigns/1");
 
-        Assert.Null(Assert.Single(_putRequests).CannedACL);
+        Assert.Equal(S3CannedACL.PublicRead, Assert.Single(_putRequests).CannedACL);
+    }
+
+    [Fact]
+    public async Task UploadSubmissionAsync_ShouldKeepPrivateAcl_WhenCampaignImagesArePublic()
+    {
+        var sut = CreateSut();
+
+        await sut.UploadAsync(new MemoryStream(PngBytes()), "campaigns/1");
+        await sut.UploadSubmissionAsync(new MemoryStream(PngBytes()), Folder);
+
+        Assert.Equal(2, _putRequests.Count);
+        Assert.Equal(S3CannedACL.PublicRead, _putRequests[0].CannedACL);
+        Assert.Equal(S3CannedACL.Private, _putRequests[1].CannedACL);
     }
 
     // ---------- OpenReadAsync ----------

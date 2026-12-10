@@ -22,9 +22,11 @@ namespace Viralt.Infra.AppServices;
 /// <item>idempotent delete and provider errors mapped to <see cref="S3StorageException"/>;</item>
 /// <item>configuration validated on first use (<see cref="S3Setting.Validate"/>), not at startup.</item>
 /// </list>
-/// Campaign images are read publicly through the bucket policy; no ACL is set. Participant files
-/// of the moderated entries (feature 009) are stored with <see cref="S3CannedACL.Private"/> and read
-/// only through <see cref="OpenReadAsync"/>.
+/// Public images (campaign images, user avatars and the legacy <see cref="UploadFile"/>) are stored
+/// with <see cref="S3CannedACL.PublicRead"/>, so the URL from <see cref="GetImageUrl"/> is readable
+/// without a bucket policy (the bucket has none, and the Spaces key can set object ACLs but not bucket
+/// policies). Participant files of the moderated entries (feature 009) are stored with
+/// <see cref="S3CannedACL.Private"/> and read only through <see cref="OpenReadAsync"/>.
 /// </summary>
 public partial class ImageAppService : IImageAppService
 {
@@ -79,6 +81,9 @@ public partial class ImageAppService : IImageAppService
             Key = ToFullKey(key),
             InputStream = body,
             ContentType = type.ContentType,
+            // Public images are served straight from the bucket URL (GetImageUrl); the bucket has no
+            // policy, so the object itself must be publicly readable.
+            CannedACL = S3CannedACL.PublicRead,
             // The stream belongs to the caller (or is our own buffer, disposed below).
             AutoCloseStream = false
         };
