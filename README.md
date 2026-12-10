@@ -211,7 +211,7 @@ Preencha o `.env`. As principais variáveis são:
 | `Frontend__BaseUrl` | Origem do frontend, usada em todos os links dos e-mails. Sem ela, os e-mails falham (a ação principal segue) |
 | `Cors__AllowedOrigins` | Lista de origens liberadas no CORS (`Cors__AllowedOrigins__0`, `__1`...) |
 | `Database__MigrateOnStartup` | Aplica as migrations no startup (padrão `false`; `true` no cluster) |
-| `Mcp__PublicUrl` | Endereço público do servidor MCP, devolvido por `GET api/AccessToken/settings` (produção: `https://viralt.emagine.com.br/mcp`) |
+| `Mcp__PublicUrl` | Endereço público do servidor MCP, devolvido por `GET api/AccessToken/settings` (produção: `https://viralt.site/mcp`) |
 | `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` | E-mail. Sem o token, o envio falha no primeiro uso. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md#configuração) |
 | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento (bucket real do DigitalOcean Spaces em todos os ambientes; só as chaves variam). Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
 
@@ -386,7 +386,7 @@ flowchart LR
 ```
 
 - **Imagens**: `ghcr.io/emaginebr/viralt-api`, `ghcr.io/emaginebr/viralt-web` e `ghcr.io/emaginebr/viralt-mcp`, com a tag `sha-<commit>`.
-- **MCP**: `https://viralt.emagine.com.br/mcp`, por um Ingress próprio (`ingress-stream.yaml`, sem buffer e com timeouts longos). Sem secrets.
+- **MCP**: `https://viralt.site/mcp`, por um Ingress próprio (`ingress-stream.yaml`, sem buffer e com timeouts longos). Sem secrets.
 - **API**: porta 8080, health em `/health` (inclui o banco). Aplica as migrations no startup com `Database__MigrateOnStartup=true`.
 - **Web**: nginx não root na porta 8080, health em `/healthz`. É construída com `VITE_API_URL` vazio (mesma origem).
 - **Secrets**: criados pela pipeline a partir dos secrets `VIRALT_*` do environment `production` do GitHub. Nenhuma credencial é versionada.

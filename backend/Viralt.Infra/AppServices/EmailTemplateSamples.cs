@@ -11,7 +11,7 @@ namespace Viralt.Infra.AppServices;
 /// </summary>
 public static class EmailTemplateSamples
 {
-    public const string SITE_URL = "https://viralt.emagine.com.br";
+    public const string SITE_URL = "https://viralt.site";
     public const string ORGANIZER_NAME = "Marina Costa";
     public const string PARTICIPANT_NAME = "Ana Souza";
     public const string CAMPAIGN_TITLE = "Kit Verão & Praia";

@@ -9,9 +9,10 @@ da feature 013) e `viralt-web` (80 → container
 instância existente) e é pré-requisito operacional: a connection string vem do secret.
 
 Gerado a partir da skill `k8s-deploy` com `APP=viralt`, `PREFIX=VIRALT`, `OWNER=emaginebr`,
-`BACKEND=backend`, `FRONTEND=frontend` e `DOMAIN=viralt.emagine.com.br` (domínio provisório;
-para trocar, ajuste `ingress.yaml`, `Frontend__BaseUrl`/`Cors__AllowedOrigins__0` em
-`viralt/api-configmap.yaml` e a URL do environment em `.github/workflows/deploy-prod.yml`).
+`BACKEND=backend`, `FRONTEND=frontend` e `DOMAIN=viralt.site` (apex; o `www.viralt.site` é só um
+redirect 301 da Cloudflare). Para trocar o domínio, ajuste o host de `viralt/ingress.yaml` e
+`viralt/ingress-stream.yaml`, `Frontend__BaseUrl`/`Cors__AllowedOrigins__0`/`Mcp__PublicUrl` em
+`viralt/api-configmap.yaml` e a URL do environment e do resumo em `.github/workflows/deploy-prod.yml`.
 
 > **A confirmar pelo usuário antes do bootstrap**
 >
@@ -104,7 +105,7 @@ export KUBECONFIG="$HOME/.kube/do-nyc2-emagine-k8s.kubeconfig"
    - confirmar o owner do GHCR e o environment `production` (quadro no início deste arquivo);
    - banco PostgreSQL de produção criado e acessível a partir do cluster;
    - liberar o cluster no firewall do banco (Managed DB: *Trusted sources*), se for o caso;
-   - **anotar o IP do servidor atual** no registro A/AAAA de `viralt.emagine.com.br` (para a reversão);
+   - zona `viralt.site` ativa na Cloudflare (seção "Domínio viralt.site na Cloudflare");
    - conferir a infra compartilhada: `kubectl -n ingress-nginx get deploy` e
      `kubectl -n cloudflared get pods` (2/2 Running).
 2. **Namespace e credencial da pipeline** (gere o kubeconfig num diretório temporário fora do
@@ -139,39 +140,52 @@ Pela linha de comando (inclusive de um branch ainda não mergeado):
 gh workflow run deploy-prod.yml --ref <branch> -f ref=<branch>
 ```
 
-## Troca da origem na Cloudflare
+## Domínio viralt.site na Cloudflare
 
-1. **Validar por dentro** antes da troca, com um pod temporário (sem `--rm`, que perde linhas da
-   saída):
+Produção atende só no apex `viralt.site`. O `www.viralt.site` é um redirect 301 da Cloudflare
+(nunca no túnel nem no Ingress; não use `from-to-www-redirect`). O domínio antigo
+foi aposentado: sem host de transição, sem redirect e sem origem CORS extra.
+Os passos no painel da Cloudflare são feitos pelo usuário.
+
+1. **Validar por dentro** antes de publicar a rota, depois do deploy com o host novo, com um pod
+   temporário (sem `--rm`, que perde linhas da saída):
 
    ```bash
    kubectl -n viralt run routecheck --restart=Never --image=curlimages/curl:8.17.0 --command -- sh -c \
-     "curl -s -H Host:viralt.emagine.com.br -H X-Forwarded-Proto:https http://ingress-nginx-controller.ingress-nginx.svc.cluster.local/healthz"
+     "curl -s -H Host:viralt.site -H X-Forwarded-Proto:https http://ingress-nginx-controller.ingress-nginx.svc.cluster.local/healthz"
    kubectl -n viralt wait --for=jsonpath='{.status.phase}'=Succeeded pod/routecheck --timeout=90s
    kubectl -n viralt logs routecheck
    kubectl -n viralt delete pod routecheck
    ```
 
-2. **www**: verificar **antes** da troca quem faz hoje o redirect `www` → `viralt.emagine.com.br`. Se for o
-   servidor antigo, criar na Cloudflare: Rules → Redirect Rules, Request URL
-   `https://www.viralt.emagine.com.br/*` → `https://viralt.emagine.com.br/${1}`, 301, preservando a query string (o
-   registro do `www` precisa estar proxied); e SSL/TLS → Edge Certificates → **Always Use HTTPS**
-   ligado. O `www` não entra no túnel nem no Ingress.
-3. **Troca** (alguns segundos fora do ar):
-   - Cloudflare → DNS da zona: apagar o registro A/AAAA de `viralt.emagine.com.br` (IP anotado no bootstrap);
-   - Zero Trust → Networks → Tunnels → `emagine-k8s` → **Add route → Published application**:
-     hostname `viralt.emagine.com.br`, Service `HTTP` `ingress-nginx-controller.ingress-nginx.svc.cluster.local:80`;
-   - conferir o CNAME `viralt.emagine.com.br` → `<id-do-túnel>.cfargotunnel.com` (proxied); se o painel não o
-     criar, criar à mão.
-4. **Confirmar que o tráfego chega ao cluster**: o log do ingress deve mostrar o IP público real
-   dos clientes (`kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --since=2m | grep viralt.emagine.com.br`).
-   Resposta com `server: cloudflare` não prova nada: compare com uma rota cujo conteúdo é diferente
-   no servidor antigo. Se a API registrar um IP `10.109.x.x` (pod do cloudflared), o real-ip do
-   ingress não está valendo.
-5. Rodar o roteiro de validação funcional do projeto (login, fluxos principais, dados).
+2. **Zona**: Cloudflare → Add a domain → `viralt.site` (plano Free basta). No registrador do
+   domínio, trocar os nameservers pelos dois indicados pela Cloudflare e esperar a zona ficar
+   **Active**.
+3. **SSL/TLS** da zona `viralt.site`: modo de criptografia **Full**; SSL/TLS → Edge Certificates →
+   **Always Use HTTPS** ligado.
+4. **Rota no túnel**: Zero Trust → Networks → Tunnels → `emagine-k8s` → **Add route → Published
+   application**: subdomínio **vazio**, domínio `viralt.site`, Service `HTTP`
+   `ingress-nginx-controller.ingress-nginx.svc.cluster.local:80`.
+   - Conferir no DNS da zona o CNAME `viralt.site` (apex) →
+     `83e57102-a794-4d31-aa28-1852f8820ffc.cfargotunnel.com`, **proxied**. Se o painel não o criar,
+     criar à mão (a Cloudflare achata o CNAME do apex).
+5. **www**: DNS da zona → registro `www` **proxied** (ex.: CNAME `www` → `viralt.site`); Rules →
+   Redirect Rules → regra com Request URL `https://www.viralt.site/*` → `https://viralt.site/${1}`,
+   status **301**, preservando a query string.
+6. **Confirmar que o tráfego chega ao cluster**: o log do ingress deve mostrar o IP público real
+   dos clientes (`kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --since=2m | grep viralt.site`).
+   Resposta com `server: cloudflare` não prova nada. Se a API registrar um IP `10.109.x.x` (pod do
+   cloudflared), o real-ip do ingress não está valendo. Conferir também
+   `https://www.viralt.site/x?y=1` → 301 para `https://viralt.site/x?y=1`.
+7. Rodar o roteiro de validação funcional do projeto (login, link de redefinição de senha, MCP em
+   `https://viralt.site/mcp`, fluxos principais).
+8. **Remover o domínio antigo**: Zero Trust → Networks → Tunnels → `emagine-k8s` → apagar a rota
+   publicada `viralt.emagine.com.br`; DNS da zona `emagine.com.br` → apagar o registro
+   `viralt.emagine.com.br` (CNAME para o túnel). Depois disso o host antigo deixa de responder.
 
-**Reverter a troca**: remover a rota de `viralt.emagine.com.br` no túnel (e o CNAME, se ficar) e recriar o
-registro A/AAAA (proxied) com o IP anotado. O efeito é quase imediato.
+**Reverter** (antes do passo 8): remover a rota `viralt.site` do túnel. Como o Ingress só aceita
+`viralt.site`, voltar ao domínio antigo exige também reaplicar os manifestos da versão anterior
+(Deploy Production com a ref anterior).
 
 ## Desligar o ambiente antigo
 

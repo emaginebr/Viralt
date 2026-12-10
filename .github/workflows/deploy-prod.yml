@@ -258,7 +258,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://viralt.emagine.com.br
+      url: https://viralt.site
     env:
       SHA: ${{ needs.images.outputs.sha }}
       REFTAG: ${{ needs.images.outputs.reftag }}
@@ -481,7 +481,7 @@ jobs:
             echo "## Deploy de produção (Kubernetes)"
             echo ""
             echo "- Resultado: \`$JOB_STATUS\`"
-            echo "- URL: https://viralt.emagine.com.br"
+            echo "- URL: https://viralt.site"
             echo "- Ref: \`$INPUT_REF\`"
             echo "- Commit: \`$SHA\`"
             echo "- Imagens: \`$API_IMAGE:sha-$SHA\`, \`$WEB_IMAGE:sha-$SHA\`, \`$MCP_IMAGE:sha-$SHA\`"
