@@ -2,6 +2,7 @@ using Viralt.Domain.Utils;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.DTO.Access;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -16,16 +17,18 @@ public class SubmissionService : ISubmissionService
 
     private readonly ISubmissionRepository<Submission> _repository;
     private readonly IVoteRepository<Vote> _voteRepository;
-    private readonly ICampaignRepository<Campaign> _campaignRepository;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public SubmissionService(
         ISubmissionRepository<Submission> repository,
         IVoteRepository<Vote> voteRepository,
-        ICampaignRepository<Campaign> campaignRepository)
+        ICampaignRepository<Campaign> campaignRepository,
+        IAccessService access = null)
     {
         _repository = repository;
         _voteRepository = voteRepository;
-        _campaignRepository = campaignRepository;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public SubmissionInfo Submit(SubmissionInsertInfo dto)
@@ -51,8 +54,8 @@ public class SubmissionService : ISubmissionService
     private SubmissionInfo SetStatus(long submissionId, int status, long userId)
     {
         var model = _repository.GetById(submissionId);
-        if (model == null || !_campaignRepository.IsOwnedBy(model.CampaignId, userId))
-            throw new NotFoundException(SUBMISSION_NOT_FOUND);
+        // Gallery moderation: personal-data level (feature 016).
+        _access.GetCampaignOf(model?.CampaignId, userId, AccessLevel.PersonalData, () => new NotFoundException(SUBMISSION_NOT_FOUND));
 
         model.Status = status;
         var updated = _repository.Update(model);
@@ -82,7 +85,7 @@ public class SubmissionService : ISubmissionService
 
     public IEnumerable<SubmissionInfo> ListByCampaign(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
         return _repository.ListByCampaign(campaignId).Select(MapToDto).ToList();
     }
 

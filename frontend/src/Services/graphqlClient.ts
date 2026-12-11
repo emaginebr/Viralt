@@ -1,4 +1,6 @@
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import {
+  EMAIL_NOT_CONFIRMED_CODE, getApiUrl, getHeaders, handleUnauthorized, notifyEmailNotConfirmed, panelError, readApiError,
+} from './apiHelpers';
 
 interface GraphQLResponse<T> {
   data: T;
@@ -31,7 +33,8 @@ export async function graphqlQuery<T>(
   }
 
   if (!response.ok) {
-    throw await readApiError(response);
+    const error = await readApiError(response);
+    throw auth ? panelError(error) : error;
   }
 
   const json: GraphQLResponse<T> = await response.json();
@@ -40,6 +43,10 @@ export async function graphqlQuery<T>(
     if (auth && json.errors.some((e) => e.extensions?.code === AUTH_NOT_AUTHENTICATED)) {
       handleUnauthorized();
       throw new Error('Unauthorized');
+    }
+    // Feature 016: admin queries of an account whose e-mail is not confirmed.
+    if (auth && json.errors.some((e) => e.extensions?.code === EMAIL_NOT_CONFIRMED_CODE)) {
+      notifyEmailNotConfirmed();
     }
     throw new Error(json.errors.map(e => e.message).join(', '));
   }

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faBullhorn,
+    faChartLine,
     faCode,
     faEllipsisVertical,
     faEye,
@@ -26,7 +27,11 @@ import { Select } from "../../Components/ui/Select";
 import { Alert } from "../../Components/ui/Alert";
 import { Table, type TableColumn } from "../../Components/ui/Table";
 import { Pagination } from "../../Components/ui/Pagination";
-import { DropdownMenu } from "../../Components/ui/DropdownMenu";
+import { DropdownMenu, type DropdownMenuItem } from "../../Components/ui/DropdownMenu";
+import TeamOwnerBadge from "../../Components/TeamOwnerBadge";
+import { useTeam } from "../../hooks/useTeam";
+import { useCurrentUserId } from "../../hooks/useCurrentUserId";
+import { accessOf, isTeamItem } from "../../types/access";
 import { useConfirm } from "../../Components/ui/ConfirmModal";
 import { cn, focusRing } from "../../Components/ui/cn";
 import Breadcrumb from "../../Components/Breadcrumb";
@@ -41,8 +46,14 @@ const BASENAME = (import.meta.env.VITE_SITE_BASENAME ?? '').replace(/\/+$/, '');
 /** Absolute path of the public page, outside the router (it opens in a new tab). */
 const publicCampaignHref = (slug: string): string => `${BASENAME}/c/${encodeURIComponent(slug)}`;
 
-/** Filters kept in the URL (feature 015, R6). */
-type FilterParam = 'q' | 'status' | 'brand';
+/** Filters kept in the URL (feature 015, R6; `team` feature 016). */
+type FilterParam = 'q' | 'status' | 'brand' | 'team';
+
+/** Team filter: `?team=me` (own campaigns) or `?team={ownerUserId}`. */
+const TEAM_MINE = 'me';
+
+/** Team memberships of the filter: loading, ready, or failed (filter hidden). */
+type TeamsState = 'loading' | 'ready' | 'failed';
 
 /** Brand list of the selector: loading (disabled select), ready, or failed (selector hidden). */
 type BrandsState = 'loading' | 'ready' | 'failed';
@@ -70,17 +81,22 @@ const CampaignSearchPage = () => {
 
     const { campaigns, loading, error, loadCampaigns, deleteCampaign, clearError } = useCampaign();
     const { brands, loadBrands } = useBrand();
+    const { memberships, loadMemberships } = useTeam();
+    const userId = useCurrentUserId();
 
-    // Feature 015 (R6): the filters live in the URL (`?q=&status=&brand=`), so going back to the
-    // list keeps them.
+    // Feature 015 (R6): the filters live in the URL (`?q=&status=&brand=`, feature 016 `&team=`),
+    // so going back to the list keeps them.
     const [searchParams, setSearchParams] = useSearchParams();
     const searchTerm = searchParams.get('q') ?? '';
     const statusFilter = parseStatusParam(searchParams.get('status'));
     const brandFilter = parsePositiveIntParam(searchParams.get('brand'));
+    const teamParam = searchParams.get('team');
+    const teamFilter: string | null = teamParam === TEAM_MINE ? TEAM_MINE : parsePositiveIntParam(teamParam) !== null ? teamParam : null;
 
     const [currentPage, setCurrentPage] = useState(1);
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const [brandsState, setBrandsState] = useState<BrandsState>('loading');
+    const [teamsState, setTeamsState] = useState<TeamsState>('loading');
 
     /** Sets (or removes, when empty) URL filters; `replace` so typing does not pile up history. */
     const updateFilters = useCallback((changes: Partial<Record<FilterParam, string | null>>) => {
@@ -105,22 +121,55 @@ const CampaignSearchPage = () => {
         return () => { active = false; };
     }, [loadBrands]);
 
+    // Feature 016: the teams the user belongs to (the "Time" filter is hidden without any).
     useEffect(() => {
-        // GraphQL MaxPageSize is 50 (offset paging); the brand is filtered on the server (R6).
-        loadCampaigns(50, { brandId: brandFilter }).catch(() => { /* handled by context */ });
-    }, [loadCampaigns, brandFilter]);
+        let active = true;
+        loadMemberships()
+            .then(() => { if (active) setTeamsState('ready'); })
+            .catch(() => { if (active) setTeamsState('failed'); });
+        return () => { active = false; };
+    }, [loadMemberships]);
 
-    // A brand that is not in the account any more (deleted) or a hidden selector → "Todas as marcas".
+    /** Owner whose campaigns are listed (`?team=`), or null for every team. */
+    const teamOwnerId: number | null = teamFilter === TEAM_MINE ? userId : parsePositiveIntParam(teamFilter);
+
+    useEffect(() => {
+        // GraphQL MaxPageSize is 50 (offset paging); brand and team are filtered on the server (R6).
+        const filter = teamOwnerId !== null ? { brandId: brandFilter, ownerUserId: teamOwnerId } : { brandId: brandFilter };
+        loadCampaigns(50, filter).catch(() => { /* handled by context */ });
+    }, [loadCampaigns, brandFilter, teamOwnerId]);
+
+    // A team the user left (or a hidden filter) → "Todos os times".
+    useEffect(() => {
+        if (teamFilter === null || teamFilter === TEAM_MINE || teamsState === 'loading') return;
+        const known = teamsState === 'ready' && memberships.some((team) => String(team.ownerUserId) === teamFilter);
+        if (!known) updateFilters({ team: null });
+    }, [teamFilter, teamsState, memberships, updateFilters]);
+
+    /** Brands of the chosen team (all of them without a team filter). */
+    const teamBrands = useMemo(() => {
+        if (teamFilter === null) return brands;
+        if (teamFilter === TEAM_MINE) return brands.filter((brand) => !isTeamItem(brand, userId));
+        return brands.filter((brand) => String(brand.owner?.userId) === teamFilter);
+    }, [brands, teamFilter, userId]);
+
+    // A brand that is not in the account any more (deleted), not in the chosen team, or a hidden
+    // selector → "Todas as marcas".
     useEffect(() => {
         if (brandFilter === null || brandsState === 'loading') return;
-        const known = brandsState === 'ready' && brands.some((brand) => brand.brandId === brandFilter);
+        const known = brandsState === 'ready' && teamBrands.some((brand) => brand.brandId === brandFilter);
         if (!known) updateFilters({ brand: null });
-    }, [brandFilter, brandsState, brands, updateFilters]);
+    }, [brandFilter, brandsState, teamBrands, updateFilters]);
 
     const sortedBrands = useMemo(
-        () => [...brands].sort((a, b) => a.name.localeCompare(b.name, i18n.language)),
-        [brands, i18n.language],
+        () => [...teamBrands].sort((a, b) => a.name.localeCompare(b.name, i18n.language)),
+        [teamBrands, i18n.language],
     );
+    const sortedTeams = useMemo(
+        () => [...memberships].sort((a, b) => a.ownerName.localeCompare(b.ownerName, i18n.language)),
+        [memberships, i18n.language],
+    );
+    const showTeamFilter = teamsState === 'ready' && memberships.length > 0;
     const showBrandFilter = brandsState === 'loading' || (brandsState === 'ready' && brands.length > 0);
     const selectedBrand = brandFilter === null ? null : brands.find((brand) => brand.brandId === brandFilter) ?? null;
     const selectedBrandLogo = selectedBrand?.logoImageUrl?.trim() || null;
@@ -141,7 +190,7 @@ const CampaignSearchPage = () => {
         currentPage * PAGE_SIZE
     );
 
-    const hasFilters = Boolean(searchTerm) || statusFilter !== null || brandFilter !== null;
+    const hasFilters = Boolean(searchTerm) || statusFilter !== null || brandFilter !== null || teamFilter !== null;
 
     const handleDelete = async (campaign: CampaignInfo) => {
         const confirmed = await confirm({
@@ -164,7 +213,7 @@ const CampaignSearchPage = () => {
     };
 
     const clearFilters = () => {
-        updateFilters({ q: null, status: null, brand: null });
+        updateFilters({ q: null, status: null, brand: null, team: null });
     };
 
     const formatDate = (value: string | null) =>
@@ -217,6 +266,8 @@ const CampaignSearchPage = () => {
                     {campaign.slug && (
                         <span className="block font-mono text-xs font-normal text-muted-foreground">/c/{campaign.slug}</span>
                     )}
+                    {/* Feature 016: campaigns of another owner's team. */}
+                    <TeamOwnerBadge item={campaign} className="mt-1 text-xs font-normal" />
                 </>
             ),
         },
@@ -253,54 +304,69 @@ const CampaignSearchPage = () => {
             header: t('campaignSearch.columns.actions'),
             actions: true,
             className: 'px-2 py-1',
-            accessor: (campaign) => (
-                <div className="flex items-center justify-end">
-                    {publicLink(campaign)}
-                    {iconLink(`/campaigns/${campaign.campaignId}/edit`, faPen, t('campaignSearch.actions.editNamed', { title: campaign.title }))}
-                    <DropdownMenu
-                        align="end"
-                        trigger={
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label={t('campaignSearch.actions.moreNamed', { title: campaign.title })}
-                            >
-                                <FontAwesomeIcon icon={faEllipsisVertical} aria-hidden="true" />
-                            </Button>
-                        }
-                        items={[
-                            {
-                                label: t('campaignSearch.actions.participants'),
-                                icon: <FontAwesomeIcon icon={faUsers} className="w-4 text-muted-foreground" />,
-                                onSelect: () => navigate(`/campaigns/${campaign.campaignId}/participants`),
-                            },
-                            {
-                                label: t('campaignSearch.actions.submissions'),
-                                icon: <FontAwesomeIcon icon={faImages} className="w-4 text-muted-foreground" />,
-                                onSelect: () => navigate(`/campaigns/${campaign.campaignId}/submissions`),
-                            },
-                            {
-                                label: t('campaignSearch.actions.winners'),
-                                icon: <FontAwesomeIcon icon={faTrophy} className="w-4 text-muted-foreground" />,
-                                onSelect: () => navigate(`/campaigns/${campaign.campaignId}/winners`),
-                            },
-                            {
-                                label: t('campaignSearch.actions.embed'),
-                                icon: <FontAwesomeIcon icon={faCode} className="w-4 text-muted-foreground" />,
-                                onSelect: () => navigate(`/campaigns/${campaign.campaignId}`),
-                            },
-                            { type: 'separator' },
-                            {
-                                label: t('campaignSearch.actions.delete'),
-                                icon: <FontAwesomeIcon icon={faTrash} className="w-4" />,
-                                destructive: true,
-                                // Deferred so the menu finishes closing before the AlertDialog opens.
-                                onSelect: () => { window.setTimeout(() => { void handleDelete(campaign); }, 0); },
-                            },
-                        ]}
-                    />
-                </div>
-            ),
+            accessor: (campaign) => {
+                // Feature 016 (teams.md §6.3): read access hides Editar / Moderar / Excluir.
+                const access = accessOf(campaign);
+                const items: DropdownMenuItem[] = [
+                    {
+                        label: t('campaignSearch.actions.participants'),
+                        icon: <FontAwesomeIcon icon={faUsers} className="w-4 text-muted-foreground" />,
+                        onSelect: () => navigate(`/campaigns/${campaign.campaignId}/participants`),
+                    },
+                ];
+                if (access.canViewPersonalData) {
+                    items.push({
+                        label: t('campaignSearch.actions.submissions'),
+                        icon: <FontAwesomeIcon icon={faImages} className="w-4 text-muted-foreground" />,
+                        onSelect: () => navigate(`/campaigns/${campaign.campaignId}/submissions`),
+                    });
+                }
+                items.push(
+                    {
+                        label: access.canViewPersonalData ? t('campaignSearch.actions.winners') : t('campaignSearch.actions.winnersView'),
+                        icon: <FontAwesomeIcon icon={faTrophy} className="w-4 text-muted-foreground" />,
+                        onSelect: () => navigate(`/campaigns/${campaign.campaignId}/winners`),
+                    },
+                    {
+                        label: t('campaignSearch.actions.embed'),
+                        icon: <FontAwesomeIcon icon={faCode} className="w-4 text-muted-foreground" />,
+                        onSelect: () => navigate(`/campaigns/${campaign.campaignId}`),
+                    },
+                );
+                if (access.canWrite) {
+                    items.push(
+                        { type: 'separator' },
+                        {
+                            label: t('campaignSearch.actions.delete'),
+                            icon: <FontAwesomeIcon icon={faTrash} className="w-4" />,
+                            destructive: true,
+                            // Deferred so the menu finishes closing before the AlertDialog opens.
+                            onSelect: () => { window.setTimeout(() => { void handleDelete(campaign); }, 0); },
+                        },
+                    );
+                }
+                return (
+                    <div className="flex items-center justify-end">
+                        {publicLink(campaign)}
+                        {access.canWrite
+                            ? iconLink(`/campaigns/${campaign.campaignId}/edit`, faPen, t('campaignSearch.actions.editNamed', { title: campaign.title }))
+                            : iconLink(`/campaigns/${campaign.campaignId}`, faChartLine, t('campaignSearch.actions.viewNamed', { title: campaign.title }))}
+                        <DropdownMenu
+                            align="end"
+                            trigger={
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={t('campaignSearch.actions.moreNamed', { title: campaign.title })}
+                                >
+                                    <FontAwesomeIcon icon={faEllipsisVertical} aria-hidden="true" />
+                                </Button>
+                            }
+                            items={items}
+                        />
+                    </div>
+                );
+            },
         },
     ];
 
@@ -349,7 +415,9 @@ const CampaignSearchPage = () => {
                 onSubmit={(e) => e.preventDefault()}
                 className={cn(
                     'mb-4 grid gap-3 sm:items-end',
-                    showBrandFilter ? 'sm:grid-cols-[1fr_12rem_14rem_auto]' : 'sm:grid-cols-[1fr_12rem_auto]',
+                    showBrandFilter && showTeamFilter
+                        ? 'sm:grid-cols-[1fr_12rem_14rem_14rem_auto]'
+                        : showBrandFilter || showTeamFilter ? 'sm:grid-cols-[1fr_12rem_14rem_auto]' : 'sm:grid-cols-[1fr_12rem_auto]',
                 )}
             >
                 <Input
@@ -369,6 +437,22 @@ const CampaignSearchPage = () => {
                         ...CAMPAIGN_STATUS_VALUES.map((status) => ({ value: String(status), label: t(campaignStatusKey(status)) })),
                     ]}
                 />
+                {/* Feature 016 (teams.md §6.2): team filter, only with at least one membership. */}
+                {showTeamFilter && (
+                    <Select
+                        label={t('campaignSearch.teamLabel')}
+                        value={teamFilter ?? ''}
+                        onChange={(e) => updateFilters({ team: e.target.value })}
+                        options={[
+                            { value: '', label: t('campaignSearch.teamAll') },
+                            { value: TEAM_MINE, label: t('campaignSearch.teamMine') },
+                            ...sortedTeams.map((team) => ({
+                                value: String(team.ownerUserId),
+                                label: t('access.teamOf', { name: team.ownerName }),
+                            })),
+                        ]}
+                    />
+                )}
                 {/* Feature 015 (campaign-detail.md §7): brand filter, hidden with 0 brands. */}
                 {showBrandFilter && (
                     brandsState === 'loading' ? (
@@ -427,6 +511,7 @@ const CampaignSearchPage = () => {
                         <p>
                             {brandFilter !== null
                                 ? t('campaignSearch.emptyBrand')
+                                : teamFilter !== null ? t('campaignSearch.emptyTeam')
                                 : hasFilters ? t('campaignSearch.emptyFiltered') : t('campaignSearch.empty')}
                         </p>
                         {hasFilters ? (

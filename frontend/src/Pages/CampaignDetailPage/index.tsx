@@ -30,6 +30,9 @@ import { cn, focusRing } from '../../Components/ui/cn';
 import { Skeleton, SkeletonGroup, SkeletonText, SkeletonTitle } from '../../Components/ui/Skeleton';
 import Breadcrumb from '../../Components/Breadcrumb';
 import { CampaignStatusBadge, entryTypeKey } from '../../Components/CampaignStatusBadge';
+import ReadOnlyNotice from '../../Components/ReadOnlyNotice';
+import TeamOwnerBadge from '../../Components/TeamOwnerBadge';
+import { accessOf } from '../../types/access';
 
 interface StatCardProps {
   icon: IconDefinition;
@@ -116,12 +119,15 @@ const CampaignDetailPage = () => {
     if (campaignIdNum <= 0) return undefined;
     let cancelled = false;
 
-    const loadEntries = async (): Promise<EntryMethod[]> => {
-      try {
-        const listed = await listEntryMethods(campaignIdNum);
-        if (listed.sucesso) return listed.entryMethods;
-      } catch {
-        // falls back to GraphQL below
+    const loadEntries = async (canWrite: boolean): Promise<EntryMethod[]> => {
+      // Feature 016: the REST list (secret code, stats) needs write access; readers go to GraphQL.
+      if (canWrite) {
+        try {
+          const listed = await listEntryMethods(campaignIdNum);
+          if (listed.sucesso) return listed.entryMethods;
+        } catch {
+          // falls back to GraphQL below
+        }
       }
       const detail = await getCampaignById(campaignIdNum);
       return detail.entryMethods ?? [];
@@ -149,7 +155,7 @@ const CampaignDetailPage = () => {
           return;
         }
         setCampaign(result.campaign);
-        Promise.all([loadEntries(), loadPrizes()])
+        Promise.all([loadEntries(accessOf(result.campaign).canWrite), loadPrizes()])
           .then(([entries, prizes]) => { if (!cancelled) setPreviewData({ entries, prizes }); })
           .catch(() => { if (!cancelled) setPreviewFailed(true); });
       })
@@ -232,6 +238,8 @@ const CampaignDetailPage = () => {
     )
     : null;
   const previewNote = t('campaignDetail.preview.note');
+  // Feature 016 (teams.md §6.3): read access hides the write actions (missing access = owner).
+  const access = accessOf(campaign);
 
   return (
     <PageContainer variant="builder">
@@ -254,21 +262,25 @@ const CampaignDetailPage = () => {
             />
           }
           title={campaign.title}
-          description={campaign.description}
           actions={(
             <>
               {isNarrow && previewModel && <CampaignPreview model={previewModel} variant="button" note={previewNote} />}
-              <Button
-                leftIcon={<FontAwesomeIcon icon={faPen} aria-hidden="true" />}
-                onClick={() => navigate(`/campaigns/${campaignIdNum}/edit`)}
-              >
-                {t('campaignDetail.edit')}
-              </Button>
+              {access.canWrite && (
+                <Button
+                  leftIcon={<FontAwesomeIcon icon={faPen} aria-hidden="true" />}
+                  onClick={() => navigate(`/campaigns/${campaignIdNum}/edit`)}
+                >
+                  {t('campaignDetail.edit')}
+                </Button>
+              )}
             </>
           )}
         />
 
+        {!access.canWrite && <ReadOnlyNotice ownerName={campaign.owner?.name} className="mb-6" />}
+
         <div className="mb-6 flex flex-wrap items-center gap-2">
+          <TeamOwnerBadge item={campaign} />
           <CampaignStatusBadge status={campaign.status} />
           {campaign.slug && <Badge variant="info" className="font-mono">/{campaign.slug}</Badge>}
           <Badge variant="neutral">{t(entryTypeKey(campaign.entryType))}</Badge>
@@ -317,20 +329,23 @@ const CampaignDetailPage = () => {
                   to={`/campaigns/${campaignIdNum}/participants`}
                   linkLabel={t('campaignDetail.viewParticipants')}
                 />
+                {/* Readers see the winners (R) but do not draw them (P). */}
                 <ActionCard
                   icon={faTrophy}
-                  title={t('campaignDetail.selectWinners')}
-                  description={t('campaignDetail.selectWinnersHint')}
+                  title={access.canViewPersonalData ? t('campaignDetail.selectWinners') : t('campaignDetail.viewWinners')}
+                  description={access.canViewPersonalData ? t('campaignDetail.selectWinnersHint') : t('campaignDetail.viewWinnersHint')}
                   to={`/campaigns/${campaignIdNum}/winners`}
-                  linkLabel={t('campaignDetail.selectWinners')}
+                  linkLabel={access.canViewPersonalData ? t('campaignDetail.selectWinners') : t('campaignDetail.viewWinners')}
                 />
-                <ActionCard
-                  icon={faPen}
-                  title={t('campaignDetail.editCampaign')}
-                  description={t('campaignDetail.editCampaignHint')}
-                  to={`/campaigns/${campaignIdNum}/edit`}
-                  linkLabel={t('campaignDetail.editCampaign')}
-                />
+                {access.canWrite && (
+                  <ActionCard
+                    icon={faPen}
+                    title={t('campaignDetail.editCampaign')}
+                    description={t('campaignDetail.editCampaignHint')}
+                    to={`/campaigns/${campaignIdNum}/edit`}
+                    linkLabel={t('campaignDetail.editCampaign')}
+                  />
+                )}
               </div>
             </section>
 

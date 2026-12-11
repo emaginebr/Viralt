@@ -4,10 +4,11 @@ import type {
 } from '../types/campaign';
 import { toBgImageMode, toBgOverlay } from '../types/campaign';
 import type { EntryMethod } from '../types/campaignEntry';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 import { parseSurveyData } from './entrySurvey';
 import { CAMPAIGN_BRAND_FIELDS, CAMPAIGN_BRAND_SUMMARY_FIELDS, toCampaignBrand } from './brandTarget';
+import { toAccessInfo, toOwnerInfo } from '../types/access';
 
 const API_BASE = `${getApiUrl()}/api/Campaign`;
 
@@ -17,6 +18,20 @@ const MAX_PAGE_SIZE = 50;
 interface CampaignServiceConfig {
   onUnauthorized?: () => void;
 }
+
+/** Feature 016: owner, role of the user and creator of an admin campaign. */
+const CAMPAIGN_ACCESS_FIELDS = `
+  createdByUserId
+  owner {
+    userId
+    name
+  }
+  access {
+    role
+    canWrite
+    canViewPersonalData
+  }
+`;
 
 /**
  * Campaign fields fragment for GraphQL queries.
@@ -72,6 +87,7 @@ const CAMPAIGN_FIELDS = `
   brand {
     ${CAMPAIGN_BRAND_FIELDS}
   }
+  ${CAMPAIGN_ACCESS_FIELDS}
 `;
 
 /**
@@ -94,12 +110,14 @@ const CAMPAIGN_LIST_FIELDS = `
   brand {
     ${CAMPAIGN_BRAND_SUMMARY_FIELDS}
   }
+  ${CAMPAIGN_ACCESS_FIELDS}
 `;
 
 /** Campaign fields asked by `CAMPAIGN_LIST_FIELDS`. */
 type CampaignListField =
   | 'campaignId' | 'title' | 'slug' | 'status' | 'entryType' | 'startTime' | 'endTime'
-  | 'isPublished' | 'totalEntries' | 'totalParticipants' | 'brandId' | 'brand';
+  | 'isPublished' | 'totalEntries' | 'totalParticipants' | 'brandId' | 'brand'
+  | 'owner' | 'access' | 'createdByUserId';
 
 /** Entry action fields of admin `campaignById { campaignEntries }` (contracts/entry-methods-api.md §3). */
 const CAMPAIGN_ENTRY_FIELDS = `
@@ -271,6 +289,13 @@ const fromNode = (node: CampaignNode): CampaignInfo => {
   };
   // Feature 014: normalized brand (only when the query brought it).
   if ('brand' in node) campaign.brand = toCampaignBrand(node.brand, node.brandId ?? null);
+  return withAccess(campaign);
+};
+
+/** Feature 016: normalized `owner`/`access` (missing access = owner, as before teams). */
+const withAccess = (campaign: CampaignInfo): CampaignInfo => {
+  if (campaign.access) campaign.access = toAccessInfo(campaign.access);
+  if (campaign.owner !== undefined) campaign.owner = toOwnerInfo(campaign.owner);
   return campaign;
 };
 
@@ -281,7 +306,7 @@ const fromListNode = (node: CampaignListNode): CampaignInfo => fromNode({ ...CAM
 const fromDto = (dto: CampaignDto): CampaignInfo => {
   const campaign: CampaignInfo = { ...dto, entryType: toNumberOrNull(dto.entryType) };
   if ('brand' in dto) campaign.brand = toCampaignBrand(dto.brand, dto.brandId ?? null);
-  return campaign;
+  return withAccess(campaign);
 };
 
 /** Builds the full REST body: every DTO field, with `entryType` as a string and counters preserved. */
@@ -289,9 +314,12 @@ const toRequestBody = (data: CampaignInsertInfo | CampaignUpdateInfo, campaignId
   const update = data as Partial<CampaignUpdateInfo>;
   // Feature 014: `brand` and `canChangeBrand` are read-only (the brand goes by `brandId`).
   // Feature 015 (R7): `logoImage` is obsolete (the logo is the brand logo) and is never sent.
+  // Feature 016: `owner`, `access` and `createdByUserId` are read-only too.
   const {
-    brand: _brand, canChangeBrand: _canChangeBrand, logoImage: _logoImage, logoImageUrl: _logoImageUrl, ...fields
-  } = data as CampaignInsertInfo & Partial<Pick<CampaignInfo, 'brand' | 'canChangeBrand' | 'logoImageUrl'>>;
+    brand: _brand, canChangeBrand: _canChangeBrand, logoImage: _logoImage, logoImageUrl: _logoImageUrl,
+    owner: _owner, access: _access, createdByUserId: _createdBy, ...fields
+  } = data as CampaignInsertInfo
+    & Partial<Pick<CampaignInfo, 'brand' | 'canChangeBrand' | 'logoImageUrl' | 'owner' | 'access' | 'createdByUserId'>>;
   return {
     ...fields,
     campaignId,
@@ -322,7 +350,7 @@ class CampaignService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json();
   }
@@ -347,22 +375,28 @@ class CampaignService {
    * (`where: { brandId: { eq } }`), so a brand's older campaigns are not lost beyond the first page.
    */
   async list(take: number, skip: number = 0, filter: CampaignListFilter = {}): Promise<CampaignListResult> {
+    const isId = (value: number | null | undefined): value is number =>
+      value !== null && value !== undefined && Number.isFinite(value) && value > 0;
     const brandId = filter.brandId ?? null;
-    const byBrand = brandId !== null && Number.isFinite(brandId) && brandId > 0;
-    const query = byBrand
-      ? `
-      query ListCampaignsByBrand($skip: Int!, $take: Int!, $brandId: Long!) {
-        campaigns(skip: $skip, take: $take, where: { brandId: { eq: $brandId } }) {
-          items {
-            ${CAMPAIGN_LIST_FIELDS}
-          }
-          totalCount
-        }
-      }
-    `
-      : `
-      query ListCampaigns($skip: Int!, $take: Int!) {
-        campaigns(skip: $skip, take: $take) {
+    const byBrand = isId(brandId);
+    // Feature 016: campaigns of one team owner (`where: { userId: { eq } }`).
+    const ownerUserId = filter.ownerUserId ?? null;
+    const byOwner = isId(ownerUserId);
+    const params = ['$skip: Int!', '$take: Int!'];
+    const conditions: string[] = [];
+    if (byBrand) {
+      params.push('$brandId: Long!');
+      conditions.push('brandId: { eq: $brandId }');
+    }
+    if (byOwner) {
+      params.push('$ownerUserId: Long!');
+      conditions.push('userId: { eq: $ownerUserId }');
+    }
+    const name = byBrand && byOwner ? 'ListCampaignsByBrandAndTeam' : byBrand ? 'ListCampaignsByBrand' : byOwner ? 'ListCampaignsByTeam' : 'ListCampaigns';
+    const where = conditions.length > 0 ? `, where: { ${conditions.join(', ')} }` : '';
+    const query = `
+      query ${name}(${params.join(', ')}) {
+        campaigns(skip: $skip, take: $take${where}) {
           items {
             ${CAMPAIGN_LIST_FIELDS}
           }
@@ -372,7 +406,8 @@ class CampaignService {
     `;
     const pageSize = Math.min(Math.max(Math.trunc(take) || 1, 1), MAX_PAGE_SIZE);
     const variables: Record<string, number> = { skip: Math.max(0, Math.trunc(skip) || 0), take: pageSize };
-    if (byBrand) variables.brandId = brandId as number;
+    if (byBrand) variables.brandId = brandId;
+    if (byOwner) variables.ownerUserId = ownerUserId;
     const data = await graphqlQuery<{ campaigns: { items: CampaignListNode[] | null; totalCount: number } | null }>(
       GRAPHQL_ADMIN, query, variables, true
     );

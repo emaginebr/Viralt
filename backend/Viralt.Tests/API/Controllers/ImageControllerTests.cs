@@ -69,7 +69,7 @@ public class ImageControllerTests
         _imageAppService.Setup(s => s.GetImageUrl(StoredKey)).Returns(StoredUrl);
 
         // Act
-        var result = await CreateSut().Campaign(File(PngBytes), CancellationToken.None);
+        var result = await CreateSut().Campaign(File(PngBytes), null, CancellationToken.None);
 
         // Assert
         var ok = Assert.IsType<OkObjectResult>(result);
@@ -95,7 +95,7 @@ public class ImageControllerTests
             .ReturnsAsync(new ImageUploadResult { Key = StoredKey });
 
         // Act
-        await CreateSut().Campaign(File(PngBytes), CancellationToken.None);
+        await CreateSut().Campaign(File(PngBytes), null, CancellationToken.None);
 
         // Assert: folder campaigns/{userId} from the claim, content passed through untouched
         _imageAppService.Verify(s => s.UploadAsync(It.IsAny<Stream>(), "campaigns/42", It.IsAny<CancellationToken>()), Times.Once);
@@ -107,7 +107,7 @@ public class ImageControllerTests
     [Fact]
     public async Task Campaign_ShouldReturnBadRequest_WhenNoFileIsSent()
     {
-        var result = await CreateSut().Campaign(null, CancellationToken.None);
+        var result = await CreateSut().Campaign(null, null, CancellationToken.None);
 
         Assert.Equal("Nenhum arquivo enviado", Message(result, StatusCodes.Status400BadRequest));
         _imageAppService.Verify(s => s.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -116,7 +116,7 @@ public class ImageControllerTests
     [Fact]
     public async Task Campaign_ShouldReturnBadRequest_WhenFileIsEmpty()
     {
-        var result = await CreateSut().Campaign(File(Array.Empty<byte>()), CancellationToken.None);
+        var result = await CreateSut().Campaign(File(Array.Empty<byte>()), null, CancellationToken.None);
 
         Assert.Equal("Nenhum arquivo enviado", Message(result, StatusCodes.Status400BadRequest));
         _imageAppService.Verify(s => s.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -125,7 +125,7 @@ public class ImageControllerTests
     [Fact]
     public async Task Campaign_ShouldReturnBadRequest_WhenFileIsLargerThan5Mb()
     {
-        var result = await CreateSut().Campaign(FileWithLength(5 * 1024 * 1024 + 1), CancellationToken.None);
+        var result = await CreateSut().Campaign(FileWithLength(5 * 1024 * 1024 + 1), null, CancellationToken.None);
 
         Assert.Equal("A imagem deve ter no máximo 5 MB", Message(result, StatusCodes.Status400BadRequest));
         _imageAppService.Verify(s => s.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -141,7 +141,7 @@ public class ImageControllerTests
             .ReturnsAsync(new ImageUploadResult { Key = StoredKey });
 
         // Act
-        var result = await CreateSut().Campaign(File(content), CancellationToken.None);
+        var result = await CreateSut().Campaign(File(content), null, CancellationToken.None);
 
         // Assert
         Assert.IsType<OkObjectResult>(result);
@@ -156,7 +156,7 @@ public class ImageControllerTests
             .ThrowsAsync(new InvalidImageException());
 
         // Act
-        var result = await CreateSut().Campaign(File(System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")), CancellationToken.None);
+        var result = await CreateSut().Campaign(File(System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")), null, CancellationToken.None);
 
         // Assert
         Assert.Equal("Formato de imagem não suportado (use JPG, PNG, GIF ou WEBP)", Message(result, StatusCodes.Status400BadRequest));
@@ -174,7 +174,7 @@ public class ImageControllerTests
                 HttpStatusCode.ServiceUnavailable, "SlowDown"));
 
         // Act
-        var result = await CreateSut().Campaign(File(PngBytes), CancellationToken.None);
+        var result = await CreateSut().Campaign(File(PngBytes), null, CancellationToken.None);
 
         // Assert
         var message = Message(result, StatusCodes.Status502BadGateway);
@@ -199,7 +199,7 @@ public class ImageControllerTests
     [Fact]
     public async Task Campaign_ShouldReturnUnauthorized_WhenUserClaimIsMissing()
     {
-        var result = await CreateSut(userId: null).Campaign(File(PngBytes), CancellationToken.None);
+        var result = await CreateSut(userId: null).Campaign(File(PngBytes), null, CancellationToken.None);
 
         var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status401Unauthorized, objectResult.StatusCode);

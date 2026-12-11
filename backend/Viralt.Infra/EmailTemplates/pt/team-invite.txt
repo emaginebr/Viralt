@@ -1,0 +1,11 @@
+Você foi convidado para um time
+
+Olá! {{ownerName}} convidou você para fazer parte do time no Viralt. Como membro, você vê as marcas e campanhas do time e pode editar as marcas que o dono liberar para você.
+
+Convite válido até: {{expiresAt}}
+Entre (ou crie sua conta) com este mesmo e-mail para aceitar.
+
+Veja o convite em:
+{{inviteLink}}
+
+Não conhece {{ownerName}} ou não esperava este convite? Ignore este e-mail: nada muda na sua conta.

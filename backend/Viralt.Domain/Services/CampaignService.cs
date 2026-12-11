@@ -3,6 +3,7 @@ using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
+using Viralt.DTO.Access;
 using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.AppServices;
@@ -27,7 +28,9 @@ public class CampaignService : ICampaignService
     private readonly IImageAppService _imageAppService;
     private readonly ICampaignImageCleanupService _imageCleanup;
     private readonly IValidator<CampaignInfo> _validator;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public CampaignService(
         ICampaignRepository<Campaign> repository,
         IBrandRepository<Brand> brandRepository,
@@ -35,7 +38,8 @@ public class CampaignService : ICampaignService
         IUserRepository<User> userRepository,
         IImageAppService imageAppService,
         ICampaignImageCleanupService imageCleanup,
-        IValidator<CampaignInfo> validator)
+        IValidator<CampaignInfo> validator,
+        IAccessService access = null)
     {
         _repository = repository;
         _brandRepository = brandRepository;
@@ -44,6 +48,7 @@ public class CampaignService : ICampaignService
         _imageAppService = imageAppService;
         _imageCleanup = imageCleanup;
         _validator = validator;
+        _access = access ?? AccessService.OwnerOnly(repository, brandRepository);
     }
 
     public CampaignInfo Insert(CampaignInfo dto, long userId) => Insert(dto, userId, validateImages: true);
@@ -56,20 +61,23 @@ public class CampaignService : ICampaignService
     {
         EnsureEmailConfirmed(userId);
         Validate(dto);
-        if (validateImages)
-            ValidateImages(dto, null, userId);
-        // Feature 014 (FR-008): every new campaign belongs to a brand of its owner.
+        // Feature 014 (FR-008): every new campaign belongs to a brand; feature 016: own brand or a team
+        // brand with write permission (reader → 403 ACCESS_WRITE_REQUIRED, no access → 404).
         if (!dto.BrandId.HasValue || dto.BrandId.Value <= 0)
             throw new DomainValidationException(BRAND_REQUIRED, new[] { BRAND_REQUIRED }, BrandCodes.BRAND_REQUIRED);
-        var brand = GetOwnedBrand(dto.BrandId.Value, userId);
+        var brand = GetWritableBrand(dto.BrandId.Value, userId);
+        // Image keys live in the folder of the brand owner (research R4).
+        if (validateImages)
+            ValidateImages(dto, null, brand.UserId);
         // A new campaign has no entry methods yet, so it can never be created already published.
         if (dto.IsPublished)
             throw new DomainValidationException(PUBLISH_WITHOUT_ENTRIES);
 
         var model = MapToModel(dto);
         model.CampaignId = 0;
-        // The owner always comes from the authenticated user, never from the body.
-        model.UserId = userId;
+        // Research R3: the campaign belongs to the brand owner (never to the body); the creator is audited.
+        model.UserId = brand.UserId;
+        model.CreatedByUserId = userId;
         // Feature 015 (research R7): the logo always comes from the brand; the legacy column is never written.
         model.LogoImage = null;
 
@@ -79,16 +87,18 @@ public class CampaignService : ICampaignService
         }
 
         var saved = _repository.Insert(model);
-        return MapToDto(saved, brand, canChangeBrand: true);
+        return MapToDto(saved, brand, canChangeBrand: true, userId);
     }
 
     public CampaignInfo Update(CampaignInfo dto, long userId)
     {
-        var existing = _repository.GetOwnedCampaign(dto.CampaignId, userId);
+        var existing = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
         Validate(dto);
         // Captured before the update: the repository overwrites the tracked entity.
         var previousImages = new[] { existing.LogoImage, existing.TopImage, existing.BgImage };
-        ValidateImages(dto, existing, userId);
+        var ownerUserId = existing.UserId;
+        var createdByUserId = existing.CreatedByUserId;
+        ValidateImages(dto, existing, ownerUserId);
         var brand = ResolveBrandForUpdate(dto, existing, userId);
         // Only the transition to published requires an entry method: campaigns that are already
         // published (including legacy ones without entries) stay editable.
@@ -101,8 +111,9 @@ public class CampaignService : ICampaignService
                 new[] { Validators.CampaignEntryValidator.EVENT_END_REQUIRED });
 
         var model = MapToModel(dto);
-        // Ownership cannot be transferred through the body.
-        model.UserId = userId;
+        // Ownership cannot be transferred through the body nor by a team member editing (research R3).
+        model.UserId = ownerUserId;
+        model.CreatedByUserId = createdByUserId;
         model.BrandId = brand?.BrandId ?? existing.BrandId;
         // Feature 015 (research R7): the logo always comes from the brand; a legacy logo still stored
         // is discarded here (and its file released below when nothing else references it).
@@ -112,22 +123,22 @@ public class CampaignService : ICampaignService
         // Replaced or removed platform keys are deleted once the change is saved (best-effort).
         var currentImages = new[] { updated.LogoImage, updated.TopImage, updated.BgImage };
         _imageCleanup.DeleteUnreferenced(previousImages.Except(currentImages, StringComparer.Ordinal));
-        return MapToDto(updated, brand, CanChangeBrand(updated));
+        return MapToDto(updated, brand, CanChangeBrand(updated), userId);
     }
 
     public CampaignInfo GetById(long campaignId, long userId)
     {
-        var model = _repository.GetOwnedCampaign(campaignId, userId);
-        return MapToDto(model, LoadBrand(model.BrandId), CanChangeBrand(model));
+        var model = _access.GetCampaign(campaignId, userId, AccessLevel.Read);
+        return MapToDto(model, LoadBrand(model.BrandId), CanChangeBrand(model), userId);
     }
 
     public CampaignInfo Duplicate(long campaignId, long userId)
     {
         // Checked before reading the source: an unconfirmed organizer gets the same 403 for any id.
         EnsureEmailConfirmed(userId);
-        var source = _repository.GetOwnedCampaign(campaignId, userId);
+        var source = _access.GetCampaign(campaignId, userId, AccessLevel.Write);
         // The copy stays in the brand of the source (feature 014, research R7); its logo is the brand's.
-        var existing = MapToDto(source, null, false);
+        var existing = MapToDto(source, null, false, null);
 
         existing.CampaignId = 0;
         existing.Title = existing.Title + " (Copy)";
@@ -150,7 +161,7 @@ public class CampaignService : ICampaignService
 
     public void Delete(long campaignId, long userId)
     {
-        var campaign = _repository.GetOwnedCampaign(campaignId, userId);
+        var campaign = _access.GetCampaign(campaignId, userId, AccessLevel.Write);
         var images = new[] { campaign.LogoImage, campaign.TopImage, campaign.BgImage };
         _repository.Delete(campaignId);
         // Prize images are cleaned when the prizes are deleted (PrizeService.Delete).
@@ -169,14 +180,14 @@ public class CampaignService : ICampaignService
         return campaigns
             .Select(c => MapToDto(c,
                 c.BrandId.HasValue && brands.TryGetValue(c.BrandId.Value, out var brand) ? brand : null,
-                !c.IsPublished && !withParticipants.Contains(c.CampaignId)))
+                !c.IsPublished && !withParticipants.Contains(c.CampaignId), userId))
             .ToList();
     }
 
     public CampaignInfo GetBySlug(string slug)
     {
         var model = _repository.GetBySlug(slug);
-        return model == null ? null : MapToDto(model, LoadBrand(model.BrandId), false);
+        return model == null ? null : MapToDto(model, LoadBrand(model.BrandId), false, null);
     }
 
     public void IncrementViewCount(long campaignId)
@@ -204,14 +215,12 @@ public class CampaignService : ICampaignService
         CampaignImageRules.ValidateIncoming(dto.BgImage, current?.BgImage, userId);
     }
 
-    /// <summary>Brand of the organizer (with profiles); another owner or missing → 404 <c>BRAND_NOT_FOUND</c>.</summary>
-    private Brand GetOwnedBrand(long brandId, long userId)
-    {
-        var brand = _brandRepository.GetById(brandId);
-        if (brand == null || brand.UserId != userId)
-            throw new NotFoundException(BRAND_NOT_FOUND, BrandCodes.BRAND_NOT_FOUND);
-        return brand;
-    }
+    /// <summary>
+    /// Brand (with profiles) the user can write: own or of a team with write permission (feature 016).
+    /// Missing or without access → 404 <c>BRAND_NOT_FOUND</c>; team reader → 403 <c>ACCESS_WRITE_REQUIRED</c>.
+    /// </summary>
+    private Brand GetWritableBrand(long brandId, long userId) =>
+        _access.RequireBrand(brandId, userId, AccessLevel.Write);
 
     private Brand LoadBrand(long? brandId) =>
         brandId.HasValue ? _brandRepository.GetById(brandId.Value) : null;
@@ -232,7 +241,11 @@ public class CampaignService : ICampaignService
         if (!requested.HasValue || requested == existing.BrandId)
             return LoadBrand(existing.BrandId);
 
-        var brand = GetOwnedBrand(requested.Value, userId);
+        // Feature 016: write on the destination too (the source is already checked by the update), and
+        // the destination must belong to the owner of the campaign — a campaign never changes owner.
+        var brand = GetWritableBrand(requested.Value, userId);
+        if (brand.UserId != existing.UserId)
+            throw new NotFoundException(BRAND_NOT_FOUND, BrandCodes.BRAND_NOT_FOUND);
         if (!existing.BrandId.HasValue)
             return brand;
 
@@ -276,7 +289,11 @@ public class CampaignService : ICampaignService
             LogoImageUrl = ResolveImageUrl(brand.LogoImage)
         };
 
-    private CampaignInfo MapToDto(Campaign model, Brand brand, bool canChangeBrand)
+    /// <param name="viewerUserId">
+    /// User reading the campaign: fills <c>owner</c>/<c>access</c> (feature 016). Null for public reads
+    /// and internal copies.
+    /// </param>
+    private CampaignInfo MapToDto(Campaign model, Brand brand, bool canChangeBrand, long? viewerUserId)
     {
         if (model == null) return null;
         var brandInfo = MapBrand(brand);
@@ -335,7 +352,10 @@ public class CampaignService : ICampaignService
             TopImageUrl = ResolveImageUrl(model.TopImage),
             BgImageUrl = ResolveImageUrl(model.BgImage),
             Brand = brandInfo,
-            CanChangeBrand = canChangeBrand
+            CanChangeBrand = canChangeBrand,
+            CreatedByUserId = viewerUserId.HasValue ? model.CreatedByUserId : null,
+            Owner = viewerUserId.HasValue ? _access.ToOwnerInfo(model.UserId) : null,
+            Access = viewerUserId.HasValue ? _access.ToAccessInfo(_access.GetCampaignRole(model, viewerUserId.Value)) : null
         };
     }
 

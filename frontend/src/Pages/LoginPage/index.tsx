@@ -19,9 +19,14 @@ const LoginPage = () => {
     const { login, loading, isAuthenticated } = useAuth();
     const navigate = useNavigate();
     const [queryParams] = useSearchParams();
-    const returnUrl = safeReturnUrl(queryParams.get("returnUrl"));
+    const rawReturnUrl = queryParams.get("returnUrl");
+    const returnUrl = safeReturnUrl(rawReturnUrl);
+    // Feature 016: "Criar conta" keeps the way back (e.g. to a team invite).
+    const registerUrl = rawReturnUrl && returnUrl === rawReturnUrl
+        ? `/account/new-account?returnUrl=${encodeURIComponent(returnUrl)}`
+        : "/account/new-account";
 
-    const [email, setEmail] = useState<string>("");
+    const [email, setEmail] = useState<string>(() => (queryParams.get("email") ?? "").trim());
     const [password, setPassword] = useState<string>("");
     const [fieldErrors, setFieldErrors] = useState<LoginErrors>({});
     const [serverError, setServerError] = useState<string | null>(null);
@@ -128,7 +133,7 @@ const LoginPage = () => {
                             <Link to="/account/recovery-password">{t('account.login.forgotPassword')}</Link>
                         </Button>
                         <Button asChild variant="outline" leftIcon={<FontAwesomeIcon icon={faUserPlus} aria-hidden="true" />}>
-                            <Link to="/account/new-account">{t('account.login.createAccount')}</Link>
+                            <Link to={registerUrl}>{t('account.login.createAccount')}</Link>
                         </Button>
                     </div>
                 </CardContent>

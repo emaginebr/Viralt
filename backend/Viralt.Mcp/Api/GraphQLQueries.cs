@@ -73,6 +73,16 @@ public static class GraphQLQueries
         bgImageUrl
         bgImageMode
         bgOverlay
+        owner {
+          userId
+          name
+        }
+        access {
+          role
+          canWrite
+          canViewPersonalData
+        }
+        createdByUserId
         """;
 
     /// <summary>Summary of a campaign in <c>campaigns_list</c>.</summary>
@@ -95,6 +105,14 @@ public static class GraphQLQueries
         brand {
           brandId
           name
+        }
+        owner {
+          userId
+          name
+        }
+        access {
+          role
+          canWrite
         }
         """;
 

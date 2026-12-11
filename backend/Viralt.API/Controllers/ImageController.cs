@@ -4,7 +4,9 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Services;
+using Viralt.DTO.Access;
 using Viralt.DTO.Domain;
 using Viralt.DTO.Storage;
 using Viralt.Infra.Interfaces.AppServices;
@@ -21,10 +23,13 @@ public class ImageController : ViraltControllerBase
     public const string FILE_TOO_LARGE = "A imagem deve ter no máximo 5 MB";
 
     private readonly IImageAppService _imageAppService;
+    private readonly IAccessService _access;
 
-    public ImageController(IImageAppService imageAppService)
+    /// <param name="access">Write check of <c>brandId</c> (feature 016); without it, own brands only.</param>
+    public ImageController(IImageAppService imageAppService, IAccessService access = null)
     {
         _imageAppService = imageAppService;
+        _access = access ?? AccessService.OwnerOnly(null);
     }
 
     /// <summary>
@@ -74,11 +79,19 @@ public class ImageController : ViraltControllerBase
     /// <c>key</c> in the campaign/prize and displays <c>url</c>.
     /// </summary>
     /// <param name="file">Image (<c>multipart/form-data</c> field <c>file</c>), up to 5 MB.</param>
+    /// <param name="brandId">
+    /// Optional form field (feature 016, research R4): brand the image is for. Requires write access on it
+    /// (404 <c>BRAND_NOT_FOUND</c> without access, 403 <c>ACCESS_WRITE_REQUIRED</c> for a reader) and stores
+    /// the file in the folder of the brand owner, so a team member can use it in the owner's campaigns.
+    /// Without it the file goes to the folder of the user.
+    /// </param>
     /// <param name="cancellationToken">Request cancellation.</param>
     /// <response code="200"><c>{ sucesso: true, key, url }</c>.</response>
     /// <response code="400">"Nenhum arquivo enviado", "A imagem deve ter no máximo 5 MB" or
     /// "Formato de imagem não suportado (use JPG, PNG, GIF ou WEBP)".</response>
     /// <response code="401">Not authenticated.</response>
+    /// <response code="403"><c>ACCESS_WRITE_REQUIRED</c> (reader of the brand).</response>
+    /// <response code="404"><c>BRAND_NOT_FOUND</c>.</response>
     /// <response code="502">Storage failure (generic message, no key or bucket).</response>
     [HttpPost("campaign")]
     [RequestSizeLimit(MAX_IMAGE_BYTES + 64 * 1024)]
@@ -86,11 +99,17 @@ public class ImageController : ViraltControllerBase
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status502BadGateway)]
-    public async Task<IActionResult> Campaign(IFormFile file, CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(CodedStatusResult), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(CodedStatusResult), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Campaign(IFormFile file, [FromForm] long? brandId, CancellationToken cancellationToken)
     {
         try
         {
             var userId = CurrentUserId;
+            // Checked before reading the file: no upload happens without access.
+            var folderOwner = brandId is > 0
+                ? _access.RequireBrand(brandId.Value, userId, AccessLevel.Write).UserId
+                : userId;
 
             if (file == null || file.Length == 0)
                 return BadRequest(Fail(NO_FILE));
@@ -98,7 +117,7 @@ public class ImageController : ViraltControllerBase
                 return BadRequest(Fail(FILE_TOO_LARGE));
 
             await using var stream = file.OpenReadStream();
-            var upload = await _imageAppService.UploadAsync(stream, CampaignImageRules.FolderFor(userId), cancellationToken);
+            var upload = await _imageAppService.UploadAsync(stream, CampaignImageRules.FolderFor(folderOwner), cancellationToken);
             return Ok(new ImageUploadResponse
             {
                 Sucesso = true,

@@ -1,7 +1,7 @@
 import type {
   CampaignImageUpload, CampaignImageUploadResponse, ImageUploadErrorCode, ImageUploadOptions, ImageUploadResult,
 } from '../types/image';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 
 const API_BASE = `${getApiUrl()}/api/Image`;
 
@@ -82,7 +82,7 @@ class ImageService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json() as Promise<T>;
   }
@@ -108,7 +108,7 @@ class ImageService {
    * expired-session flow runs), `server` (API `mensagem`) or `network`.
    */
   uploadCampaignImage(file: File, options: ImageUploadOptions = {}): Promise<CampaignImageUpload> {
-    const { onProgress, signal } = options;
+    const { onProgress, signal, brandId } = options;
     const invalid = validateImageFile(file);
     if (invalid) return Promise.reject(invalid);
     if (signal?.aborted) return Promise.reject(new ImageUploadError('aborted'));
@@ -170,6 +170,10 @@ class ImageService {
 
       const formData = new FormData();
       formData.append('file', file, file.name);
+      // Feature 016: the brand decides the owner folder (write access on the brand required).
+      if (typeof brandId === 'number' && Number.isInteger(brandId) && brandId > 0) {
+        formData.append('brandId', String(brandId));
+      }
       xhr.send(formData);
     });
   }

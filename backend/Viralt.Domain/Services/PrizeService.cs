@@ -1,6 +1,7 @@
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.DTO.Access;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
@@ -15,35 +16,40 @@ public class PrizeService : IPrizeService
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IImageAppService _imageAppService;
     private readonly ICampaignImageCleanupService _imageCleanup;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public PrizeService(
         IPrizeRepository<Prize> repository,
         ICampaignRepository<Campaign> campaignRepository,
         IImageAppService imageAppService,
-        ICampaignImageCleanupService imageCleanup)
+        ICampaignImageCleanupService imageCleanup,
+        IAccessService access = null)
     {
         _repository = repository;
         _campaignRepository = campaignRepository;
         _imageAppService = imageAppService;
         _imageCleanup = imageCleanup;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public PrizeInfo GetById(long prizeId, long userId)
     {
-        return MapToDto(GetOwnedPrize(prizeId, userId));
+        return MapToDto(GetPrize(prizeId, userId, AccessLevel.Read).Prize);
     }
 
     public IEnumerable<PrizeInfo> ListByCampaign(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.Read);
         return _repository.ListByCampaign(campaignId).Select(MapToDto).ToList();
     }
 
     public PrizeInfo Insert(PrizeInsertInfo dto, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
-        // data-model §4: a new prize has no stored image to keep.
-        CampaignImageRules.ValidateIncoming(dto.Image, null, userId);
+        var campaign = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
+        // data-model §4: a new prize has no stored image to keep. Keys live in the folder of the campaign
+        // owner (feature 016, research R4), also when a team member uploads them.
+        CampaignImageRules.ValidateIncoming(dto.Image, null, campaign.UserId);
         var model = MapToModel(dto);
         var saved = _repository.Insert(model);
         return MapToDto(saved);
@@ -51,12 +57,12 @@ public class PrizeService : IPrizeService
 
     public PrizeInfo Update(PrizeUpdateInfo dto, long userId)
     {
-        var existing = GetOwnedPrize(dto.PrizeId, userId);
-        // The target campaign must be owned as well (a prize cannot be moved to another organizer).
-        _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        var (existing, _) = GetPrize(dto.PrizeId, userId, AccessLevel.Write);
+        // The target campaign must be writable as well (a prize cannot be moved to another organizer).
+        var campaign = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
         // Captured before the update: the repository overwrites the tracked entity.
         var previousImage = existing.Image;
-        CampaignImageRules.ValidateIncoming(dto.Image, previousImage, userId);
+        CampaignImageRules.ValidateIncoming(dto.Image, previousImage, campaign.UserId);
         var model = MapToModel(dto);
         var updated = _repository.Update(model);
 
@@ -67,17 +73,17 @@ public class PrizeService : IPrizeService
 
     public void Delete(long prizeId, long userId)
     {
-        var image = GetOwnedPrize(prizeId, userId).Image;
+        var image = GetPrize(prizeId, userId, AccessLevel.Write).Prize.Image;
         _repository.Delete(prizeId);
         _imageCleanup.DeleteUnreferenced(new[] { image });
     }
 
-    private Prize GetOwnedPrize(long prizeId, long userId)
+    /// <summary>Prize with <paramref name="level"/> on its campaign; missing or no access → 404 prize.</summary>
+    private (Prize Prize, Campaign Campaign) GetPrize(long prizeId, long userId, AccessLevel level)
     {
         var prize = _repository.GetById(prizeId);
-        if (prize == null || !_campaignRepository.IsOwnedBy(prize.CampaignId, userId))
-            throw new NotFoundException(PRIZE_NOT_FOUND);
-        return prize;
+        var campaign = _access.GetCampaignOf(prize?.CampaignId, userId, level, () => new NotFoundException(PRIZE_NOT_FOUND));
+        return (prize, campaign);
     }
 
     private PrizeInfo MapToDto(Prize model)

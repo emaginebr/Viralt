@@ -28,6 +28,9 @@ public static class EmailTemplateSamples
     public const string TOKEN_PREFIX = "vrt_pat_Ab3x";
     public const string TOKEN_DAYS = "7";
     public const string MANAGE_TOKENS_URL = SITE_URL + "/account/access-tokens";
+    /// <summary>Feature 016: invite link of the team (token <c>vrt_inv_…</c>).</summary>
+    public const string TEAM_INVITE_LINK = SITE_URL + "/invite/vrt_inv_Qm4tR8xK2pL7vB1nC9zW3sD6fG0hJ5aYuE1iO3qP9tS";
+    public const string TEAM_INVITE_EXPIRES_AT = "18/12/2026 às 14:32 (horário de Brasília)";
 
     private static readonly IReadOnlyDictionary<string, string> TOKEN_EXPIRES_AT = new Dictionary<string, string>
     {
@@ -111,6 +114,12 @@ public static class EmailTemplateSamples
                     : TOKEN_EXPIRES_AT["pt"],
                 ["days"] = TOKEN_DAYS,
                 ["manageUrl"] = MANAGE_TOKENS_URL
+            },
+            EmailTemplateIds.TEAM_INVITE => new Dictionary<string, string>
+            {
+                ["ownerName"] = alternative ? "Loja Sol & Mar <Equipe>" : ORGANIZER_NAME,
+                ["inviteLink"] = TEAM_INVITE_LINK,
+                ["expiresAt"] = TEAM_INVITE_EXPIRES_AT
             },
             _ => new Dictionary<string, string>()
         };

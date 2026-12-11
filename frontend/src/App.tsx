@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 import { AuthProvider } from './Contexts/AuthContext';
 import { ImageProvider } from './Contexts/ImageContext';
 import { BrandProvider } from './Contexts/BrandContext';
+import { TeamProvider } from './Contexts/TeamContext';
 import { CampaignProvider } from './Contexts/CampaignContext';
 import { ClientProvider } from './Contexts/ClientContext';
 import { PrizeProvider } from './Contexts/PrizeContext';
@@ -39,16 +40,19 @@ const WidgetPage = lazy(() => import('./Pages/WidgetPage'));
 const PublicCampaignPage = lazy(() => import('./Pages/PublicCampaignPage'));
 const ConfirmParticipantEmailPage = lazy(() => import('./Pages/ConfirmParticipantEmailPage'));
 const ConfirmAccountEmailPage = lazy(() => import('./Pages/ConfirmAccountEmailPage'));
+const TeamPage = lazy(() => import('./Pages/TeamPage'));
+const InviteAcceptPage = lazy(() => import('./Pages/InviteAcceptPage'));
 
 /**
  * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Brand →
- * Campaign → Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
+ * Team → Campaign → Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
  */
 function App() {
   return (
     <AuthProvider>
       <ImageProvider>
         <BrandProvider>
+        <TeamProvider>
         <CampaignProvider>
           <ClientProvider>
             <PrizeProvider>
@@ -78,6 +82,8 @@ function App() {
                                 <Route path=":campaignId/submissions" element={<SubmissionModerationPage />} />
                                 <Route path=":campaignId/winners" element={<WinnerSelectionPage />} />
                               </Route>
+                              {/* Feature 016: the organizer's team and invites */}
+                              <Route path="team" element={<TeamPage />} />
                               <Route path="admin">
                                 <Route index element={<DashboardPage />} />
                                 <Route path="dashboard" element={<DashboardPage />} />
@@ -96,6 +102,8 @@ function App() {
                               {/* Feature 010: link of the account e-mail (public: signed in or not) */}
                               <Route path="confirm-email" element={<ConfirmAccountEmailPage />} />
                             </Route>
+                            {/* Feature 016: public landing of a team invite (signed in or not) */}
+                            <Route path="invite/:token" element={<InviteAcceptPage />} />
                           </Route>
                           <Route path="c/:slug" element={<PublicCampaignPage />} />
                           {/* Feature 010: link of the participant e-mail (inside the campaign theme) */}
@@ -113,6 +121,7 @@ function App() {
             </PrizeProvider>
           </ClientProvider>
         </CampaignProvider>
+        </TeamProvider>
         </BrandProvider>
       </ImageProvider>
     </AuthProvider>

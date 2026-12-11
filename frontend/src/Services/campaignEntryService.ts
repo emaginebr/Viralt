@@ -2,7 +2,7 @@ import type {
   EntryMethod, EntryMethodInsertInfo, EntryMethodUpdateInfo, EntryMethodReorderItem,
   EntryMethodGetResult, EntryMethodStatusResult, EntryMethodListResult,
 } from '../types/campaignEntry';
-import { ApiError, getApiUrl, getHeaders, handleUnauthorized, toErrorNetwork } from './apiHelpers';
+import { ApiError, getApiUrl, getHeaders, handleUnauthorized, panelError, toErrorNetwork } from './apiHelpers';
 import { normalizeSurveyForSave, parseSurveyData } from './entrySurvey';
 
 const API_BASE = `${getApiUrl()}/api/CampaignEntry`;
@@ -184,7 +184,7 @@ class CampaignEntryService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readEntryApiError(response);
+      throw panelError(await readEntryApiError(response));
     }
     return response.json();
   }

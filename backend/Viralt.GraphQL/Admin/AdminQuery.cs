@@ -3,6 +3,8 @@ using HotChocolate;
 using HotChocolate.Authorization;
 using HotChocolate.Data;
 using HotChocolate.Types;
+using Viralt.Domain.Exceptions;
+using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.GraphQL.Admin.Types;
 using Viralt.Infra.Context;
@@ -10,8 +12,11 @@ using Viralt.Infra.Context;
 namespace Viralt.GraphQL.Admin;
 
 /// <summary>
-/// Organizer queries. Every resolver is filtered by <c>Campaign.UserId == claim sub</c> (research
-/// R4): a campaign of another organizer behaves exactly like a missing one (empty result).
+/// Organizer queries. Every resolver is filtered by the owners the user reads (feature 016, research
+/// R2/R6: the user plus the owners of the teams it belongs to, <see cref="IAccessService.ReadableOwnerIds"/>);
+/// a campaign of anyone else behaves exactly like a missing one (empty result). An account with an
+/// unconfirmed e-mail gets the GraphQL error <c>EMAIL_NOT_CONFIRMED</c>. Personal data stays out of the
+/// schema (<c>ClientPublicType</c>), so reading members see the same as the owner here.
 /// </summary>
 [ExtendObjectType("Query")]
 public class AdminQuery
@@ -21,47 +26,47 @@ public class AdminQuery
     [UseProjection]
     [UseFiltering]
     [UseSorting]
-    public IQueryable<Campaign> GetCampaigns(ViraltContext context, ClaimsPrincipal claimsPrincipal)
+    public IQueryable<Campaign> GetCampaigns(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access)
     {
-        var userId = claimsPrincipal.GetUserId();
+        var owners = claimsPrincipal.ReadableOwners(access);
         return context.Campaigns
-            .Where(c => c.UserId == userId)
+            .Where(c => owners.Contains(c.UserId))
             .OrderByDescending(c => c.CampaignId);
     }
 
     [Authorize]
     [UseProjection]
-    public IQueryable<Campaign> GetCampaignById(ViraltContext context, ClaimsPrincipal claimsPrincipal, long id)
+    public IQueryable<Campaign> GetCampaignById(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, long id)
     {
-        var userId = claimsPrincipal.GetUserId();
-        return context.Campaigns.Where(c => c.CampaignId == id && c.UserId == userId);
+        var owners = claimsPrincipal.ReadableOwners(access);
+        return context.Campaigns.Where(c => c.CampaignId == id && owners.Contains(c.UserId));
     }
 
     [Authorize]
     [UseProjection]
-    public IQueryable<Campaign> GetCampaignBySlug(ViraltContext context, ClaimsPrincipal claimsPrincipal, string slug)
+    public IQueryable<Campaign> GetCampaignBySlug(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, string slug)
     {
-        var userId = claimsPrincipal.GetUserId();
-        return context.Campaigns.Where(c => c.Slug == slug && c.UserId == userId);
+        var owners = claimsPrincipal.ReadableOwners(access);
+        return context.Campaigns.Where(c => c.Slug == slug && owners.Contains(c.UserId));
     }
 
     [Authorize]
     [UseProjection]
-    public IQueryable<Prize> GetPrizesByCampaign(ViraltContext context, ClaimsPrincipal claimsPrincipal, long campaignId)
+    public IQueryable<Prize> GetPrizesByCampaign(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, long campaignId)
     {
-        var userId = claimsPrincipal.GetUserId();
+        var owners = claimsPrincipal.ReadableOwners(access);
         return context.Prizes
-            .Where(p => p.CampaignId == campaignId && p.Campaign.UserId == userId)
+            .Where(p => p.CampaignId == campaignId && owners.Contains(p.Campaign.UserId))
             .OrderBy(p => p.SortOrder);
     }
 
     [Authorize]
     [UseProjection]
-    public IQueryable<Winner> GetWinnersByCampaign(ViraltContext context, ClaimsPrincipal claimsPrincipal, long campaignId)
+    public IQueryable<Winner> GetWinnersByCampaign(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, long campaignId)
     {
-        var userId = claimsPrincipal.GetUserId();
+        var owners = claimsPrincipal.ReadableOwners(access);
         return context.Winners
-            .Where(w => w.CampaignId == campaignId && w.Campaign.UserId == userId)
+            .Where(w => w.CampaignId == campaignId && owners.Contains(w.Campaign.UserId))
             .OrderByDescending(w => w.SelectedAt);
     }
 
@@ -70,27 +75,27 @@ public class AdminQuery
     [UseProjection]
     [UseFiltering]
     [UseSorting]
-    public IQueryable<Client> GetClientsByCampaign(ViraltContext context, ClaimsPrincipal claimsPrincipal, long campaignId)
+    public IQueryable<Client> GetClientsByCampaign(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, long campaignId)
     {
-        var userId = claimsPrincipal.GetUserId();
+        var owners = claimsPrincipal.ReadableOwners(access);
         return context.Clients
-            .Where(c => c.CampaignId == campaignId && c.Campaign.UserId == userId)
+            .Where(c => c.CampaignId == campaignId && owners.Contains(c.Campaign.UserId))
             .OrderByDescending(c => c.CreatedAt);
     }
 
     [Authorize]
     [UseProjection]
-    public IQueryable<Client> GetClientById(ViraltContext context, ClaimsPrincipal claimsPrincipal, long id)
+    public IQueryable<Client> GetClientById(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, long id)
     {
-        var userId = claimsPrincipal.GetUserId();
-        return context.Clients.Where(c => c.ClientId == id && c.Campaign.UserId == userId);
+        var owners = claimsPrincipal.ReadableOwners(access);
+        return context.Clients.Where(c => c.ClientId == id && owners.Contains(c.Campaign.UserId));
     }
 
     [Authorize]
-    public CampaignAnalytics GetCampaignAnalytics(ViraltContext context, ClaimsPrincipal claimsPrincipal, long campaignId)
+    public CampaignAnalytics GetCampaignAnalytics(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access, long campaignId)
     {
-        var userId = claimsPrincipal.GetUserId();
-        var campaign = context.Campaigns.FirstOrDefault(c => c.CampaignId == campaignId && c.UserId == userId);
+        var owners = claimsPrincipal.ReadableOwners(access);
+        var campaign = context.Campaigns.FirstOrDefault(c => c.CampaignId == campaignId && owners.Contains(c.UserId));
         if (campaign == null) return new CampaignAnalytics();
 
         // Totals come from the participants: Client.TotalEntries is what the public flows keep up
@@ -113,17 +118,17 @@ public class AdminQuery
     }
 
     [Authorize]
-    public DashboardAnalytics GetDashboardAnalytics(ViraltContext context, ClaimsPrincipal claimsPrincipal)
+    public DashboardAnalytics GetDashboardAnalytics(ViraltContext context, ClaimsPrincipal claimsPrincipal, [Service] IAccessService access)
     {
-        var userId = claimsPrincipal.GetUserId();
+        var owners = claimsPrincipal.ReadableOwners(access);
         return new DashboardAnalytics
         {
-            ActiveCampaigns = context.Campaigns.Count(c => c.UserId == userId && c.Status == 2),
-            TotalParticipantsAll = (int)context.Clients.LongCount(c => c.Campaign.UserId == userId),
+            ActiveCampaigns = context.Campaigns.Count(c => owners.Contains(c.UserId) && c.Status == 2),
+            TotalParticipantsAll = (int)context.Clients.LongCount(c => owners.Contains(c.Campaign.UserId)),
             // Sum of entries (each action is worth CampaignEntry.Entries, plus referral bonuses), not
             // the number of client_entries rows.
             TotalEntriesAll = (int)context.Clients
-                .Where(c => c.Campaign.UserId == userId)
+                .Where(c => owners.Contains(c.Campaign.UserId))
                 .Sum(c => (long)c.TotalEntries)
         };
     }
@@ -141,5 +146,25 @@ internal static class AdminClaimsPrincipalExtensions
                 .SetCode("AUTH_NOT_AUTHENTICATED")
                 .Build());
         return userId;
+    }
+
+    /// <summary>
+    /// Owners readable by the session user (<see cref="IAccessService.ReadableOwnerIds"/>, once per request);
+    /// unconfirmed account → GraphQL error <c>EMAIL_NOT_CONFIRMED</c>.
+    /// </summary>
+    public static List<long> ReadableOwners(this ClaimsPrincipal principal, IAccessService access)
+    {
+        var userId = principal.GetUserId();
+        try
+        {
+            return access.ReadableOwnerIds(userId).ToList();
+        }
+        catch (ForbiddenException forbidden)
+        {
+            throw new GraphQLException(ErrorBuilder.New()
+                .SetMessage(forbidden.Message)
+                .SetCode(forbidden.Code)
+                .Build());
+        }
     }
 }

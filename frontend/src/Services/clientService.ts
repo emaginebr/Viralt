@@ -2,7 +2,7 @@ import type {
   ClientInfo, ClientListResult, ClientGetResult, StatusResult, EntryAnswerInfo, EntryAnswerListResult,
   EntrySubmissionInfo, EntrySubmissionListResult,
 } from '../types/client';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
 const API_BASE = `${getApiUrl()}/api/Client`;
@@ -60,7 +60,7 @@ class ClientService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json();
   }
@@ -119,7 +119,7 @@ class ClientService {
       this.config.onUnauthorized?.();
       throw new Error('Unauthorized');
     }
-    if (!response.ok) throw await readApiError(response);
+    if (!response.ok) throw panelError(await readApiError(response));
     return response.blob();
   }
 
@@ -154,7 +154,7 @@ class ClientService {
       this.config.onUnauthorized?.();
       throw new Error('Unauthorized');
     }
-    if (!response.ok) throw await readApiError(response);
+    if (!response.ok) throw panelError(await readApiError(response));
     return { blob: await response.blob(), fileName: `newsletter-${campaignId}.csv` };
   }
 

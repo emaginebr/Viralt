@@ -1,7 +1,7 @@
 import type {
   WinnerInfo, WinnerListResult, DrawRequest, StatusResult, NotifyAllResult,
 } from '../types/winner';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
 const API_BASE = `${getApiUrl()}/api/Winner`;
@@ -49,7 +49,7 @@ class WinnerService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json();
   }

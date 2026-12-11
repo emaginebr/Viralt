@@ -31,6 +31,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../hooks/useCampaign', () => ({ useCampaign: () => mocks.campaign }));
 vi.mock('../hooks/useBrand', () => ({ useBrand: () => mocks.brand.current, default: () => mocks.brand.current }));
+// Feature 016: no team memberships → the "Time" filter stays hidden.
+vi.mock('../hooks/useTeam', () => {
+  const team = { memberships: [] as unknown[], loadMemberships: async (): Promise<void> => undefined };
+  return { useTeam: () => team, default: () => team };
+});
 
 const PONTUA = makeBrand({ brandId: 1, name: 'Pontua', logoImageUrl: 'https://cdn.example/pontua.png' });
 const PADARIA = makeBrand({ brandId: 2, name: 'Padaria Sol', slug: 'padaria-sol', logoImageUrl: null });

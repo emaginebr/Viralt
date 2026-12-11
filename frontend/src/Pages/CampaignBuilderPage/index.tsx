@@ -26,6 +26,7 @@ import {
 import { campaignToFormState } from '../../Services/campaignFormMapping';
 import { brandProfileUrl, toEntryBrandContext, type EntryBrandState } from '../../Services/brandTarget';
 import { brandErrorMessage } from '../../Services/brandErrors';
+import { accessOf } from '../../types/access';
 import { brandNetworkName } from '../../Components/BrandNetworkTile';
 import BrandPicker, { BRAND_PICKER_ID, type BrandMissingProfiles } from './steps/BrandPicker';
 import { selectedCampaignBrand, useBuilderBrands } from './useBuilderBrands';
@@ -48,6 +49,7 @@ import { Button } from '../../Components/ui/Button';
 import { Alert } from '../../Components/ui/Alert';
 import { Badge } from '../../Components/ui/Badge';
 import { Tabs, type TabItem, type TabStatus } from '../../Components/ui/Tabs';
+import { ImageUploadBrandProvider } from '../../Components/ui/ImageUpload';
 import { useConfirm } from '../../Components/ui/ConfirmModal';
 import { cn } from '../../Components/ui/cn';
 import Breadcrumb from '../../Components/Breadcrumb';
@@ -195,6 +197,13 @@ const CampaignBuilder = () => {
     const load = async () => {
       const result = await getCampaignFull(id);
       if (!result.sucesso || !result.campaign) throw new Error(result.mensagem || 'Failed to load campaign');
+      // Feature 016 (teams.md §6.3): read access → back to the detail page, with the reason.
+      if (!accessOf(result.campaign).canWrite) {
+        if (cancelled) return;
+        toast.info(t('access.readOnlyToast'));
+        navigate(`/campaigns/${id}`, { replace: true });
+        return;
+      }
       const [entries, prizes] = await Promise.all([loadEntries(), loadPrizes()]);
       if (cancelled) return;
 
@@ -218,7 +227,7 @@ const CampaignBuilder = () => {
       if (!cancelled) setError(t('campaignBuilder.loadFailed'));
     });
     return () => { cancelled = true; };
-  }, [campaignId, isEditing, getCampaignById, getCampaignFull, listEntryMethods, listPrizes, getPrizeById, t]);
+  }, [campaignId, isEditing, getCampaignById, getCampaignFull, listEntryMethods, listPrizes, getPrizeById, t, navigate]);
 
   const addPrize = useCallback(() => {
     setPrizeItems((prev) => [...prev, {
@@ -279,14 +288,15 @@ const CampaignBuilder = () => {
   const brandNetworks = brandsState.networks;
 
   // New campaign (or a legacy one without brand): `?brandId=` of the owner, else the only brand.
-  const { status: brandsStatus, brands: brandList, findBrand } = brandsState;
+  // Feature 016: only brands with write access (own + team brands with permission) can be chosen.
+  const { status: brandsStatus, writableBrands: brandList, findBrand } = brandsState;
   useEffect(() => {
     if (brandsStatus !== 'ready' || basic.brandId || !canChangeBrand) return;
     if (isEditing && !editLoaded) return;
     if (!preferredAppliedRef.current) {
       preferredAppliedRef.current = true;
       const preferred = findBrand(preferredBrandId);
-      if (preferred) {
+      if (preferred && accessOf(preferred).canWrite) {
         setBasicField('brandId', preferred.brandId);
         return;
       }
@@ -727,7 +737,7 @@ const CampaignBuilder = () => {
         showTitleError={reviewReached}
         brandPicker={(
           <BrandPicker
-            brands={brandsState.brands}
+            brands={brandsState.writableBrands}
             count={brandsState.count}
             max={brandsState.max}
             status={brandsState.status}
@@ -891,6 +901,8 @@ const CampaignBuilder = () => {
         wide   ≥ 1280 px: steps 13rem | form | preview 399 px (zoom 1).
         Tabs.Root is `contents`, so the stepper and the active step are items of this grid.
       */}
+      {/* Feature 016: images go to the folder of the chosen brand's owner (`brandId` field). */}
+      <ImageUploadBrandProvider value={basic.brandId ?? null}>
       <div ref={builderRef} className="@container/builder" data-band={band}>
         <div className="grid items-start gap-6 @builder-medium/builder:grid-cols-[minmax(0,1fr)_301px] @builder-wide/builder:grid-cols-[13rem_minmax(0,1fr)_399px]">
           <Tabs
@@ -907,6 +919,7 @@ const CampaignBuilder = () => {
           {!isNarrow && <CampaignPreview model={previewModel} variant="panel" band={band} className="self-stretch" />}
         </div>
       </div>
+      </ImageUploadBrandProvider>
     </PageContainer>
   );
 };

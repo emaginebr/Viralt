@@ -26,7 +26,8 @@ public sealed class EntryTools : ToolBase
 
     [McpServerTool(Name = "entries_list", Title = "List entry methods", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the entry methods (tasks) of a campaign in their saved order, with every field (including the private secret code " +
-                 "entryValue of type 8, as in the panel; targetUrl already resolved from the brand when useBrandProfile is true) and stats { approved, pending, rejected } of the completions. Paged.")]
+                 "entryValue of type 8, as in the panel; targetUrl already resolved from the brand when useBrandProfile is true) and stats { approved, pending, rejected } of the completions. Paged." +
+                 " Because of the secret code it needs write access on the brand (team reader → ACCESS_WRITE_REQUIRED; campaign_get shows the tasks without it).")]
     public Task<CallToolResult> EntriesList(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         [Description("Items to skip (default 0).")] int? skip = null,

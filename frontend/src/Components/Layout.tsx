@@ -2,18 +2,11 @@ import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header, { type HeaderVariant } from './Header';
 import RouteFallback from './RouteFallback';
-import EmailConfirmationBanner from './EmailConfirmationBanner';
 import { cn } from './ui/cn';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
 /** Organizer routes get the panel shell (sidebar); the rest gets the public header. */
-const PANEL_PREFIXES = ['/brands', '/campaigns', '/admin', '/account/access-tokens'];
-
-/**
- * New campaign / new brand: both need a confirmed e-mail and render the "Confirme seu e-mail"
- * notice themselves (EmailRequiredNotice), so the panel banner is not repeated above them.
- */
-const NEW_CAMPAIGN_PATH = /^\/(campaigns|brands)\/new\/?$/;
+const PANEL_PREFIXES = ['/brands', '/campaigns', '/admin', '/team', '/account/access-tokens'];
 
 const getLayoutVariant =(path: string): HeaderVariant =>
   PANEL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? 'panel' : 'public';
@@ -61,14 +54,10 @@ const Layout = () => {
     <div className={shellClasses}>
       <Header variant={variant} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar} />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-        {/* `/campaigns/new` shows its own notice (creating a campaign needs a confirmed e-mail). */}
-        {variant === 'panel' && !NEW_CAMPAIGN_PATH.test(pathname) && (
-          // Feature 010 (components.md §35.3): above the page h1 while the e-mail is not confirmed.
-          // Same width and padding as PageContainer; empty (hidden) once the e-mail is confirmed.
-          <div className="mx-auto w-full max-w-7xl px-4 pt-6 empty:hidden sm:px-6 lg:px-8 lg:pt-8">
-            <EmailConfirmationBanner />
-          </div>
-        )}
+        {/*
+          Feature 016: the panel "Confirme seu e-mail" banner is gone. An unconfirmed account cannot
+          open panel routes at all (RequireAuth → /account/confirm-email).
+        */}
         <Suspense fallback={<RouteFallback inline />}>
           <Outlet />
           <RouteFocus pathname={pathname} />

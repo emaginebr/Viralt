@@ -51,6 +51,11 @@ public class Campaign
     public string TiktokPixelId { get; set; }
     public string GtmId { get; set; }
     public long? BrandId { get; set; }
+    /// <summary>
+    /// Feature 016 (research R3): who created/duplicated the campaign (audit). <see cref="UserId"/> is
+    /// always the brand owner; null for campaigns created before the feature.
+    /// </summary>
+    public long? CreatedByUserId { get; set; }
     public string Language { get; set; }
     /// <summary><see cref="Viralt.DTO.Campaign.BgImageMode"/> (smallint): 1 Cover (default), 2 Tile, 3 Fixed.</summary>
     public int BgImageMode { get; set; } = (int)Viralt.DTO.Campaign.BgImageMode.Cover;

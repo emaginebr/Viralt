@@ -31,6 +31,7 @@ EmailTemplates/
 | `friend-invite` | amigo convidado | pt, en, es | `inviterName`, `campaignTitle`, `campaignLink`, `brandName` (bloco opcional) | tarefa "Convidar amigos por e-mail" |
 | `winner-notification` | ganhador | pt, en, es | `name`, `campaignTitle`, `prizeTitle`, `brandName` (bloco opcional) | aviso ao ganhador pelo painel |
 | `access-token-expiring` | organizador | pt, en, es (enviado em pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` | 7 dias antes de um token de acesso pessoal expirar (feature 013, `AccessTokenExpiryNoticeService`) |
+| `team-invite` | pessoa convidada para o time | pt | `ownerName`, `inviteLink`, `expiresAt` | convite por e-mail para o time (feature 016, `TeamInviteService`; link `{Frontend:BaseUrl}/invite/{token}`, 7 dias) |
 
 Os ids estão em `EmailTemplateIds` (`Viralt.Infra.Interfaces/AppServices/IEmailTemplateService.cs`) e os
 campos são montados pelo `EmailNotificationService` (`Viralt.Domain/Services`).

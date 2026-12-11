@@ -19,19 +19,25 @@ public sealed class ImageTools : ToolBase
     [McpServerTool(Name = "image_upload_campaign", Title = "Upload campaign image", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Uploads an image (JPG, PNG, GIF or WEBP, up to 5 MB; the type is detected from the content, SVG is refused) for a brand logo, a campaign cover, " +
                  "background or a prize. Returns { key, url }: save the key in logoImage (brand_create/brand_update: the logo belongs to the brand), topImage/bgImage (campaign_update) or image (prize_create/prize_update). " +
-                 "External image links are not accepted: send the file content.")]
+                 "External image links are not accepted: send the file content. For a brand of a team the account belongs to, pass brandId: " +
+                 "the image is stored for the brand owner (needs write access on the brand: reader → ACCESS_WRITE_REQUIRED). Without brandId the " +
+                 "image is usable only in the account's own brands and campaigns.")]
     public Task<CallToolResult> ImageUploadCampaign(
         [Description("File name with extension, e.g. \"cover.png\".")] string fileName,
         [Description("File content in base64 (a data URL such as data:image/png;base64,... is also accepted). At most 5 MB once decoded.")] string contentBase64,
+        [Description("Optional brand id (from brand_list) the image is for; required for brands of a team (owner other than the account).")] long? brandId = null,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         RequireText(fileName, nameof(fileName));
         RequireText(contentBase64, nameof(contentBase64));
+        if (brandId.HasValue)
+            RequirePositive(brandId.Value, nameof(brandId));
 
         var bytes = DecodeBase64(contentBase64, MAX_IMAGE_BYTES);
         var name = SafeFileName(fileName);
         var uploaded = await Api.PostMultipartAsync(ApiRoutes.IMAGE_CAMPAIGN, "file", name, bytes,
-            ContentTypeOf(name), cancellationToken);
+            ContentTypeOf(name), cancellationToken,
+            brandId.HasValue ? new Dictionary<string, string> { ["brandId"] = brandId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) } : null);
         return ToolResults.Ok(uploaded, $"Image uploaded: key {uploaded?["key"]} (use this key in the campaign or prize).");
     });
 

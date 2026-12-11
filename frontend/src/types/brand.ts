@@ -1,4 +1,5 @@
 /** Brand Types — brands of the organizer (feature 014, contracts/api-brands.md, base `api/Brand`) */
+import type { AccessInfo, OwnerInfo } from './access';
 
 /** Network of a profile (Viralt.DTO.Brand.BrandNetwork): 1–27 social networks, 99 = extra link. */
 export const BRAND_NETWORK_LINK = 99;
@@ -59,6 +60,10 @@ export interface BrandInfo {
   /** UTC, serialized without zone designator. */
   createdAt: string;
   updatedAt: string | null;
+  /** Feature 016: owner of the brand (team brands come from other owners). Missing = the user. */
+  owner?: OwnerInfo | null;
+  /** Feature 016: role of the user on the brand. Missing = owner. */
+  access?: AccessInfo;
 }
 
 /** Body of `POST api/Brand/insert` (no `brandId`). `profiles` is the complete list. */

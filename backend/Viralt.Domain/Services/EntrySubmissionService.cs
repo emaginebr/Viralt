@@ -2,6 +2,7 @@ using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
+using Viralt.DTO.Access;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Storage;
 using Viralt.Infra.Interfaces.AppServices;
@@ -39,10 +40,11 @@ public class EntrySubmissionService : IEntrySubmissionService
     private readonly IClientEntryRepository<ClientEntry> _clientEntryRepository;
     private readonly IClientRepository<Client> _clientRepository;
     private readonly ICampaignEntryRepository<CampaignEntry> _entryRepository;
-    private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IImageAppService _imageAppService;
     private readonly TimeProvider _timeProvider;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public EntrySubmissionService(
         IEntryCompletionService completionService,
         IClientEntryRepository<ClientEntry> clientEntryRepository,
@@ -50,15 +52,16 @@ public class EntrySubmissionService : IEntrySubmissionService
         ICampaignEntryRepository<CampaignEntry> entryRepository,
         ICampaignRepository<Campaign> campaignRepository,
         IImageAppService imageAppService,
-        TimeProvider timeProvider = null)
+        TimeProvider timeProvider = null,
+        IAccessService access = null)
     {
         _completionService = completionService;
         _clientEntryRepository = clientEntryRepository;
         _clientRepository = clientRepository;
         _entryRepository = entryRepository;
-        _campaignRepository = campaignRepository;
         _imageAppService = imageAppService;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public async Task<EntryCompletionResult> SubmitAsync(string token, long entryId, Stream file, long fileLength,
@@ -136,7 +139,7 @@ public class EntrySubmissionService : IEntrySubmissionService
 
     public async Task<List<EntrySubmissionInfo>> ListAsync(long campaignId, long userId, int? status)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
 
         var rows = await _clientEntryRepository.ListByCampaignAndTypesAsync(campaignId, MODERATED_TYPES);
         return rows
@@ -199,8 +202,9 @@ public class EntrySubmissionService : IEntrySubmissionService
     }
 
     /// <summary>
-    /// A row with a file whose participant belongs to a campaign of <paramref name="userId"/>.
-    /// Anything else (missing, not a submission, other owner) is the same 404.
+    /// A row with a file whose participant belongs to a campaign where <paramref name="userId"/> sees
+    /// personal data (owner or member with write permission, feature 016). Anything else (missing, not
+    /// a submission, no access) is the same 404; a team reader gets 403 <c>ACCESS_WRITE_REQUIRED</c>.
     /// </summary>
     private (ClientEntry Row, Client Client) GetOwnedSubmission(long clientEntryId, long userId)
     {
@@ -209,8 +213,7 @@ public class EntrySubmissionService : IEntrySubmissionService
             throw new NotFoundException(SUBMISSION_NOT_FOUND);
 
         var client = _clientRepository.GetById(row.ClientId);
-        if (client == null || !_campaignRepository.IsOwnedBy(client.CampaignId, userId))
-            throw new NotFoundException(SUBMISSION_NOT_FOUND);
+        _access.GetCampaignOf(client?.CampaignId, userId, AccessLevel.PersonalData, () => new NotFoundException(SUBMISSION_NOT_FOUND));
 
         return (row, client);
     }

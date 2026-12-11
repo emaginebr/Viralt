@@ -4,6 +4,7 @@ using Viralt.Domain.Exceptions;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Access;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Client;
 using Viralt.Infra.Interfaces.AppServices;
@@ -79,18 +80,18 @@ public class OwnershipTests
     // ---------- CampaignOwnership (single source of the rule) ----------
 
     [Fact]
-    public void GetOwnedCampaign_ShouldReturnCampaign_WhenUserIsTheOwner()
+    public void GetCampaign_ShouldReturnCampaign_WhenUserIsTheOwner()
     {
-        var campaign = _campaignRepo.Object.GetOwnedCampaign(CampaignOfA, OwnerA);
+        var campaign = Access().GetCampaign(CampaignOfA, OwnerA, AccessLevel.Write);
 
         Assert.Equal(CampaignOfA, campaign.CampaignId);
     }
 
     [Fact]
-    public void GetOwnedCampaign_ShouldThrowSameNotFound_WhenCampaignIsOfAnotherOwnerOrMissing()
+    public void GetCampaign_ShouldThrowSameNotFound_WhenCampaignIsOfAnotherOwnerOrMissing()
     {
-        var foreign = Assert.Throws<NotFoundException>(() => _campaignRepo.Object.GetOwnedCampaign(CampaignOfA, OwnerB));
-        var missing = Assert.Throws<NotFoundException>(() => _campaignRepo.Object.GetOwnedCampaign(MissingCampaign, OwnerB));
+        var foreign = Assert.Throws<NotFoundException>(() => Access().GetCampaign(CampaignOfA, OwnerB, AccessLevel.Read));
+        var missing = Assert.Throws<NotFoundException>(() => Access().GetCampaign(MissingCampaign, OwnerB, AccessLevel.Read));
 
         // Same message: the response does not reveal that the campaign exists
         Assert.Equal(CampaignOwnership.CAMPAIGN_NOT_FOUND, foreign.Message);
@@ -101,10 +102,14 @@ public class OwnershipTests
     [InlineData(CampaignOfA, OwnerA, true)]
     [InlineData(CampaignOfA, OwnerB, false)]
     [InlineData(MissingCampaign, OwnerA, false)]
-    public void IsOwnedBy_ShouldReflectOwnership_WhenCalled(long campaignId, long userId, bool expected)
+    public void GetCampaignRole_ShouldReflectOwnership_WhenCalled(long campaignId, long userId, bool expected)
     {
-        Assert.Equal(expected, _campaignRepo.Object.IsOwnedBy(campaignId, userId));
+        var access = Access();
+        var role = access.GetCampaignRole(_campaignRepo.Object.GetById(campaignId), userId);
+        Assert.Equal(expected, role == BrandRole.Owner);
     }
+
+    private IAccessService Access() => AccessService.OwnerOnly(_campaignRepo.Object);
 
     // ---------- Campaign ----------
 

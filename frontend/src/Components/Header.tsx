@@ -19,6 +19,7 @@ import {
     faPlus,
     faRightFromBracket,
     faRightToBracket,
+    faUserGroup,
     faXmark,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
@@ -94,6 +95,13 @@ const PANEL_NAV: NavGroup[] = [
         id: 'account',
         labelKey: 'layout.groups.account',
         items: [
+            // Feature 016 (docs/design/teams.md §5): the organizer's team and invites.
+            {
+                to: '/team',
+                labelKey: 'layout.nav.team',
+                icon: faUserGroup,
+                match: startsWith('/team'),
+            },
             {
                 to: '/account/access-tokens',
                 labelKey: 'layout.nav.accessTokens',

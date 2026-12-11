@@ -49,4 +49,11 @@ public interface IEmailNotificationService
     /// <paramref name="days"/> days. Link only to the token page; never the token value.
     /// </summary>
     Task<bool> SendAccessTokenExpiringAsync(User user, PersonalAccessToken token, int days);
+
+    /// <summary>
+    /// <c>team-invite</c> (feature 016): invite of <paramref name="owner"/> to the address of the e-mail
+    /// <paramref name="invite"/>, with the link <c>{Frontend:BaseUrl}/invite/{token}</c>. Logged by the
+    /// invite id only (never the address, the link nor the token).
+    /// </summary>
+    Task<bool> SendTeamInviteAsync(User owner, TeamInvite invite, string token);
 }

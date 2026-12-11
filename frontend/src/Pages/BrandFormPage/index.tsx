@@ -7,7 +7,7 @@ import {
   faArrowLeft, faArrowUpRightFromSquare, faEnvelope, faGlobe, faRotateLeft, faRotateRight, faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
 import {
-  Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, ImageUpload, Input,
+  Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, ImageUpload, ImageUploadBrandProvider, Input,
   PageContainer, PageHeader, Skeleton, SkeletonGroup, cn, textLinkClasses,
 } from '../../Components/ui';
 import Breadcrumb from '../../Components/Breadcrumb';
@@ -27,6 +27,11 @@ import {
 import { useBrandDelete } from '../BrandListPage/useBrandDelete';
 import BrandProfilesField from './BrandProfilesField';
 import BrandLinksField from './BrandLinksField';
+import BrandReadOnlyView from './BrandReadOnlyView';
+import ReadOnlyNotice from '../../Components/ReadOnlyNotice';
+import TeamOwnerBadge from '../../Components/TeamOwnerBadge';
+import { useCurrentUserId } from '../../hooks/useCurrentUserId';
+import { accessOf, isOwnItem, isTeamItem } from '../../types/access';
 import {
   FIELD_EMAIL, FIELD_NAME, FIELD_WEBSITE, emptyBrandForm, formFromBrand, linkLabelFieldId, linkUrlFieldId,
   nextRowId, profileFieldId, restoreRemoved, toSaveInfo, validateBrandForm, validateEmail, validateLinkLabel,
@@ -80,6 +85,7 @@ const BrandFormPage = () => {
     count, max, loaded: listLoaded, networks, loadBrands, loadNetworks, getBrandById, insertBrand, updateBrand,
   } = useBrand();
 
+  const userId = useCurrentUserId();
   const routeBrandId = brandIdParam ? Number(brandIdParam) : null;
   /** Brand created on this page from the builder: later saves are updates. */
   const [createdId, setCreatedId] = useState<number | null>(null);
@@ -102,6 +108,7 @@ const BrandFormPage = () => {
   /** 403 EMAIL_NOT_CONFIRMED on submit: the notice replaces the form until GET /me answers. */
   const [emailRefused, setEmailRefused] = useState<boolean>(false);
   const [listFailed, setListFailed] = useState<boolean>(false);
+  const brandAccess = accessOf(brand);
 
   const profilesAddRef = useRef<HTMLButtonElement>(null);
   const linksAddRef = useRef<HTMLButtonElement>(null);
@@ -314,6 +321,12 @@ const BrandFormPage = () => {
       setLoadState('notFound');
       return;
     }
+    if (code === 'ACCESS_WRITE_REQUIRED') {
+      // Permission removed while editing: say so and reload the access (→ read-only view).
+      toast.error(t('access.errors.ACCESS_WRITE_REQUIRED'));
+      await loadBrand();
+      return;
+    }
     if (code === 'BRAND_PROFILE_IN_USE') {
       const campaigns = err instanceof BrandApiError ? err.campaigns : [];
       const removedSocial = savedRows.profiles.some(
@@ -497,6 +510,19 @@ const BrandFormPage = () => {
     );
   }
 
+  // Feature 016 (teams.md §6.3): team brand without write permission → read-only view.
+  if (brand && !brandAccess.canWrite) {
+    return (
+      <PageContainer>
+        <div ref={pageRef} className="mx-auto w-full max-w-3xl">
+          <PageHeader breadcrumb={breadcrumb} title={brand.name} actions={backButton} />
+          <ReadOnlyNotice ownerName={brand.owner?.name} className="mb-6" />
+          <BrandReadOnlyView brand={brand} nameOf={nameOf} />
+        </div>
+      </PageContainer>
+    );
+  }
+
   const emailFilled = form.contactEmail.trim().length > 0;
   const errorIds = Object.keys(errors);
   const summaryLabel = (id: string): string => {
@@ -567,6 +593,8 @@ const BrandFormPage = () => {
       <div ref={pageRef} className="mx-auto w-full max-w-3xl">
         <PageHeader breadcrumb={breadcrumb} title={pageTitle} description={t('brands.form.description')} />
 
+        {brand && isTeamItem(brand, userId) && <TeamOwnerBadge item={brand} className="-mt-2 mb-6" />}
+
         {savedFromBuilder && (
           <Alert id={SAVED_ALERT_ID} tabIndex={-1} variant="success" className="mb-6">
             {t('brands.form.savedFromBuilder')}
@@ -622,15 +650,18 @@ const BrandFormPage = () => {
                 }}
                 onBlur={() => { if (form.name.trim() || FIELD_NAME in errors) setFieldError(FIELD_NAME, validateName(t, form.name)); }}
               />
-              <ImageUpload
-                id="brand-logo"
-                label={t('brands.form.logo')}
-                hint={t('brands.form.logoHint')}
-                aspect="logo"
-                value={form.logo}
-                onChange={(value) => update({ logo: value })}
-                onUploadingChange={(uploading) => setUploads((prev) => Math.max(0, prev + (uploading ? 1 : -1)))}
-              />
+              {/* Feature 016: the logo of a team brand goes to the brand owner's folder. */}
+              <ImageUploadBrandProvider value={brandId}>
+                <ImageUpload
+                  id="brand-logo"
+                  label={t('brands.form.logo')}
+                  hint={t('brands.form.logoHint')}
+                  aspect="logo"
+                  value={form.logo}
+                  onChange={(value) => update({ logo: value })}
+                  onUploadingChange={(uploading) => setUploads((prev) => Math.max(0, prev + (uploading ? 1 : -1)))}
+                />
+              </ImageUploadBrandProvider>
             </CardContent>
           </Card>
 
@@ -753,7 +784,8 @@ const BrandFormPage = () => {
           </div>
         </form>
 
-        {brandId !== null && brand && (
+        {/* Feature 016: only the owner deletes a brand, even a member with write permission. */}
+        {brandId !== null && brand && isOwnItem(brand, userId) && (
           <div className="mt-6 border-t border-border pt-6">
             <Button
               variant="ghost"

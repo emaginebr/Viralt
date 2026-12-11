@@ -2,7 +2,7 @@ import type {
   PrizeInfo, PrizeInsertInfo, PrizeUpdateInfo,
   PrizeListResult, PrizeGetResult, PrizeStatusResult,
 } from '../types/prize';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 
 const API_BASE = `${getApiUrl()}/api/Prize`;
@@ -74,7 +74,7 @@ class PrizeService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json();
   }

@@ -1,6 +1,6 @@
 # Marcas
 
-> O que é a marca no Viralt, o limite de marcas por conta, os dados e perfis da marca, como as tarefas usam os perfis da marca, troca e exclusão, página pública, e-mails, migração dos dados existentes, endpoints, códigos de erro e ferramentas MCP.
+> O que é a marca no Viralt, o limite de marcas por conta, os dados e perfis da marca, acesso do time, como as tarefas usam os perfis da marca, troca e exclusão, página pública, e-mails, migração dos dados existentes, endpoints, códigos de erro e ferramentas MCP.
 
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-11
@@ -12,20 +12,21 @@
 1. [Conceito](#conceito)
 2. [Limite de marcas](#limite-de-marcas)
 3. [Dados da marca](#dados-da-marca)
-4. [Perfis por rede e links extras](#perfis-por-rede-e-links-extras)
-5. [Tarefas: perfil da marca × link de conteúdo](#tarefas-perfil-da-marca--link-de-conteúdo)
-6. [Campanha e marca](#campanha-e-marca)
-7. [Exclusão e perfil em uso](#exclusão-e-perfil-em-uso)
-8. [Página pública, widget e preview](#página-pública-widget-e-preview)
-9. [Logo](#logo)
-10. [E-mails aos participantes](#e-mails-aos-participantes)
-11. [Painel](#painel)
-12. [Migração dos dados existentes](#migração-dos-dados-existentes)
-13. [Endpoints](#endpoints)
-14. [Códigos de erro](#códigos-de-erro)
-15. [MCP](#mcp)
-16. [Configuração](#configuração)
-17. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+4. [Marca e time](#marca-e-time)
+5. [Perfis por rede e links extras](#perfis-por-rede-e-links-extras)
+6. [Tarefas: perfil da marca × link de conteúdo](#tarefas-perfil-da-marca--link-de-conteúdo)
+7. [Campanha e marca](#campanha-e-marca)
+8. [Exclusão e perfil em uso](#exclusão-e-perfil-em-uso)
+9. [Página pública, widget e preview](#página-pública-widget-e-preview)
+10. [Logo](#logo)
+11. [E-mails aos participantes](#e-mails-aos-participantes)
+12. [Painel](#painel)
+13. [Migração dos dados existentes](#migração-dos-dados-existentes)
+14. [Endpoints](#endpoints)
+15. [Códigos de erro](#códigos-de-erro)
+16. [MCP](#mcp)
+17. [Configuração](#configuração)
+18. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -61,9 +62,10 @@ erDiagram
 | O que conta | Marcas existentes, não campanhas. Campanhas encerradas continuam na marca (e a impedem de ser excluída) |
 | Excluir uma marca | Libera a vaga |
 | Conta acima do limite (limite reduzido depois) | As marcas existentes continuam funcionando; só a criação de novas fica bloqueada |
-| Criar marca | Exige **e-mail da conta confirmado** (`403` `EMAIL_NOT_CONFIRMED`, "Confirme seu e-mail para criar marcas."), como criar campanha |
+| Criar marca | Só na própria conta (membros de um time não criam marcas para o time). Desde a feature 016, conta sem e-mail confirmado não usa nenhuma rota do painel (`403` `EMAIL_NOT_CONFIRMED`; veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md#e-mail-confirmado-obrigatório)) |
+| Membros de time | Não consomem nem ampliam o limite: ele é sempre do dono da marca |
 
-`GET api/Brand/list` devolve `count` (marcas em uso) e `max` (limite atual). O painel mostra "3 de 10 marcas" a partir desses dois valores, nunca de um número fixo no frontend.
+`GET api/Brand/list` devolve `count` (marcas próprias em uso) e `max` (limite atual). O painel mostra "3 de 10 marcas" a partir desses dois valores, nunca de um número fixo no frontend. Marcas de times de que o usuário é membro aparecem na lista, mas não entram em `count`.
 
 ---
 
@@ -83,10 +85,31 @@ Tabela `brands` (já existia no banco, sem uso pela interface, e foi ampliada) e
 | `profiles` | `brand_profiles` | Perfis por rede e links extras (veja abaixo) |
 | `campaignCount` | — | Número de campanhas da marca (calculado) |
 | `createdAt`, `updatedAt` | `created_at`, `updated_at` | — |
+| `owner` | — | `{ userId, name }` do dono da marca (feature 016) |
+| `access` | — | `{ role: "owner" \| "writer" \| "reader", canWrite, canViewPersonalData }` do usuário atual (feature 016) |
 
-- O dono é sempre o usuário autenticado (`User.GetUserId()`), nunca um campo do corpo. Marca de outro organizador responde como inexistente (`404` `BRAND_NOT_FOUND`) em leitura, edição, exclusão e vínculo com campanha.
+- Ao criar, o dono é sempre o usuário autenticado (`User.GetUserId()`), nunca um campo do corpo. Marca de outro organizador fora dos times do usuário responde como inexistente (`404` `BRAND_NOT_FOUND`) em leitura, edição, exclusão e vínculo com campanha.
 - `primary_color` e `custom_domain` existem na tabela, mas ficam fora do escopo e não são expostos.
 - A marca é salva sempre **inteira**: o `update` recebe todos os campos e a lista completa de perfis (a lista enviada substitui a anterior).
+
+---
+
+## Marca e time
+
+Desde a feature 016, as marcas são compartilhadas com o **time do dono** (veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md)):
+
+| Ação na marca | Dono | Membro com gravação | Membro só leitura | Fora do time |
+|---|---|---|---|---|
+| Ver (list, get) e as campanhas dela | Sim | Sim | Sim | `404` |
+| Editar (nome, logo, site, e-mail, perfis) | Sim | Sim | `403` `ACCESS_WRITE_REQUIRED` | `404` |
+| Criar e editar campanhas na marca | Sim | Sim | `403` `ACCESS_WRITE_REQUIRED` | `404` |
+| Excluir a marca | Sim | `403` `ACCESS_OWNER_REQUIRED` | `403` `ACCESS_OWNER_REQUIRED` | `404` |
+
+- Toda marca tem **um único dono**. A gravação é dada pelo dono, por membro e por marca (`PUT api/Team/member/{id}/permissions`), e vale na hora.
+- Campanhas criadas por membros pertencem ao **dono da marca** (`campaigns.user_id`); `created_by_user_id` registra quem criou.
+- **Trocar a marca de uma campanha** exige gravação na marca de origem e na de destino, e as duas precisam ser do mesmo dono (além das regras de [Campanha e marca](#campanha-e-marca)).
+- Logo enviado por membro: `POST api/image/campaign` com `brandId` grava em `campaigns/{dono}/`.
+- No painel, marcas de outros donos levam o selo **"Time de {dono}"**; sem gravação, o formulário fica só leitura, e "Excluir" nunca aparece para membros.
 
 ---
 
@@ -338,15 +361,15 @@ O `Down` devolve o `target_url` às tarefas convertidas antes de remover as colu
 
 ## Endpoints
 
-Todos com `[Authorize]` (JWT do painel ou token pessoal `vrt_pat_…`), escopados ao dono. Erros no formato `{ sucesso: false, mensagem, erros: [], code? }`.
+Todos com `[Authorize]` (JWT do painel ou token pessoal `vrt_pat_…`) e e-mail confirmado, escopados ao dono e ao time (matriz em [`TIMES.pt-BR.md`](TIMES.pt-BR.md#matriz-de-acesso)). Erros no formato `{ sucesso: false, mensagem, erros: [], code? }`.
 
 | Método | Rota | Resposta | Erros |
 |---|---|---|---|
-| GET | `api/Brand/list` | `{ sucesso, brands: BrandInfo[], count, max }` | — |
+| GET | `api/Brand/list` | `{ sucesso, brands: BrandInfo[], count, max }` (inclui marcas dos times; `count` só as próprias) | — |
 | GET | `api/Brand/get/{id}` | `{ sucesso, brand }` | `404` `BRAND_NOT_FOUND` |
 | POST | `api/Brand/insert` | `{ sucesso, brand }` | `400` validação, `INVALID_BRAND_PROFILE`, `BRAND_LIMIT_REACHED`; `403` `EMAIL_NOT_CONFIRMED` |
-| POST | `api/Brand/update` | `{ sucesso, brand }` | `400` validação, `INVALID_BRAND_PROFILE`; `404`; `409` `BRAND_PROFILE_IN_USE` (+ `campaigns`) |
-| DELETE | `api/Brand/delete/{id}` | `{ sucesso, mensagem: "Marca excluída." }` | `404`; `409` `BRAND_HAS_CAMPAIGNS` |
+| POST | `api/Brand/update` | `{ sucesso, brand }` | `400` validação, `INVALID_BRAND_PROFILE`; `403` `ACCESS_WRITE_REQUIRED`; `404`; `409` `BRAND_PROFILE_IN_USE` (+ `campaigns`) |
+| DELETE | `api/Brand/delete/{id}` | `{ sucesso, mensagem: "Marca excluída." }` | `403` `ACCESS_OWNER_REQUIRED`; `404`; `409` `BRAND_HAS_CAMPAIGNS` |
 | GET | `api/Brand/networks` | `{ sucesso, networks: [{ network, name, domains[], entryTypes[], contentUrlHasProfile }] }` | — |
 
 Corpo de `insert` / `update` (`BrandSaveInfo`; no `update`, inclua `brandId`):
@@ -389,7 +412,9 @@ Mudanças em endpoints existentes:
 | `BRAND_REQUIRED` | 400 | Criar campanha sem `brandId` |
 | `BRAND_NOT_FOUND` | 404 | Marca inexistente ou de outro organizador (leitura, edição, exclusão, vínculo com campanha) |
 | `BRAND_LIMIT_REACHED` | 400 | Criar marca com a conta no limite (`Brands__MaxPerUser`) |
-| `EMAIL_NOT_CONFIRMED` | 403 | Criar marca (ou campanha) com o e-mail da conta não confirmado |
+| `EMAIL_NOT_CONFIRMED` | 403 | Qualquer rota de marca com o e-mail da conta não confirmado (feature 016; antes, só criar marca ou campanha) |
+| `ACCESS_WRITE_REQUIRED` | 403 | Membro do time sem gravação tenta editar a marca ou gravar nas campanhas dela |
+| `ACCESS_OWNER_REQUIRED` | 403 | Membro do time tenta excluir a marca |
 | `INVALID_BRAND_PROFILE` | 400 | Perfil com rede desconhecida, URL fora do domínio da rede, rede repetida, link extra sem rótulo ou mais de 10 links extras |
 | `BRAND_HAS_CAMPAIGNS` | 409 | Excluir marca que tem qualquer campanha |
 | `BRAND_PROFILE_IN_USE` | 409 | Remover ou trocar perfil, link extra ou site usado por tarefas (lista `campaigns`) |
@@ -403,7 +428,7 @@ Os códigos ficam em `BrandCodes` (`backend/Viralt.DTO/Brand/BrandCodes.cs`) e p
 
 ## MCP
 
-A feature 014 acrescentou 5 ferramentas ao servidor MCP (que chegou a 47; hoje são **48**, veja [`MCP.pt-BR.md`](MCP.pt-BR.md)):
+A feature 014 acrescentou 5 ferramentas ao servidor MCP (que chegou a 47; hoje são **56**, veja [`MCP.pt-BR.md`](MCP.pt-BR.md)). Desde a feature 016, `brand_list` e `brand_get` incluem as marcas dos times da conta, com `owner` e `access`, e o token de um membro tem as mesmas permissões dele:
 
 | Ferramenta | Tipo | Chamada na API |
 |---|---|---|

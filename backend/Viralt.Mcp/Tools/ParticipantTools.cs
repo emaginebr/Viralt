@@ -76,7 +76,7 @@ public sealed class ParticipantTools : ToolBase
 
     [McpServerTool(Name = "participants_export", Title = "Export participants (CSV)", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Exports every participant of a campaign as CSV text (ClientId, Name, Email, Phone, Birthday, CreatedAt, TotalEntries, EmailVerified, IsWinner, " +
-                 "IsDisqualified, ReferralToken, ReferredByClientId, IpAddress, CountryCode). Contains personal data: share it only with the account owner.")]
+                 "IsDisqualified, ReferralToken, ReferredByClientId, IpAddress, CountryCode). Contains personal data: share it only with the account owner. Personal data: owner or team member with write permission only (reader → ACCESS_WRITE_REQUIRED).")]
     public Task<CallToolResult> ParticipantsExport(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         [Description("Export format: only \"csv\" (default).")] string? format = null,
@@ -91,7 +91,7 @@ public sealed class ParticipantTools : ToolBase
     });
 
     [McpServerTool(Name = "participant_disqualify", Title = "Disqualify participant", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("DESTRUCTIVE: disqualifies a participant (excluded from draws and the leaderboard). Confirm with the user first.")]
+    [Description("DESTRUCTIVE: disqualifies a participant (excluded from draws and the leaderboard). Confirm with the user first. Personal data: owner or team member with write permission only (reader → ACCESS_WRITE_REQUIRED).")]
     public Task<CallToolResult> ParticipantDisqualify(
         [Description("Participant id (clientId from participants_list).")] long clientId,
         CancellationToken cancellationToken = default) => Run(async () =>
@@ -114,7 +114,7 @@ public sealed class ParticipantTools : ToolBase
 
     [McpServerTool(Name = "answers_list", Title = "List task answers", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the answers participants gave to bonus question (7), secret code (8), crypto wallet (22) and survey (46) tasks: " +
-                 "{ clientId, entryId, entryType, entryTitle, value, answers (survey), completedAt }. Paged.")]
+                 "{ clientId, entryId, entryType, entryTitle, value, answers (survey), completedAt }. Paged. Personal data: owner or team member with write permission only (reader → ACCESS_WRITE_REQUIRED).")]
     public Task<CallToolResult> AnswersList(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         [Description("Items to skip (default 0).")] int? skip = null,
@@ -129,7 +129,7 @@ public sealed class ParticipantTools : ToolBase
     });
 
     [McpServerTool(Name = "newsletter_export", Title = "Export newsletter consents (CSV)", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Exports the newsletter consents (task type 4) of a campaign as CSV text: Nome, E-mail, Data, Consentimento. Contains personal data.")]
+    [Description("Exports the newsletter consents (task type 4) of a campaign as CSV text: Nome, E-mail, Data, Consentimento. Contains personal data. Personal data: owner or team member with write permission only (reader → ACCESS_WRITE_REQUIRED).")]
     public Task<CallToolResult> NewsletterExport(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         CancellationToken cancellationToken = default) => Run(async () =>

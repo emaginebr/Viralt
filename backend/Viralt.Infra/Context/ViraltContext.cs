@@ -37,6 +37,9 @@ public partial class ViraltContext : DbContext
     public virtual DbSet<EmailConfirmationToken> EmailConfirmationTokens { get; set; }
     public virtual DbSet<EmailInvite> EmailInvites { get; set; }
     public virtual DbSet<PersonalAccessToken> PersonalAccessTokens { get; set; }
+    public virtual DbSet<TeamMember> TeamMembers { get; set; }
+    public virtual DbSet<BrandWritePermission> BrandWritePermissions { get; set; }
+    public virtual DbSet<TeamInvite> TeamInvites { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -104,6 +107,8 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.GtmId).HasMaxLength(30).HasColumnName("gtm_id");
             entity.Property(e => e.BrandId).HasColumnName("brand_id");
             entity.Property(e => e.Language).HasMaxLength(5).HasColumnName("language");
+            // Feature 016 (research R3): who created the campaign; user_id stays the brand owner.
+            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
 
             entity.HasOne(d => d.Brand).WithMany(p => p.Campaigns)
                 .HasForeignKey(d => d.BrandId)
@@ -116,6 +121,11 @@ public partial class ViraltContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_user_campaign");
+
+            entity.HasOne<User>().WithMany()
+                .HasForeignKey(d => d.CreatedByUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_campaign_created_by");
         });
 
         modelBuilder.Entity<CampaignEntry>(entity =>
@@ -671,6 +681,100 @@ public partial class ViraltContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_user_personal_access_token");
+        });
+
+        // Feature 016 (data-model): implicit team of every user, members, write permission per brand, invites.
+        modelBuilder.Entity<TeamMember>(entity =>
+        {
+            entity.HasKey(e => e.TeamMemberId).HasName("team_members_pkey");
+            entity.ToTable("team_members");
+
+            entity.Property(e => e.TeamMemberId).HasColumnName("team_member_id");
+            entity.Property(e => e.OwnerUserId).HasColumnName("owner_user_id");
+            entity.Property(e => e.MemberUserId).HasColumnName("member_user_id");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.InviteId).HasColumnName("invite_id");
+
+            entity.HasIndex(e => new { e.OwnerUserId, e.MemberUserId })
+                .IsUnique()
+                .HasDatabaseName("ux_team_members_owner_member");
+            entity.HasIndex(e => e.MemberUserId).HasDatabaseName("ix_team_members_member");
+
+            entity.HasOne(d => d.Owner).WithMany()
+                .HasForeignKey(d => d.OwnerUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_team_member_owner");
+
+            entity.HasOne(d => d.Member).WithMany()
+                .HasForeignKey(d => d.MemberUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_team_member");
+
+            entity.HasOne<TeamInvite>().WithMany()
+                .HasForeignKey(d => d.InviteId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_team_invite_team_member");
+        });
+
+        modelBuilder.Entity<BrandWritePermission>(entity =>
+        {
+            entity.HasKey(e => e.BrandWritePermissionId).HasName("brand_write_permissions_pkey");
+            entity.ToTable("brand_write_permissions");
+
+            entity.Property(e => e.BrandWritePermissionId).HasColumnName("brand_write_permission_id");
+            entity.Property(e => e.BrandId).HasColumnName("brand_id");
+            entity.Property(e => e.MemberUserId).HasColumnName("member_user_id");
+            entity.Property(e => e.GrantedAt).HasColumnType("timestamp without time zone").HasColumnName("granted_at");
+
+            entity.HasIndex(e => new { e.BrandId, e.MemberUserId })
+                .IsUnique()
+                .HasDatabaseName("ux_brand_write_permissions");
+            entity.HasIndex(e => e.MemberUserId).HasDatabaseName("ix_brand_write_permissions_member");
+
+            entity.HasOne<Brand>().WithMany()
+                .HasForeignKey(d => d.BrandId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_brand_write_permission");
+
+            entity.HasOne<User>().WithMany()
+                .HasForeignKey(d => d.MemberUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_brand_write_permission");
+        });
+
+        modelBuilder.Entity<TeamInvite>(entity =>
+        {
+            entity.HasKey(e => e.TeamInviteId).HasName("team_invites_pkey");
+            entity.ToTable("team_invites");
+
+            entity.Property(e => e.TeamInviteId).HasColumnName("team_invite_id");
+            entity.Property(e => e.OwnerUserId).HasColumnName("owner_user_id");
+            entity.Property(e => e.Kind).HasColumnName("kind");
+            entity.Property(e => e.Email).HasMaxLength(180).HasColumnName("email");
+            entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(64).HasColumnName("token_hash");
+            entity.Property(e => e.TokenPrefix).IsRequired().HasMaxLength(16).HasColumnName("token_prefix");
+            entity.Property(e => e.Status).HasColumnName("status");
+            entity.Property(e => e.MaxUses).HasColumnName("max_uses");
+            entity.Property(e => e.UseCount).HasDefaultValue(0).HasColumnName("use_count");
+            entity.Property(e => e.ExpiresAt).HasColumnType("timestamp without time zone").HasColumnName("expires_at");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.AcceptedAt).HasColumnType("timestamp without time zone").HasColumnName("accepted_at");
+            entity.Property(e => e.RevokedAt).HasColumnType("timestamp without time zone").HasColumnName("revoked_at");
+            entity.Ignore(e => e.IsEmailInvite);
+            entity.Ignore(e => e.KindName);
+
+            entity.HasIndex(e => e.TokenHash).IsUnique().HasDatabaseName("ux_team_invites_token_hash");
+            // One pending e-mail invite per address and owner (resending replaces the previous one).
+            entity.HasIndex(e => new { e.OwnerUserId, e.Email })
+                .IsUnique()
+                .HasFilter("kind = 1 AND status = 1")
+                .HasDatabaseName("ux_team_invites_owner_email_pending");
+            entity.HasIndex(e => e.OwnerUserId).HasDatabaseName("ix_team_invites_owner");
+
+            entity.HasOne(d => d.Owner).WithMany()
+                .HasForeignKey(d => d.OwnerUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_team_invite");
         });
 
         OnModelCreatingPartial(modelBuilder);

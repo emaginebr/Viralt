@@ -20,6 +20,7 @@ public sealed record ToolRoute(ToolCallKind Kind, string? HttpMethod, string Tar
 {
     public static ToolRoute Get(string route) => new(ToolCallKind.Rest, "GET", route);
     public static ToolRoute Post(string route) => new(ToolCallKind.Rest, "POST", route);
+    public static ToolRoute Put(string route) => new(ToolCallKind.Rest, "PUT", route);
     public static ToolRoute Delete(string route) => new(ToolCallKind.Rest, "DELETE", route);
     public static ToolRoute Query(string field) => new(ToolCallKind.GraphQL, "POST", field);
     public static ToolRoute Static(string what) => new(ToolCallKind.Static, null, what);
@@ -105,7 +106,17 @@ public static class ToolRouteMap
             ["winners_list"] = new[] { ToolRoute.Query("winnersByCampaign"), ToolRoute.Query("campaignById") },
             ["winners_draw"] = new[] { ToolRoute.Post(Api.ApiRoutes.CAMPAIGN_DRAW) },
             ["winner_notify"] = new[] { ToolRoute.Post(Api.ApiRoutes.WINNER_NOTIFY) },
-            ["winners_notify_all"] = new[] { ToolRoute.Post(Api.ApiRoutes.WINNER_NOTIFY_ALL) }
+            ["winners_notify_all"] = new[] { ToolRoute.Post(Api.ApiRoutes.WINNER_NOTIFY_ALL) },
+
+            // Teams (feature 016)
+            ["team_get"] = new[] { ToolRoute.Get(Api.ApiRoutes.TEAM_GET) },
+            ["team_memberships_list"] = new[] { ToolRoute.Get(Api.ApiRoutes.TEAM_MEMBERSHIPS) },
+            ["team_invite_email"] = new[] { ToolRoute.Post(Api.ApiRoutes.TEAM_INVITE_EMAIL) },
+            ["team_invite_link_create"] = new[] { ToolRoute.Post(Api.ApiRoutes.TEAM_INVITE_LINK) },
+            ["team_invite_revoke"] = new[] { ToolRoute.Delete(Api.ApiRoutes.TEAM_INVITE_REVOKE) },
+            ["team_member_remove"] = new[] { ToolRoute.Delete(Api.ApiRoutes.TEAM_MEMBER_REMOVE) },
+            ["team_member_set_permissions"] = new[] { ToolRoute.Put(Api.ApiRoutes.TEAM_MEMBER_PERMISSIONS) },
+            ["team_leave"] = new[] { ToolRoute.Post(Api.ApiRoutes.TEAM_LEAVE) }
         };
 
     /// <summary>Organizer routes out of the MCP (contracts/mcp-tools.md, FR-018).</summary>
@@ -120,6 +131,7 @@ public static class ToolRouteMap
         new ExcludedRoute("POST", "api/auth/confirm-email", "e-mail confirmation"),
         new ExcludedRoute("POST", "api/auth/resend-confirmation", "e-mail confirmation"),
         new ExcludedRoute("*", "api/AccessToken", "token management (interactive session only)"),
+        new ExcludedRoute("POST", "api/TeamInvite/accept", "accepting a team invite (interactive session only, feature 016)"),
         new ExcludedRoute("*", "api/Public", "participant actions"),
         new ExcludedRoute("*", "api/External", "external verification by key"),
         new ExcludedRoute("*", "api/dev", "development routes"),

@@ -8,6 +8,8 @@ import {
 } from '../../Components/ui';
 import { useBrand } from '../../hooks/useBrand';
 import type { BrandInfo } from '../../types/brand';
+import { groupByOwner } from '../../types/access';
+import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import BrandCard, { brandNameLinkId } from './BrandCard';
 import { useBrandDelete } from './useBrandDelete';
 
@@ -44,6 +46,7 @@ const UsageIndicator = ({ count, max }: { count: number; max: number }) => {
 const BrandListPage = () => {
   const { t } = useTranslation();
   const { brands, count, max, loaded, loading, networks, loadBrands, loadNetworks } = useBrand();
+  const userId = useCurrentUserId();
   const [failed, setFailed] = useState<boolean>(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const brandsRef = useRef<BrandInfo[]>(brands);
@@ -167,14 +170,44 @@ const BrandListPage = () => {
         </Card>
       );
     }
-    return (
-      <ul role="list" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {brands.map((brand) => (
+    // Feature 016 (teams.md §6.1): own brands first, then one group per team owner.
+    const { own, teams } = groupByOwner(brands, userId);
+    const grouped = teams.length > 0 && (own.length > 0 || teams.length > 1);
+    const renderGrid = (items: BrandInfo[], labelledBy?: string) => (
+      <ul role="list" aria-labelledby={labelledBy} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map((brand) => (
           <li key={brand.brandId}>
-            <BrandCard brand={brand} networks={networks} onDelete={(item) => { void requestDelete(item); }} />
+            <BrandCard
+              brand={brand}
+              networks={networks}
+              headingLevel={grouped ? 'h3' : 'h2'}
+              onDelete={(item) => { void requestDelete(item); }}
+            />
           </li>
         ))}
       </ul>
+    );
+    if (!grouped) return renderGrid([...own, ...teams.flatMap((group) => group.items)]);
+    return (
+      <div className="flex flex-col gap-8">
+        {own.length > 0 && (
+          <section aria-labelledby="brands-group-own" className="flex flex-col gap-3">
+            <h2 id="brands-group-own" className="font-display text-lg font-semibold">{t('brands.ownGroup')}</h2>
+            {renderGrid(own, 'brands-group-own')}
+          </section>
+        )}
+        {teams.map((group) => {
+          const headingId = `brands-group-${group.owner.userId}`;
+          return (
+            <section key={group.owner.userId} aria-labelledby={headingId} className="flex flex-col gap-3">
+              <h2 id={headingId} className="font-display text-lg font-semibold">
+                {t('access.teamOf', { name: group.owner.name })}
+              </h2>
+              {renderGrid(group.items, headingId)}
+            </section>
+          );
+        })}
+      </div>
     );
   };
 

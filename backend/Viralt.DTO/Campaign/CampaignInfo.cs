@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using Viralt.DTO.Access;
 
 namespace Viralt.DTO.Campaign
 {
@@ -185,5 +186,19 @@ namespace Viralt.DTO.Campaign
         /// </summary>
         [JsonPropertyName("canChangeBrand")]
         public bool CanChangeBrand { get; set; }
+
+        /// <summary>
+        /// Read-only (feature 016): owner of the campaign (= owner of its brand). Ignored on insert/update.
+        /// </summary>
+        [JsonPropertyName("owner")]
+        public OwnerInfo Owner { get; set; }
+
+        /// <summary>Read-only (feature 016): role of the current user (<c>owner</c>/<c>writer</c>/<c>reader</c>).</summary>
+        [JsonPropertyName("access")]
+        public AccessInfo Access { get; set; }
+
+        /// <summary>Read-only (feature 016): user who created the campaign (null for campaigns created before teams).</summary>
+        [JsonPropertyName("createdByUserId")]
+        public long? CreatedByUserId { get; set; }
     }
 }

@@ -31,8 +31,8 @@ public sealed class BrandTools : ToolBase
     }
 
     [McpServerTool(Name = "brand_list", Title = "List brands", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Lists the brands of the account (brandId, name, logo, websiteUrl, contactEmail, profiles, campaignCount) " +
-                 "plus count and max (brand limit of the account). Every campaign belongs to one brand: use the brandId when creating campaigns. " +
+    [Description("Lists the brands of the account and of the teams it belongs to (brandId, name, logo, websiteUrl, contactEmail, profiles, campaignCount, " +
+                 "owner { userId, name }, access { role, canWrite, canViewPersonalData }) plus count and max (brand limit; only the own brands count). Every campaign belongs to one brand: use the brandId when creating campaigns. " +
                  NETWORKS)]
     public Task<CallToolResult> BrandList(CancellationToken cancellationToken = default) => Run(async () =>
     {
@@ -47,7 +47,8 @@ public sealed class BrandTools : ToolBase
     });
 
     [McpServerTool(Name = "brand_get", Title = "Get brand", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Full brand of the account: name, logo key and URL, websiteUrl, contactEmail, showContactEmail, profiles [{ network, url, label }], campaignCount.")]
+    [Description("Full brand of the account or of a team it belongs to: name, logo key and URL, websiteUrl, contactEmail, showContactEmail, " +
+                 "profiles [{ network, url, label }], campaignCount, owner and access.")]
     public Task<CallToolResult> BrandGet(
         [Description("Brand id (from brand_list).")] long brandId,
         CancellationToken cancellationToken = default) => Run(async () =>
@@ -58,7 +59,7 @@ public sealed class BrandTools : ToolBase
     });
 
     [McpServerTool(Name = "brand_create", Title = "Create brand", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a brand (company/product) of the account. Requires a confirmed account e-mail (EMAIL_NOT_CONFIRMED) and is refused " +
+    [Description("Creates a brand (company/product) of the account itself (team members cannot create brands for a team). Requires a confirmed account e-mail (EMAIL_NOT_CONFIRMED) and is refused " +
                  "above the account limit (BRAND_LIMIT_REACHED; see max in brand_list). For a logo, upload it first with image_upload_campaign " +
                  "and pass the returned key. Invalid profiles → INVALID_BRAND_PROFILE. " + NETWORKS)]
     public Task<CallToolResult> BrandCreate(
@@ -89,7 +90,8 @@ public sealed class BrandTools : ToolBase
     [McpServerTool(Name = "brand_update", Title = "Update brand", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Changes a brand (patch): send only what changes; the tool reads the current brand and saves it whole. " +
                  "profiles, when sent, replaces the whole list (include the ones to keep). Changes apply to every campaign of the brand. " +
-                 "Removing a profile, link or website still used by tasks is refused with BRAND_PROFILE_IN_USE (the campaigns are listed). " + NETWORKS)]
+                 "Removing a profile, link or website still used by tasks is refused with BRAND_PROFILE_IN_USE (the campaigns are listed)." +
+                 " Needs write access on the brand (owner or team member with permission): a reader gets ACCESS_WRITE_REQUIRED." + " " + NETWORKS)]
     public Task<CallToolResult> BrandUpdate(
         [Description("Brand id (from brand_list).")] long brandId,
         [Description("New name (optional).")] string? name = null,
@@ -121,7 +123,8 @@ public sealed class BrandTools : ToolBase
 
     [McpServerTool(Name = "brand_delete", Title = "Delete brand", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
     [Description("DESTRUCTIVE: deletes a brand without campaigns (and its logo), freeing a slot of the brand limit. " +
-                 "A brand with any campaign is refused with BRAND_HAS_CAMPAIGNS. Cannot be undone: confirm with the user first.")]
+                 "A brand with any campaign is refused with BRAND_HAS_CAMPAIGNS. Only the brand owner can delete it (team member → ACCESS_OWNER_REQUIRED). " +
+                 "Cannot be undone: confirm with the user first.")]
     public Task<CallToolResult> BrandDelete(
         [Description("Brand id (from brand_list).")] long brandId,
         CancellationToken cancellationToken = default) => Run(async () =>

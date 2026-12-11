@@ -142,6 +142,40 @@ namespace Viralt.Infra.Migrations
                     b.ToTable("brand_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.BrandWritePermission", b =>
+                {
+                    b.Property<long>("BrandWritePermissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("brand_write_permission_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("BrandWritePermissionId"));
+
+                    b.Property<long>("BrandId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("brand_id");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<long>("MemberUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("member_user_id");
+
+                    b.HasKey("BrandWritePermissionId")
+                        .HasName("brand_write_permissions_pkey");
+
+                    b.HasIndex("MemberUserId")
+                        .HasDatabaseName("ix_brand_write_permissions_member");
+
+                    b.HasIndex("BrandId", "MemberUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_brand_write_permissions");
+
+                    b.ToTable("brand_write_permissions", (string)null);
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.Campaign", b =>
                 {
                     b.Property<long>("CampaignId")
@@ -175,6 +209,10 @@ namespace Viralt.Infra.Migrations
                     b.Property<long?>("BrandId")
                         .HasColumnType("bigint")
                         .HasColumnName("brand_id");
+
+                    b.Property<long?>("CreatedByUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("created_by_user_id");
 
                     b.Property<string>("CustomCss")
                         .HasColumnType("text")
@@ -386,6 +424,8 @@ namespace Viralt.Infra.Migrations
                         .HasName("campaigns_pkey");
 
                     b.HasIndex("BrandId");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("UserId");
 
@@ -1294,6 +1334,128 @@ namespace Viralt.Infra.Migrations
                     b.ToTable("submissions", (string)null);
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.TeamInvite", b =>
+                {
+                    b.Property<long>("TeamInviteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_invite_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TeamInviteId"));
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(180)
+                        .HasColumnType("character varying(180)")
+                        .HasColumnName("email");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_uses");
+
+                    b.Property<long>("OwnerUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<string>("TokenPrefix")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("token_prefix");
+
+                    b.Property<int>("UseCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("use_count");
+
+                    b.HasKey("TeamInviteId")
+                        .HasName("team_invites_pkey");
+
+                    b.HasIndex("OwnerUserId")
+                        .HasDatabaseName("ix_team_invites_owner");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_team_invites_token_hash");
+
+                    b.HasIndex("OwnerUserId", "Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_team_invites_owner_email_pending")
+                        .HasFilter("kind = 1 AND status = 1");
+
+                    b.ToTable("team_invites", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.TeamMember", b =>
+                {
+                    b.Property<long>("TeamMemberId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("team_member_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("TeamMemberId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("InviteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("invite_id");
+
+                    b.Property<long>("MemberUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("member_user_id");
+
+                    b.Property<long>("OwnerUserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("owner_user_id");
+
+                    b.HasKey("TeamMemberId")
+                        .HasName("team_members_pkey");
+
+                    b.HasIndex("InviteId");
+
+                    b.HasIndex("MemberUserId")
+                        .HasDatabaseName("ix_team_members_member");
+
+                    b.HasIndex("OwnerUserId", "MemberUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_team_members_owner_member");
+
+                    b.ToTable("team_members", (string)null);
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.UnlockReward", b =>
                 {
                     b.Property<long>("RewardId")
@@ -1568,12 +1730,32 @@ namespace Viralt.Infra.Migrations
                         .HasConstraintName("fk_brand_profile");
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.BrandWritePermission", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.Brand", null)
+                        .WithMany()
+                        .HasForeignKey("BrandId")
+                        .IsRequired()
+                        .HasConstraintName("fk_brand_write_permission");
+
+                    b.HasOne("Viralt.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("MemberUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_brand_write_permission");
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.Campaign", b =>
                 {
                     b.HasOne("Viralt.Domain.Models.Brand", "Brand")
                         .WithMany("Campaigns")
                         .HasForeignKey("BrandId")
                         .HasConstraintName("fk_brand_campaign");
+
+                    b.HasOne("Viralt.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .HasConstraintName("fk_user_campaign_created_by");
 
                     b.HasOne("Viralt.Domain.Models.User", null)
                         .WithMany()
@@ -1810,6 +1992,41 @@ namespace Viralt.Infra.Migrations
                     b.Navigation("Campaign");
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.TeamInvite", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_team_invite");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.TeamMember", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.TeamInvite", null)
+                        .WithMany()
+                        .HasForeignKey("InviteId")
+                        .HasConstraintName("fk_team_invite_team_member");
+
+                    b.HasOne("Viralt.Domain.Models.User", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_team_member");
+
+                    b.HasOne("Viralt.Domain.Models.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_team_member_owner");
+
+                    b.Navigation("Member");
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.UnlockReward", b =>

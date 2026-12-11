@@ -54,6 +54,11 @@ export interface ImageUploadOptions {
   onProgress?: (percent: number) => void;
   /** Aborts the request (the promise rejects with `ImageUploadError` code `aborted`). */
   signal?: AbortSignal;
+  /**
+   * Feature 016: brand of the image (form field `brandId`). With write access on a team brand the
+   * API stores it in the brand owner's folder; missing = the user's own folder.
+   */
+  brandId?: number | null;
 }
 
 /**

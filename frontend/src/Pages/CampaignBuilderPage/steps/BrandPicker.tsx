@@ -7,6 +7,8 @@ import { brandUrlHost } from '../../../Services/brandNetworkCatalog';
 import { brandListHref, brandPageHref } from '../../../Services/brandTarget';
 import type { BrandInfo, CampaignBrandInfo } from '../../../types/brand';
 import type { BuilderBrandsStatus } from '../useBuilderBrands';
+import { useCurrentUserId } from '../../../hooks/useCurrentUserId';
+import { groupByOwner } from '../../../types/access';
 import NewTabLink from './NewTabLink';
 
 /** Id of the brand group (the "Revisão" pendency and the error focus go to it). */
@@ -50,6 +52,7 @@ const BrandPicker = ({
   brands, count, max, status, value, onChange, locked, selected, showError, refreshing, refreshedAt, onRefresh, missing,
 }: BrandPickerProps) => {
   const { t } = useTranslation();
+  const userId = useCurrentUserId();
   const p = 'campaignBuilder.basic';
 
   const refreshButton = (
@@ -153,6 +156,8 @@ const BrandPicker = ({
             </NewTabLink>
             {refreshButton}
           </div>
+          {/* Feature 016: a team member can also get write permission on a team brand. */}
+          <p className="text-sm text-muted-foreground">{t(`${p}.askPermission`)}</p>
           {showError && <p className="text-sm font-medium text-danger">{t(`${p}.brandRequired`)}</p>}
         </div>
         {liveRegion}
@@ -161,30 +166,64 @@ const BrandPicker = ({
   }
 
   // --- Cards ---
+  const renderCards = (items: BrandInfo[]) => (
+    <div className="grid gap-2 @xl/form:grid-cols-2 [&>*]:min-w-0">
+      {items.map((brand) => {
+        const host = brandUrlHost(brand.websiteUrl);
+        const campaigns = t('brands.campaignCount', { count: brand.campaignCount });
+        return (
+          <Radio
+            key={brand.brandId}
+            name="campaignBrand"
+            variant="card"
+            value={brand.brandId}
+            checked={value === brand.brandId}
+            onChange={() => onChange(brand.brandId)}
+            icon={<BrandLogoFrame src={brand.logoImageUrl} name={brand.name} size="sm" />}
+            label={<span className="block truncate">{brand.name}</span>}
+            description={<span className="block truncate">{host ? `${host} · ${campaigns}` : campaigns}</span>}
+          />
+        );
+      })}
+    </div>
+  );
+
+  // Feature 016 (teams.md §6.5): own brands first, then one group per team owner (brands with
+  // write permission only; the caller already left the read-only ones out).
+  const { own, teams } = groupByOwner(brands, userId);
+  const chosenTeam = teams.find((group) => group.items.some((brand) => brand.brandId === value)) ?? null;
+
   return (
     <div id={BRAND_PICKER_ID} className="flex min-w-0 flex-col gap-2" tabIndex={-1}>
       <RadioGroup legend={t(`${p}.brand`)} error={showError && !value ? t(`${p}.brandRequired`) : undefined}>
         <p className="-mt-1 text-sm text-muted-foreground">{t(`${p}.brandHint`)}</p>
-        <div className="grid gap-2 @xl/form:grid-cols-2 [&>*]:min-w-0">
-          {brands.map((brand) => {
-            const host = brandUrlHost(brand.websiteUrl);
-            const campaigns = t('brands.campaignCount', { count: brand.campaignCount });
-            return (
-              <Radio
-                key={brand.brandId}
-                name="campaignBrand"
-                variant="card"
-                value={brand.brandId}
-                checked={value === brand.brandId}
-                onChange={() => onChange(brand.brandId)}
-                icon={<BrandLogoFrame src={brand.logoImageUrl} name={brand.name} size="sm" />}
-                label={<span className="block truncate">{brand.name}</span>}
-                description={<span className="block truncate">{host ? `${host} · ${campaigns}` : campaigns}</span>}
-              />
-            );
-          })}
-        </div>
+        {teams.length === 0 ? renderCards(own) : (
+          <div className="flex flex-col gap-4">
+            {own.length > 0 && (
+              <div role="group" aria-labelledby="campaign-brand-own" className="flex flex-col gap-2">
+                <p id="campaign-brand-own" className="text-sm font-semibold text-foreground">{t(`${p}.ownBrands`)}</p>
+                {renderCards(own)}
+              </div>
+            )}
+            {teams.map((group) => {
+              const labelId = `campaign-brand-team-${group.owner.userId}`;
+              return (
+                <div key={group.owner.userId} role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
+                  <p id={labelId} className="text-sm font-semibold text-foreground">
+                    {t('access.teamOf', { name: group.owner.name })}
+                  </p>
+                  {renderCards(group.items)}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </RadioGroup>
+      {chosenTeam && (
+        <p className="text-sm text-muted-foreground" data-testid="team-brand-hint">
+          {t(`${p}.teamBrandHint`, { owner: chosenTeam.owner.name })}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {count < max && (
           <NewTabLink href={brandPageHref(null)} icon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}>

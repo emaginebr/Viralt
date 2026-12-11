@@ -100,6 +100,8 @@ public static class Startup
         services.Configure<McpSettings>(configuration.GetSection(McpSettings.SECTION));
         // Feature 014: brand limit of every account (Brands__MaxPerUser, default 10).
         services.Configure<BrandSettings>(configuration.GetSection(BrandSettings.SECTION));
+        // Feature 016: team limits (Teams__MaxMembers, Teams__EmailInviteDays, Teams__MaxEmailInvitesPerDay, Teams__LinkInviteMaxDays).
+        services.Configure<TeamSettings>(configuration.GetSection(TeamSettings.SECTION));
         services.AddSingleton(TimeProvider.System);
         // Singleton IMemoryCache: wrong secret code streaks of EntryCompletionService (feature 008).
         services.AddMemoryCache();
@@ -133,6 +135,10 @@ public static class Startup
         services.AddScoped<IEmailConfirmationTokenRepository<EmailConfirmationToken>, EmailConfirmationTokenRepository>();
         services.AddScoped<IEmailInviteRepository<EmailInvite>, EmailInviteRepository>();
         services.AddScoped<IPersonalAccessTokenRepository<PersonalAccessToken>, PersonalAccessTokenRepository>();
+        // Teams (feature 016).
+        services.AddScoped<ITeamMemberRepository<TeamMember>, TeamMemberRepository>();
+        services.AddScoped<IBrandWritePermissionRepository<BrandWritePermission>, BrandWritePermissionRepository>();
+        services.AddScoped<ITeamInviteRepository<TeamInvite>, TeamInviteRepository>();
         #endregion
 
         #region AppServices
@@ -167,6 +173,11 @@ public static class Startup
         services.AddScoped<IEmailInviteService, EmailInviteService>();
         // Personal access tokens (feature 013): used by the MCP server through the API.
         services.AddScoped<IAccessTokenService, AccessTokenService>();
+        // Teams (feature 016): central access check (scoped: readable owners computed once per request),
+        // team management and invites.
+        services.AddScoped<IAccessService, AccessService>();
+        services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<ITeamInviteService, TeamInviteService>();
         // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
         services.AddScoped<IDevSeedService, DevSeedService>();
         #endregion
