@@ -104,7 +104,7 @@ ux-designer (`docs/design/`), `[QA]` qa-developer (testes em `backend/` e `front
 - [X] T038 [P] [DOC] Criar `docs/MARCAS.pt-BR.md` (conceito, limite, perfis, regras de tarefa, migração, códigos de erro) e atualizar `docs/MCP.pt-BR.md` (47 tools), `docs/EMAILS.pt-BR.md` (remetente/reply-to da marca), `docs/METODOS_DE_PONTUAR.pt-BR.md` (perfil da marca × link de conteúdo), `docs/IMAGENS.pt-BR.md` (logo da marca), `docs/campanhas-exemplo/` (criar marca antes) e `README.md`
 - [X] T039 Sessão principal: atualizar `CLAUDE.md` (marcas, `Brands__MaxPerUser`, `BrandProvider` na cadeia, 47 tools, regras de tarefa)
 - [X] T040 [BE] Rodar `dotnet build Viralt.sln` e `dotnet test` (Viralt.Tests, Viralt.Mcp.Tests); `[FE]` `npm test` e `npm run build`
-- [ ] T041 [OPS] Validar `quickstart.md` no Docker local (WSL2) com uma cópia do banco anterior à feature (migração R10, SC-004) e depois deploy em produção pelo pipeline `deploy-prod.yml` com confirmação do usuário
+- [X] T041 [OPS] Validar `quickstart.md` no Docker local (WSL2) com uma cópia do banco anterior à feature (migração R10, SC-004) e depois deploy em produção pelo pipeline `deploy-prod.yml` com confirmação do usuário
 
 ---
 

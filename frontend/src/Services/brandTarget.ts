@@ -194,6 +194,17 @@ export const CAMPAIGN_BRAND_FIELDS = `
     }
 `;
 
+/**
+ * Brand summary of a campaign in GraphQL for paginated lists: name and logo only. The nested
+ * `profiles` list multiplies the HotChocolate field cost per item (HC0047 over 1000 with 50 items),
+ * so lists never ask it. `toCampaignBrand` keeps `websiteUrl`/`contactEmail`/`profiles` undefined.
+ */
+export const CAMPAIGN_BRAND_SUMMARY_FIELDS = `
+    brandId
+    name
+    logoImageUrl
+`;
+
 /** Raw brand of a campaign (REST or GraphQL): tolerates missing fields; null when absent. */
 interface CampaignBrandBody {
   brandId?: unknown;

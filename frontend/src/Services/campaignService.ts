@@ -7,7 +7,7 @@ import type { EntryMethod } from '../types/campaignEntry';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 import { parseSurveyData } from './entrySurvey';
-import { CAMPAIGN_BRAND_FIELDS, toCampaignBrand } from './brandTarget';
+import { CAMPAIGN_BRAND_FIELDS, CAMPAIGN_BRAND_SUMMARY_FIELDS, toCampaignBrand } from './brandTarget';
 
 const API_BASE = `${getApiUrl()}/api/Campaign`;
 
@@ -22,6 +22,7 @@ interface CampaignServiceConfig {
  * Campaign fields fragment for GraphQL queries.
  * The schema is single: CampaignPublicType ignores `userId`, `password`, `geoCountries`,
  * `welcomeEmailSubject` and `welcomeEmailBody` on `Campaign` for every query (admin included).
+ * Single-campaign queries only (`campaignById` / `campaignBySlug`): lists use `CAMPAIGN_LIST_FIELDS`.
  */
 const CAMPAIGN_FIELDS = `
   campaignId
@@ -74,6 +75,33 @@ const CAMPAIGN_FIELDS = `
   }
 `;
 
+/**
+ * Fields of the paginated campaign list (`campaigns(skip, take)`): only what the list page
+ * (`Pages/CampaignSearchPage`) shows, with the brand summary. The full `CAMPAIGN_FIELDS` (brand
+ * profiles included) exceeded the HotChocolate field cost limit (HC0047, 1071 > 1000) for 50 items.
+ */
+const CAMPAIGN_LIST_FIELDS = `
+  campaignId
+  title
+  slug
+  status
+  entryType
+  startTime
+  endTime
+  isPublished
+  totalEntries
+  totalParticipants
+  brandId
+  brand {
+    ${CAMPAIGN_BRAND_SUMMARY_FIELDS}
+  }
+`;
+
+/** Campaign fields asked by `CAMPAIGN_LIST_FIELDS`. */
+type CampaignListField =
+  | 'campaignId' | 'title' | 'slug' | 'status' | 'entryType' | 'startTime' | 'endTime'
+  | 'isPublished' | 'totalEntries' | 'totalParticipants' | 'brandId' | 'brand';
+
 /** Entry action fields of admin `campaignById { campaignEntries }` (contracts/entry-methods-api.md §3). */
 const CAMPAIGN_ENTRY_FIELDS = `
   entryId
@@ -102,6 +130,45 @@ type HiddenCampaignField = 'userId' | 'password' | 'geoCountries' | 'welcomeEmai
 
 /** `Campaign` as returned by GraphQL. */
 interface CampaignNode extends Omit<CampaignInfo, HiddenCampaignField> {}
+
+/** List item (`campaigns { items }`): only the `CAMPAIGN_LIST_FIELDS`. */
+type CampaignListNode = Pick<CampaignNode, CampaignListField>;
+
+/**
+ * Neutral values of the fields the list does not ask. A list item is for display only: never use
+ * it as the base of an update (the builder reads `getFull`).
+ */
+const CAMPAIGN_LIST_DEFAULTS: Omit<CampaignNode, CampaignListField> = {
+  description: '',
+  nameRequired: false,
+  emailRequired: false,
+  phoneRequired: false,
+  minAge: null,
+  bgImage: '',
+  topImage: '',
+  youtubeUrl: '',
+  customCss: '',
+  minEntry: null,
+  timezone: null,
+  maxEntriesPerUser: null,
+  winnerCount: null,
+  themePrimaryColor: null,
+  themeSecondaryColor: null,
+  themeBgColor: null,
+  themeFont: null,
+  logoImage: null,
+  termsUrl: null,
+  redirectUrl: null,
+  welcomeEmailEnabled: false,
+  blockVpn: false,
+  requireEmailVerification: false,
+  viewCount: 0,
+  gaTrackingId: null,
+  fbPixelId: null,
+  tiktokPixelId: null,
+  gtmId: null,
+  language: null,
+};
 
 /** `CampaignEntry` as returned by admin `campaignById { campaignEntries }`. */
 interface CampaignEntryNode {
@@ -209,6 +276,9 @@ const fromNode = (node: CampaignNode): CampaignInfo => {
   return campaign;
 };
 
+/** List item → CampaignInfo (fields the list does not ask get neutral values; brand summary only). */
+const fromListNode = (node: CampaignListNode): CampaignInfo => fromNode({ ...CAMPAIGN_LIST_DEFAULTS, ...node });
+
 /** REST DTO → CampaignInfo (`entryType` back to a number, brand normalized). */
 const fromDto = (dto: CampaignDto): CampaignInfo => {
   const campaign: CampaignInfo = { ...dto, entryType: toNumberOrNull(dto.entryType) };
@@ -276,20 +346,20 @@ class CampaignService {
       query ListCampaigns($skip: Int!, $take: Int!) {
         campaigns(skip: $skip, take: $take) {
           items {
-            ${CAMPAIGN_FIELDS}
+            ${CAMPAIGN_LIST_FIELDS}
           }
           totalCount
         }
       }
     `;
     const pageSize = Math.min(Math.max(Math.trunc(take) || 1, 1), MAX_PAGE_SIZE);
-    const data = await graphqlQuery<{ campaigns: { items: CampaignNode[] | null; totalCount: number } | null }>(
+    const data = await graphqlQuery<{ campaigns: { items: CampaignListNode[] | null; totalCount: number } | null }>(
       GRAPHQL_ADMIN, query, { skip: Math.max(0, Math.trunc(skip) || 0), take: pageSize }, true
     );
     const items = data?.campaigns?.items ?? [];
     return {
       sucesso: true, mensagem: null, erros: null,
-      campaigns: items.map(fromNode),
+      campaigns: items.map(fromListNode),
       totalCount: data?.campaigns?.totalCount ?? items.length,
     };
   }
