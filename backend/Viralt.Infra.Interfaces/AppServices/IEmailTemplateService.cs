@@ -66,11 +66,13 @@ public static class EmailTemplateIds
     /// <c>tokenName</c>, <c>tokenPrefix</c>, <c>expiresAt</c>, <c>days</c>, <c>manageUrl</c>.
     /// </summary>
     public const string ACCESS_TOKEN_EXPIRING = "access-token-expiring";
+    /// <summary>Invited person, pt (feature 016): <c>ownerName</c>, <c>inviteLink</c>, <c>expiresAt</c>.</summary>
+    public const string TEAM_INVITE = "team-invite";
 
     public static readonly IReadOnlyList<string> ALL = new[]
     {
         ACCOUNT_WELCOME, ACCOUNT_CONFIRM_EMAIL, PASSWORD_RESET, PASSWORD_CHANGED,
         PARTICIPANT_CONFIRM_EMAIL, PARTICIPANT_WELCOME, FRIEND_INVITE, WINNER_NOTIFICATION,
-        ACCESS_TOKEN_EXPIRING
+        ACCESS_TOKEN_EXPIRING, TEAM_INVITE
     };
 }

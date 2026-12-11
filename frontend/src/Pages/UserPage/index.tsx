@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -13,7 +13,7 @@ import { isValidPassword } from "../../types/auth";
 import { ImageModal, ImageTypeEnum } from "../../Components/ImageModal";
 import PasswordInput from "../../Components/PasswordInput";
 import BrandLogo from "../../Components/BrandLogo";
-import { EMAIL_PATTERN, authErrorMessage } from "../../Components/accountMessages";
+import { EMAIL_PATTERN, authErrorMessage, safeReturnUrl } from "../../Components/accountMessages";
 import { Alert, Avatar, Button, Card, CardContent, Input, PageContainer } from "../../Components/ui";
 import { BOLD_MARK, withBoldValue } from "../../Components/EmailConfirmationBanner";
 
@@ -33,12 +33,17 @@ const UserPage = () => {
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const insertMode = pathname.endsWith('/new-account');
+    // Feature 016: sign-up from a team invite comes back to it (`returnUrl`) with the e-mail suggested.
+    const [queryParams] = useSearchParams();
+    const rawReturnUrl = queryParams.get("returnUrl");
+    const returnUrl = rawReturnUrl ? safeReturnUrl(rawReturnUrl) : null;
+    const loginUrl = returnUrl ? `/account/login?returnUrl=${encodeURIComponent(returnUrl)}` : "/account/login";
 
     const { isAuthenticated, user, profile, register, loadProfile, updateProfile } = useAuth();
     const { userImage } = useImage();
 
     const [name, setName] = useState<string>("");
-    const [email, setEmail] = useState<string>("");
+    const [email, setEmail] = useState<string>(() => (insertMode ? (queryParams.get("email") ?? "").trim() : ""));
     const [password, setPassword] = useState<string>("");
     const [confirmPassword, setConfirmPassword] = useState<string>("");
     const [errors, setErrors] = useState<UserErrors>({});
@@ -78,7 +83,7 @@ const UserPage = () => {
     }, [insertMode, profile]);
 
     if (insertMode && isAuthenticated && !submitting) {
-        return <Navigate to="/account/edit-account" replace />;
+        return <Navigate to={returnUrl ?? "/account/edit-account"} replace />;
     }
 
     const validate = (): UserErrors => {
@@ -122,7 +127,7 @@ const UserPage = () => {
         if (result.sucesso && insertMode) {
             // `submitting` stays true so the "already signed in" redirect does not race this one.
             toast.success(t('account.register.success'));
-            navigate('/admin/dashboard', { replace: true });
+            navigate(returnUrl ?? '/admin/dashboard', { replace: true });
             return;
         }
         setSubmitting(false);
@@ -240,7 +245,7 @@ const UserPage = () => {
             <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-between">
                 {insertMode ? (
                     <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faRightToBracket} aria-hidden="true" />}>
-                        <Link to="/account/login">{t('account.register.haveAccount')}</Link>
+                        <Link to={loginUrl}>{t('account.register.haveAccount')}</Link>
                     </Button>
                 ) : (
                     <Button asChild variant="ghost" leftIcon={<FontAwesomeIcon icon={faLock} aria-hidden="true" />}>

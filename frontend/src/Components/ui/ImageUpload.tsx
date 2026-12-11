@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
+import {
+  createContext, useCallback, useContext, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -66,6 +68,15 @@ interface ErrorState {
   retryFile: File | null;
 }
 
+/**
+ * Feature 016: brand of the images uploaded below this provider (builder: the chosen brand; brand
+ * form: the edited brand). Sent as the `brandId` form field, so a team member with write permission
+ * stores the image in the brand owner's folder. `null` = the user's own folder.
+ */
+const ImageUploadBrandContext = createContext<number | null>(null);
+
+export const ImageUploadBrandProvider = ImageUploadBrandContext.Provider;
+
 const createPreview = (file: File): string | null =>
   typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null;
 
@@ -97,6 +108,7 @@ export const ImageUpload = ({
   upload = uploadCampaignImage,
 }: ImageUploadProps) => {
   const { t, i18n } = useTranslation();
+  const uploadBrandId = useContext(ImageUploadBrandContext);
   const config = ASPECTS[aspect];
   const labelId = `${id}-label`;
   const hintId = `${id}-hint`;
@@ -194,7 +206,7 @@ export const ImageUpload = ({
       if (mountedRef.current) setUploading((prev) => (prev ? { ...prev, progress: percent } : prev));
     };
 
-    upload(file, { onProgress, signal: controller.signal })
+    upload(file, { onProgress, signal: controller.signal, ...(uploadBrandId ? { brandId: uploadBrandId } : {}) })
       .then((result) => {
         onChangeRef.current({ key: result.key, url: result.url });
         if (!mountedRef.current) return;

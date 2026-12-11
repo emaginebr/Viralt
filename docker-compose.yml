@@ -43,6 +43,11 @@ services:
       Mcp__PublicUrl: ${MCP_PUBLIC_URL:-http://localhost:5100/mcp}
       # Limite de marcas por conta (feature 014), opcional
       Brands__MaxPerUser: ${BRANDS_MAX_PER_USER:-10}
+      # Limites de equipes (feature 016), opcionais
+      Teams__MaxMembers: ${TEAMS_MAX_MEMBERS:-20}
+      Teams__EmailInviteDays: ${TEAMS_EMAIL_INVITE_DAYS:-7}
+      Teams__MaxEmailInvitesPerDay: ${TEAMS_MAX_EMAIL_INVITES_PER_DAY:-30}
+      Teams__LinkInviteMaxDays: ${TEAMS_LINK_INVITE_MAX_DAYS:-30}
     ports:
       - "${API_PORT:-5000}:8080"
     depends_on:

@@ -32,6 +32,12 @@ data:
   # Limite de marcas por conta (feature 014). Opcional; padrão 10. Não é secret.
   Brands__MaxPerUser: "10"
 
+  # Limites de equipes (feature 016). Opcionais; padrões abaixo. Não são secrets.
+  Teams__MaxMembers: "20"
+  Teams__EmailInviteDays: "7"
+  Teams__MaxEmailInvitesPerDay: "30"
+  Teams__LinkInviteMaxDays: "30"
+
   # E-mail (MailerSend). O token é secret (VIRALT_MAILERSEND_API_TOKEN).
   MailerSend__FromEmail: noreply@viralt.site
   MailerSend__FromName: Viralt

@@ -37,6 +37,9 @@ public static class GraphQLServiceExtensions
             // Feature 014: public brand of the campaign and targets resolved from the brand profiles.
             .AddTypeExtension<CampaignBrandExtension>()
             .AddDataLoader<BrandByIdDataLoader>()
+            // Feature 016 (research R9): owner/access/createdByUserId, only for users that read the campaign.
+            .AddTypeExtension<CampaignAccessExtension>()
+            .AddDataLoader<CampaignAccessDataLoader>()
             .AddDataLoader<BrandByCampaignDataLoader>()
             .ModifyPagingOptions(opt =>
             {

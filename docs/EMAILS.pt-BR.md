@@ -1,16 +1,16 @@
 # E-mails transacionais
 
-> Quais e-mails o Viralt envia, quando e para quem; remetente e reply-to da marca nos e-mails aos participantes; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador e do participante; convites por e-mail; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
+> Quais e-mails o Viralt envia, quando e para quem; remetente e reply-to da marca nos e-mails aos participantes; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador (obrigatória para usar o sistema) e do participante; convites por e-mail; convite para o time; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
 
 **Created:** 2026-12-07
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-11
 
 ---
 
 ## Sumário
 
 1. [Visão geral](#visão-geral)
-2. [Os 9 e-mails](#os-9-e-mails)
+2. [Os 10 e-mails](#os-10-e-mails)
 3. [Remetente e marca](#remetente-e-marca)
 4. [Pasta de modelos](#pasta-de-modelos)
 5. [Links e validade](#links-e-validade)
@@ -19,10 +19,11 @@
 8. [Campanha que exige confirmação de e-mail](#campanha-que-exige-confirmação-de-e-mail)
 9. [Convites por e-mail](#convites-por-e-mail)
 10. [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso)
-11. [Limites de envio](#limites-de-envio)
-12. [Falhas do provedor](#falhas-do-provedor)
-13. [Configuração](#configuração)
-14. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+11. [Convite para o time](#convite-para-o-time)
+12. [Limites de envio](#limites-de-envio)
+13. [Falhas do provedor](#falhas-do-provedor)
+14. [Configuração](#configuração)
+15. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -48,7 +49,7 @@ flowchart LR
 
 ---
 
-## Os 9 e-mails
+## Os 10 e-mails
 
 | Id do modelo | Quem recebe | Quando sai | Idiomas | Campos |
 |---|---|---|---|---|
@@ -61,6 +62,7 @@ flowchart LR
 | `friend-invite` | Amigo convidado | Tarefa "Convidar amigos por e-mail" (`invite-friends`), um e-mail por amigo aceito | pt, en, es (idioma de quem convidou) | `inviterName`, `campaignTitle`, `campaignLink`, `brandName` (bloco opcional) |
 | `winner-notification` | Ganhador | Aviso ao ganhador pelo painel | pt, en, es | `name`, `campaignTitle`, `prizeTitle`, `brandName` (bloco opcional) |
 | `access-token-expiring` | Organizador | Token de acesso pessoal (MCP, feature 013) a 7 dias ou menos de expirar, uma vez por token. Veja [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso) | pt (en e es existem na pasta, mas o organizador recebe pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` |
+| `team-invite` | Pessoa convidada para o time | Convite por e-mail do dono do time (`POST api/Team/invite-email`, feature 016). Veja [Convite para o time](#convite-para-o-time) | pt | `ownerName`, `inviteLink`, `expiresAt` |
 
 Detalhes que valem para todos:
 
@@ -70,7 +72,7 @@ Detalhes que valem para todos:
 - **`friend-invite`** não tem texto livre do participante (para reduzir o uso como spam): "Ana convidou você para…", com o link de indicação de quem convidou. Numa campanha com marca, o remetente é a marca (veja [Remetente e marca](#remetente-e-marca)).
 - **`winner-notification`** não tem link; `prizeTitle` pode vir vazio.
 
-Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!" · "Seu token de acesso do Viralt expira em {{days}} dias".
+Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!" · "Seu token de acesso do Viralt expira em {{days}} dias" · "{{ownerName}} convidou você para o time no Viralt".
 
 ---
 
@@ -91,7 +93,7 @@ Desde a feature 014, toda campanha pertence a uma **marca** (veja [`MARCAS.pt-BR
   - boas-vindas: o título do texto do organizador vira "Mensagem de {marca}" (sem marca: "Mensagem de quem organiza a campanha");
   - ganhador: "A equipe de {marca} vai falar com você…" (sem marca: "Quem organiza a campanha…").
 - Os assuntos não mudam.
-- E-mails do **organizador** (`account-*`, `password-*`, `access-token-expiring`) não mudam: continuam saindo como Viralt.
+- E-mails do **organizador** (`account-*`, `password-*`, `access-token-expiring`) e o `team-invite` não mudam: continuam saindo como Viralt.
 - A pré-visualização mostra a marca de exemplo "Loja Sol & Mar"; `variant=alt` deixa `brandName` vazio (texto neutro).
 
 ---
@@ -101,7 +103,7 @@ Desde a feature 014, toda campanha pertence a uma **marca** (veja [`MARCAS.pt-BR
 ```
 backend/Viralt.Infra/EmailTemplates/
 ├── README.md                        ← lista dos modelos, campos e dados de exemplo (não é embutido)
-├── pt/  _layout.html  _layout.txt   + os 9 modelos (.html + .txt)
+├── pt/  _layout.html  _layout.txt   + os 10 modelos (.html + .txt)
 ├── en/  _layout.html  _layout.txt   + os 4 modelos do participante + access-token-expiring
 └── es/  _layout.html  _layout.txt   + os 4 modelos do participante + access-token-expiring
 ```
@@ -159,7 +161,7 @@ GET /api/dev/email-preview/participant-welcome?variant=alt     (partes opcionais
 
 `backend/Viralt.Tests/Infra/AppServices/EmailTemplateServiceTests.cs` cobre o motor e os modelos:
 
-- os 9 modelos (os 8 da feature 010 + `access-token-expiring`) existem e cada um renderiza, em todos os idiomas, com os dados de exemplo, **sem sobrar `{{`**, com versão em texto e assunto;
+- os 10 modelos (os 8 da feature 010 + `access-token-expiring` + `team-invite`) existem e cada um renderiza, em todos os idiomas, com os dados de exemplo, **sem sobrar `{{`**, com versão em texto e assunto;
 - os assuntos pt são os documentados;
 - escape de `&`, `<`, aspas e do nome do participante só no HTML; assunto decodificado;
 - blocos `#` e `^`, `{{{campo}}}`, `nl2br`, valores com `{{` que ficam literais;
@@ -215,39 +217,42 @@ O `confirm-email` público **responde sempre `200`**, com `sucesso: false` nos e
 - Coluna `users.email_confirmed_at` (nula = não confirmado). `login`, `register` e `GET api/auth/me` devolvem `emailConfirmed`.
 - **Contas antigas são confirmadas**: a migration `AddTransactionalEmails` preencheu `email_confirmed_at = created_at` em todas as contas que já existiam. A conta demo do seed (`demo@viralt.local`) também é criada confirmada.
 - **Cadastro**: a conta nasce não confirmada e recebe **um único** e-mail `account-welcome` com o link.
-- **Aviso no painel**: enquanto não confirma, o organizador vê o aviso "Confirme seu e-mail" (`Components/EmailConfirmationBanner`) com o botão **Reenviar e-mail de confirmação**. Com `429`, o aviso mostra quanto tempo falta.
+- **Tela de bloqueio**: enquanto não confirma, o organizador só vê `/account/confirm-email` (veja abaixo).
 
-### Criar campanha exige e-mail confirmado
+### E-mail confirmado obrigatório
 
-Sem e-mail confirmado, o organizador **não cria campanhas nem marcas**. São as únicas ações bloqueadas pela falta de confirmação.
+Desde a feature 016, **sem e-mail confirmado o organizador não usa o sistema**. Antes, só criar e duplicar campanhas e criar marcas eram bloqueados; agora o bloqueio vale para toda a API do painel, o GraphQL admin e o MCP, para contas novas e existentes.
 
 | Ação | Sem e-mail confirmado |
 |---|---|
-| Criar campanha (`POST api/Campaign/insert`, tool MCP `campaign_create`) | **Bloqueada** |
-| Duplicar campanha (`POST api/Campaign/duplicate/{id}`, tool MCP `campaign_duplicate`) | **Bloqueada** |
-| Criar marca (`POST api/Brand/insert`, tool MCP `brand_create`, feature 014) | **Bloqueada** ("Confirme seu e-mail para criar marcas.") |
-| Editar, publicar, despublicar e excluir campanhas existentes | Liberada |
-| Tarefas, prêmios, campos, imagens, participantes, moderação, sorteio e demais ações | Liberadas |
+| `GET` / `PUT api/auth/me` (ler o perfil, corrigir o e-mail) | Liberada |
+| `POST api/auth/change-password` | Liberada |
+| `POST api/auth/confirm-email`, `POST api/auth/resend-confirmation` | Liberadas |
+| Rotas anônimas (login, cadastro, recuperação de senha, páginas públicas, prévia do convite de time) | Liberadas |
+| Qualquer outra rota autenticada (marcas, campanhas, tarefas, prêmios, participantes, time, tokens…), GraphQL admin e todas as ferramentas MCP | **Bloqueada** |
 
-- **Resposta**: `403` com `{ sucesso: false, mensagem: "Confirme seu e-mail para criar campanhas.", code: "EMAIL_NOT_CONFIRMED" }`.
-- **Leitura do banco**: a API confere `users.email_confirmed_at` no banco a cada pedido, não no token. Por isso, a criação é liberada **logo depois de abrir o link**, sem novo login. A regra vale igual para o JWT do login e para o token pessoal (`vrt_pat_…`) usado pelo MCP.
-- **Troca de e-mail** zera a confirmação (veja abaixo): a criação volta a ficar bloqueada até o organizador confirmar o endereço novo.
-- **No painel**: "Nova campanha" (menu, botões e rota `/campaigns/new`) mostra um aviso com o e-mail da conta e os botões **Reenviar e-mail de confirmação**, **Já confirmei** (recarrega a conta e libera se já confirmou) e **Voltar para campanhas**. Se a confirmação acontecer em outra aba, a página é liberada sozinha. Se o `403` ocorrer ao salvar, aparece um aviso e o formulário é mantido.
-- **Duplicar** existe só pela API e pelo MCP (`campaign_duplicate`); o painel não tem essa ação.
+- **Resposta**: `403` com `{ sucesso: false, mensagem, code: "EMAIL_NOT_CONFIRMED" }`.
+- **Implementação**: filtro global `RequireConfirmedEmailFilter` em toda ação `[Authorize]`; as exceções levam `[AllowUnconfirmedEmail]`. No GraphQL admin, a verificação fica no `IAccessService`.
+- **Leitura do banco**: a API confere `users.email_confirmed_at` no banco, não no token, com cache em memória de **30 s por usuário** invalidado ao confirmar e ao trocar o e-mail. Por isso, a conta é liberada **logo depois de abrir o link**, sem novo login. Vale igual para o JWT do login e para o token pessoal (`vrt_pat_…`) do MCP.
+- **Troca de e-mail** zera a confirmação (veja abaixo): a conta volta a ficar bloqueada até confirmar o endereço novo.
+- **Campanhas publicadas** de contas não confirmadas continuam no ar para os participantes.
+- **No painel**: `RequireAuth` manda toda rota do painel para `/account/confirm-email` (exceto `/account/edit-account`), e qualquer `403` `EMAIL_NOT_CONFIRMED` faz o mesmo. A tela mostra o e-mail da conta e os botões **Reenviar e-mail**, **Já confirmei** (recarrega o perfil; também ao voltar o foco à aba), **Corrigir e-mail** e **Sair**.
 
 ```mermaid
 flowchart TD
-    A[Organizador abre Nova campanha] --> B{E-mail confirmado?}
-    B -- Sim --> C[Construtor liberado]
-    B -- Não --> D[Aviso com o e-mail da conta]
-    D --> E[Reenviar e-mail de confirmação]
-    E --> F[Organizador abre o link]
-    F --> G[Já confirmei ou confirmação em outra aba]
-    G --> C
-    C --> H[Salvar: POST api/Campaign/insert]
-    H --> I{users.email_confirmed_at preenchido?}
-    I -- Sim --> J[Campanha criada]
-    I -- Não --> K[403 EMAIL_NOT_CONFIRMED: aviso, formulário mantido]
+    A[Organizador entra no painel] --> B{E-mail confirmado?}
+    B -- Sim --> C[Painel liberado]
+    B -- Não --> D["/account/confirm-email (bloqueio)"]
+    D --> E[Reenviar e-mail]
+    D --> F[Corrigir e-mail]
+    E --> G[Organizador abre o link]
+    G --> H["Cache de 30 s invalidado"]
+    H --> I[Já confirmei ou foco na aba]
+    I --> C
+    C --> J[Pedido à API]
+    J --> K{users.email_confirmed_at preenchido?}
+    K -- Sim --> L[Ação executada]
+    K -- Não --> M["403 EMAIL_NOT_CONFIRMED → tela de bloqueio"]
 ```
 
 ### Reenvio e troca de e-mail
@@ -262,8 +267,8 @@ flowchart TD
 | Falha do provedor | `502` `SEND_FAILED` |
 
 - **O envio automático consome a vaga do limite**: o e-mail do cadastro e o da troca de e-mail contam como um pedido. Por isso, um reenvio logo depois do cadastro responde `429` com `retryAfterSeconds: 60`.
-- **Troca de e-mail** (`PUT api/auth/me` com endereço diferente): a conta volta a não confirmada (e a criação de campanhas fica bloqueada até confirmar), o endereço novo recebe `account-confirm-email` e a tela "Editar conta" avisa "Enviamos um link para o novo e-mail". Um link enviado ao endereço antigo deixa de valer.
-- **Página `/account/confirm-email?code=`** (`Pages/ConfirmAccountEmailPage`, pública): chama a API uma vez e mostra carregando, sucesso ou vencido/usado/inválido. Logado, atualiza o estado no `AuthContext` e o aviso some; sem sessão, oferece "Entrar".
+- **Troca de e-mail** (`PUT api/auth/me` com endereço diferente): a conta volta a não confirmada (e o painel fica bloqueado até confirmar), o endereço novo recebe `account-confirm-email` e a tela "Editar conta" avisa "Enviamos um link para o novo e-mail". Um link enviado ao endereço antigo deixa de valer.
+- **Página `/account/confirm-email`** (`Pages/ConfirmAccountEmailPage`) tem dois modos: com `?code=`, chama a API uma vez e mostra carregando, sucesso ou vencido/usado/inválido (logado, atualiza o estado no `AuthContext`; sem sessão, oferece "Entrar"); sem código e com sessão não confirmada, é a tela de bloqueio descrita acima.
 
 ---
 
@@ -407,11 +412,34 @@ O modelo aparece na pré-visualização de Development (`GET /api/dev/email-prev
 
 ---
 
+## Convite para o time
+
+Desde a feature 016, o dono de um time pode convidar pessoas por e-mail (veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md#convites)). O modelo `team-invite` leva o link do convite.
+
+- **Quando sai**: `POST api/Team/invite-email` (painel em `/team` ou ferramenta MCP `team_invite_email`), montado por `TeamInviteService` e enviado por `EmailNotificationService.SendTeamInviteAsync`.
+- **Idioma**: só **pt**, como os demais e-mails ao organizador. Remetente padrão do Viralt (sem marca).
+- **Assunto**: "{{ownerName}} convidou você para o time no Viralt".
+- **Link**: `{Frontend__BaseUrl}/invite/{token}`, com token `vrt_inv_…` de uso único, válido por **7 dias** (`Teams__EmailInviteDays`) e aceito só pela conta com aquele e-mail. O banco guarda só o SHA-256 do token.
+- **Reenvio**: convidar de novo o mesmo e-mail revoga o convite pendente e envia um novo link.
+- **Limites**: policy `email` (10/min por IP) + **30 convites por e-mail por dia por dono** (`Teams__MaxEmailInvitesPerDay`, `400` `TEAM_INVITE_LIMIT`).
+- **Falha de envio**: o convite fica criado e a resposta avisa ("Convite criado, mas o e-mail não pôde ser enviado agora. Tente reenviar em alguns minutos."). O log não leva o link nem o token.
+
+| Campo | Conteúdo |
+|---|---|
+| `ownerName` | Nome do dono do time (vazio → e-mail do dono) |
+| `inviteLink` | `{Frontend__BaseUrl}/invite/{token}` |
+| `expiresAt` | Validade no formato do organizador: `dd/MM/yyyy às HH:mm (horário de Brasília)` |
+
+Pré-visualização em Development: `GET /api/dev/email-preview/team-invite?lang=pt`.
+
+---
+
 ## Limites de envio
 
 | Limite | Onde | Valor | Acima do limite |
 |---|---|---|---|
-| Policy **`email`** (por IP) | `send-confirmation`, `invite-friends`, `auth/resend-confirmation` e `auth/forgot-password` | **10 por minuto por IP**, janela fixa, **um contador único** para as quatro rotas | `429` sem corpo `sucesso` |
+| Policy **`email`** (por IP) | `send-confirmation`, `invite-friends`, `auth/resend-confirmation`, `auth/forgot-password` e `Team/invite-email` | **10 por minuto por IP**, janela fixa, **um contador único** para as rotas | `429` sem corpo `sucesso` |
+| Dono do time | `Team/invite-email` | **30 por dia** (`Teams__MaxEmailInvitesPerDay`) | `400` `TEAM_INVITE_LIMIT` |
 | Policy **`auth`** (por IP) | `auth/register`, `login`, `forgot-password`, `reset-password` e os dois `confirm-email` | 10 por minuto por IP | `429` |
 | Participante | `send-confirmation` | **1 por minuto** (chave `email-confirm:client:{clientId}`) | `200` com `CONFIRMATION_RATE_LIMITED` + `retryAfterSeconds` |
 | Organizador | `resend-confirmation` | **1 por minuto e 5 por hora** (chave `email-confirm:user:{userId}`) | `429` com `CONFIRMATION_RATE_LIMITED` + `retryAfterSeconds` |
@@ -440,6 +468,7 @@ O que acontece em cada fluxo:
 | `invite-friends` | Aquele e-mail volta `SEND_FAILED`, com o convite e os pontos desfeitos; os demais seguem |
 | Aviso ao ganhador | O ganhador fica como não notificado e entra na lista de falhas do "notificar todos" |
 | Aviso de expiração de token de acesso | O token já fica marcado como avisado; a falha vai para o log e o aviso não é reenviado |
+| Convite para o time | O convite fica criado; a resposta avisa que o e-mail não saiu e o dono pode reenviar |
 
 **O que vai para o log**: `LogError` com o **id do modelo**, o tipo de destinatário (usuário ou participante) e o **id** dele, mais a exceção (cujas mensagens só descrevem a falha, por exemplo "MailerSend: limite de requisições por minuto atingido").
 
@@ -474,7 +503,8 @@ Para testar sem enviar e-mail real, aponte `MailerSend__ApiUrl` para um receptor
 | PUT | `/api/auth/me` | Sim | — | E-mail diferente → `emailConfirmed: false` e `account-confirm-email` |
 | POST | `/api/auth/confirm-email` | Não | `auth` | `{ code }` → `200` / `400` com `code` |
 | POST | `/api/auth/resend-confirmation` | Sim | `email` | Novo link da conta (`200`, `400`, `429`, `502`) |
-| POST | `/api/Campaign/insert`, `/api/Campaign/duplicate/{id}` | Sim | — | Conta sem e-mail confirmado → `403` `EMAIL_NOT_CONFIRMED` |
+| * | Toda rota autenticada fora das exceções | Sim | — | Conta sem e-mail confirmado → `403` `EMAIL_NOT_CONFIRMED` (feature 016) |
+| POST | `/api/Team/invite-email` | Sim | `email` | `team-invite` (30/dia por dono) |
 | POST | `/api/auth/forgot-password` | Não | `auth` + `email` | `password-reset` |
 | POST | `/api/auth/change-password`, `/api/auth/reset-password` | Sim / Não | — / `auth` | Depois do sucesso, `password-changed` |
 | POST | `/api/Public/register` | Não | — | Aceita `language` (`pt`, `en`, `es`); boas-vindas e/ou confirmação; marca o convite como inscrito |
@@ -513,6 +543,8 @@ Migration **`AddTransactionalEmails`**:
 | Limites por participante e organizador | `backend/Viralt.Domain/Services/EmailSendLimiter.cs` |
 | Confirmação da conta, reenvio e avisos de senha | `backend/Viralt.Domain/Services/AuthService.cs` |
 | Aviso de expiração de token de acesso | `backend/Viralt.API/Services/AccessTokenExpiryNoticeService.cs` |
+| Convite para o time | `backend/Viralt.Domain/Services/TeamInviteService.cs` |
+| Bloqueio de conta não confirmada | `backend/Viralt.API/Auth/RequireConfirmedEmailFilter.cs`, `AllowUnconfirmedEmailAttribute.cs`, `backend/Viralt.Domain/Services/AccessService.cs` |
 | Regra 4b, tipos 50 e 51 e indicação adiada | `backend/Viralt.Domain/Services/EntryCompletionService.cs` |
 | Policy `email` e atributo | `backend/Viralt.Application/Startup.cs`, `EmailRateLimitAttribute.cs` |
 | Endpoints | `backend/Viralt.API/Controllers/AuthController.cs`, `PublicController.cs`, `DevEmailPreviewController.cs` |
@@ -521,4 +553,4 @@ Migration **`AddTransactionalEmails`**:
 | Aviso do painel | `frontend/src/Components/EmailConfirmationBanner` |
 | Cartões | `frontend/src/Components/EntryMethodCard/ConfirmEmailCard.tsx`, `InviteFriendsForm.tsx` |
 | Testes | `backend/Viralt.Tests/Infra/AppServices/EmailTemplateServiceTests.cs`, `Domain/Services/Email*Tests.cs` (inclui `EmailBrandSenderTests.cs`), `AuthServiceEmailTests.cs`, `EmailVerificationRequiredTests.cs`, `API/Controllers/*EmailTests.cs`, `DevEmailPreviewControllerTests.cs` |
-| Especificação | `specs/010-transactional-emails/`; remetente da marca em `specs/014-brands/` (research R9) |
+| Especificação | `specs/010-transactional-emails/`; remetente da marca em `specs/014-brands/` (research R9); convite de time e bloqueio em `specs/016-teams/` |

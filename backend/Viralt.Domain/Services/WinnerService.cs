@@ -2,6 +2,7 @@ using Viralt.Domain.Utils;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.DTO.Access;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -14,26 +15,30 @@ public class WinnerService : IWinnerService
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IPrizeRepository<Prize> _prizeRepository;
     private readonly IEmailNotificationService _notificationService;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public WinnerService(
         IWinnerRepository<Winner> winnerRepository,
         IClientRepository<Client> clientRepository,
         ICampaignRepository<Campaign> campaignRepository,
         IPrizeRepository<Prize> prizeRepository,
-        IEmailNotificationService notificationService)
+        IEmailNotificationService notificationService,
+        IAccessService access = null)
     {
         _winnerRepository = winnerRepository;
         _clientRepository = clientRepository;
         _campaignRepository = campaignRepository;
         _prizeRepository = prizeRepository;
         _notificationService = notificationService;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public const string WINNER_NOT_FOUND = "Ganhador não encontrado";
 
     public IEnumerable<WinnerInfo> DrawWinners(long campaignId, int winnerCount, int selectionMethod, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
 
         var clients = _clientRepository.ListClients(campaignId)
             .Where(c => !c.IsDisqualified && !c.IsWinner)
@@ -89,15 +94,14 @@ public class WinnerService : IWinnerService
 
     public IEnumerable<WinnerInfo> ListByCampaign(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.Read);
         return _winnerRepository.ListByCampaign(campaignId).Select(MapToDto).ToList();
     }
 
     public async Task NotifyWinnerAsync(long winnerId, long userId)
     {
         var winner = _winnerRepository.GetById(winnerId);
-        if (winner == null || !_campaignRepository.IsOwnedBy(winner.CampaignId, userId))
-            throw new NotFoundException(WINNER_NOT_FOUND);
+        _access.GetCampaignOf(winner?.CampaignId, userId, AccessLevel.PersonalData, () => new NotFoundException(WINNER_NOT_FOUND));
 
         var client = _clientRepository.GetById(winner.ClientId)
             ?? throw new KeyNotFoundException($"Client {winner.ClientId} not found.");
@@ -107,7 +111,7 @@ public class WinnerService : IWinnerService
 
     public async Task<NotifyAllResult> NotifyAllAsync(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
 
         var pending = _winnerRepository.ListByCampaign(campaignId)
             .Where(w => !w.Notified)

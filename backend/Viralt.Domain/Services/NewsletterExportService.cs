@@ -1,6 +1,7 @@
 using System.Text;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.DTO.Access;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -21,20 +22,23 @@ public class NewsletterExportService : INewsletterExportService
     private static readonly IReadOnlyCollection<int> NEWSLETTER_TYPES = new[] { (int)EntryActionType.NewsletterSubscription };
     private static readonly char[] FORMULA_PREFIXES = { '=', '+', '-', '@', '\t', '\r' };
 
-    private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IClientEntryRepository<ClientEntry> _clientEntryRepository;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public NewsletterExportService(
         ICampaignRepository<Campaign> campaignRepository,
-        IClientEntryRepository<ClientEntry> clientEntryRepository)
+        IClientEntryRepository<ClientEntry> clientEntryRepository,
+        IAccessService access = null)
     {
-        _campaignRepository = campaignRepository;
         _clientEntryRepository = clientEntryRepository;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public async Task<byte[]> ExportCsvAsync(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        // Personal data (feature 016): owner or member with write permission.
+        _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
 
         var rows = await _clientEntryRepository.ListByCampaignAndTypesAsync(campaignId, NEWSLETTER_TYPES);
         var consents = rows

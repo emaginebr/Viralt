@@ -13,6 +13,11 @@ public class CampaignPublicType : ObjectType<Campaign>
         descriptor.Ignore(c => c.WelcomeEmailBody);
         descriptor.Ignore(c => c.WelcomeEmailSubject);
         descriptor.Ignore(c => c.UserId);
+        // Feature 016: createdByUserId comes from CampaignAccessExtension (null unless the user reads the
+        // campaign); the raw column would expose it to anyone.
+        descriptor.Ignore(c => c.CreatedByUserId);
+        // Always projected: owner/access/createdByUserId (CampaignAccessExtension) load by id.
+        descriptor.Field(c => c.CampaignId).IsProjected(true);
         // Feature 014 (research R8): the raw navigation would expose the owner, slug, custom domain and
         // contact e-mail of the brand; "brand" comes from CampaignBrandExtension (public fields only).
         descriptor.Ignore(c => c.Brand);

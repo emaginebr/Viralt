@@ -2,7 +2,7 @@ import { createContext, useState, useCallback, useEffect, useMemo, type PropsWit
 import { useLocation, useNavigate } from 'react-router-dom';
 import { authService } from '../Services/authService';
 import {
-  ApiError, AUTH_STORAGE_KEY, AUTH_UNAUTHORIZED_EVENT, LOGIN_PATH,
+  ApiError, AUTH_STORAGE_KEY, AUTH_UNAUTHORIZED_EVENT, EMAIL_NOT_CONFIRMED_EVENT, LOGIN_PATH,
   loadSession, saveSession, removeLegacySession, parseUtcDate,
 } from '../Services/apiHelpers';
 import { isEmailConfirmed } from '../types/auth';
@@ -255,6 +255,23 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, onUnauthorized);
   }, [location.pathname, location.search, navigate]);
+
+  // Feature 016: a panel call answered 403 EMAIL_NOT_CONFIRMED. The session turns unconfirmed (so
+  // RequireAuth sends the organizer to /account/confirm-email) and GET /me refreshes the real state.
+  useEffect(() => {
+    const onEmailNotConfirmed = (): void => {
+      setSession((prev): AuthSession | null => {
+        if (!prev || prev.user.emailConfirmed === false) return prev;
+        const next: AuthSession = { ...prev, user: { ...prev.user, emailConfirmed: false } };
+        saveSession(next);
+        return next;
+      });
+      setProfile((current): UserProfile | null => (current ? { ...current, emailConfirmed: false } : current));
+      void loadProfile();
+    };
+    window.addEventListener(EMAIL_NOT_CONFIRMED_EVENT, onEmailNotConfirmed);
+    return () => window.removeEventListener(EMAIL_NOT_CONFIRMED_EVENT, onEmailNotConfirmed);
+  }, [loadProfile]);
 
   // Sign-in or sign-out in another tab.
   useEffect(() => {

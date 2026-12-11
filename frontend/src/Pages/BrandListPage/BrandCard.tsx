@@ -2,9 +2,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faBullhorn, faEllipsisVertical, faPen, faPlus, faTrashCan,
+  faBullhorn, faEllipsisVertical, faEye, faPen, faPlus, faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
-import { Button, Card, DropdownMenu, cn, focusRing } from '../../Components/ui';
+import { Button, Card, DropdownMenu, cn, focusRing, type DropdownMenuItem } from '../../Components/ui';
+import TeamOwnerBadge from '../../Components/TeamOwnerBadge';
+import { useCurrentUserId } from '../../hooks/useCurrentUserId';
+import { accessOf, isOwnItem } from '../../types/access';
 import BrandLogoFrame from '../../Components/BrandLogoFrame';
 import { BrandNetworkTile, brandNetworkName } from '../../Components/BrandNetworkTile';
 import { brandUrlHost } from '../../Services/brandNetworkCatalog';
@@ -20,12 +23,40 @@ export interface BrandCardProps {
   brand: BrandInfo;
   networks: BrandNetworkInfo[];
   onDelete: (brand: BrandInfo) => void;
+  /** `h3` when the list has group headings (feature 016). */
+  headingLevel?: 'h2' | 'h3';
 }
 
-/** Brand card of the list (docs/design/brands.md §4.4). */
-const BrandCard = ({ brand, networks, onDelete }: BrandCardProps) => {
+/**
+ * Brand card of the list (docs/design/brands.md §4.4). Feature 016 (teams.md §6.1): team brands get
+ * the "Time de {dono}" badges; without `canWrite` "Editar" becomes "Ver" and "Nova campanha" is
+ * hidden; "Excluir marca" only for the owner.
+ */
+const BrandCard = ({ brand, networks, onDelete, headingLevel = 'h2' }: BrandCardProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const userId = useCurrentUserId();
+  const canWrite = accessOf(brand).canWrite;
+  const isOwner = isOwnItem(brand, userId);
+  const Heading = headingLevel;
+  const menuItems: DropdownMenuItem[] = [];
+  if (canWrite) {
+    menuItems.push({
+      label: t('brands.card.newCampaign'),
+      icon: <FontAwesomeIcon icon={faPlus} className="w-4 text-muted-foreground" />,
+      onSelect: () => navigate(`/campaigns/new?brandId=${brand.brandId}`),
+    });
+  }
+  if (isOwner) {
+    if (menuItems.length > 0) menuItems.push({ type: 'separator' });
+    menuItems.push({
+      label: t('brands.card.delete'),
+      icon: <FontAwesomeIcon icon={faTrashCan} className="w-4" />,
+      destructive: true,
+      // Deferred so the menu finishes closing before the dialog opens.
+      onSelect: () => { window.setTimeout(() => onDelete(brand), 0); },
+    });
+  }
   const nameId = `brand-${brand.brandId}-name`;
   const host = brandUrlHost(brand.websiteUrl);
   const socials = brand.profiles.filter((profile) => profile.network !== BRAND_NETWORK_LINK);
@@ -39,7 +70,7 @@ const BrandCard = ({ brand, networks, onDelete }: BrandCardProps) => {
       <div className="flex min-w-0 items-start gap-3">
         <BrandLogoFrame src={brand.logoImageUrl} name={brand.name} />
         <div className="min-w-0 flex-1">
-          <h2 id={nameId} className="line-clamp-2 break-words font-display text-lg font-semibold">
+          <Heading id={nameId} className="line-clamp-2 break-words font-display text-lg font-semibold">
             <Link
               id={brandNameLinkId(brand.brandId)}
               to={`/brands/${brand.brandId}`}
@@ -47,10 +78,11 @@ const BrandCard = ({ brand, networks, onDelete }: BrandCardProps) => {
             >
               {brand.name}
             </Link>
-          </h2>
+          </Heading>
           <p className="truncate text-sm text-muted-foreground" title={brand.websiteUrl ?? undefined}>
             {host ?? t('brands.card.noWebsite')}
           </p>
+          <TeamOwnerBadge item={brand} className="mt-2" />
         </div>
       </div>
 
@@ -86,35 +118,26 @@ const BrandCard = ({ brand, networks, onDelete }: BrandCardProps) => {
           asChild
           variant="outline"
           size="sm"
-          leftIcon={<FontAwesomeIcon icon={faPen} aria-hidden="true" />}
+          leftIcon={<FontAwesomeIcon icon={canWrite ? faPen : faEye} aria-hidden="true" />}
         >
-          <Link to={`/brands/${brand.brandId}`} aria-label={t('brands.card.editAria', { name: brand.name })}>
-            {t('brands.card.edit')}
+          <Link
+            to={`/brands/${brand.brandId}`}
+            aria-label={t(canWrite ? 'brands.card.editAria' : 'brands.card.viewAria', { name: brand.name })}
+          >
+            {canWrite ? t('brands.card.edit') : t('brands.view')}
           </Link>
         </Button>
-        <DropdownMenu
-          align="end"
-          trigger={
-            <Button variant="ghost" size="icon" aria-label={t('brands.card.moreActions', { name: brand.name })}>
-              <FontAwesomeIcon icon={faEllipsisVertical} aria-hidden="true" />
-            </Button>
-          }
-          items={[
-            {
-              label: t('brands.card.newCampaign'),
-              icon: <FontAwesomeIcon icon={faPlus} className="w-4 text-muted-foreground" />,
-              onSelect: () => navigate(`/campaigns/new?brandId=${brand.brandId}`),
-            },
-            { type: 'separator' },
-            {
-              label: t('brands.card.delete'),
-              icon: <FontAwesomeIcon icon={faTrashCan} className="w-4" />,
-              destructive: true,
-              // Deferred so the menu finishes closing before the dialog opens.
-              onSelect: () => { window.setTimeout(() => onDelete(brand), 0); },
-            },
-          ]}
-        />
+        {menuItems.length > 0 && (
+          <DropdownMenu
+            align="end"
+            trigger={
+              <Button variant="ghost" size="icon" aria-label={t('brands.card.moreActions', { name: brand.name })}>
+                <FontAwesomeIcon icon={faEllipsisVertical} aria-hidden="true" />
+              </Button>
+            }
+            items={menuItems}
+          />
+        )}
       </div>
     </Card>
   );

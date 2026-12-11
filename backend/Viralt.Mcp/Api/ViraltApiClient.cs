@@ -71,17 +71,22 @@ public class ViraltApiClient
     public Task<JsonNode?> PostJsonAsync(string path, object? body, CancellationToken cancellationToken) =>
         SendJsonAsync(HttpMethod.Post, path, body ?? new JsonObject(), cancellationToken);
 
+    public Task<JsonNode?> PutJsonAsync(string path, object? body, CancellationToken cancellationToken) =>
+        SendJsonAsync(HttpMethod.Put, path, body ?? new JsonObject(), cancellationToken);
+
     public Task<JsonNode?> DeleteAsync(string path, CancellationToken cancellationToken) =>
         SendJsonAsync(HttpMethod.Delete, path, null, cancellationToken);
 
     /// <summary>POST <c>multipart/form-data</c> with a single file field.</summary>
     public async Task<JsonNode?> PostMultipartAsync(string path, string fieldName, string fileName, byte[] content,
-        string contentType, CancellationToken cancellationToken)
+        string contentType, CancellationToken cancellationToken, IReadOnlyDictionary<string, string>? fields = null)
     {
         using var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(content);
         file.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
         form.Add(file, fieldName, fileName);
+        foreach (var (name, value) in fields ?? new Dictionary<string, string>())
+            form.Add(new StringContent(value), name);
 
         using var request = CreateRequest(HttpMethod.Post, path);
         request.Content = form;
@@ -129,10 +134,19 @@ public class ViraltApiClient
 
     // ---------------------------------------------------------------- GraphQL
 
+    /// <summary>GraphQL error codes forwarded as is (403 of the API, feature 016); others → <c>UPSTREAM_ERROR</c>.</summary>
+    private static readonly HashSet<string> FORWARDED_GRAPHQL_CODES = new(StringComparer.Ordinal)
+    {
+        "EMAIL_NOT_CONFIRMED",
+        "ACCESS_WRITE_REQUIRED",
+        "ACCESS_OWNER_REQUIRED"
+    };
+
     /// <summary>
     /// Runs one of the fixed queries of <see cref="GraphQLQueries"/> on <c>/graphql</c> and returns
     /// <c>data</c>. Authentication errors (<c>AUTH_NOT_AUTHENTICATED</c>/<c>AUTH_NOT_AUTHORIZED</c>) →
-    /// <c>TOKEN_INVALID</c>; any other GraphQL error → <c>UPSTREAM_ERROR</c> (the server includes
+    /// <c>TOKEN_INVALID</c>; <c>EMAIL_NOT_CONFIRMED</c>/<c>ACCESS_WRITE_REQUIRED</c>/<c>ACCESS_OWNER_REQUIRED</c>
+    /// are forwarded with their code; any other GraphQL error → <c>UPSTREAM_ERROR</c> (the server includes
     /// exception details, which are never forwarded).
     /// </summary>
     public async Task<JsonObject> GraphQLAsync(string query, IReadOnlyDictionary<string, object?>? variables,
@@ -158,6 +172,17 @@ public class ViraltApiClient
                 .ToList();
             if (codes.Any(c => c is "AUTH_NOT_AUTHENTICATED" or "AUTH_NOT_AUTHORIZED"))
                 throw Unauthorized(null);
+
+            // Feature 016: access refusals of the admin GraphQL are forwarded like the REST 403 (the
+            // message is the API's own user-facing text, never exception details).
+            var forwarded = errors.FirstOrDefault(e => e?["extensions"]?["code"]?.GetValue<string>() is { } code
+                                                       && FORWARDED_GRAPHQL_CODES.Contains(code));
+            if (forwarded != null)
+            {
+                var code = forwarded["extensions"]!["code"]!.GetValue<string>();
+                var message = forwarded["message"]?.GetValue<string>() ?? code;
+                throw new ViraltApiException(code, message, statusCode: 403);
+            }
 
             _logger.LogWarning("GraphQL error from the Viralt API (codes: {Codes})",
                 codes.Count == 0 ? "-" : string.Join(",", codes));

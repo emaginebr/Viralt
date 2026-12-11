@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBrand } from '../../hooks/useBrand';
+import { accessOf } from '../../types/access';
 import type { BrandInfo, BrandNetworkInfo, CampaignBrandInfo } from '../../types/brand';
 import { campaignBrandFromBrand } from '../../Services/brandTarget';
 
@@ -9,7 +10,13 @@ export const BRAND_RELOAD_THROTTLE_MS = 5000;
 export type BuilderBrandsStatus = 'loading' | 'error' | 'ready';
 
 export interface BuilderBrands {
+  /** Every brand the user reads (own + team). */
   brands: BrandInfo[];
+  /**
+   * Feature 016: brands where a campaign can be created/saved — own brands plus team brands with
+   * `canWrite` (read-only brands never appear in the selector). Missing access = own brand.
+   */
+  writableBrands: BrandInfo[];
   count: number;
   max: number;
   status: BuilderBrandsStatus;
@@ -89,7 +96,9 @@ export const useBuilderBrands = ({ enabled }: UseBuilderBrandsArgs): BuilderBran
     [brands],
   );
 
-  return { brands, count, max, status, networks, refreshing, refreshedAt, reload, findBrand };
+  const writableBrands = useMemo(() => brands.filter((brand) => accessOf(brand).canWrite), [brands]);
+
+  return { brands, writableBrands, count, max, status, networks, refreshing, refreshedAt, reload, findBrand };
 };
 
 /**

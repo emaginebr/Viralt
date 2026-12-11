@@ -1,9 +1,10 @@
 namespace Viralt.Mcp.Tests;
 
 /// <summary>
-/// The 48 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
-/// specs/014-brands/contracts/mcp-tools.md and <c>campaign_get_performance</c> of
-/// specs/015-campaign-insights/contracts/mcp-tools.md, and their kind.
+/// The 56 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
+/// specs/014-brands/contracts/mcp-tools.md, <c>campaign_get_performance</c> of
+/// specs/015-campaign-insights/contracts/mcp-tools.md and the 8 team tools of
+/// specs/016-teams/contracts/mcp-tools.md, and their kind.
 /// </summary>
 public static class ContractTools
 {
@@ -12,7 +13,8 @@ public static class ContractTools
         "account_get_profile", "dashboard_get_analytics", "brand_list", "brand_get", "campaigns_list", "campaign_get", "campaign_get_analytics", "campaign_get_performance",
         "entry_types_catalog", "entries_list", "prizes_list",
         "participants_list", "participant_get", "participants_leaderboard", "participants_export", "answers_list", "newsletter_export",
-        "entry_submissions_list", "entry_submission_get_file", "gallery_submissions_list", "winners_list"
+        "entry_submissions_list", "entry_submission_get_file", "gallery_submissions_list", "winners_list",
+        "team_get", "team_memberships_list"
     };
 
     /// <summary>Marked <b>D</b> in the contract.</summary>
@@ -20,7 +22,8 @@ public static class ContractTools
     {
         "brand_delete", "campaign_delete", "entry_delete", "field_delete", "prize_delete",
         "participant_disqualify", "participant_delete", "entry_submission_reject",
-        "winners_draw", "winner_notify", "winners_notify_all"
+        "winners_draw", "winner_notify", "winners_notify_all",
+        "team_invite_revoke", "team_member_remove", "team_leave"
     };
 
     public static readonly string[] Write =
@@ -31,7 +34,8 @@ public static class ContractTools
         "field_create", "field_update",
         "prize_create", "prize_update",
         "image_upload_campaign",
-        "entry_submission_approve", "gallery_submission_moderate"
+        "entry_submission_approve", "gallery_submission_moderate",
+        "team_invite_email", "team_invite_link_create", "team_member_set_permissions"
     };
 
     public static IEnumerable<string> All => ReadOnly.Concat(Destructive).Concat(Write);

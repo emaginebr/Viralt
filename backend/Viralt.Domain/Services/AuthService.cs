@@ -195,6 +195,8 @@ public class AuthService : IAuthService
             user.EmailConfirmedAt = null;
         user.UpdatedAt = Now();
         var saved = await _userRepository.UpdateAsync(user);
+        if (emailChanged)
+            EmailConfirmedCache.Invalidate(_memoryCache, user.UserId);
 
         if (emailChanged)
         {
@@ -314,6 +316,8 @@ public class AuthService : IAuthService
             user.UpdatedAt = now;
             await _userRepository.UpdateAsync(user);
         }
+        // Feature 016: the API filter / admin GraphQL release the account at once.
+        EmailConfirmedCache.Invalidate(_memoryCache, user.UserId);
         return new ConfirmEmailResult { Sucesso = true, Mensagem = MSG_EMAIL_CONFIRMED };
     }
 

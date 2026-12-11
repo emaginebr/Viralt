@@ -1,5 +1,5 @@
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 import type { CampaignAnalytics, CampaignPerformance, DashboardAnalytics } from '../types/analytics';
 
 const CAMPAIGN_API = `${getApiUrl()}/api/Campaign`;
@@ -13,7 +13,7 @@ class AnalyticsService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json();
   }

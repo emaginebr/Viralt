@@ -79,6 +79,7 @@ public class BrandServiceTests
         foreach (var (network, url) in profiles)
             brand.Profiles.Add(new BrandProfile { BrandId = brandId, Network = (int)network, Url = url, Label = network == BrandNetwork.Link ? "App" : null });
         _repo.Setup(r => r.GetByIdAndUser(brandId, userId)).Returns(brand);
+        _repo.Setup(r => r.GetById(brandId)).Returns(brand);
         return brand;
     }
 

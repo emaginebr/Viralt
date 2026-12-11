@@ -16,6 +16,8 @@ import { Alert } from '../../Components/ui/Alert';
 import { Badge } from '../../Components/ui/Badge';
 import { Table, type TableColumn } from '../../Components/ui/Table';
 import Breadcrumb from '../../Components/Breadcrumb';
+import ReadOnlyNotice from '../../Components/ReadOnlyNotice';
+import { useCampaignAccess } from '../../hooks/useCampaignAccess';
 
 const SELECTION_METHODS: { value: number; key: string }[] = [
   { value: 0, key: 'random' },
@@ -35,6 +37,9 @@ const WinnerSelectionPage = () => {
   const notifyFailures = notifyResult?.falhas ?? [];
 
   const campaignIdNum = Number(campaignId);
+  // Feature 016 (teams.md §6.3): readers see the winners but do not draw nor notify (P).
+  const { access, owner } = useCampaignAccess(campaignIdNum);
+  const canDraw = access?.canViewPersonalData ?? false;
 
   useEffect(() => {
     if (campaignIdNum) {
@@ -113,26 +118,26 @@ const WinnerSelectionPage = () => {
       header: t('winnerSelection.columns.claimed'),
       accessor: (w) => yesNoBadge(w.claimed),
     },
-    {
-      key: 'actions',
-      header: t('winnerSelection.columns.actions'),
-      actions: true,
-      className: 'px-2 py-1',
-      accessor: (w) =>
-        !w.notified ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleNotify(w.winnerId)}
-            disabled={loading}
-            aria-label={t('winnerSelection.notifyNamed', { id: w.winnerId })}
-            leftIcon={<FontAwesomeIcon icon={faEnvelope} aria-hidden="true" />}
-          >
-            {t('winnerSelection.notify')}
-          </Button>
-        ) : null,
-    },
   ];
+  if (canDraw) columns.push({
+    key: 'actions',
+    header: t('winnerSelection.columns.actions'),
+    actions: true,
+    className: 'px-2 py-1',
+    accessor: (w) =>
+      !w.notified ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleNotify(w.winnerId)}
+          disabled={loading}
+          aria-label={t('winnerSelection.notifyNamed', { id: w.winnerId })}
+          leftIcon={<FontAwesomeIcon icon={faEnvelope} aria-hidden="true" />}
+        >
+          {t('winnerSelection.notify')}
+        </Button>
+      ) : null,
+  });
 
   return (
     <PageContainer>
@@ -151,6 +156,8 @@ const WinnerSelectionPage = () => {
         title={t('winnerSelection.title')}
         description={t('winnerSelection.campaignId', { id: campaignId })}
       />
+
+      {access !== null && !canDraw && <ReadOnlyNotice ownerName={owner?.name} className="mb-6" />}
 
       {error && (
         <Alert
@@ -189,6 +196,7 @@ const WinnerSelectionPage = () => {
       )}
 
       {/* Draw Form */}
+      {canDraw && (
       <Card as="section" aria-labelledby="draw-title" className="mb-6">
         <CardHeader>
           <div>
@@ -229,6 +237,7 @@ const WinnerSelectionPage = () => {
           </form>
         </CardContent>
       </Card>
+      )}
 
       {/* Winners List */}
       <section aria-labelledby="winners-title">
@@ -236,7 +245,7 @@ const WinnerSelectionPage = () => {
           <h2 id="winners-title" className="font-display text-xl font-bold">
             {t('winnerSelection.selectedWinners', { count: winners.length })}
           </h2>
-          {winners.length > 0 && (
+          {canDraw && winners.length > 0 && (
             <Button
               variant="outline"
               onClick={handleNotifyAll}

@@ -28,23 +28,28 @@ public class CampaignPerformanceService : ICampaignPerformanceService
     private readonly IClientRepository<Client> _clientRepository;
     private readonly ICampaignEntryRepository<CampaignEntry> _entryRepository;
     private readonly TimeProvider _timeProvider;
+    private readonly IAccessService _access;
 
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public CampaignPerformanceService(
         ICampaignRepository<Campaign> campaignRepository,
         IClientRepository<Client> clientRepository,
         ICampaignEntryRepository<CampaignEntry> entryRepository,
-        TimeProvider timeProvider = null)
+        TimeProvider timeProvider = null,
+        IAccessService access = null)
     {
         _campaignRepository = campaignRepository;
         _clientRepository = clientRepository;
         _entryRepository = entryRepository;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public CampaignPerformanceInfo Get(long campaignId, long userId)
     {
+        // Read level (feature 016): any member of the owner's team; no access → null (404).
         var campaign = _campaignRepository.GetById(campaignId);
-        if (campaign == null || campaign.UserId != userId)
+        if (_access.GetCampaignRole(campaign, userId) == Viralt.DTO.Access.BrandRole.None)
             return null;
 
         var timeZone = CampaignTimeZone.ResolveTimeZone(campaign.Timezone);

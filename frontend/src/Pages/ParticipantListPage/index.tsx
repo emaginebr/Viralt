@@ -27,6 +27,8 @@ import { Pagination } from '../../Components/ui/Pagination';
 import { useConfirm } from '../../Components/ui/ConfirmModal';
 import Breadcrumb from '../../Components/Breadcrumb';
 import { usePaginationLabels } from '../../hooks/usePaginationLabels';
+import { useCampaignAccess } from '../../hooks/useCampaignAccess';
+import ReadOnlyNotice from '../../Components/ReadOnlyNotice';
 
 const PAGE_SIZE = 20;
 
@@ -51,6 +53,12 @@ const ParticipantListPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Feature 016 (teams.md §6.4): without `canViewPersonalData` the page shows name, points, status
+  // and date only — no e-mail, answers, exports, submissions, disqualify or delete. The personal
+  // data calls wait for the access (null = loading) and are never made for a reader.
+  const { access, owner } = useCampaignAccess(campaignIdNum);
+  const personal = access?.canViewPersonalData ?? false;
 
   useEffect(() => {
     if (campaignIdNum > 0) {
@@ -107,8 +115,8 @@ const ParticipantListPage = () => {
   }, [campaignIdNum, getAnswers, listEntryMethods]);
 
   useEffect(() => {
-    void loadAnswers();
-  }, [loadAnswers]);
+    if (personal) void loadAnswers();
+  }, [loadAnswers, personal]);
 
   /** Answers grouped by participant (`clientId` → answers). */
   const answersByClient = useMemo(() => {
@@ -121,7 +129,7 @@ const ParticipantListPage = () => {
     return map;
   }, [answers]);
 
-  const showAnswersColumn = !!answerTasks && answerTasks.length > 0;
+  const showAnswersColumn = personal && !!answerTasks && answerTasks.length > 0;
 
   // --- Submissions (feature 009, components.md §32): one call, filtered in the panel. ---
   const [submissions, setSubmissions] = useState<EntrySubmissionInfo[]>([]);
@@ -140,8 +148,8 @@ const ParticipantListPage = () => {
   }, [campaignIdNum, listSubmissions]);
 
   useEffect(() => {
-    void loadSubmissions();
-  }, [loadSubmissions]);
+    if (personal) void loadSubmissions();
+  }, [loadSubmissions, personal]);
 
   const updateSubmission = useCallback((clientEntryId: number, patch: Partial<EntrySubmissionInfo>) => {
     setSubmissions((prev) => prev.map((item) => (item.clientEntryId === clientEntryId ? { ...item, ...patch } : item)));
@@ -154,7 +162,7 @@ const ParticipantListPage = () => {
   const hasModeratedTask = campaignTasks.some((task) => isModeratedEntryAction(task.entryType));
   const hasNewsletterTask = campaignTasks.some((task) => task.entryType === ENTRY_ACTION_TYPE.NEWSLETTER_SUBSCRIPTION);
   // The tab exists with a moderated task, or when submissions remain from a removed task (§32.1).
-  const showSubmissionsTab = hasModeratedTask || submissions.length > 0;
+  const showSubmissionsTab = personal && (hasModeratedTask || submissions.length > 0);
   const pendingSubmissions = submissions.filter((item) => item.status === CLIENT_ENTRY_STATUS.PENDING).length;
   const activeTab = showSubmissionsTab && searchParams.get('tab') === 'envios' ? 'envios' : 'participants';
 
@@ -325,12 +333,13 @@ const ParticipantListPage = () => {
       rowHeader: true,
       accessor: (client) => client.name || '—',
     },
-    {
+    // Feature 016: removed (not masked) without access to personal data.
+    ...(personal ? [{
       key: 'email',
       header: t('participantList.columns.email'),
       className: 'break-all',
-      accessor: (client) => client.email || '—',
-    },
+      accessor: (client: ClientInfo) => client.email || '—',
+    } satisfies TableColumn<ClientInfo>] : []),
     {
       key: 'totalEntries',
       header: t('participantList.columns.totalEntries'),
@@ -353,6 +362,8 @@ const ParticipantListPage = () => {
       className: 'tabular-nums',
       accessor: (client) => new Date(client.createdAt).toLocaleDateString(i18n.language),
     },
+  ];
+  if (personal) columns.push(
     {
       key: 'actions',
       header: t('participantList.columns.actions'),
@@ -388,7 +399,7 @@ const ParticipantListPage = () => {
         );
       },
     },
-  ];
+  );
 
   /** Search + table + pagination (the "Participantes" tab, or the whole page without "Envios"). */
   const participantsContent = (
@@ -458,7 +469,7 @@ const ParticipantListPage = () => {
         }
         title={t('participantList.title')}
         description={t('participantList.description')}
-        actions={
+        actions={personal ? (
           <>
             <Button
               variant="outline"
@@ -486,9 +497,11 @@ const ParticipantListPage = () => {
               </Button>
             )}
           </>
-        }
+        ) : undefined}
       />
       <p className="sr-only" aria-live="polite">{liveMessage}</p>
+
+      {access !== null && !personal && <ReadOnlyNotice variant="personal" ownerName={owner?.name} className="mb-6" />}
 
       {(error || actionError) && (
         <Alert

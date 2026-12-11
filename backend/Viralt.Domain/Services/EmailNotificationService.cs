@@ -29,6 +29,8 @@ public class EmailNotificationService : IEmailNotificationService
     public const string RESET_PASSWORD_PATH = "/account/reset-password";
     public const string RECOVERY_PASSWORD_PATH = "/account/recovery-password";
     public const string ACCESS_TOKENS_PATH = "/account/access-tokens";
+    /// <summary>Feature 016: public page of a team invite (<c>/invite/{token}</c>).</summary>
+    public const string TEAM_INVITE_PATH = "/invite/";
     /// <summary>Organizer e-mails are pt-BR only (data-model "Modelos de e-mail").</summary>
     public const string ORGANIZER_LANGUAGE = "pt";
 
@@ -37,6 +39,7 @@ public class EmailNotificationService : IEmailNotificationService
 
     private const string RECIPIENT_USER = "usuário";
     private const string RECIPIENT_CLIENT = "participante";
+    private const string RECIPIENT_TEAM_INVITE = "convite de time";
 
     private readonly IEmailTemplateService _templateService;
     private readonly IMailerSendAppService _mailerSendAppService;
@@ -148,6 +151,19 @@ public class EmailNotificationService : IEmailNotificationService
                 ["days"] = days.ToString(CultureInfo.InvariantCulture),
                 ["manageUrl"] = $"{BaseUrl()}{ACCESS_TOKENS_PATH}"
             }));
+
+    public Task<bool> SendTeamInviteAsync(User owner, TeamInvite invite, string token) =>
+        TrySendAsync(EmailTemplateIds.TEAM_INVITE, RECIPIENT_TEAM_INVITE, invite?.TeamInviteId, () => BuildMail(
+            EmailTemplateIds.TEAM_INVITE, ORGANIZER_LANGUAGE, invite.Email, null,
+            new Dictionary<string, string>
+            {
+                ["ownerName"] = string.IsNullOrWhiteSpace(owner?.Name) ? owner?.Email : owner.Name.Trim(),
+                ["inviteLink"] = TeamInviteLink(token),
+                ["expiresAt"] = FormatOrganizerDate(invite.ExpiresAt)
+            }));
+
+    /// <summary>Public invite page with the token: <c>{Frontend:BaseUrl}/invite/{token}</c>.</summary>
+    public string TeamInviteLink(string token) => $"{BaseUrl()}{TEAM_INVITE_PATH}{Uri.EscapeDataString(Required(token))}";
 
     public async Task SendWinnerNotificationAsync(Client client, Campaign campaign, Prize prize)
     {

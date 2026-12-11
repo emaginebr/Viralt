@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import type { AuthSession, StatusResult } from '../types/auth';
 
 /** Organizer session in localStorage (data-model §5): `{ token, expiresAt, user }`. */
@@ -164,6 +165,63 @@ export class ApiError extends Error {
     this.network = network;
   }
 }
+
+/**
+ * Fired on `window` when a panel (Bearer) call answers 403 `EMAIL_NOT_CONFIRMED` (feature 016): the
+ * AuthProvider marks the session as unconfirmed and reloads the profile, and `RequireAuth` sends the
+ * organizer to `/account/confirm-email`.
+ */
+export const EMAIL_NOT_CONFIRMED_EVENT = 'viralt:email-not-confirmed';
+export const EMAIL_NOT_CONFIRMED_CODE = 'EMAIL_NOT_CONFIRMED';
+
+/** True for the "account e-mail not confirmed" refusal of a panel call. */
+export const isEmailNotConfirmedError = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 403 && error.code === EMAIL_NOT_CONFIRMED_CODE;
+
+/** Notifies the AuthProvider that the account e-mail is not confirmed. */
+export const notifyEmailNotConfirmed = (): void => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(EMAIL_NOT_CONFIRMED_EVENT));
+  }
+};
+
+/**
+ * Panel services: returns the error unchanged, notifying the AuthProvider first when it is a 403
+ * `EMAIL_NOT_CONFIRMED`. Use as `throw panelError(await readApiError(response))`. Never for the
+ * public (participant) routes, whose `EMAIL_NOT_CONFIRMED` is about the participant.
+ */
+export const panelError = <E>(error: E): E => {
+  if (isEmailNotConfirmedError(error)) notifyEmailNotConfirmed();
+  if (isAccessDeniedError(error)) return toAccessDeniedError(error) as unknown as E;
+  return error;
+};
+
+/**
+ * Feature 016: fired on `window` (detail `{ code }`) when a panel call answers 403
+ * `ACCESS_WRITE_REQUIRED` / `ACCESS_OWNER_REQUIRED` (permission removed while the page was open):
+ * pages listening to it reload the `access` of the brand/campaign.
+ */
+export const ACCESS_DENIED_EVENT = 'viralt:access-denied';
+export const ACCESS_DENIED_CODES: readonly string[] = ['ACCESS_WRITE_REQUIRED', 'ACCESS_OWNER_REQUIRED'];
+
+/** True for the team access refusals (403 `ACCESS_WRITE_REQUIRED` / `ACCESS_OWNER_REQUIRED`). */
+export const isAccessDeniedError = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.status === 403 && error.code !== null && ACCESS_DENIED_CODES.includes(error.code);
+
+/**
+ * Same error with the clear message of `access.errors.{code}` (so every page that shows
+ * `error.message` says "Você não tem mais permissão para editar esta marca."), after notifying the
+ * listeners. Without loaded translations the API message is kept.
+ */
+const toAccessDeniedError = (error: ApiError): ApiError => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ACCESS_DENIED_EVENT, { detail: { code: error.code } }));
+  }
+  const key = `access.errors.${error.code}`;
+  // Same instance (subclasses such as BrandApiError keep their extra fields).
+  if (i18next.isInitialized && i18next.exists(key)) error.message = i18next.t(key);
+  return error;
+};
 
 /** `network` of an error body: a positive integer, or null. */
 export const toErrorNetwork = (value: unknown): number | null =>

@@ -45,7 +45,9 @@ public class Startup
         // Feature 013: e-mail 7 days before a personal access token expires (every hour).
         services.AddHostedService<AccessTokenExpiryNoticeService>();
 
-        services.AddControllers();
+        // Feature 016 (FR-015): accounts with an unconfirmed e-mail only reach the actions marked
+        // [AllowUnconfirmedEmail] (profile, password, confirmation).
+        services.AddControllers(o => o.Filters.Add<RequireConfirmedEmailFilter>());
         services.AddHealthChecks()
             .AddDbContextCheck<ViraltContext>("database");
 

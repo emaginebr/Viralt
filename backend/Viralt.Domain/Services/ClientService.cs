@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
+using Viralt.DTO.Access;
 using Viralt.DTO.Client;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -13,15 +14,17 @@ public class ClientService : IClientService
     public const string CLIENT_NOT_FOUND = "Participante não encontrado";
 
     private readonly IClientRepository<Client> _repository;
-    private readonly ICampaignRepository<Campaign> _campaignRepository;
     private const string ALPHANUMERIC_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     public const int REFERRAL_TOKEN_LENGTH = 12;
     private const int REFERRAL_TOKEN_MAX_ATTEMPTS = 10;
 
-    public ClientService(IClientRepository<Client> repository, ICampaignRepository<Campaign> campaignRepository)
+    private readonly IAccessService _access;
+
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
+    public ClientService(IClientRepository<Client> repository, ICampaignRepository<Campaign> campaignRepository, IAccessService access = null)
     {
         _repository = repository;
-        _campaignRepository = campaignRepository;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository);
     }
 
     public ClientInfo Insert(ClientInfo dto)
@@ -69,9 +72,10 @@ public class ClientService : IClientService
         return MapToDto(model);
     }
 
+    /// <summary>Full participant list (export with personal data): owner or member with write permission.</summary>
     public List<ClientInfo> ListByCampaign(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
         return _repository.ListClients(campaignId).Select(MapToDto).ToList();
     }
 
@@ -91,8 +95,8 @@ public class ClientService : IClientService
     private Client GetOwnedClient(long clientId, long userId)
     {
         var model = _repository.GetById(clientId);
-        if (model == null || !_campaignRepository.IsOwnedBy(model.CampaignId, userId))
-            throw new NotFoundException(CLIENT_NOT_FOUND);
+        // Disqualify / delete: personal-data level (feature 016).
+        _access.GetCampaignOf(model?.CampaignId, userId, AccessLevel.PersonalData, () => new NotFoundException(CLIENT_NOT_FOUND));
         return model;
     }
 

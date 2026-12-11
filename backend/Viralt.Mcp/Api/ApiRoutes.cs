@@ -63,6 +63,16 @@ public static partial class ApiRoutes
     public const string WINNER_NOTIFY = "api/Winner/notify/{winnerId}";
     public const string WINNER_NOTIFY_ALL = "api/Winner/notifyall/{campaignId}";
 
+    // Teams (feature 016)
+    public const string TEAM_GET = "api/Team";
+    public const string TEAM_MEMBERSHIPS = "api/Team/memberships";
+    public const string TEAM_INVITE_EMAIL = "api/Team/invite-email";
+    public const string TEAM_INVITE_LINK = "api/Team/invite-link";
+    public const string TEAM_INVITE_REVOKE = "api/Team/invite/{inviteId}";
+    public const string TEAM_MEMBER_REMOVE = "api/Team/member/{memberUserId}";
+    public const string TEAM_MEMBER_PERMISSIONS = "api/Team/member/{memberUserId}/permissions";
+    public const string TEAM_LEAVE = "api/Team/leave/{ownerUserId}";
+
     /// <summary>Fills the placeholders of <paramref name="template"/> in order (invariant numbers).</summary>
     public static string Format(string template, params object[] values)
     {

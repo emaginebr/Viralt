@@ -2,6 +2,7 @@
 
 import type { EntryMethod } from './campaignEntry';
 import type { CampaignBrandInfo } from './brand';
+import type { AccessInfo, OwnerInfo } from './access';
 
 /** How the background image is shown (`campaigns.bg_image_mode`, feature 007). */
 export const BG_IMAGE_MODE = { COVER: 1, TILE: 2, FIXED: 3 } as const;
@@ -99,6 +100,12 @@ export interface CampaignInfo {
    * (a brand change is refused with 409 `BRAND_CHANGE_NOT_ALLOWED`). Missing = true.
    */
   canChangeBrand?: boolean;
+  /** Read-only (feature 016): owner of the campaign (= owner of its brand). Missing = the user. */
+  owner?: OwnerInfo | null;
+  /** Read-only (feature 016): role of the user on the campaign. Missing = owner. */
+  access?: AccessInfo | null;
+  /** Read-only (feature 016): who created/duplicated the campaign. */
+  createdByUserId?: number | null;
 }
 
 /** Data required to create a new campaign (no ID) */
@@ -171,6 +178,8 @@ export interface CampaignUpdateInfo extends CampaignInsertInfo {
 export interface CampaignListFilter {
   /** Only campaigns of this brand; `null`/missing = every brand. */
   brandId?: number | null;
+  /** Feature 016: only campaigns of this team owner (`where: { userId: { eq } }`); missing = every team. */
+  ownerUserId?: number | null;
 }
 
 /** Campaign list API result */

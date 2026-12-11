@@ -3,8 +3,10 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faCheck, faCircleQuestion, faHourglassHalf, faImages, faXmark, type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { useCampaignAccess } from '../../hooks/useCampaignAccess';
 import type { SubmissionInfo, SubmissionListResult } from '../../types/submission';
 import { SubmissionStatus, SubmissionFileType } from '../../types/submission';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from '../../Services/apiHelpers';
@@ -68,11 +70,22 @@ const SubmissionModerationPage = () => {
     }
   }, [apiBase, campaignIdNum, t]);
 
+  // Feature 016 (teams.md §6.3): moderation needs access to personal data; a reader goes back to
+  // the campaign detail with the reason, and the list is never requested.
+  const navigate = useNavigate();
+  const { access } = useCampaignAccess(campaignIdNum);
+  const canModerate = access?.canViewPersonalData ?? false;
   useEffect(() => {
-    if (campaignIdNum > 0) {
+    if (access === null || canModerate) return;
+    toast.info(t('access.readOnlyToast'));
+    navigate(`/campaigns/${campaignIdNum}`, { replace: true });
+  }, [access, canModerate, campaignIdNum, navigate, t]);
+
+  useEffect(() => {
+    if (campaignIdNum > 0 && canModerate) {
       loadSubmissions();
     }
-  }, [campaignIdNum, loadSubmissions]);
+  }, [campaignIdNum, loadSubmissions, canModerate]);
 
   const filteredSubmissions = useMemo(() => {
     if (statusFilter === ALL_STATUSES) return submissions;

@@ -58,6 +58,8 @@ public class GraphQLCostTests : IAsyncLifetime
         services.AddAuthorizationCore();
         services.AddDbContext<ViraltContext>(o => o.UseInMemoryDatabase(_databaseName));
         services.AddSingleton(images.Object);
+        // Feature 016: admin queries are scoped by IAccessService.ReadableOwnerIds (no teams here).
+        services.AddScoped(_ => Viralt.Tests.Helpers.OwnOnlyAccessService.Create());
         services.AddViraltGraphQL();
         _provider = services.BuildServiceProvider();
         _executor = await _provider.GetRequestExecutorAsync();

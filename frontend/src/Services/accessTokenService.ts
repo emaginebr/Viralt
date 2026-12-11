@@ -7,7 +7,7 @@ import type {
   McpSettingsInfo,
 } from '../types/accessToken';
 import { ACCESS_TOKEN_MAX_ACTIVE } from '../types/accessToken';
-import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
+import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 
 const API_BASE = `${getApiUrl()}/api/AccessToken`;
 
@@ -60,7 +60,7 @@ class AccessTokenService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readApiError(response);
+      throw panelError(await readApiError(response));
     }
     return response.json();
   }

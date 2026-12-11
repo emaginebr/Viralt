@@ -1,6 +1,6 @@
 # Servidor MCP e tokens de acesso
 
-> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 48 ferramentas (inclusive as de marcas e o desempenho da campanha), limites, erros, logs e a regra de manutenção.
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 56 ferramentas (inclusive as de marcas, de time e o desempenho da campanha), limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-11
@@ -27,7 +27,9 @@
 O **servidor MCP** (Model Context Protocol) deixa o organizador operar a própria conta do Viralt a partir de assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou qualquer cliente MCP): criar e editar marcas, campanhas, tarefas, prêmios e campos do formulário, enviar imagens, consultar números e participantes, moderar envios, sortear e avisar ganhadores.
 
 - O acesso é feito por um **token de acesso pessoal** (`vrt_pat_…`), criado pelo organizador em **Conta > Tokens de acesso** (`/account/access-tokens`).
-- Toda ferramenta age **em nome do dono do token**, com as mesmas regras, validações, códigos de erro e limites do painel. Registro de outro organizador responde "não encontrado".
+- Toda ferramenta age **em nome do dono do token**, com as mesmas regras, validações, códigos de erro e limites do painel. Registro de outro organizador fora dos times da conta responde "não encontrado".
+- **Times (feature 016)**: o token de um membro de time tem exatamente as permissões do membro: lê as marcas e campanhas do time e grava só nas marcas liberadas pelo dono (senão, `ACCESS_WRITE_REQUIRED`). Veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md).
+- **E-mail confirmado (feature 016)**: com o e-mail da conta não confirmado, **todas** as ferramentas recebem `EMAIL_NOT_CONFIRMED`.
 - O MCP é só para o **organizador**. Ações do participante (inscrever-se, cumprir tarefas, votar, convidar), cadastro, login, senha, confirmação de e-mail e gestão de tokens ficam de fora.
 - A tela "Tokens de acesso" tem a seção **Como usar**, com o endereço do servidor e os blocos de configuração prontos para copiar.
 
@@ -194,7 +196,7 @@ Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
 
 ## Ferramentas
 
-São **48 ferramentas** (42 da feature 013, as 5 de marcas da feature 014 e `campaign_get_performance` da feature 015). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+São **56 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015 e as 8 de time da feature 016). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
 
 Convenções:
 
@@ -229,6 +231,25 @@ Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS
 - **Redes** (`network`): 1 Instagram, 2 Facebook, 3 X, 4 TikTok, 5 YouTube, 6 LinkedIn, 7 Threads, 8 Pinterest, 9 Twitch, 10 Telegram, 11 Discord, 12 Spotify, 13 SoundCloud, 14 Bluesky, 15 Kick, 16 Reddit, 17 Snapchat, 18 Tumblr, 19 Medium, 20 Substack, 21 Patreon, 22 Vimeo, 23 Bandcamp, 24 Steam, 25 Etsy, 26 eBay, 27 Goodreads; **99** = link extra com rótulo (até 10). Um perfil por rede, no domínio da rede.
 - **Logo**: envie antes com `image_upload_campaign` e passe a `key` em `logoImage`.
 - `GET api/Brand/networks` (catálogo estático) não tem ferramenta: fica em `ToolRouteMap.Excluded`, porque o catálogo já vai nas descrições.
+- **Times (feature 016)**: `brand_list` e `brand_get` incluem as marcas dos times de que a conta é membro, com `owner { userId, name }` e `access { role, canWrite, canViewPersonalData }`; `count` e `max` seguem só as marcas próprias. `brand_create` cria só na própria conta; `brand_update` exige gravação na marca; `brand_delete` é só do dono (`ACCESS_OWNER_REQUIRED`).
+
+### Time
+
+Cada conta tem o próprio time (feature 016, veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md)). As ferramentas de gestão agem sobre o time **do dono do token**; `team_memberships_list` e `team_leave` sobre os times de que ele é membro.
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `team_get` | L | Membros (`writeBrandIds`), convites pendentes, marcas do dono, `maxMembers` e `count` | `GET api/Team` |
+| `team_memberships_list` | L | Times de outros donos de que a conta é membro, com as marcas em que pode gravar | `GET api/Team/memberships` |
+| `team_invite_email` | E (envia e-mail) | Convida um e-mail (link de 7 dias, só aquele e-mail aceita, uso único). Reenviar para um e-mail pendente revoga o anterior. Até 30 por dia (`TEAM_INVITE_LIMIT`) | `POST api/Team/invite-email` |
+| `team_invite_link_create` | E | Gera link de convite (`expiresInDays` 1–30, padrão 7; `maxUses` 1–100 ou ilimitado). A URL volta **uma única vez** | `POST api/Team/invite-link` |
+| `team_invite_revoke` | D | Revoga um convite pendente | `DELETE api/Team/invite/{inviteId}` |
+| `team_member_remove` | D | Remove o membro e as permissões dele; o acesso termina na hora | `DELETE api/Team/member/{memberUserId}` |
+| `team_member_set_permissions` | E | **Substitui** a lista de marcas do dono em que o membro pode gravar (`writeBrandIds`; lista vazia = só leitura) | `PUT api/Team/member/{memberUserId}/permissions` |
+| `team_leave` | D | A conta sai do time de outro dono e perde o acesso na hora | `POST api/Team/leave/{ownerUserId}` |
+
+- **Aceitar convite** não tem ferramenta: `POST api/TeamInvite/accept` exige a sessão do painel (`INTERACTIVE_SESSION_REQUIRED` com token) e fica em `ToolRouteMap.Excluded`. A prévia `GET api/TeamInvite/{token}` é anônima.
+- Códigos que passam sem mudança: `ALREADY_MEMBER`, `CANNOT_INVITE_SELF`, `INVALID_EMAIL`, `TEAM_FULL`, `TEAM_INVITE_LIMIT`, `INVALID_INVITE_LINK`, `ACCESS_OWNER_REQUIRED`; `INVITE_NOT_FOUND` e `MEMBER_NOT_FOUND` chegam como `NOT_FOUND`.
 
 ### Campanhas
 
@@ -242,7 +263,9 @@ Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS
 | `campaign_duplicate` | E | Cria uma cópia não publicada ("(Copy)", slug novo, contadores zerados). Exige e-mail da conta confirmado | `POST api/Campaign/duplicate/{id}` |
 | `campaign_delete` | D | Exclui a campanha e as imagens dela | `DELETE api/Campaign/delete/{id}` |
 
-**E-mail confirmado para criar.** Se o e-mail da conta dona do token não estiver confirmado (`users.email_confirmed_at` nulo), `campaign_create`, `campaign_duplicate` e `brand_create` falham com `EMAIL_NOT_CONFIRMED` (a API responde `403` com a mensagem "Confirme seu e-mail para criar campanhas."). A API lê a confirmação no banco a cada chamada, então a criação volta a funcionar logo depois que o organizador abre o link, sem trocar de token. Trocar o e-mail da conta zera a confirmação. As demais ferramentas (`campaign_update`, `campaign_set_published`, `campaign_delete` etc.) continuam liberadas. O MCP não reenvia o link: `resend-confirmation` exige a sessão do painel (veja [Rotas que exigem a sessão do painel](#rotas-que-exigem-a-sessão-do-painel)); `account_get_profile` mostra se o e-mail está confirmado. Detalhes em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#criar-campanha-exige-e-mail-confirmado).
+**Times nas campanhas (feature 016).** `campaigns_list` e `campaign_get` incluem as campanhas das marcas do time, com `owner`, `access` e `createdByUserId`. Criar, editar, publicar, duplicar e excluir exigem gravação na marca (`ACCESS_WRITE_REQUIRED`); a campanha criada por um membro pertence ao dono da marca. Trocar a marca exige gravação na origem e no destino, do mesmo dono.
+
+**E-mail confirmado obrigatório.** Desde a feature 016, se o e-mail da conta dona do token não estiver confirmado (`users.email_confirmed_at` nulo), **toda ferramenta** falha com `EMAIL_NOT_CONFIRMED` (`403` da API), inclusive as leituras. A API confere a confirmação no banco (cache de 30 s invalidado ao confirmar), então tudo volta a funcionar logo depois que o organizador abre o link, sem trocar de token. Trocar o e-mail da conta zera a confirmação. O MCP não reenvia o link: `resend-confirmation` exige a sessão do painel (veja [Rotas que exigem a sessão do painel](#rotas-que-exigem-a-sessão-do-painel)). Detalhes em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#e-mail-confirmado-obrigatório).
 
 ### Tarefas (métodos de pontuar)
 
@@ -278,7 +301,7 @@ Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS
 
 | Ferramenta | Tipo | O que faz | Chamada na API |
 |---|---|---|---|
-| `image_upload_campaign` | E | Envia uma imagem (`fileName` + `contentBase64`; JPG, PNG, GIF ou WEBP, até 5 MB, tipo pelo conteúdo) e devolve `key` e `url`. A `key` vai nos campos de imagem da campanha (capa e fundo), do prêmio ou no `logoImage` da marca (`brand_create`/`brand_update`) | `POST api/Image/campaign` (multipart) |
+| `image_upload_campaign` | E | Envia uma imagem (`fileName` + `contentBase64`; JPG, PNG, GIF ou WEBP, até 5 MB, tipo pelo conteúdo) e devolve `key` e `url`. A `key` vai nos campos de imagem da campanha (capa e fundo), do prêmio ou no `logoImage` da marca (`brand_create`/`brand_update`). `brandId` opcional: para gravar em marca de outro dono do time (exige gravação; a chave vai para a pasta do dono) | `POST api/Image/campaign` (multipart) |
 
 ### Participantes
 
@@ -326,7 +349,7 @@ As duas são escopadas ao dono: registro de outro organizador ou inexistente res
 
 ### Fora do MCP
 
-`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `GET api/Brand/networks` (catálogo estático, já descrito nas ferramentas), `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
+`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `GET api/Brand/networks` (catálogo estático, já descrito nas ferramentas), `api/TeamInvite/*` (prévia anônima e aceite com sessão do painel), `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
 
 ---
 
@@ -356,7 +379,10 @@ Toda falha volta como resultado com `isError: true`, texto `"{code}: {mensagem}"
 | `UPSTREAM_ERROR` | `5xx` da API ou falha de rede, sem detalhes |
 | `RATE_LIMITED`, `TOO_MANY_INVALID_TOKENS` | Limites acima |
 | `INVALID_ARGUMENT`, `FILE_TOO_LARGE` | Validação feita no próprio MCP (parâmetro ausente, base64 inválido, arquivo grande) |
-| `EMAIL_NOT_CONFIRMED` | `403` da API em `campaign_create`, `campaign_duplicate` e `brand_create`: o e-mail da conta ainda não foi confirmado. O organizador precisa abrir o link de confirmação (reenvio pelo painel) e tentar de novo, sem trocar de token |
+| `EMAIL_NOT_CONFIRMED` | `403` da API em qualquer ferramenta (feature 016): o e-mail da conta ainda não foi confirmado. O organizador precisa abrir o link de confirmação (reenvio pelo painel) e tentar de novo, sem trocar de token |
+| `ACCESS_WRITE_REQUIRED` | `403`: membro de time sem gravação na marca tentou gravar ou ler dados pessoais (exportações, respostas, envios, sorteio) |
+| `ACCESS_OWNER_REQUIRED` | `403`: membro de time tentou ação exclusiva do dono (excluir marca) |
+| Códigos de time da API | `ALREADY_MEMBER`, `CANNOT_INVITE_SELF`, `INVALID_EMAIL`, `TEAM_FULL`, `TEAM_INVITE_LIMIT`, `INVALID_INVITE_LINK`. Veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md#códigos-de-erro) |
 | `BRAND_REQUIRED` | `campaign_create` sem `brandId` (recusado no próprio MCP) |
 | Códigos de marca da API | `BRAND_LIMIT_REACHED`, `INVALID_BRAND_PROFILE`, `BRAND_HAS_CAMPAIGNS`, `BRAND_PROFILE_IN_USE` (com as campanhas em `erros`), `BRAND_CHANGE_NOT_ALLOWED`, `BRAND_PROFILE_MISSING`, `URL_NOT_FROM_BRAND`. Veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#códigos-de-erro) |
 | Códigos da API | Passam sem mudança: os mesmos do painel, por exemplo os do validador de tarefas, `SUBMISSION_PENDING`, `INVALID_SURVEY`, `EXPIRES_AT_INVALID` |
@@ -436,4 +462,5 @@ O serviço `viralt-mcp` do `docker-compose.yml` publica `${MCP_PORT:-5100}:8080`
 | Tela "Tokens de acesso" | `frontend/src/Pages/AccessTokenPage/` (design em `docs/design/access-tokens.md`) |
 | Container e cluster | `backend/Viralt.Mcp/Dockerfile`, `docker-compose.yml`, `deploy/k8s/viralt/ingress-stream.yaml` |
 | Ferramentas de marca | `backend/Viralt.Mcp/Tools/BrandTools.cs` (feature 014, [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)) |
-| Especificação | `specs/013-mcp-server/`; delta das marcas em `specs/014-brands/contracts/mcp-tools.md` |
+| Ferramentas de time | `backend/Viralt.Mcp/Tools/TeamTools.cs` (feature 016, [`TIMES.pt-BR.md`](TIMES.pt-BR.md)) |
+| Especificação | `specs/013-mcp-server/`; deltas em `specs/014-brands/contracts/mcp-tools.md` e `specs/016-teams/contracts/mcp-tools.md` |

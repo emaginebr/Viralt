@@ -69,6 +69,7 @@ public class AuthController : ViraltControllerBase
 
     /// <summary>Current organizer.</summary>
     [HttpGet("me")]
+    [AllowUnconfirmedEmail]
     [ProducesResponseType(typeof(UserProfileInfo), StatusCodes.Status200OK)]
     public async Task<IActionResult> Me()
     {
@@ -84,6 +85,7 @@ public class AuthController : ViraltControllerBase
 
     /// <summary>Updates name and e-mail of the current organizer.</summary>
     [HttpPut("me")]
+    [AllowUnconfirmedEmail]
     [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
     [ProducesResponseType(typeof(UserInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status400BadRequest)]
@@ -102,6 +104,7 @@ public class AuthController : ViraltControllerBase
 
     /// <summary>Changes the password; requires the current one.</summary>
     [HttpPost("change-password")]
+    [AllowUnconfirmedEmail]
     [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(StatusResult), StatusCodes.Status400BadRequest)]
@@ -162,6 +165,7 @@ public class AuthController : ViraltControllerBase
     /// <c>CONFIRMATION_LINK_EXPIRED</c> or <c>CONFIRMATION_LINK_USED</c>.
     /// </summary>
     [HttpPost("confirm-email")]
+    [AllowUnconfirmedEmail]
     [AllowAnonymous]
     [EnableRateLimiting(AppStartup.AUTH_RATE_LIMIT_POLICY)]
     [ProducesResponseType(typeof(ConfirmEmailResult), StatusCodes.Status200OK)]
@@ -186,6 +190,7 @@ public class AuthController : ViraltControllerBase
     /// failure → 502 <c>SEND_FAILED</c>.
     /// </summary>
     [HttpPost("resend-confirmation")]
+    [AllowUnconfirmedEmail]
     [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
     [EmailRateLimit]
     [ProducesResponseType(typeof(EmailSendResult), StatusCodes.Status200OK)]

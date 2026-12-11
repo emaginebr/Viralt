@@ -62,7 +62,7 @@ public class McpServerIntegrationTests : IClassFixture<McpServerFactory>
     }
 
     [Fact]
-    public async Task ToolsList_ShouldListThe48ContractTools_WithAnnotations()
+    public async Task ToolsList_ShouldListThe56ContractTools_WithAnnotations()
     {
         var (_, message) = await _factory.RpcAsync(McpServerFactory.NewToken(), "tools/list");
 

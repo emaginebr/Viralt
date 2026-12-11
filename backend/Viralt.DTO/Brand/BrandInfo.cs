@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using Viralt.DTO.Access;
 using Viralt.DTO.Domain;
 
 namespace Viralt.DTO.Brand;
@@ -52,6 +53,14 @@ public class BrandInfo
 
     [JsonPropertyName("updatedAt")]
     public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>Owner of the brand (feature 016): the user itself or the owner of a team it belongs to.</summary>
+    [JsonPropertyName("owner")]
+    public OwnerInfo Owner { get; set; }
+
+    /// <summary>Role of the current user on the brand (feature 016).</summary>
+    [JsonPropertyName("access")]
+    public AccessInfo Access { get; set; }
 }
 
 /// <summary>
@@ -107,7 +116,7 @@ public class BrandListResult : StatusResult
     [JsonPropertyName("brands")]
     public IList<BrandInfo> Brands { get; set; } = new List<BrandInfo>();
 
-    /// <summary>Brands the organizer has.</summary>
+    /// <summary>Brands the organizer owns (team brands listed in <see cref="Brands"/> do not count).</summary>
     [JsonPropertyName("count")]
     public int Count { get; set; }
 

@@ -24,6 +24,8 @@ export const brandErrorCode = (err: unknown): string | null => (err instanceof A
 export const brandErrorMessage = (t: TFunction, err: unknown, params: Record<string, unknown> = {}): string => {
   const code = brandErrorCode(err);
   if (code && TRANSLATED_CODES.has(code)) return t(`brands.errors.${code}`, params);
+  // Feature 016: permission removed meanwhile / action of the team owner only.
+  if (code === 'ACCESS_WRITE_REQUIRED' || code === 'ACCESS_OWNER_REQUIRED') return t(`access.errors.${code}`);
   if (err instanceof ApiError && err.message && err.status !== 0) return err.message;
   return t('brands.errors.generic');
 };

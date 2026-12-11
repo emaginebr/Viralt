@@ -79,7 +79,11 @@ public static class McpServerVersion
 
     public const string INSTRUCTIONS =
         "Viralt MCP server: manage viral campaigns (giveaways, contests) of the account that owns the access token. " +
-        "Everything you read or change belongs to that account only. " +
+        "You read the brands and campaigns of the account and of the teams it belongs to (feature teams): brands and campaigns carry " +
+        "owner { userId, name } and access { role: owner|writer|reader, canWrite, canViewPersonalData }. A reader (team member without " +
+        "write permission on the brand) cannot change anything nor see participants' personal data (403 ACCESS_WRITE_REQUIRED); creating or " +
+        "deleting brands and managing the team are for the owner only (403 ACCESS_OWNER_REQUIRED). Campaigns created in a team brand belong to " +
+        "the brand owner. The team of the account is managed with team_get, team_invite_email, team_invite_link_create, team_member_set_permissions. " +
         "Every campaign belongs to one brand of the account (name, logo, website, contact e-mail and social profiles shown on the page): " +
         "get the brandId with brand_list or create a brand with brand_create before campaign_create. The account has a brand limit (brand_list returns count and max; " +
         "BRAND_LIMIT_REACHED when full); campaigns are unlimited. Tasks that point to the company's profiles use the brand profile (useBrandProfile) and " +

@@ -10,6 +10,7 @@ import { RESEND_WAIT_SECONDS, formatWait, useResendCountdown } from '../../hooks
 import BrandLogo from '../../Components/BrandLogo';
 import ConfirmationResult, { confirmationOutcomeOf, type ConfirmationOutcome } from '../../Components/ConfirmationResult';
 import { Button, Card, CardContent, PageContainer, buttonClasses, cn } from '../../Components/ui';
+import ConfirmEmailRequiredPage from '../ConfirmEmailRequiredPage';
 
 type RequestLine = { tone: 'success' | 'limit' | 'error'; text: string } | null;
 
@@ -224,4 +225,15 @@ const ConfirmAccountEmailPage = () => {
   );
 };
 
-export default ConfirmAccountEmailPage;
+/**
+ * `/account/confirm-email` has two modes (feature 016, docs/design/teams.md §4): with `?code=` it is
+ * the landing of the confirmation link (above); without it, the block page of an account whose
+ * e-mail is not confirmed (`ConfirmEmailRequiredPage`).
+ */
+const ConfirmAccountEmailRoute = () => {
+  const [searchParams] = useSearchParams();
+  const code = (searchParams.get('code') ?? '').trim();
+  return code ? <ConfirmAccountEmailPage /> : <ConfirmEmailRequiredPage />;
+};
+
+export default ConfirmAccountEmailRoute;

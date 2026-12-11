@@ -20,7 +20,9 @@ public class EmailTemplateServiceTests
     private static readonly string[] OrganizerTemplates =
     {
         EmailTemplateIds.ACCOUNT_WELCOME, EmailTemplateIds.ACCOUNT_CONFIRM_EMAIL,
-        EmailTemplateIds.PASSWORD_RESET, EmailTemplateIds.PASSWORD_CHANGED
+        EmailTemplateIds.PASSWORD_RESET, EmailTemplateIds.PASSWORD_CHANGED,
+        // Feature 016: invite to a team (pt only, like the organizer e-mails).
+        EmailTemplateIds.TEAM_INVITE
     };
 
     private static readonly string[] ParticipantTemplates =
@@ -59,8 +61,8 @@ public class EmailTemplateServiceTests
     [Fact]
     public void All_ShouldListTheEightTemplatesOfTheDataModel()
     {
-        // 8 of feature 010 + access-token-expiring (feature 013).
-        Assert.Equal(9, EmailTemplateIds.ALL.Count);
+        // 8 of feature 010 + access-token-expiring (feature 013) + team-invite (feature 016).
+        Assert.Equal(10, EmailTemplateIds.ALL.Count);
         Assert.Equal(OrganizerTemplates.Concat(ParticipantTemplates).Append(EmailTemplateIds.ACCESS_TOKEN_EXPIRING).OrderBy(x => x),
             EmailTemplateIds.ALL.OrderBy(x => x));
     }

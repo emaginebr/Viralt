@@ -11,7 +11,8 @@ import type {
   BrandUpdateInfo,
 } from '../types/brand';
 import { BRAND_DEFAULT_MAX } from '../types/brand';
-import { ApiError, getApiUrl, getHeaders, handleUnauthorized } from './apiHelpers';
+import { toAccessInfo, toOwnerInfo } from '../types/access';
+import { ApiError, getApiUrl, getHeaders, handleUnauthorized, panelError } from './apiHelpers';
 
 const API_BASE = `${getApiUrl()}/api/Brand`;
 
@@ -110,6 +111,9 @@ export const toBrandInfo = (value: BrandBody): BrandInfo | null => {
     campaignCount: value.campaignCount ?? 0,
     createdAt: value.createdAt ?? '',
     updatedAt: value.updatedAt ?? null,
+    // Feature 016: only when the API sent them (missing access = owner).
+    ...(value.owner ? { owner: toOwnerInfo(value.owner) } : {}),
+    ...(value.access ? { access: toAccessInfo(value.access) } : {}),
   };
 };
 
@@ -175,7 +179,7 @@ class BrandService {
       throw new Error('Unauthorized');
     }
     if (!response.ok) {
-      throw await readBrandError(response);
+      throw panelError(await readBrandError(response));
     }
     return response.json();
   }

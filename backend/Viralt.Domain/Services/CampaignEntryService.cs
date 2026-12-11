@@ -4,6 +4,7 @@ using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Access;
 using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
@@ -31,21 +32,25 @@ public class CampaignEntryService : ICampaignEntryService
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IValidator<CampaignEntryDefinitionInfo> _validator;
     private readonly IBrandRepository<Brand> _brandRepository;
+    private readonly IAccessService _access;
 
     /// <param name="brandRepository">
     /// Brand of the campaign (feature 014). Without it (or for a legacy campaign without brand) the
     /// entries keep the rules of before the brands: own <c>targetUrl</c>, no brand checks.
     /// </param>
+    /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public CampaignEntryService(
         ICampaignEntryRepository<CampaignEntry> repository,
         ICampaignRepository<Campaign> campaignRepository,
         IValidator<CampaignEntryDefinitionInfo> validator,
-        IBrandRepository<Brand> brandRepository = null)
+        IBrandRepository<Brand> brandRepository = null,
+        IAccessService access = null)
     {
         _repository = repository;
         _campaignRepository = campaignRepository;
         _validator = validator;
         _brandRepository = brandRepository;
+        _access = access ?? AccessService.OwnerOnly(campaignRepository, brandRepository);
     }
 
     /// <summary>400 <c>BRAND_PROFILE_MISSING</c> naming the network (or the website, VisitPage) the brand lacks.</summary>
@@ -64,8 +69,8 @@ public class CampaignEntryService : ICampaignEntryService
 
     public CampaignEntryDefinitionInfo Insert(CampaignEntryDefinitionInfo dto, long userId)
     {
-        // Ownership first: a foreign campaign answers 404 before any validation detail leaks.
-        var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        // Access first: a campaign without access answers 404 (reader: 403) before any validation detail leaks.
+        var campaign = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
         // A new entry has no id yet (also keeps the single refer-a-friend check honest).
         dto.EntryId = 0;
         var brand = LoadBrand(campaign);
@@ -79,8 +84,8 @@ public class CampaignEntryService : ICampaignEntryService
     public CampaignEntryDefinitionInfo Update(CampaignEntryDefinitionInfo dto, long userId)
     {
         GetOwnedEntry(dto.EntryId, userId);
-        // The target campaign must be owned as well (an entry cannot be moved to another organizer).
-        var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
+        // The target campaign must be writable as well (an entry cannot be moved to another organizer).
+        var campaign = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
         var brand = LoadBrand(campaign);
         Validate(dto, campaign, brand);
         return MapToDto(_repository.Update(WithDefaultIcon(MapToModel(dto))), brand);
@@ -251,12 +256,13 @@ public class CampaignEntryService : ICampaignEntryService
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>
-    /// Entry definitions of an owned campaign, ordered by <c>sortOrder</c>, with the private
-    /// <c>entryValue</c> (secret code) that the builder needs to edit and that GraphQL never exposes.
+    /// Entry definitions of a campaign, ordered by <c>sortOrder</c>, with the private
+    /// <c>entryValue</c> (secret code) that the builder needs to edit and that GraphQL never exposes —
+    /// hence the personal-data level (feature 016: owner or member with write permission).
     /// </summary>
     public List<CampaignEntryDefinitionInfo> ListByCampaign(long campaignId, long userId)
     {
-        var campaign = _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        var campaign = _access.GetCampaign(campaignId, userId, AccessLevel.PersonalData);
         var brand = LoadBrand(campaign);
 
         // Feature 011 (research R9): approved / pending / rejected per entry, one grouped query.
@@ -306,8 +312,7 @@ public class CampaignEntryService : ICampaignEntryService
     private CampaignEntry GetOwnedEntry(long entryId, long userId)
     {
         var entry = _repository.GetById(entryId);
-        if (entry == null || !_campaignRepository.IsOwnedBy(entry.CampaignId, userId))
-            throw new NotFoundException(ENTRY_NOT_FOUND);
+        _access.GetCampaignOf(entry?.CampaignId, userId, AccessLevel.Write, () => new NotFoundException(ENTRY_NOT_FOUND));
         return entry;
     }
 

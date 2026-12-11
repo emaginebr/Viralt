@@ -18,7 +18,8 @@ public sealed class CampaignTools : ToolBase
     }
 
     [McpServerTool(Name = "campaigns_list", Title = "List campaigns", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Lists the campaigns of the account, newest first, with summary fields (campaignId, title, slug, status, isPublished, dates, totals, brand). " +
+    [Description("Lists the campaigns of the account and of the teams it belongs to, newest first, with summary fields (campaignId, title, slug, status, " +
+                 "isPublished, dates, totals, brand, owner, access { role, canWrite }). " +
                  "Optional filters: search, status and brandId (combined). Use the returned campaignId in the other tools. Paged: { items, totalCount, hasMore, nextSkip }.")]
     public Task<CallToolResult> CampaignsList(
         [Description("Optional text contained in the title or slug (case-sensitive), e.g. \"Natal\".")] string? search = null,
@@ -49,7 +50,8 @@ public sealed class CampaignTools : ToolBase
     [McpServerTool(Name = "campaign_get", Title = "Get campaign", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Gets one campaign of the account with all its settings plus its entry methods (campaignEntries, ordered by sortOrder), " +
                  "registration fields (campaignFields) and prizes. Inform campaignId or slug. The logo (logoImageUrl) is always the brand logo. " +
-                 "The secret code of type 8 tasks and per-task stats are only in entries_list; password, geoCountries and welcome e-mail texts are never returned.")]
+                 "The secret code of type 8 tasks and per-task stats are only in entries_list; password, geoCountries and welcome e-mail texts are never returned. " +
+                 "owner/access/createdByUserId tell whose campaign it is and what the account can do (readers of a team cannot change it).")]
     public Task<CallToolResult> CampaignGet(
         [Description("Campaign id (from campaigns_list).")] long? campaignId = null,
         [Description("Campaign slug (public address /c/{slug}), used when campaignId is not informed.")] string? slug = null,
@@ -94,7 +96,8 @@ public sealed class CampaignTools : ToolBase
 
     [McpServerTool(Name = "campaign_create", Title = "Create campaign", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a campaign as a draft (not published). Required: title and brandId (the brand of the campaign: get it with brand_list or create it with brand_create; " +
-                 "without it the tool answers BRAND_REQUIRED, a brand of another account answers BRAND_NOT_FOUND). The logo, website and social profiles shown on the page come from the brand. " +
+                 "without it the tool answers BRAND_REQUIRED, a brand without access answers BRAND_NOT_FOUND; a team brand needs write permission, else ACCESS_WRITE_REQUIRED — " +
+                 "the campaign then belongs to the brand owner). The logo, website and social profiles shown on the page come from the brand. " +
                  "Defaults: giveaway type (entryType 1), status 2, name and e-mail required, 1 winner. " +
                  "Then add entry methods (entry_create), prizes (prize_create) and publish with campaign_set_published. Returns the created campaign (with campaignId and slug). " +
                  "Requires a confirmed account e-mail: otherwise the API refuses with code EMAIL_NOT_CONFIRMED (403); ask the user to confirm the e-mail " +
@@ -143,7 +146,8 @@ public sealed class CampaignTools : ToolBase
     [McpServerTool(Name = "campaign_update", Title = "Update campaign", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Changes a campaign (patch): send only the fields to change; the tool reads the current campaign and saves it whole. " +
                  "Use campaign_set_published to publish/unpublish. The brand (brandId) can change only while the campaign is not published and has no participants " +
-                 "(otherwise BRAND_CHANGE_NOT_ALLOWED); its tasks must fit the new brand (BRAND_PROFILE_MISSING / URL_NOT_FROM_BRAND). " +
+                 "(otherwise BRAND_CHANGE_NOT_ALLOWED), only to another brand of the same owner with write access; its tasks must fit the new brand " +
+                 "(BRAND_PROFILE_MISSING / URL_NOT_FROM_BRAND). Needs write access (reader → ACCESS_WRITE_REQUIRED). " +
                  "The logo belongs to the brand (brand_update), not to the campaign. Returns the saved campaign.")]
     public Task<CallToolResult> CampaignUpdate(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
@@ -197,7 +201,8 @@ public sealed class CampaignTools : ToolBase
     });
 
     [McpServerTool(Name = "campaign_delete", Title = "Delete campaign", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("DESTRUCTIVE: permanently deletes a campaign and its images. Cannot be undone: confirm with the user first.")]
+    [Description("DESTRUCTIVE: permanently deletes a campaign and its images. Cannot be undone: confirm with the user first." +
+                 " Needs write access on the brand (owner or team member with permission): a reader gets ACCESS_WRITE_REQUIRED.")]
     public Task<CallToolResult> CampaignDelete(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         CancellationToken cancellationToken = default) => Run(async () =>

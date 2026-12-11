@@ -19,6 +19,9 @@ const jsonResponse = (payload: unknown): Response =>
 
 const HIDDEN_FIELDS = ['userId', 'password', 'geoCountries', 'welcomeEmailSubject', 'welcomeEmailBody'];
 
+/** Query without the `owner { userId name }` block (feature 016): `userId` is legit only inside it. */
+const withoutOwner = (query: string): string => query.replace(/\bowner\s*\{[^}]*\}/g, '');
+
 const insertData = (): CampaignInsertInfo => ({
   userId: 0,
   title: 'Summer',
@@ -92,7 +95,7 @@ describe('campaignService', () => {
     const body = JSON.parse(lastCall().init.body as string) as GraphQLBody;
     expect(body.query).toMatch(/\bcampaignById\(/);
     expect(body.variables).toEqual({ id: 5 });
-    for (const field of HIDDEN_FIELDS) expect(body.query).not.toMatch(new RegExp(`\\b${field}\\b`));
+    for (const field of HIDDEN_FIELDS) expect(withoutOwner(body.query)).not.toMatch(new RegExp(`\\b${field}\\b`));
 
     expect(result.sucesso).toBe(true);
     expect(result.campaign.campaignId).toBe(5);
@@ -190,7 +193,7 @@ describe('campaignService', () => {
     for (const field of ['profiles', 'network', 'websiteUrl', 'contactEmail', 'customCss', 'description', 'campaignEntries']) {
       expect(body.query).not.toMatch(new RegExp(`\\b${field}\\b`));
     }
-    for (const field of HIDDEN_FIELDS) expect(body.query).not.toMatch(new RegExp(`\\b${field}\\b`));
+    for (const field of HIDDEN_FIELDS) expect(withoutOwner(body.query)).not.toMatch(new RegExp(`\\b${field}\\b`));
     for (const field of ['campaignId', 'title', 'slug', 'status', 'entryType', 'endTime', 'totalEntries', 'totalParticipants']) {
       expect(body.query).toMatch(new RegExp(`\\b${field}\\b`));
     }
