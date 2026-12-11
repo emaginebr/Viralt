@@ -57,7 +57,23 @@ public class CampaignRepository : ICampaignRepository<Campaign>
             return false;
 
         return _context.Campaigns.Any(c => c.LogoImage == imageKey || c.TopImage == imageKey || c.BgImage == imageKey)
-            || _context.Prizes.Any(p => p.Image == imageKey);
+            || _context.Prizes.Any(p => p.Image == imageKey)
+            // Feature 014 (research R5): brand logos share the campaigns/{userId}/ keys.
+            || _context.Brands.Any(b => b.LogoImage == imageKey);
+    }
+
+    public bool HasParticipants(long campaignId)
+    {
+        return _context.Clients.Any(c => c.CampaignId == campaignId);
+    }
+
+    public IReadOnlySet<long> ListIdsWithParticipants(long userId)
+    {
+        return _context.Clients
+            .Where(c => c.Campaign.UserId == userId)
+            .Select(c => c.CampaignId)
+            .Distinct()
+            .ToHashSet();
     }
 
     public void Delete(long campaignId)

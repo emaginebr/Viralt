@@ -5,6 +5,7 @@ import type { EntryCompletionCode, EntryMethodData, EntrySurveyAnswerInput } fro
 import type { PrizeInfo } from '../types/prize';
 import type { SubmissionInfo } from '../types/submission';
 import { parseSurveyData } from './entrySurvey';
+import { CAMPAIGN_BRAND_FIELDS, toCampaignBrand } from './brandTarget';
 
 const API_BASE = `${getApiUrl()}/api/Public`;
 
@@ -62,6 +63,9 @@ const CAMPAIGN_FIELDS = `
   bgImageUrl
   bgImageMode
   bgOverlay
+  brand {
+    ${CAMPAIGN_BRAND_FIELDS}
+  }
 `;
 
 /** Prize fields (PrizeType hides `couponCode`, so it is never asked). */
@@ -102,6 +106,7 @@ const CAMPAIGN_ENTRY_FIELDS = `
   minPreviousCampaigns
   surveyData
   minMentions
+  useBrandProfile
 `;
 
 /** Leaderboard entry */
@@ -439,6 +444,8 @@ interface CampaignEntryNode {
   surveyData?: string | null;
   /** Feature 011: tag friends (55) minimum */
   minMentions?: number | null;
+  /** Feature 014: `targetUrl` is the brand profile/website (already resolved) */
+  useBrandProfile?: boolean | null;
 }
 
 /** Fields of CampaignInfo that the public schema hides. */
@@ -495,13 +502,15 @@ const toEntryMethod = (node: CampaignEntryNode): EntryMethodData => ({
   minPreviousCampaigns: node.minPreviousCampaigns ?? null,
   survey: parseSurveyData(node.surveyData),
   minMentions: node.minMentions ?? null,
+  // Feature 014: absent on older payloads (undefined keeps the shape of the other entries).
+  useBrandProfile: node.useBrandProfile ?? undefined,
 });
 
 const toCampaignInfo = (node: CampaignNode): CampaignInfo => {
   const fields: CampaignNode = { ...node };
   delete fields.prizes;
   delete fields.campaignEntries;
-  return {
+  const campaign: CampaignInfo = {
     ...fields,
     // Hidden from the public schema: not available to anonymous visitors.
     userId: null,
@@ -510,6 +519,9 @@ const toCampaignInfo = (node: CampaignNode): CampaignInfo => {
     welcomeEmailSubject: null,
     welcomeEmailBody: null,
   };
+  // Feature 014: the brand ("por {marca}", "Quem promove"), only when the query brought it.
+  if ('brand' in node) campaign.brand = toCampaignBrand(node.brand, node.brandId ?? null);
+  return campaign;
 };
 
 /** Current UTC instant in the API format (`timestamp without time zone`: no `Z`). */

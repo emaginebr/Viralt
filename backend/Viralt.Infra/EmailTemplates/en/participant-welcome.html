@@ -2,7 +2,7 @@
 <meta name="preheader" content="Your entry in {{campaignTitle}} is confirmed. See the organizer’s message and your link.">
 <meta name="reason" content="You received this email because you signed up for the {{campaignTitle}} campaign, made with Viralt.">
 <h1 class="vx-h1" style="margin:0 0 16px;font-family:'Fredoka','Trebuchet MS','Segoe UI',Arial,sans-serif;font-size:26px;line-height:1.25;font-weight:700;color:#1a1030;">{{#name}}You are in, {{name}}!{{/name}}{{^name}}You are in!{{/name}}</h1>
-<p style="margin:0 0 16px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1030;">You are taking part in <strong style="font-weight:700;color:#1a1030;">{{campaignTitle}}</strong>.</p>
+<p style="margin:0 0 16px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1030;">You are taking part in <strong style="font-weight:700;color:#1a1030;">{{campaignTitle}}</strong>{{#brandName}} by <strong style="font-weight:700;color:#1a1030;">{{brandName}}</strong>{{/brandName}}.</p>
 {{#confirmLink}}
 <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-collapse:separate;">
   <tr><td style="padding:16px 20px;background-color:#fff1c7;border:2px solid #fdb022;border-radius:12px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1a1030;"><p style="margin:0 0 8px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;font-weight:700;color:#1a1030;">Confirm your email to start earning points</p>
@@ -17,7 +17,7 @@
     <p style="margin:0;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1a1030;">The link is valid for 24 hours and can be used only once.</p></td></tr>
 </table>
 {{/confirmLink}}
-<p style="margin:8px 0 8px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#554a6b;">Message from the campaign organizer</p>
+<p style="margin:8px 0 8px;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#554a6b;">{{#brandName}}Message from {{brandName}}{{/brandName}}{{^brandName}}Message from the campaign organizer{{/brandName}}</p>
 <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 16px;border-collapse:separate;">
   <tr><td style="padding:14px 18px;background-color:#ffffff;border:1px solid #dcd2ea;border-left:4px solid #c70f5e;border-radius:0 8px 8px 0;font-family:'Figtree','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a1030;">{{{body}}}</td></tr>
 </table>

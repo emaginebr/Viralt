@@ -1,8 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faCircleCheck, faCircleInfo, faExpand, faTableCells, faThumbtack, type IconDefinition,
+  faCircleCheck, faCircleInfo, faExpand, faPen, faPlus, faTableCells, faThumbtack, type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
+import { Button } from '../../../Components/ui/Button';
+import BrandLogoFrame from '../../../Components/BrandLogoFrame';
+import { brandPageHref } from '../../../Services/brandTarget';
+import type { CampaignBrandInfo } from '../../../types/brand';
+import type { ImageValue } from '../../../types/image';
+import NewTabLink from './NewTabLink';
 import { Input } from '../../../Components/ui/Input';
 import { Textarea } from '../../../Components/ui/Textarea';
 import { ColorInput, type ColorContrastFeedback } from '../../../Components/ui/ColorInput';
@@ -22,7 +28,63 @@ export interface AppearanceStepProps {
   onChange: BuilderFieldSetter<BuilderAppearanceValues>;
   /** Image upload started/ended (the builder blocks saving while one is running, FR-014). */
   onUploadingChange?: (uploading: boolean) => void;
+  /** Feature 014: brand of the campaign (its logo is the campaign logo); null = not chosen. */
+  brand?: CampaignBrandInfo | null;
+  /** Goes to the "Básico" step (no brand chosen yet). */
+  onGoToBasic?: () => void;
 }
+
+/**
+ * Logo of the campaign (feature 014, brands.md §7): read-only, from the brand, with "Editar marca"
+ * in a new tab. A legacy campaign logo still wins until the campaign is saved without it (API rule).
+ */
+const BrandLogoBlock = ({
+  brand, legacyLogo, onGoToBasic,
+}: { brand: CampaignBrandInfo | null; legacyLogo: ImageValue | null; onGoToBasic?: () => void }) => {
+  const { t } = useTranslation();
+  const p = 'campaignBuilder.appearance';
+  const legacySrc = legacyLogo ? resolveImageSrc(legacyLogo.url, legacyLogo.key) : null;
+
+  if (!brand) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <p className="text-sm font-semibold text-foreground">{t(`${p}.logo`)}</p>
+        <div className="flex flex-col items-start gap-3 rounded-md border border-border bg-surface-2 p-4">
+          <p className="text-sm text-muted-foreground">{t(`${p}.brandLogoNoBrand`)}</p>
+          {onGoToBasic && (
+            <Button variant="outline" size="sm" onClick={onGoToBasic}>
+              {t('campaignBuilder.entries.goToBasic')}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const src = legacySrc ?? brand.logoImageUrl;
+  const text = legacySrc
+    ? t(`${p}.brandLogoLegacy`, { brand: brand.name })
+    : brand.logoImageUrl ? t(`${p}.brandLogo`, { brand: brand.name }) : t(`${p}.brandLogoMissing`, { brand: brand.name });
+  const hasBrandLogo = !!brand.logoImageUrl;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <p className="text-sm font-semibold text-foreground">{t(`${p}.logo`)}</p>
+      <div className="@container flex min-w-0 flex-col gap-3 rounded-md border border-border bg-surface-2 p-4 @sm:flex-row @sm:items-center">
+        <BrandLogoFrame src={src} name={brand.name} size="lg" alt={src ? t(`${p}.brandLogoAlt`, { brand: brand.name }) : ''} />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+          <p className="text-sm text-foreground">{text}</p>
+          <NewTabLink
+            href={brandPageHref(brand.brandId)}
+            variant="outline"
+            icon={<FontAwesomeIcon icon={hasBrandLogo ? faPen : faPlus} aria-hidden="true" />}
+          >
+            {hasBrandLogo ? t('campaignBuilder.basic.brandEdit') : t(`${p}.brandLogoAdd`)}
+          </NewTabLink>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /** Background modes (components.md §25): value, icon and i18n key. */
 export const BG_MODE_OPTIONS: ReadonlyArray<{ value: BgImageMode; icon: IconDefinition; key: string }> = [
@@ -53,7 +115,7 @@ const overlayCardClasses = cn(
  * background by upload, no URL field) with the background mode and layer only when a background is
  * set; text (font and custom CSS).
  */
-const AppearanceStep = ({ values, onChange, onUploadingChange }: AppearanceStepProps) => {
+const AppearanceStep = ({ values, onChange, onUploadingChange, brand, onGoToBasic }: AppearanceStepProps) => {
   const { t, i18n } = useTranslation();
   const pickerLabel = (key: string) =>
     t('campaignBuilder.appearance.pickerLabel', { name: t(`campaignBuilder.appearance.${key}`) });
@@ -120,15 +182,8 @@ const AppearanceStep = ({ values, onChange, onUploadingChange }: AppearanceStepP
       <fieldset className="flex min-w-0 flex-col gap-5">
         <legend className={legendClasses}>{t('campaignBuilder.appearance.imagesTitle')}</legend>
         <div className="grid gap-5 @xl/form:grid-cols-2">
-          <ImageUpload
-            id="campaign-logo-image"
-            label={t('campaignBuilder.appearance.logo')}
-            hint={t('campaignBuilder.appearance.logoHint')}
-            aspect="logo"
-            value={values.logoImage}
-            onChange={(value) => onChange('logoImage', value)}
-            onUploadingChange={onUploadingChange}
-          />
+          {/* Feature 014 (brands.md §7): the logo comes from the brand (read-only here). */}
+          <BrandLogoBlock brand={brand ?? null} legacyLogo={values.logoImage} onGoToBasic={onGoToBasic} />
           <ImageUpload
             id="campaign-cover-image"
             label={t('campaignBuilder.appearance.cover')}

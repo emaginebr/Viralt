@@ -195,3 +195,13 @@ Sem token novo: usa o `theme.css` atual. **Status: aguardando revisão** (bloque
 
 Verificação com puppeteer + axe-core (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`) a 1280 e 375 px:
 **0 violações, 0 rolagem horizontal, nenhum alvo < 44 × 44 px**.
+
+## Feature 014: marcas
+
+Entrega do `ux-designer` para `specs/014-brands` (T001). Sem token novo: usa o `theme.css` atual
+(incluindo `--color-platform-*`). **Status: aguardando revisão** (bloqueia o frontend de US1 e
+T027/T028).
+
+| Artefato | Propósito | Origem |
+|---|---|---|
+| [`brands.md`](./brands.md) | Item "Marcas" (`faBuilding`) no grupo Campanhas; catálogo das 27 redes + link extra (ícone, token, placeholder); lista `/brands` (cartões, "X de 10 marcas", vazio, limite, exclusão com `BRAND_HAS_CAMPAIGNS`); formulário `/brands/new` e `/brands/:id` (nome, logo, site, e-mail + "mostrar", perfis por menu de redes, links extras até 10, erros por campo, `BRAND_PROFILE_IN_USE`, `BRAND_LIMIT_REACHED`, e-mail não confirmado); construtor (seletor de marca no Básico, logo da marca na Aparência, Revisão, destino da tarefa "Perfil da marca" × "Link de conteúdo"); `BrandCard` na página pública e no widget; mapa de erros por código; checklist WCAG; textos pt + en/es principais | `ui-ux-pro-max`, `ui-styling` |

@@ -14,6 +14,12 @@ public sealed class CampaignInput
     [Description("Campaign title shown on the public page. Required on create. Example: \"Win a JBL headphone\".")]
     public string? Title { get; set; }
 
+    [JsonPropertyName("brandId")]
+    [Description("Brand of the campaign (from brand_list; create one with brand_create). Required on create: every campaign belongs to a brand, " +
+                 "whose name, logo, website and social profiles the public page shows. On update it can change only while the campaign was never " +
+                 "published and has no participants (otherwise BRAND_CHANGE_NOT_ALLOWED).")]
+    public long? BrandId { get; set; }
+
     [JsonPropertyName("description")]
     [Description("Description shown on the public page (plain text or simple HTML).")]
     public string? Description { get; set; }
@@ -81,10 +87,6 @@ public sealed class CampaignInput
     [JsonPropertyName("password")]
     [Description("Optional password to open the public page..")]
     public string? Password { get; set; }
-
-    [JsonPropertyName("logoImage")]
-    [Description("Logo image key returned by image_upload_campaign (e.g. campaigns/42/3f2a.webp). Empty string removes it.")]
-    public string? LogoImage { get; set; }
 
     [JsonPropertyName("topImage")]
     [Description("Cover image key returned by image_upload_campaign. Empty string removes it.")]
@@ -205,8 +207,16 @@ public sealed class EntryInput
     [Description("Position in the task list (0 = first). On create, defaults to the end of the list.")]
     public int? SortOrder { get; set; }
 
+    [JsonPropertyName("useBrandProfile")]
+    [Description("true = the task points to the campaign brand's profile of the task network (or to the brand website for visit page, 1) and " +
+                 "targetUrl is ignored; the link follows the brand when its profile changes. Always true for Instagram follow (2) and visit profile (52). " +
+                 "Not for Instagram post tasks (53-56). If the brand lacks that profile the API answers BRAND_PROFILE_MISSING (add it with brand_update).")]
+    public bool? UseBrandProfile { get; set; }
+
     [JsonPropertyName("targetUrl")]
-    [Description("Absolute http(s) URL of the page/profile/post (link types and Instagram types; optional for custom action 6).")]
+    [Description("Content link when useBrandProfile is false: absolute http(s) URL of a post/video/page that belongs to the campaign brand " +
+                 "(on the brand website domain, on a brand extra link, or on the brand profile/network registered in the brand). " +
+                 "Otherwise the API answers URL_NOT_FROM_BRAND. Ignored when useBrandProfile is true.")]
     public string? TargetUrl { get; set; }
 
     [JsonPropertyName("entryLabel")]
@@ -264,4 +274,20 @@ public sealed class EntryOrderInput
     [JsonPropertyName("sortOrder")]
     [Description("New position (0 = first).")]
     public int SortOrder { get; set; }
+}
+
+/// <summary>Profile or extra link of a brand in <c>brand_create</c> / <c>brand_update</c> (feature 014).</summary>
+public sealed class BrandProfileInput
+{
+    [JsonPropertyName("network")]
+    [Description("Network number (see the list in brand_create), or 99 for an extra link (app store, review page...).")]
+    public int Network { get; set; }
+
+    [JsonPropertyName("url")]
+    [Description("Profile URL on the network domain, e.g. https://www.instagram.com/mybrand/ (Instagram also accepts @mybrand). Any http(s) URL for 99.")]
+    public string Url { get; set; } = string.Empty;
+
+    [JsonPropertyName("label")]
+    [Description("Label of an extra link (99), 1-80 characters, e.g. \"App Store\". Leave empty for the networks.")]
+    public string? Label { get; set; }
 }

@@ -34,6 +34,11 @@ namespace Viralt.Infra.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("BrandId"));
 
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)")
+                        .HasColumnName("contact_email");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("created_at");
@@ -59,22 +64,82 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("character varying(7)")
                         .HasColumnName("primary_color");
 
+                    b.Property<bool>("ShowContactEmail")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("show_contact_email");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(260)
                         .HasColumnType("character varying(260)")
                         .HasColumnName("slug");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
                     b.Property<long>("UserId")
                         .HasColumnType("bigint")
                         .HasColumnName("user_id");
 
+                    b.Property<string>("WebsiteUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("website_url");
+
                     b.HasKey("BrandId")
                         .HasName("brands_pkey");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ux_brands_user_slug");
 
                     b.ToTable("brands", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.BrandProfile", b =>
+                {
+                    b.Property<long>("BrandProfileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("brand_profile_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("BrandProfileId"));
+
+                    b.Property<long>("BrandId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("brand_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("label");
+
+                    b.Property<int>("Network")
+                        .HasColumnType("integer")
+                        .HasColumnName("network");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("BrandProfileId")
+                        .HasName("brand_profiles_pkey");
+
+                    b.HasIndex("BrandId", "Network")
+                        .IsUnique()
+                        .HasDatabaseName("ux_brand_profiles_brand_network")
+                        .HasFilter("network <> 99");
+
+                    b.ToTable("brand_profiles", (string)null);
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.Campaign", b =>
@@ -446,6 +511,12 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("unlock_after_points");
+
+                    b.Property<bool>("UseBrandProfile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("use_brand_profile");
 
                     b.HasKey("EntryId")
                         .HasName("campaign_entries_pkey");
@@ -1488,6 +1559,15 @@ namespace Viralt.Infra.Migrations
                         .HasConstraintName("fk_user_brand");
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.BrandProfile", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.Brand", null)
+                        .WithMany("Profiles")
+                        .HasForeignKey("BrandId")
+                        .IsRequired()
+                        .HasConstraintName("fk_brand_profile");
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.Campaign", b =>
                 {
                     b.HasOne("Viralt.Domain.Models.Brand", "Brand")
@@ -1792,6 +1872,8 @@ namespace Viralt.Infra.Migrations
             modelBuilder.Entity("Viralt.Domain.Models.Brand", b =>
                 {
                     b.Navigation("Campaigns");
+
+                    b.Navigation("Profiles");
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.Campaign", b =>

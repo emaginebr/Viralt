@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCamera, faEye, faEyeSlash, faRankingStar, faTag, faTicket } from '@fortawesome/free-solid-svg-icons';
@@ -37,15 +37,18 @@ export interface BasicStepProps {
   onChange: BuilderFieldSetter<BuilderBasicValues>;
   /** Shows the "title required" error (the review was reached without a title). */
   showTitleError: boolean;
+  /** Feature 014: brand selector (`BrandPicker`), the first field of the step (brands.md §6). */
+  brandPicker?: ReactNode;
 }
 
-/** Step 1 "Informações básicas": title, description, campaign type, dates, timezone and password. */
-const BasicStep = ({ values, onChange, showTitleError }: BasicStepProps) => {
+/** Step 1 "Informações básicas": brand, title, description, campaign type, dates, timezone and password. */
+const BasicStep = ({ values, onChange, showTitleError, brandPicker }: BasicStepProps) => {
   const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <>
+      {brandPicker}
       <Input
         label={t('campaignBuilder.basic.title')}
         required

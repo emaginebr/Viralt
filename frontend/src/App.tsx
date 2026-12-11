@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import { AuthProvider } from './Contexts/AuthContext';
 import { ImageProvider } from './Contexts/ImageContext';
+import { BrandProvider } from './Contexts/BrandContext';
 import { CampaignProvider } from './Contexts/CampaignContext';
 import { ClientProvider } from './Contexts/ClientContext';
 import { PrizeProvider } from './Contexts/PrizeContext';
@@ -26,6 +27,8 @@ const RecoveryPage = lazy(() => import('./Pages/RecoveryPage'));
 const ResetPasswordPage = lazy(() => import('./Pages/ResetPasswordPage'));
 const DashboardPage = lazy(() => import('./Pages/DashboardPage'));
 const Error404Page = lazy(() => import('./Pages/Error404Page'));
+const BrandListPage = lazy(() => import('./Pages/BrandListPage'));
+const BrandFormPage = lazy(() => import('./Pages/BrandFormPage'));
 const CampaignSearchPage = lazy(() => import('./Pages/CampaignSearchPage'));
 const CampaignBuilderPage = lazy(() => import('./Pages/CampaignBuilderPage'));
 const CampaignDetailPage = lazy(() => import('./Pages/CampaignDetailPage'));
@@ -38,13 +41,14 @@ const ConfirmParticipantEmailPage = lazy(() => import('./Pages/ConfirmParticipan
 const ConfirmAccountEmailPage = lazy(() => import('./Pages/ConfirmAccountEmailPage'));
 
 /**
- * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Campaign →
- * Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
+ * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Brand →
+ * Campaign → Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
  */
 function App() {
   return (
     <AuthProvider>
       <ImageProvider>
+        <BrandProvider>
         <CampaignProvider>
           <ClientProvider>
             <PrizeProvider>
@@ -59,6 +63,12 @@ function App() {
                             <Route index element={<HomePage />} />
                             {/* Organizer panel: requires a session (RequireAuth → /account/login?returnUrl=) */}
                             <Route element={<RequireAuth />}>
+                              {/* Feature 014: brands of the organizer */}
+                              <Route path="brands">
+                                <Route index element={<BrandListPage />} />
+                                <Route path="new" element={<BrandFormPage />} />
+                                <Route path=":brandId" element={<BrandFormPage />} />
+                              </Route>
                               <Route path="campaigns">
                                 <Route index element={<CampaignSearchPage />} />
                                 <Route path="new" element={<CampaignBuilderPage />} />
@@ -103,6 +113,7 @@ function App() {
             </PrizeProvider>
           </ClientProvider>
         </CampaignProvider>
+        </BrandProvider>
       </ImageProvider>
     </AuthProvider>
   );

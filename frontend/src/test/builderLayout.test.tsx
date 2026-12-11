@@ -52,6 +52,12 @@ vi.mock('../hooks/useAuth', () => {
   };
   return { useAuth: () => auth, default: () => auth };
 });
+// Feature 014: one brand (auto-selected on a new campaign), stable object.
+vi.mock('../hooks/useBrand', async () => {
+  const { createBrandHookMock } = await import('./brandHookMock');
+  const brand = createBrandHookMock();
+  return { useBrand: () => brand, default: () => brand };
+});
 
 /** ResizeObserver that the test drives: `resize(element, width)` notifies its observers. */
 class MockResizeObserver {

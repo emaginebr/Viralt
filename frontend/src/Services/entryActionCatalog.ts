@@ -449,3 +449,78 @@ export const groupByCategory = (actions: EntryActionDefinition[] = ENTRY_ACTION_
 
 /** Icon for an unknown `EntryActionType`. */
 export const DEFAULT_ENTRY_ACTION_ICON: IconDefinition = faStar;
+
+// ---------------------------------------------------------------------------------------------
+// Feature 014: brand target of the tasks (docs/design/brands.md §9.1)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Entry type → brand network (`BrandNetwork` 1–27), used while `GET api/Brand/networks` (whose
+ * `entryTypes` is the source of truth) is not loaded. Instagram (1) covers 2, 52 and the posts 53–56.
+ */
+export const ENTRY_TYPE_BRAND_NETWORK: ReadonlyMap<number, number> = new Map<number, number>([
+  [2, 1], [52, 1], [53, 1], [54, 1], [55, 1], [56, 1],
+  [9, 2], [12, 3], [11, 4], [10, 5], [19, 6], [17, 7], [13, 8], [18, 9], [20, 10], [23, 11],
+  [29, 12], [30, 13], [26, 14], [27, 15], [28, 16], [38, 17], [31, 18], [32, 19], [42, 20],
+  [36, 21], [45, 22], [41, 23], [37, 24], [33, 25], [39, 26], [48, 27],
+]);
+
+/** Instagram follow (2) and visit profile (52): always the brand profile (forced by the API). */
+export const BRAND_PROFILE_FORCED_TYPES: ReadonlySet<number> = new Set<number>([
+  ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW,
+  ENTRY_ACTION_TYPE.INSTAGRAM_VISIT_PROFILE,
+]);
+
+/** Catalog item the brand rules read (`BrandNetworkInfo` of `GET api/Brand/networks` fits). */
+export interface EntryBrandNetwork {
+  network: number;
+  domains: readonly string[];
+  entryTypes: readonly number[];
+  contentUrlHasProfile: boolean;
+}
+
+/**
+ * Brand network of an entry type: the network whose `entryTypes` lists it in the catalog, else the
+ * static map; null for the types without a network (website, extra links, answers…).
+ */
+export const entryTypeBrandNetwork = (entryType: number, networks: readonly EntryBrandNetwork[] = []): number | null => {
+  const fromCatalog = networks.find((item) => item.network !== 99 && item.entryTypes.includes(entryType));
+  if (fromCatalog) return fromCatalog.network;
+  return ENTRY_TYPE_BRAND_NETWORK.get(entryType) ?? null;
+};
+
+/**
+ * How a task points to the brand (brands.md §9.1):
+ * - `network`: profile of the network (default) or a content link of that network (group A);
+ * - `site`: brand website (default) or a content link of the site / extra links (type 1, group B);
+ * - `forcedProfile`: Instagram 2/52, always the brand profile (group C);
+ * - `instagramPost`: Instagram post of the brand (53–56, group D);
+ * - `siteOrLink`: only a content link of the site or an extra link (group E);
+ * - `null`: no URL rule (57 and the answer actions).
+ */
+export type BrandTargetMode = 'network' | 'site' | 'forcedProfile' | 'instagramPost' | 'siteOrLink';
+
+export const brandTargetMode = (entryType: number, networks: readonly EntryBrandNetwork[] = []): BrandTargetMode | null => {
+  if (entryType === ENTRY_ACTION_TYPE.VISIT_PAGE) return 'site';
+  if (BRAND_PROFILE_FORCED_TYPES.has(entryType)) return 'forcedProfile';
+  if (INSTAGRAM_POST_TYPES.has(entryType)) return 'instagramPost';
+  if (entryType === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST) return null;
+  if (entryTypeBrandNetwork(entryType, networks) !== null) return 'network';
+  if (LINK_TYPES.has(entryType) || entryType === ENTRY_ACTION_TYPE.CREATE_YOUR_OWN) return 'siteOrLink';
+  return null;
+};
+
+/** Whether the task can use "Perfil da marca" / "Site da marca" (groups A, B and C). */
+export const supportsBrandProfile = (entryType: number, networks: readonly EntryBrandNetwork[] = []): boolean => {
+  const mode = brandTargetMode(entryType, networks);
+  return mode === 'network' || mode === 'site' || mode === 'forcedProfile';
+};
+
+/** Whether the type always uses the brand profile (Instagram 2 and 52). */
+export const isBrandProfileForced = (entryType: number): boolean => BRAND_PROFILE_FORCED_TYPES.has(entryType);
+
+/** Whether a task uses the brand profile: the choice is on and the type supports it. */
+export const usesBrandProfile = (
+  item: { entryType: number; useBrandProfile?: boolean },
+  networks: readonly EntryBrandNetwork[] = [],
+): boolean => !!item.useBrandProfile && supportsBrandProfile(item.entryType, networks);

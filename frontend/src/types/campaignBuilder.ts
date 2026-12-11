@@ -6,6 +6,8 @@ import type { BgImageMode, BgOverlay } from './campaign';
 
 /** Step "Informações básicas". */
 export interface BuilderBasicValues {
+  /** Brand of the campaign (feature 014): required to save; `null`/missing = not chosen yet. */
+  brandId?: number | null;
   title: string;
   description: string;
   /** `datetime-local` value (empty = not set) */

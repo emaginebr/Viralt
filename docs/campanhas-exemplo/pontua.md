@@ -47,11 +47,33 @@ inventado para o teste e precisa ser trocado antes de qualquer uso real.
 
 ## 2. Dados da campanha
 
+### Marca (criar ou escolher antes da campanha)
+
+Desde a feature 014, toda campanha pertence a uma **marca**, e o logo, o site e os perfis sociais
+vêm dela (veja [`../MARCAS.pt-BR.md`](../MARCAS.pt-BR.md)). Antes do `campaign_create`, use a marca
+**Pontua** da conta (`brand_list`) ou crie-a com `brand_create`:
+
+| Campo (`brand_create`) | Valor | Observação |
+|---|---|---|
+| `name` | `Pontua` | Aparece na página ("por Pontua") e no remetente dos e-mails aos participantes ("Pontua via Viralt") |
+| `logoImage` | chave de `logo.png` (passo 1a) | O logo é da marca, não da campanha (seção 3) |
+| `websiteUrl` | `https://pontua.site` **[real]** | Obrigatório para as tarefas 1 (Baixar o app) e 2 (Ação personalizada), cujos links precisam ser do site da marca |
+| `contactEmail` | *(não enviar)* | Opcional; se informado, vira o reply-to dos e-mails aos participantes |
+| `showContactEmail` | `false` | |
+| `profiles` | `[{ "network": 1, "url": "@pontua.exemplo" }]` **[fictício]** | Instagram da marca, normalizado para `https://www.instagram.com/pontua.exemplo/`. As tarefas 3 (seguir) e 4 (compartilhar post) dependem dele |
+
+Se a marca já existir sem o Instagram ou o site, complete-a com `brand_update` (`profiles` substitui
+a lista inteira: inclua os perfis que já existem). A conta tem limite de marcas (`count`/`max` em
+`brand_list`); criar uma marca nova acima dele falha com `BRAND_LIMIT_REACHED`.
+
+### Campanha
+
 Argumento `campaign` de `campaign_create` (nomes de `CampaignInput` / `CampaignInfo`). As chaves de
-imagem (`logoImage`, `topImage`, `bgImage`) vêm dos uploads do passo 1 do roteiro.
+imagem (`topImage`, `bgImage`) vêm dos uploads do passo 1 do roteiro; o `brandId`, da marca acima.
 
 | Campo | Valor | Observação |
 |---|---|---|
+| `brandId` | id da marca Pontua | **Obrigatório** (`BRAND_REQUIRED` sem ele). Fica fixo depois de publicar ou ter participantes |
 | `title` | `Sorteio Pontua: 12 meses do plano Empresa para a sua equipe` | ≤ 260 caracteres |
 | `slug` | `sorteio-pontua-2027` | Endereço público `/c/sorteio-pontua-2027`. Conferir antes se está livre (passo 0 do roteiro) |
 | `description` | Texto abaixo | **Texto puro**: a página exibe com `whitespace-pre-line` (quebras de linha valem, HTML não é interpretado). Mostra 3 linhas e "Ver mais" |
@@ -72,7 +94,7 @@ imagem (`logoImage`, `topImage`, `bgImage`) vêm dos uploads do passo 1 do rotei
 | `themePrimaryColor` | `#0a5394` | Paleta A (seção 3) |
 | `themeBgColor` | `#f3f6f9` | Paleta A |
 | `themeSecondaryColor` | `#158212` | Gravada e mostrada no painel; a página pública atual não usa (ver seção 9) |
-| `logoImage` | chave de `logo.png` | Seção 3 |
+| `logoImage` | *(não enviar)* | O logo vem da marca; a API não grava logo na campanha nova |
 | `topImage` | chave de `topo.png` | Seção 3 |
 | `bgImage` | chave de `fundo-1.png` | Seção 3 |
 | `bgImageMode` | `1` | Cobrir |
@@ -124,8 +146,11 @@ Fonte: [`paletas.md`](paletas.md) (seção Pontua). Recomendada: **A. Expediente
 | `bgImage` | `pontua/fundo-1.png` | `pontua/fundo-2.png` | `pontua/fundo-1.png` |
 | `bgImageMode` | `1` Cobrir | `3` Fixa ao rolar | `1` Cobrir |
 | `bgOverlay` | `1` Leve | `1` Leve | `2` Médio |
-| `logoImage` | `pontua/logo.png` | `pontua/simbolo.png` | `pontua/logo.png` |
+| `logoImage` **da marca** | `pontua/logo.png` | `pontua/simbolo.png` | `pontua/logo.png` |
 | `topImage` | `pontua/topo.png` | `pontua/topo.png` | `pontua/topo.png` |
+
+- O logo é da **marca**: escolher a paleta B troca o logo da marca Pontua, e isso vale para todas as
+  campanhas dela, não só para esta.
 
 - A paleta A segue a direção "Expediente" do app: fundo claro azulado, um único azul de ação, verde
   só como detalhe.
@@ -138,7 +163,7 @@ Fonte: [`paletas.md`](paletas.md) (seção Pontua). Recomendada: **A. Expediente
 
 | Arquivo | Campo que recebe a chave | Uso |
 |---|---|---|
-| [`pontua/logo.png`](pontua/logo.png) | `logoImage` (campanha) | Logomarca horizontal, fundo transparente, para fundo claro |
+| [`pontua/logo.png`](pontua/logo.png) | `logoImage` (**marca**) | Logomarca horizontal, fundo transparente, para fundo claro |
 | [`pontua/topo.png`](pontua/topo.png) | `topImage` (campanha) | Capa 1200×400; também é a imagem de compartilhamento (`og:image`) |
 | [`pontua/fundo-1.png`](pontua/fundo-1.png) | `bgImage` (campanha) | Fundo: grade de calendário, mostrador e traço verde nas bordas, centro claro |
 | [`pontua/simbolo.png`](pontua/simbolo.png) | `image` (prêmio 0) | Símbolo quadrado no cartão do prêmio principal (na paleta B, também é o logo) |
@@ -160,7 +185,13 @@ Todas devem ser PNG, JPG, GIF ou WEBP com **no máximo 5 MB** (o tipo é detecta
 
 9 tarefas, todas de tipos habilitados (`EntryActionTypes.Enabled`). Argumento `entry` de
 `entry_create` (nomes de `EntryInput` / `CampaignEntryDefinitionInfo`). Campos omitidos ficam com o
-padrão do MCP: `daily: false`, `mandatory: false`, `unlockAfterPoints: 0`, `requireVerification: false`.
+padrão do MCP: `daily: false`, `mandatory: false`, `unlockAfterPoints: 0`, `requireVerification: false`,
+`useBrandProfile: false`.
+
+**Regras da marca** (feature 014, [`../METODOS_DE_PONTUAR.pt-BR.md`](../METODOS_DE_PONTUAR.pt-BR.md#perfil-da-marca--link-de-conteúdo)):
+os links das tarefas 1 e 2 precisam ser do site da marca (`pontua.site`); a tarefa 3 usa o Instagram
+da marca (sem `targetUrl`); o post da tarefa 4 precisa ser do Instagram e a marca precisa ter o perfil
+de Instagram. Fora disso, a API responde `URL_NOT_FROM_BRAND` ou `BRAND_PROFILE_MISSING`.
 
 | `sortOrder` | Tipo (`entryType`) | `title` | `entries` (pontos) | Frequência | `mandatory` | `unlockAfterPoints` |
 |---|---|---|---|---|---|---|
@@ -196,7 +227,8 @@ link é o próprio site, de onde o app é instalado.
   "targetUrl": "https://pontua.site" }
 ```
 
-`https://pontua.site` é o endereço de produção **[real]**.
+`https://pontua.site` é o endereço de produção **[real]** e o site da marca (link de conteúdo aceito
+porque o host é o do `websiteUrl` da marca).
 
 **2 — Ação personalizada (6).** `instructions` obrigatória (≤ 500); `targetUrl` opcional. Honra: o
 participante clica em "Fiz".
@@ -209,17 +241,20 @@ participante clica em "Fiz".
 
 O plano Grátis e o assistente de cadastro são **[reais]**; a ação não é conferida (honra).
 
-**3 — Instagram: seguir perfil (2).** Normalizado para `https://www.instagram.com/pontua.exemplo/`.
+**3 — Instagram: seguir perfil (2).** Usa sempre o **Instagram da marca**
+(`https://www.instagram.com/pontua.exemplo/`): não envie `targetUrl` (a API força
+`useBrandProfile: true` e ignora o link). Marca sem Instagram → `BRAND_PROFILE_MISSING`.
 
 ```json
 { "entryType": 2, "title": "Siga o Pontua no Instagram", "entries": 3, "sortOrder": 3,
-  "targetUrl": "@pontua.exemplo" }
+  "useBrandProfile": true }
 ```
 
-Perfil **[fictício]**.
+Perfil **[fictício]**, cadastrado na marca (seção 2).
 
-**4 — Instagram: compartilhar publicação (56).** `targetUrl` = link de post (`/p/{id}`). Pode ser
-diária (dia-calendário em `America/Sao_Paulo`).
+**4 — Instagram: compartilhar publicação (56).** `targetUrl` = link de post (`/p/{id}`) do
+Instagram; aceito porque a marca tem perfil de Instagram. Pode ser diária (dia-calendário em
+`America/Sao_Paulo`).
 
 ```json
 { "entryType": 56, "title": "Compartilhe o post do sorteio nos stories", "entries": 1, "sortOrder": 4,
@@ -318,23 +353,29 @@ estimados.
 |---|---|---|---|
 | 0a | `entry_types_catalog` | — | Confirmar que 2, 3, 4, 6, 7, 8, 24, 50 e 56 estão habilitados |
 | 0b | `campaign_get` | `slug: "sorteio-pontua-2027"` | Esperado `NOT_FOUND`. Se existir, escolher outro slug |
-| 1a | `image_upload_campaign` | `fileName: "logo.png"`, `contentBase64` de `docs/campanhas-exemplo/pontua/logo.png` | `key` → `logoImage` |
+| 0c | `brand_list` | — | Procurar a marca **Pontua**. Se existir, guardar o `brandId` e conferir logo, site e Instagram; anotar `count`/`max` |
+| 1a | `image_upload_campaign` | `fileName: "logo.png"`, `contentBase64` de `docs/campanhas-exemplo/pontua/logo.png` | `key` → `logoImage` **da marca** (pular se a marca já tiver o logo) |
 | 1b | `image_upload_campaign` | `fileName: "topo.png"`, base64 de `pontua/topo.png` | `key` → `topImage` |
 | 1c | `image_upload_campaign` | `fileName: "fundo-1.png"`, base64 de `pontua/fundo-1.png` | `key` → `bgImage` |
 | 1d | `image_upload_campaign` | `fileName: "simbolo.png"`, base64 de `pontua/simbolo.png` | `key` → `image` do prêmio 0 |
-| 2 | `campaign_create` | `campaign` = todos os campos da seção 2, com as chaves de 1a–1c | `campaignId`, `slug` |
+| 1e | `brand_create` (ou `brand_update`) | Marca da seção 2 (`name`, `logoImage` de 1a, `websiteUrl`, `profiles` com o Instagram). `brand_update` só se a marca já existia sem algum dado | `brandId` |
+| 2 | `campaign_create` | `campaign` = todos os campos da seção 2, com `brandId` de 0c/1e e as chaves de 1b–1c | `campaignId`, `slug` |
 | 3 | `entry_create` ×9 | `campaignId` + cada `entry` da seção 4, na ordem de `sortOrder` (0 a 8) | `entryId` de cada uma |
 | 4 | `prize_create` ×3 | `campaignId`, `title`, `description`, `quantity`, `prizeType`, `couponCode` (só no 2), `image` (só no 0), `sortOrder` | `prizeId` de cada um |
 | 5 | `field_create` | **Pular por padrão** (seção 6) | — |
-| 6 | `campaign_get` + `entries_list` | `campaignId` | Conferir 9 tarefas, 3 prêmios, imagens (`*ImageUrl`), cores, datas e o código `BATEUPONTUA` |
+| 6 | `campaign_get` + `entries_list` | `campaignId` | Conferir a marca (`brand`), 9 tarefas (a 3 com o `targetUrl` resolvido para o Instagram da marca), 3 prêmios, imagens (`*ImageUrl`, logo vindo da marca), cores, datas e o código `BATEUPONTUA` |
 | 7 | **PARAR** | Mostrar o resumo e o link do preview no painel (`/campaigns/{id}`) ao usuário | Aguardar aprovação explícita |
 | 8 | `campaign_set_published` | `campaignId`, `published: true` — **só depois da aprovação do passo 7** | Página pública `/c/sorteio-pontua-2027` |
 
 Observações:
 
-- As chaves de imagem já vão no `campaign_create` (a API valida o dono no `insert`). `campaign_update`
-  só é necessário se algum upload for refeito depois: `campaign_update` com `campaignId` e apenas os
-  campos que mudam (patch), por exemplo `{ "logoImage": "<nova chave>" }`.
+- As chaves de capa e fundo já vão no `campaign_create` (a API valida o dono no `insert`).
+  `campaign_update` só é necessário se algum upload for refeito depois: `campaign_update` com
+  `campaignId` e apenas os campos que mudam (patch), por exemplo `{ "bgImage": "<nova chave>" }`.
+- O logo é trocado na marca: `brand_update` com `{ "logoImage": "<nova chave>" }` (vale para todas as
+  campanhas da marca).
+- Se a conta não tiver o e-mail confirmado, `brand_create` e `campaign_create` falham com
+  `EMAIL_NOT_CONFIRMED`.
 - Se uma tarefa falhar com `400`, corrigir só aquela e repetir o `entry_create` dela; as demais ficam.
 - O MCP recebe imagens em base64 dentro do argumento da chamada; um PNG de alguns MB vira uma string
   grande no contexto do assistente. Se o cliente MCP não suportar, faça o upload das imagens pelo
@@ -346,6 +387,7 @@ Observações:
 
 Marque cada item para aprovar a criação:
 
+- [ ] Marca **Pontua** (nome, logo `logo.png`, site `https://pontua.site` e Instagram `@pontua.exemplo`), criada ou reaproveitada antes da campanha.
 - [ ] Título, slug `sorteio-pontua-2027` e descrição (texto e regras resumidas) estão bons.
 - [ ] Período 25/01/2027 08:00 a 26/02/2027 23:59 (Brasília) e data do aviso aos ganhadores (05/03/2027).
 - [ ] Confirmação de e-mail obrigatória e e-mail de boas-vindas ligado, **com o código `BATEUPONTUA` no texto**.

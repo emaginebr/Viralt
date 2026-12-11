@@ -1,6 +1,7 @@
 /** Campaign Types — Types for the campaign system */
 
 import type { EntryMethod } from './campaignEntry';
+import type { CampaignBrandInfo } from './brand';
 
 /** How the background image is shown (`campaigns.bg_image_mode`, feature 007). */
 export const BG_IMAGE_MODE = { COVER: 1, TILE: 2, FIXED: 3 } as const;
@@ -85,6 +86,16 @@ export interface CampaignInfo {
   bgImageMode?: number | null;
   /** Layer over the background: 0 None, 1 Light, 2 Medium (default), 3 Strong. */
   bgOverlay?: number | null;
+  /**
+   * Read-only (feature 014): brand of the campaign; `null` only for legacy data. REST carries
+   * `{ brandId, name, logoImageUrl }`, GraphQL also the site, the public e-mail and the profiles.
+   */
+  brand?: CampaignBrandInfo | null;
+  /**
+   * Read-only, REST only (feature 014): false once the campaign was published or has participants
+   * (a brand change is refused with 409 `BRAND_CHANGE_NOT_ALLOWED`). Missing = true.
+   */
+  canChangeBrand?: boolean;
 }
 
 /** Data required to create a new campaign (no ID) */
@@ -131,6 +142,7 @@ export interface CampaignInsertInfo {
   fbPixelId: string | null;
   tiktokPixelId: string | null;
   gtmId: string | null;
+  /** Required on insert (400 `BRAND_REQUIRED`); another owner's brand → 404 `BRAND_NOT_FOUND`. */
   brandId: number | null;
   language: string | null;
   /**

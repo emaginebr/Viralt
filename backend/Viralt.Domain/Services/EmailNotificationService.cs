@@ -8,6 +8,7 @@ using Viralt.Domain.Utils;
 using Viralt.DTO.MailerSend;
 using Viralt.DTO.Settings;
 using Viralt.Infra.Interfaces.AppServices;
+using Viralt.Infra.Interfaces.Repository;
 
 namespace Viralt.Domain.Services;
 
@@ -15,6 +16,12 @@ namespace Viralt.Domain.Services;
 /// Transactional e-mails of feature 010 (research R3): fields + links → <see cref="IEmailTemplateService"/>
 /// → <see cref="IMailerSendAppService"/>. Organizer e-mails are always pt; participant e-mails use the
 /// participant's language, then the campaign's, then pt.
+/// <para>
+/// Feature 014 (research R9): participant e-mails of a campaign with a brand are sent as
+/// <c>"{brand} via Viralt"</c> (address = <c>MailerSend__FromEmail</c>), reply to the brand contact
+/// e-mail when it has one, and receive <c>brandName</c>. Legacy campaigns without brand keep the default
+/// sender and an empty <c>brandName</c>.
+/// </para>
 /// </summary>
 public class EmailNotificationService : IEmailNotificationService
 {
@@ -25,6 +32,9 @@ public class EmailNotificationService : IEmailNotificationService
     /// <summary>Organizer e-mails are pt-BR only (data-model "Modelos de e-mail").</summary>
     public const string ORGANIZER_LANGUAGE = "pt";
 
+    /// <summary>Display name of the sender of participant e-mails of a brand: <c>"{brand} via Viralt"</c>.</summary>
+    public const string BRAND_SENDER_FORMAT = "{0} via Viralt";
+
     private const string RECIPIENT_USER = "usuário";
     private const string RECIPIENT_CLIENT = "participante";
 
@@ -32,17 +42,20 @@ public class EmailNotificationService : IEmailNotificationService
     private readonly IMailerSendAppService _mailerSendAppService;
     private readonly FrontendSetting _frontendSetting;
     private readonly ILogger<EmailNotificationService> _logger;
+    private readonly IBrandRepository<Brand> _brandRepository;
 
     public EmailNotificationService(
         IEmailTemplateService templateService,
         IMailerSendAppService mailerSendAppService,
         IOptions<FrontendSetting> frontendSetting,
-        ILogger<EmailNotificationService> logger = null)
+        ILogger<EmailNotificationService> logger = null,
+        IBrandRepository<Brand> brandRepository = null)
     {
         _templateService = templateService;
         _mailerSendAppService = mailerSendAppService;
         _frontendSetting = frontendSetting?.Value ?? new FrontendSetting();
         _logger = logger ?? NullLogger<EmailNotificationService>.Instance;
+        _brandRepository = brandRepository;
     }
 
     public Task<bool> SendAccountWelcomeAsync(User user, string confirmationCode) =>
@@ -84,8 +97,8 @@ public class EmailNotificationService : IEmailNotificationService
             }));
 
     public Task<bool> SendParticipantConfirmationAsync(Client client, Campaign campaign, string confirmationCode) =>
-        TrySendAsync(EmailTemplateIds.PARTICIPANT_CONFIRM_EMAIL, RECIPIENT_CLIENT, client?.ClientId, () => BuildMail(
-            EmailTemplateIds.PARTICIPANT_CONFIRM_EMAIL, ParticipantLanguage(client, campaign), client.Email, client.Name,
+        TrySendAsync(EmailTemplateIds.PARTICIPANT_CONFIRM_EMAIL, RECIPIENT_CLIENT, client?.ClientId, () => BuildParticipantMail(
+            EmailTemplateIds.PARTICIPANT_CONFIRM_EMAIL, campaign, ParticipantLanguage(client, campaign), client.Email, client.Name,
             new Dictionary<string, string>
             {
                 ["name"] = client.Name,
@@ -94,8 +107,8 @@ public class EmailNotificationService : IEmailNotificationService
             }));
 
     public Task<bool> SendParticipantWelcomeAsync(Client client, Campaign campaign, string confirmationCode) =>
-        TrySendAsync(EmailTemplateIds.PARTICIPANT_WELCOME, RECIPIENT_CLIENT, client?.ClientId, () => BuildMail(
-            EmailTemplateIds.PARTICIPANT_WELCOME, ParticipantLanguage(client, campaign), client.Email, client.Name,
+        TrySendAsync(EmailTemplateIds.PARTICIPANT_WELCOME, RECIPIENT_CLIENT, client?.ClientId, () => BuildParticipantMail(
+            EmailTemplateIds.PARTICIPANT_WELCOME, campaign, ParticipantLanguage(client, campaign), client.Email, client.Name,
             new Dictionary<string, string>
             {
                 ["name"] = client.Name,
@@ -114,8 +127,8 @@ public class EmailNotificationService : IEmailNotificationService
 
     public Task<bool> SendFriendInviteAsync(Client inviter, Campaign campaign, string friendEmail) =>
         // Logged by the inviter id: the friend's e-mail never goes to the log.
-        TrySendAsync(EmailTemplateIds.FRIEND_INVITE, RECIPIENT_CLIENT, inviter?.ClientId, () => BuildMail(
-            EmailTemplateIds.FRIEND_INVITE, ParticipantLanguage(inviter, campaign), friendEmail, null,
+        TrySendAsync(EmailTemplateIds.FRIEND_INVITE, RECIPIENT_CLIENT, inviter?.ClientId, () => BuildParticipantMail(
+            EmailTemplateIds.FRIEND_INVITE, campaign, ParticipantLanguage(inviter, campaign), friendEmail, null,
             new Dictionary<string, string>
             {
                 ["inviterName"] = inviter.Name?.Trim(),
@@ -140,7 +153,7 @@ public class EmailNotificationService : IEmailNotificationService
     {
         try
         {
-            var mail = BuildMail(EmailTemplateIds.WINNER_NOTIFICATION, ParticipantLanguage(client, campaign),
+            var mail = BuildParticipantMail(EmailTemplateIds.WINNER_NOTIFICATION, campaign, ParticipantLanguage(client, campaign),
                 client.Email, client.Name,
                 new Dictionary<string, string>
                 {
@@ -201,6 +214,36 @@ public class EmailNotificationService : IEmailNotificationService
         };
     }
 
+    /// <summary>
+    /// Participant e-mail of <paramref name="campaign"/>: <c>brandName</c> added to the fields (empty
+    /// without brand), sender name <c>"{brand} via Viralt"</c> and reply-to = brand contact e-mail.
+    /// </summary>
+    private MailerInfo BuildParticipantMail(string templateId, Campaign campaign, string language, string toEmail,
+        string toName, IDictionary<string, string> fields)
+    {
+        var brand = ResolveBrand(campaign);
+        var brandName = brand?.Name?.Trim() ?? string.Empty;
+        fields["brandName"] = brandName;
+
+        var mail = BuildMail(templateId, language, toEmail, toName, new Dictionary<string, string>(fields));
+        if (brandName.Length > 0)
+        {
+            // Address null: MailerSendAppService fills MailerSend__FromEmail (verified domain).
+            mail.From = new MailerRecipientInfo { Email = null, Name = SafeName(string.Format(BRAND_SENDER_FORMAT, brandName), null) };
+            if (!string.IsNullOrWhiteSpace(brand.ContactEmail))
+                mail.ReplyTo = new MailerRecipientInfo { Email = brand.ContactEmail.Trim(), Name = SafeName(brandName, null) };
+        }
+        return mail;
+    }
+
+    /// <summary>Brand of the campaign (loaded navigation or by id); null for legacy campaigns without brand.</summary>
+    private Brand ResolveBrand(Campaign campaign)
+    {
+        if (campaign?.Brand != null)
+            return campaign.Brand;
+        return campaign?.BrandId is long brandId && _brandRepository != null ? _brandRepository.GetById(brandId) : null;
+    }
+
     private static string OrganizerPlainText(string text) =>
         (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
 
@@ -212,7 +255,7 @@ public class EmailNotificationService : IEmailNotificationService
     private static string SafeName(string name, string email)
     {
         var clean = (name ?? string.Empty).Replace("<", string.Empty).Replace(">", string.Empty).Trim();
-        return clean.Length == 0 ? email.Trim() : clean;
+        return clean.Length == 0 ? email?.Trim() : clean;
     }
 
     private static string ParticipantLanguage(Client client, Campaign campaign) =>

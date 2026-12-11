@@ -20,6 +20,7 @@ public class CampaignPublishTests
     private const long Owner = 1;
     private const long OtherOwner = 2;
     private const long CampaignId = 100;
+    private const long BrandId = 9;
 
     private readonly Mock<ICampaignRepository<Campaign>> _campaignRepo = new();
     private readonly Mock<IBrandRepository<Brand>> _brandRepo = new();
@@ -31,6 +32,8 @@ public class CampaignPublishTests
         _campaignRepo.Setup(r => r.Insert(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _campaignRepo.Setup(r => r.Update(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _entryRepo.Setup(r => r.ListEntries(It.IsAny<long>())).Returns(new List<CampaignEntry>());
+        // Feature 014: every new campaign belongs to a brand of its owner.
+        _brandRepo.Setup(r => r.GetById(BrandId)).Returns(new Brand { BrandId = BrandId, UserId = Owner, Name = "Marca" });
         _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
     }
 
@@ -45,7 +48,7 @@ public class CampaignPublishTests
                 .ToList());
 
     private static CampaignInfo Dto(bool isPublished) =>
-        new() { CampaignId = CampaignId, Title = "Campanha", Slug = "campanha", IsPublished = isPublished };
+        new() { CampaignId = CampaignId, Title = "Campanha", Slug = "campanha", IsPublished = isPublished, BrandId = BrandId };
 
     [Fact]
     public void Insert_ShouldThrowValidation_WhenCampaignIsCreatedPublished()

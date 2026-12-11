@@ -144,6 +144,12 @@ const CampaignSearchPage = () => {
                     >
                         {campaign.title}
                     </Link>
+                    {/* Feature 014: the brand of the campaign. */}
+                    {campaign.brand?.name && (
+                        <span className="block truncate text-xs font-normal text-muted-foreground">
+                            {t('public.brand.by', { brand: campaign.brand.name })}
+                        </span>
+                    )}
                     {campaign.slug && (
                         <span className="block font-mono text-xs font-normal text-muted-foreground">/c/{campaign.slug}</span>
                     )}

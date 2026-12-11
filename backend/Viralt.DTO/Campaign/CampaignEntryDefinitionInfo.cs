@@ -51,8 +51,20 @@ public class CampaignEntryDefinitionInfo
     [JsonPropertyName("requireVerification")]
     public bool RequireVerification { get; set; }
 
+    /// <summary>
+    /// Target of the entry. With <see cref="UseBrandProfile"/> it is ignored on input (stored null) and,
+    /// on read, resolved from the brand profile of the entry network (or the brand website for VisitPage).
+    /// </summary>
     [JsonPropertyName("targetUrl")]
     public string TargetUrl { get; set; }
+
+    /// <summary>
+    /// Feature 014 (research R3): the entry points to the brand profile of its network (or the brand
+    /// website for VisitPage) instead of a URL of its own. Always true for Instagram follow/visit profile
+    /// (2, 52) in campaigns with a brand; false = content link, which must belong to the brand.
+    /// </summary>
+    [JsonPropertyName("useBrandProfile")]
+    public bool UseBrandProfile { get; set; }
 
     [JsonPropertyName("externalProvider")]
     public string ExternalProvider { get; set; }

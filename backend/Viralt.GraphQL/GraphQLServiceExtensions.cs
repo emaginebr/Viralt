@@ -28,6 +28,10 @@ public static class GraphQLServiceExtensions
             // Computed image URLs (feature 007), shared by the Admin and Public queries.
             .AddTypeExtension<CampaignImageExtension>()
             .AddTypeExtension<PrizeImageExtension>()
+            // Feature 014: public brand of the campaign and targets resolved from the brand profiles.
+            .AddTypeExtension<CampaignBrandExtension>()
+            .AddDataLoader<BrandByIdDataLoader>()
+            .AddDataLoader<BrandByCampaignDataLoader>()
             .ModifyPagingOptions(opt =>
             {
                 opt.MaxPageSize = 50;

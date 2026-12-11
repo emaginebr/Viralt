@@ -484,7 +484,15 @@ const PublicCampaignPage = () => {
                 {campaign.title.charAt(0).toUpperCase()}
               </span>
             )}
-            <span className="truncate font-display text-lg font-bold">{campaign.title}</span>
+            {/* Feature 014 (brands.md §10.1): "por {marca}" under the title. */}
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-display text-lg font-bold">{campaign.title}</span>
+              {campaign.brand?.name && (
+                <span className="truncate text-xs text-muted-foreground">
+                  {t('public.brand.by', { brand: campaign.brand.name })}
+                </span>
+              )}
+            </span>
           </div>
           <LanguageSelect />
         </div>

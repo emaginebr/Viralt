@@ -68,10 +68,13 @@ const fullCampaign = (): CampaignInfo => ({
   fbPixelId: null,
   tiktokPixelId: null,
   gtmId: null,
-  brandId: null,
+  brandId: 1,
   language: 'pt',
   bgImageMode: 1,
   bgOverlay: 2,
+  // Feature 014: published campaign, brand fixed.
+  brand: { brandId: 1, name: 'Pontua', logoImageUrl: null },
+  canChangeBrand: false,
 });
 
 const savedEntry = (): EntryMethod => ({
@@ -138,6 +141,12 @@ vi.mock('../hooks/useAuth', () => {
     loadProfile: vi.fn(async () => ({ sucesso: true, mensagem: null, erros: null, status: 200 })),
   };
   return { useAuth: () => auth, default: () => auth };
+});
+// Feature 014: the campaign's brand (its site is the one of the saved "Visitar página" task).
+vi.mock('../hooks/useBrand', async () => {
+  const { createBrandHookMock, makeBrand } = await import('./brandHookMock');
+  const brand = createBrandHookMock([makeBrand({ websiteUrl: 'https://example.com' })]);
+  return { useBrand: () => brand, default: () => brand };
 });
 
 const STEPS = ['basic', 'entries', 'prizes', 'login', 'appearance', 'settings', 'review'];
@@ -217,6 +226,8 @@ describe('CampaignBuilderPage edit: fields hidden by GraphQL', () => {
       welcomeEmailBody: 'Olá! Obrigado por participar.',
       slug: 'sorteio-de-verao',
       isPublished: true,
+      // Feature 014: the brand goes back unchanged.
+      brandId: 1,
       totalEntries: 120,
       totalParticipants: 35,
       viewCount: 900,

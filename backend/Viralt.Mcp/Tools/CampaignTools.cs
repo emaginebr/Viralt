@@ -10,6 +10,9 @@ namespace Viralt.Mcp.Tools;
 [McpServerToolType]
 public sealed class CampaignTools : ToolBase
 {
+    /// <summary>Same code as the API (feature 014): a campaign without brand.</summary>
+    public const string BRAND_REQUIRED = "BRAND_REQUIRED";
+
     public CampaignTools(ViraltApiClient api, ILogger<CampaignTools> logger) : base(api, logger)
     {
     }
@@ -84,17 +87,22 @@ public sealed class CampaignTools : ToolBase
     });
 
     [McpServerTool(Name = "campaign_create", Title = "Create campaign", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a campaign as a draft (not published). Only title is required; defaults: giveaway type (entryType 1), status 2, name and e-mail required, 1 winner. " +
+    [Description("Creates a campaign as a draft (not published). Required: title and brandId (the brand of the campaign: get it with brand_list or create it with brand_create; " +
+                 "without it the tool answers BRAND_REQUIRED, a brand of another account answers BRAND_NOT_FOUND). The logo, website and social profiles shown on the page come from the brand. " +
+                 "Defaults: giveaway type (entryType 1), status 2, name and e-mail required, 1 winner. " +
                  "Then add entry methods (entry_create), prizes (prize_create) and publish with campaign_set_published. Returns the created campaign (with campaignId and slug). " +
                  "Requires a confirmed account e-mail: otherwise the API refuses with code EMAIL_NOT_CONFIRMED (403); ask the user to confirm the e-mail " +
                  "(link sent on sign-up, or resend it in the Viralt panel) and try again.")]
     public Task<CallToolResult> CampaignCreate(
-        [Description("Campaign fields. title is required.")] CampaignInput campaign,
+        [Description("Campaign fields. title and brandId are required.")] CampaignInput campaign,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         if (campaign == null)
             throw ViraltApiException.InvalidArgument("campaign is required.");
         RequireText(campaign.Title, "campaign.title");
+        if (campaign.BrandId is null or <= 0)
+            throw new ViraltApiException(BRAND_REQUIRED,
+                "campaign.brandId is required: every campaign belongs to a brand. Use brand_list to get the brandId, or brand_create to create a brand.");
 
         var defaults = new JsonObject
         {
@@ -128,7 +136,9 @@ public sealed class CampaignTools : ToolBase
 
     [McpServerTool(Name = "campaign_update", Title = "Update campaign", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
     [Description("Changes a campaign (patch): send only the fields to change; the tool reads the current campaign and saves it whole. " +
-                 "Use campaign_set_published to publish/unpublish. Returns the saved campaign.")]
+                 "Use campaign_set_published to publish/unpublish. The brand (brandId) can change only while the campaign is not published and has no participants " +
+                 "(otherwise BRAND_CHANGE_NOT_ALLOWED); its tasks must fit the new brand (BRAND_PROFILE_MISSING / URL_NOT_FROM_BRAND). " +
+                 "The logo belongs to the brand (brand_update), not to the campaign. Returns the saved campaign.")]
     public Task<CallToolResult> CampaignUpdate(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         [Description("Fields to change; omitted fields keep their value. Use an empty string to clear a text field.")] CampaignInput changes,
@@ -207,7 +217,8 @@ public sealed class CampaignTools : ToolBase
     internal static JsonObject ToRequestBody(JsonObject campaign)
     {
         var body = (JsonObject)campaign.DeepClone();
-        body.Without("logoImageUrl", "topImageUrl", "bgImageUrl")
+        // brand / canChangeBrand are read-only summaries of GET api/Campaign/get (feature 014).
+        body.Without("logoImageUrl", "topImageUrl", "bgImageUrl", "brand", "canChangeBrand")
             .NumberToString("entryType", "1")
             .NormalizeDates("startTime", "endTime")
             .Default("bgImageMode", 1)

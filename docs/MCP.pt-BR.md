@@ -1,6 +1,6 @@
 # Servidor MCP e tokens de acesso
 
-> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 42 ferramentas, limites, erros, logs e a regra de manutenção.
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 47 ferramentas (inclusive as de marcas), limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-10
@@ -24,7 +24,7 @@
 
 ## O que é
 
-O **servidor MCP** (Model Context Protocol) deixa o organizador operar a própria conta do Viralt a partir de assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou qualquer cliente MCP): criar e editar campanhas, tarefas, prêmios e campos do formulário, enviar imagens, consultar números e participantes, moderar envios, sortear e avisar ganhadores.
+O **servidor MCP** (Model Context Protocol) deixa o organizador operar a própria conta do Viralt a partir de assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou qualquer cliente MCP): criar e editar marcas, campanhas, tarefas, prêmios e campos do formulário, enviar imagens, consultar números e participantes, moderar envios, sortear e avisar ganhadores.
 
 - O acesso é feito por um **token de acesso pessoal** (`vrt_pat_…`), criado pelo organizador em **Conta > Tokens de acesso** (`/account/access-tokens`).
 - Toda ferramenta age **em nome do dono do token**, com as mesmas regras, validações, códigos de erro e limites do painel. Registro de outro organizador responde "não encontrado".
@@ -194,7 +194,7 @@ Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
 
 ## Ferramentas
 
-São **42 ferramentas**. Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+São **47 ferramentas** (42 da feature 013 e as 5 de marcas da feature 014). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
 
 Convenções:
 
@@ -213,19 +213,35 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 | `dashboard_get_analytics` | L | Totais da conta: campanhas ativas, participantes e pontos | GraphQL `dashboardAnalytics` |
 | `campaign_get_analytics` | L | Números de uma campanha: participantes, pontos, visualizações, conversão e indicações | GraphQL `campaignAnalytics` (+ `campaignById`) |
 
+### Marcas
+
+Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)). Antes de `campaign_create`, pegue o `brandId` com `brand_list` ou crie a marca com `brand_create`. A conta tem um limite de marcas (`count` e `max` em `brand_list`; padrão 10, `Brands__MaxPerUser`); campanhas são ilimitadas.
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `brand_list` | L | Marcas da conta (logo, site, e-mail de contato, perfis, `campaignCount`), mais `count` e `max`. A descrição traz o catálogo de redes | `GET api/Brand/list` |
+| `brand_get` | L | Marca completa por `brandId` | `GET api/Brand/get/{id}` |
+| `brand_create` | E | Cria uma marca (`name` obrigatório; `logoImage`, `websiteUrl`, `contactEmail`, `showContactEmail`, `profiles [{ network, url, label }]` opcionais). Exige e-mail da conta confirmado; recusa acima do limite (`BRAND_LIMIT_REACHED`) | `POST api/Brand/insert` |
+| `brand_update` | E | Altera a marca (patch: lê a marca, mescla e salva inteira). `profiles`, quando enviado, **substitui** a lista (inclua os que ficam). A mudança vale para todas as campanhas da marca | `GET api/Brand/get/{id}` + `POST api/Brand/update` |
+| `brand_delete` | D | Exclui uma marca **sem campanhas** (e o logo), liberando a vaga do limite. Com campanhas → `BRAND_HAS_CAMPAIGNS` | `DELETE api/Brand/delete/{id}` |
+
+- **Redes** (`network`): 1 Instagram, 2 Facebook, 3 X, 4 TikTok, 5 YouTube, 6 LinkedIn, 7 Threads, 8 Pinterest, 9 Twitch, 10 Telegram, 11 Discord, 12 Spotify, 13 SoundCloud, 14 Bluesky, 15 Kick, 16 Reddit, 17 Snapchat, 18 Tumblr, 19 Medium, 20 Substack, 21 Patreon, 22 Vimeo, 23 Bandcamp, 24 Steam, 25 Etsy, 26 eBay, 27 Goodreads; **99** = link extra com rótulo (até 10). Um perfil por rede, no domínio da rede.
+- **Logo**: envie antes com `image_upload_campaign` e passe a `key` em `logoImage`.
+- `GET api/Brand/networks` (catálogo estático) não tem ferramenta: fica em `ToolRouteMap.Excluded`, porque o catálogo já vai nas descrições.
+
 ### Campanhas
 
 | Ferramenta | Tipo | O que faz | Chamada na API |
 |---|---|---|---|
 | `campaigns_list` | L | Lista as campanhas, mais recentes primeiro, com filtros `search` e `status` | GraphQL `campaigns` |
-| `campaign_get` | L | Campanha completa por `campaignId` ou `slug`, com tarefas, campos e prêmios | GraphQL `campaignById` / `campaignBySlug` |
-| `campaign_create` | E | Cria uma campanha não publicada (só `title` é obrigatório). Exige e-mail da conta confirmado | `POST api/Campaign/insert` |
-| `campaign_update` | E | Altera a campanha (patch) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
+| `campaign_get` | L | Campanha completa por `campaignId` ou `slug`, com tarefas, campos, prêmios, `brandId` e `brand` | GraphQL `campaignById` / `campaignBySlug` |
+| `campaign_create` | E | Cria uma campanha não publicada. Obrigatórios: `title` e **`brandId`** (sem ele, o MCP recusa com `BRAND_REQUIRED` antes de chamar a API; marca inexistente ou de outra conta → `NOT_FOUND`, o `404` `BRAND_NOT_FOUND` da API). Exige e-mail da conta confirmado. O logo vem da marca | `POST api/Campaign/insert` |
+| `campaign_update` | E | Altera a campanha (patch). Aceita `brandId`: a troca só é permitida enquanto a campanha não está publicada e não tem participantes (`BRAND_CHANGE_NOT_ALLOWED`) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
 | `campaign_set_published` | E | Publica ou despublica (publicar exige ao menos uma tarefa) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
 | `campaign_duplicate` | E | Cria uma cópia não publicada ("(Copy)", slug novo, contadores zerados). Exige e-mail da conta confirmado | `POST api/Campaign/duplicate/{id}` |
 | `campaign_delete` | D | Exclui a campanha e as imagens dela | `DELETE api/Campaign/delete/{id}` |
 
-**E-mail confirmado para criar.** Se o e-mail da conta dona do token não estiver confirmado (`users.email_confirmed_at` nulo), `campaign_create` e `campaign_duplicate` falham com `EMAIL_NOT_CONFIRMED` (a API responde `403` com a mensagem "Confirme seu e-mail para criar campanhas."). A API lê a confirmação no banco a cada chamada, então a criação volta a funcionar logo depois que o organizador abre o link, sem trocar de token. Trocar o e-mail da conta zera a confirmação. As demais ferramentas (`campaign_update`, `campaign_set_published`, `campaign_delete` etc.) continuam liberadas. O MCP não reenvia o link: `resend-confirmation` exige a sessão do painel (veja [Rotas que exigem a sessão do painel](#rotas-que-exigem-a-sessão-do-painel)); `account_get_profile` mostra se o e-mail está confirmado. Detalhes em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#criar-campanha-exige-e-mail-confirmado).
+**E-mail confirmado para criar.** Se o e-mail da conta dona do token não estiver confirmado (`users.email_confirmed_at` nulo), `campaign_create`, `campaign_duplicate` e `brand_create` falham com `EMAIL_NOT_CONFIRMED` (a API responde `403` com a mensagem "Confirme seu e-mail para criar campanhas."). A API lê a confirmação no banco a cada chamada, então a criação volta a funcionar logo depois que o organizador abre o link, sem trocar de token. Trocar o e-mail da conta zera a confirmação. As demais ferramentas (`campaign_update`, `campaign_set_published`, `campaign_delete` etc.) continuam liberadas. O MCP não reenvia o link: `resend-confirmation` exige a sessão do painel (veja [Rotas que exigem a sessão do painel](#rotas-que-exigem-a-sessão-do-painel)); `account_get_profile` mostra se o e-mail está confirmado. Detalhes em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#criar-campanha-exige-e-mail-confirmado).
 
 ### Tarefas (métodos de pontuar)
 
@@ -233,8 +249,10 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 |---|---|---|---|
 | `entry_types_catalog` | L | Tipos de tarefa habilitados, campos exigidos por tipo, únicos e diários | Estático no MCP (`EntryActionTypes.Enabled`, de `Viralt.DTO`) |
 | `entries_list` | L | Tarefas da campanha na ordem salva, com `stats` (aprovados/pendentes/recusados) e o código secreto, como no painel | `GET api/CampaignEntry/list/{campaignId}` |
-| `entry_create` | E | Adiciona uma tarefa (`entryType`, `title`, `entries` + campos do tipo) | `POST api/CampaignEntry/insert` (+ `list`) |
-| `entry_update` | E | Altera uma tarefa (patch) | `GET api/CampaignEntry/list/{campaignId}` + `POST api/CampaignEntry/update` |
+| `entry_create` | E | Adiciona uma tarefa (`entryType`, `title`, `entries` + campos do tipo, `useBrandProfile`) | `POST api/CampaignEntry/insert` (+ `list`) |
+| `entry_update` | E | Altera uma tarefa (patch; aceita `useBrandProfile`) | `GET api/CampaignEntry/list/{campaignId}` + `POST api/CampaignEntry/update` |
+
+**Perfil da marca × link de conteúdo (feature 014).** `useBrandProfile: true` faz a tarefa usar o perfil da marca da campanha na rede do tipo (ou o site da marca, no tipo 1 Visitar página); sem o perfil na marca, a API responde `BRAND_PROFILE_MISSING` (cadastre-o com `brand_update`). Seguir perfil (2) e Visitar perfil (52) do Instagram sempre usam o perfil da marca. Com `useBrandProfile: false`, o `targetUrl` precisa pertencer à marca (site, perfil da rede ou link extra); senão, `URL_NOT_FROM_BRAND`. `entries_list` devolve o `targetUrl` já resolvido. Regras completas em [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#tarefas-perfil-da-marca--link-de-conteúdo).
 | `entries_reorder` | E | Define a ordem (`[{ entryId, sortOrder }]`) | `POST api/CampaignEntry/reorder` |
 | `entry_delete` | D | Exclui uma tarefa | `DELETE api/CampaignEntry/delete/{id}` |
 
@@ -259,7 +277,7 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 
 | Ferramenta | Tipo | O que faz | Chamada na API |
 |---|---|---|---|
-| `image_upload_campaign` | E | Envia uma imagem (`fileName` + `contentBase64`; JPG, PNG, GIF ou WEBP, até 5 MB, tipo pelo conteúdo) e devolve `key` e `url`. A `key` vai nos campos de imagem da campanha ou do prêmio | `POST api/Image/campaign` (multipart) |
+| `image_upload_campaign` | E | Envia uma imagem (`fileName` + `contentBase64`; JPG, PNG, GIF ou WEBP, até 5 MB, tipo pelo conteúdo) e devolve `key` e `url`. A `key` vai nos campos de imagem da campanha (capa e fundo), do prêmio ou no `logoImage` da marca (`brand_create`/`brand_update`) | `POST api/Image/campaign` (multipart) |
 
 ### Participantes
 
@@ -307,7 +325,7 @@ As duas são escopadas ao dono: registro de outro organizador ou inexistente res
 
 ### Fora do MCP
 
-`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
+`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `GET api/Brand/networks` (catálogo estático, já descrito nas ferramentas), `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
 
 ---
 
@@ -337,7 +355,9 @@ Toda falha volta como resultado com `isError: true`, texto `"{code}: {mensagem}"
 | `UPSTREAM_ERROR` | `5xx` da API ou falha de rede, sem detalhes |
 | `RATE_LIMITED`, `TOO_MANY_INVALID_TOKENS` | Limites acima |
 | `INVALID_ARGUMENT`, `FILE_TOO_LARGE` | Validação feita no próprio MCP (parâmetro ausente, base64 inválido, arquivo grande) |
-| `EMAIL_NOT_CONFIRMED` | `403` da API em `campaign_create` e `campaign_duplicate`: o e-mail da conta ainda não foi confirmado. O organizador precisa abrir o link de confirmação (reenvio pelo painel) e tentar de novo, sem trocar de token |
+| `EMAIL_NOT_CONFIRMED` | `403` da API em `campaign_create`, `campaign_duplicate` e `brand_create`: o e-mail da conta ainda não foi confirmado. O organizador precisa abrir o link de confirmação (reenvio pelo painel) e tentar de novo, sem trocar de token |
+| `BRAND_REQUIRED` | `campaign_create` sem `brandId` (recusado no próprio MCP) |
+| Códigos de marca da API | `BRAND_LIMIT_REACHED`, `INVALID_BRAND_PROFILE`, `BRAND_HAS_CAMPAIGNS`, `BRAND_PROFILE_IN_USE` (com as campanhas em `erros`), `BRAND_CHANGE_NOT_ALLOWED`, `BRAND_PROFILE_MISSING`, `URL_NOT_FROM_BRAND`. Veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#códigos-de-erro) |
 | Códigos da API | Passam sem mudança: os mesmos do painel, por exemplo os do validador de tarefas, `SUBMISSION_PENDING`, `INVALID_SURVEY`, `EXPIRES_AT_INVALID` |
 
 ---
@@ -414,4 +434,5 @@ O serviço `viralt-mcp` do `docker-compose.yml` publica `${MCP_PORT:-5100}:8080`
 | Aviso de expiração | `backend/Viralt.API/Services/AccessTokenExpiryNoticeService.cs` |
 | Tela "Tokens de acesso" | `frontend/src/Pages/AccessTokenPage/` (design em `docs/design/access-tokens.md`) |
 | Container e cluster | `backend/Viralt.Mcp/Dockerfile`, `docker-compose.yml`, `deploy/k8s/viralt/ingress-stream.yaml` |
-| Especificação | `specs/013-mcp-server/` |
+| Ferramentas de marca | `backend/Viralt.Mcp/Tools/BrandTools.cs` (feature 014, [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)) |
+| Especificação | `specs/013-mcp-server/`; delta das marcas em `specs/014-brands/contracts/mcp-tools.md` |

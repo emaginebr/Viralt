@@ -1,13 +1,13 @@
 {{#name}}You are in, {{name}}!{{/name}}{{^name}}You are in!{{/name}}
 
-You are taking part in {{campaignTitle}}.
+You are taking part in {{campaignTitle}}{{#brandName}} by {{brandName}}{{/brandName}}.
 {{#confirmLink}}
 CONFIRM YOUR EMAIL TO START EARNING POINTS
 This campaign only counts points from people who confirmed their email. Open the link below:
 {{confirmLink}}
 The link is valid for 24 hours and can be used only once.
 {{/confirmLink}}
-Message from the campaign organizer:
+{{#brandName}}Message from {{brandName}}{{/brandName}}{{^brandName}}Message from the campaign organizer{{/brandName}}:
 {{bodyText}}
 
 Your referral link

@@ -7,6 +7,7 @@ import type { EntryMethod } from '../types/campaignEntry';
 import { getApiUrl, getHeaders, handleUnauthorized, readApiError } from './apiHelpers';
 import { graphqlQuery, GRAPHQL_ADMIN } from './graphqlClient';
 import { parseSurveyData } from './entrySurvey';
+import { CAMPAIGN_BRAND_FIELDS, toCampaignBrand } from './brandTarget';
 
 const API_BASE = `${getApiUrl()}/api/Campaign`;
 
@@ -68,6 +69,9 @@ const CAMPAIGN_FIELDS = `
   bgImageUrl
   bgImageMode
   bgOverlay
+  brand {
+    ${CAMPAIGN_BRAND_FIELDS}
+  }
 `;
 
 /** Entry action fields of admin `campaignById { campaignEntries }` (contracts/entry-methods-api.md §3). */
@@ -90,6 +94,7 @@ const CAMPAIGN_ENTRY_FIELDS = `
   minPreviousCampaigns
   surveyData
   minMentions
+  useBrandProfile
 `;
 
 /** Fields of CampaignInfo that the GraphQL schema hides. */
@@ -120,6 +125,8 @@ interface CampaignEntryNode {
   surveyData?: string | null;
   /** Feature 011: tag friends (55) minimum */
   minMentions?: number | null;
+  /** Feature 014: brand profile (`targetUrl` already resolved) */
+  useBrandProfile?: boolean | null;
 }
 
 /** `campaignById` item: the campaign plus its entry actions. */
@@ -151,6 +158,8 @@ const toEntryMethod = (node: CampaignEntryNode, campaignId: number): EntryMethod
   survey: parseSurveyData(node.surveyData) ?? undefined,
   // Feature 011 (Instagram).
   minMentions: node.minMentions ?? undefined,
+  // Feature 014.
+  useBrandProfile: node.useBrandProfile ?? undefined,
 });
 
 /** Entry actions of a `campaignById` node, sorted by `sortOrder` (ties keep the entryId order). */
@@ -186,26 +195,34 @@ const toNumberOrNull = (value: string | number | null | undefined): number | nul
 };
 
 /** GraphQL node → CampaignInfo (hidden fields become null: not readable through GraphQL). */
-const fromNode = (node: CampaignNode): CampaignInfo => ({
-  ...node,
-  userId: null,
-  password: null,
-  geoCountries: null,
-  welcomeEmailSubject: null,
-  welcomeEmailBody: null,
-});
+const fromNode = (node: CampaignNode): CampaignInfo => {
+  const campaign: CampaignInfo = {
+    ...node,
+    userId: null,
+    password: null,
+    geoCountries: null,
+    welcomeEmailSubject: null,
+    welcomeEmailBody: null,
+  };
+  // Feature 014: normalized brand (only when the query brought it).
+  if ('brand' in node) campaign.brand = toCampaignBrand(node.brand, node.brandId ?? null);
+  return campaign;
+};
 
-/** REST DTO → CampaignInfo (`entryType` back to a number). */
-const fromDto = (dto: CampaignDto): CampaignInfo => ({
-  ...dto,
-  entryType: toNumberOrNull(dto.entryType),
-});
+/** REST DTO → CampaignInfo (`entryType` back to a number, brand normalized). */
+const fromDto = (dto: CampaignDto): CampaignInfo => {
+  const campaign: CampaignInfo = { ...dto, entryType: toNumberOrNull(dto.entryType) };
+  if ('brand' in dto) campaign.brand = toCampaignBrand(dto.brand, dto.brandId ?? null);
+  return campaign;
+};
 
 /** Builds the full REST body: every DTO field, with `entryType` as a string and counters preserved. */
 const toRequestBody = (data: CampaignInsertInfo | CampaignUpdateInfo, campaignId: number): CampaignRequestBody => {
   const update = data as Partial<CampaignUpdateInfo>;
+  // Feature 014: `brand` and `canChangeBrand` are read-only (the brand goes by `brandId`).
+  const { brand: _brand, canChangeBrand: _canChangeBrand, ...fields } = data as CampaignInsertInfo & Partial<Pick<CampaignInfo, 'brand' | 'canChangeBrand'>>;
   return {
-    ...data,
+    ...fields,
     campaignId,
     userId: data.userId ?? 0,
     // 1 = Sorteio, same default as the `campaigns.entry_type` column (1..4, see CampaignStatusBadge).

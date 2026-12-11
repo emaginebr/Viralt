@@ -61,7 +61,7 @@ vi.mock('react-i18next', async () => {
 });
 
 const projectName = import.meta.env.VITE_PROJECT_NAME || 'Viralt';
-const NAV_LABELS = ['layout.nav.dashboard', 'layout.nav.campaigns', 'layout.nav.newCampaign', 'layout.nav.accessTokens'];
+const NAV_LABELS = ['layout.nav.dashboard', 'layout.nav.brands', 'layout.nav.campaigns', 'layout.nav.newCampaign', 'layout.nav.accessTokens'];
 const GROUP_LABELS = ['layout.groups.campaigns', 'layout.groups.account'];
 
 const signIn = (): void => {
@@ -131,6 +131,27 @@ describe('Collapsible panel sidebar', () => {
     // The page stays inside the panel shell (sidebar still rendered).
     expect(document.getElementById(PANEL_SIDEBAR_ID)).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'layout.nav.dashboard' })).not.toHaveAttribute('aria-current');
+  }, 20000);
+
+  it('lists "Marcas" in the "Campanhas" group before "Campanhas" and marks it active on /brands', async () => {
+    const sidebar = await renderPanel();
+    const nav = within(sidebar).getByRole('navigation', { name: 'layout.mainNav' });
+
+    const campaignsList = within(nav).getByRole('list', { name: 'layout.groups.campaigns' });
+    const labels = within(campaignsList).getAllByRole('link').map((item) => item.textContent);
+    expect(labels).toEqual([
+      'layout.nav.dashboard', 'layout.nav.brands', 'layout.nav.campaigns', 'layout.nav.newCampaign',
+    ]);
+
+    const link = within(campaignsList).getByRole('link', { name: 'layout.nav.brands' });
+    expect(link).toHaveAttribute('href', '/brands');
+    expect(link).not.toHaveAttribute('aria-current');
+
+    await userEvent.setup().click(link);
+    await waitFor(() => expect(link).toHaveAttribute('aria-current', 'page'), { timeout: 10000 });
+    // The brands page is a panel page (sidebar still rendered) and "Campanhas" is not active.
+    expect(document.getElementById(PANEL_SIDEBAR_ID)).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'layout.nav.campaigns' })).not.toHaveAttribute('aria-current');
   }, 20000);
 
   it('collapses to the mark + icons, keeps accessible names and persists the state', async () => {

@@ -14,6 +14,14 @@ public static partial class ApiRoutes
 
     public const string AUTH_ME = "api/auth/me";
 
+    public const string BRAND_LIST = "api/Brand/list";
+    public const string BRAND_GET = "api/Brand/get/{id}";
+    public const string BRAND_INSERT = "api/Brand/insert";
+    public const string BRAND_UPDATE = "api/Brand/update";
+    public const string BRAND_DELETE = "api/Brand/delete/{id}";
+    /// <summary>Static catalog of networks: not called by a tool (in <c>ToolRouteMap.Excluded</c>).</summary>
+    public const string BRAND_NETWORKS = "api/Brand/networks";
+
     public const string CAMPAIGN_GET = "api/Campaign/get/{id}";
     public const string CAMPAIGN_INSERT = "api/Campaign/insert";
     public const string CAMPAIGN_UPDATE = "api/Campaign/update";

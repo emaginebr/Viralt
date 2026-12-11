@@ -12,7 +12,13 @@ public interface ICampaignRepository<TModel> where TModel : class
 
     /// <summary>
     /// True when the stored image value is still used by any campaign (logo, cover or background)
-    /// or any prize, of any organizer. Guards the deletion of shared keys (e.g. duplicated campaigns).
+    /// or any prize or brand logo (feature 014), of any organizer. Guards the deletion of shared keys (e.g. duplicated campaigns).
     /// </summary>
     bool IsImageReferenced(string imageKey);
+
+    /// <summary>True when the campaign has at least one participant (feature 014: the brand is then fixed).</summary>
+    bool HasParticipants(long campaignId);
+
+    /// <summary>Ids of the campaigns of the organizer that have at least one participant (one query).</summary>
+    IReadOnlySet<long> ListIdsWithParticipants(long userId);
 }

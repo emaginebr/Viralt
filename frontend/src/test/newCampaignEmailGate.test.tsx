@@ -49,6 +49,12 @@ vi.mock('../hooks/useCampaign', () => ({ useCampaign: () => mocks.campaign }));
 vi.mock('../hooks/usePrize', () => ({ usePrize: () => mocks.prize }));
 vi.mock('../hooks/useCampaignEntry', () => ({ useCampaignEntry: () => mocks.entry }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => mocks.auth, default: () => mocks.auth }));
+// Feature 014: one brand (auto-selected on a new campaign), stable object.
+vi.mock('../hooks/useBrand', async () => {
+  const { createBrandHookMock } = await import('./brandHookMock');
+  const brand = createBrandHookMock();
+  return { useBrand: () => brand, default: () => brand };
+});
 
 // The 403 test needs a publishable form: the review has no pendings.
 vi.mock('../Pages/CampaignBuilderPage/formState', async (importOriginal) => ({

@@ -13,13 +13,14 @@
 
 ## Visão geral
 
-**Viralt** é uma plataforma de campanhas virais para marcas, criadores de conteúdo e empresas: sorteios, concursos, ações de engajamento e widgets embarcáveis, inspirada no SweepWidget. O organizador cria a campanha no painel, define os **métodos de pontuar** (tarefas que dão pontos ao participante), publica a página pública (`/c/:slug`) ou o widget (`/widget/:slug`), acompanha os participantes e sorteia os ganhadores.
+**Viralt** é uma plataforma de campanhas virais para marcas, criadores de conteúdo e empresas: sorteios, concursos, ações de engajamento e widgets embarcáveis, inspirada no SweepWidget. O organizador cadastra suas **marcas** (logo, site, e-mail e perfis nas redes sociais), cria campanhas ilimitadas em cada marca, define os **métodos de pontuar** (tarefas que dão pontos ao participante), publica a página pública (`/c/:slug`) ou o widget (`/widget/:slug`), acompanha os participantes e sorteia os ganhadores.
 
 ### Fluxo de criação de campanha
 
 ```mermaid
 flowchart LR
-    s1["1. Informações básicas"] --> s2["2. Métodos de pontuar"]
+    m(["Marca<br/>(cadastrada antes)"]) --> s1
+    s1["1. Informações básicas<br/>(escolha da marca)"] --> s2["2. Métodos de pontuar"]
     s2 --> s3["3. Prêmios"]
     s3 --> s4["4. Login<br/>(opcional)"]
     s4 --> s5["5. Aparência<br/>(opcional)"]
@@ -27,7 +28,7 @@ flowchart LR
     s6 --> s7["7. Revisar e publicar"]
 ```
 
-Os passos opcionais podem ser pulados (valem os padrões). Em todos os passos, um preview mostra a página pública como o participante vai vê-la, sem gravar nada. A publicação exige título, ao menos um método de pontuar válido e, em sorteios, ao menos um prêmio. Detalhes em [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md).
+Os passos opcionais podem ser pulados (valem os padrões). Em todos os passos, um preview mostra a página pública como o participante vai vê-la, sem gravar nada. A publicação exige marca, título, ao menos um método de pontuar válido e, em sorteios, ao menos um prêmio. Detalhes em [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) e [`docs/MARCAS.pt-BR.md`](docs/MARCAS.pt-BR.md).
 
 O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, GraphQL com HotChocolate) e um frontend **React 18 + TypeScript** (Vite 6, Tailwind CSS 4). A produção roda no cluster Kubernetes da emagine.
 
@@ -35,15 +36,16 @@ O projeto tem uma API **.NET 8** (Clean Architecture, EF Core 9, PostgreSQL, Gra
 
 ## 🚀 Funcionalidades
 
-- 🎯 **Construtor de campanhas em 7 passos** - Informações básicas → Métodos de pontuar → Prêmios → Login (opcional) → Aparência (opcional) → Configurações (opcional) → Revisar e publicar, com preview da página pública ao lado do formulário (ou em tela cheia no celular)
+- 🏢 **Marcas** - item "Marcas" no menu do painel. A marca guarda nome, logo, site, e-mail de contato (opcionalmente público) e um perfil por rede social (27 redes) mais até 10 links extras (App Store, avaliação…). Toda campanha pertence a uma marca e mostra os dados atuais dela na página pública e no widget; a conta tem até **10 marcas** (`Brands__MaxPerUser`) e campanhas ilimitadas. Tarefas de perfil usam o perfil da marca e links de conteúdo precisam ser do site ou dos perfis dela (`URL_NOT_FROM_BRAND`), então uma marca não serve para várias empresas. A marca só troca em campanha não publicada e sem participantes; marca com campanhas não pode ser excluída. E-mails aos participantes saem como "{marca} via Viralt", com resposta para o e-mail da marca. As contas existentes ganharam uma marca na migração, sem mudar as páginas. Veja [`docs/MARCAS.pt-BR.md`](docs/MARCAS.pt-BR.md)
+- 🎯 **Construtor de campanhas em 7 passos** - Informações básicas (com a escolha da marca) → Métodos de pontuar → Prêmios → Login (opcional) → Aparência (opcional) → Configurações (opcional) → Revisar e publicar, com preview da página pública ao lado do formulário (ou em tela cheia no celular)
 - ✅ **Métodos de pontuar** - o participante ganha pontos cumprindo tarefas; cada ponto é uma entrada no sorteio e soma no ranking. Cada tarefa tem rótulo, pontos, diária, obrigatória e desbloqueio após N pontos, com as regras garantidas pelo servidor. Das 57 ações do catálogo, 55 estão disponíveis: 35 de link (Visitar página, Facebook, YouTube, TikTok, Discord, Spotify e outras redes e plataformas, por sistema de honra), 5 com resposta (código secreto conferido no servidor, pergunta bônus, ação personalizada, carteira de criptomoedas e adicionar à agenda), 6 do nível 3 (indicar amigos com pontos automáticos e limite opcional, assinar a newsletter com consentimento, enviar arquivo e compra manual com moderação do organizador, pesquisa de até 10 perguntas e bônus de fidelidade) 2 de e-mail (confirmar e-mail por link e convidar amigos por e-mail, com pontos por convite enviado) e 7 do Instagram (seguir perfil, visitar perfil, curtir, comentar, marcar amigos, compartilhar e publicar post), cada uma com frequência coerente (seguir, curtir, comentar e marcar amigos só uma vez); o participante toca em "Abrir no Instagram", depois em "Já fiz", e os pontos entram na hora (sistema de honra). O Instagram não informa quem segue, curtiu ou compartilhou, então a verificação automática fica para o futuro. Só Shopify e WooCommerce continuam "Em breve". Publicar exige ao menos uma tarefa. Veja [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md)
-- 🖼️ **Upload de imagens** - logo, capa (também usada como `og:image`), imagem de fundo e imagem de cada prêmio são enviadas como arquivo (JPG, PNG, GIF ou WEBP, até 5 MB, tipo detectado pelo conteúdo), sem campo de link. O fundo tem modo (Cobrir, Repetir em mosaico, Fixa ao rolar) e camada (Nenhuma, Leve, Média, Forte), com o conteúdo sempre sobre superfícies sólidas. Arquivos trocados ou removidos são apagados do S3 ao salvar. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
+- 🖼️ **Upload de imagens** - logo (da marca), capa (também usada como `og:image`), imagem de fundo e imagem de cada prêmio são enviadas como arquivo (JPG, PNG, GIF ou WEBP, até 5 MB, tipo detectado pelo conteúdo), sem campo de link. O fundo tem modo (Cobrir, Repetir em mosaico, Fixa ao rolar) e camada (Nenhuma, Leve, Média, Forte), com o conteúdo sempre sobre superfícies sólidas. Arquivos trocados ou removidos são apagados do S3 ao salvar. Veja [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md)
 - 📱 **Página pública compacta** - `/c/:slug` em uma coluna abaixo de 896 px e em duas colunas a partir daí (escolhidas pela largura do contêiner da página): inscrição ou progresso e tarefas à esquerda; prêmios, ranking (ou ganhadores, com a campanha encerrada) e termos à direita. As tarefas são linhas compactas com o estado de cada uma (disponível, concluída, bloqueada, aguardando obrigatória, em análise, recusada); as que têm formulário abrem como acordeão, as concluídas são agrupadas e, no celular, uma barra fixa leva à inscrição ou à próxima tarefa. Uma página com 9 tarefas e 5 prêmios caiu de 5215 para 2149 px no celular e de 5031 para 1333 px no desktop. O ícone de olho no painel abre a página. Veja [`docs/design/campaign-page-layout.md`](docs/design/campaign-page-layout.md)
 - 👥 **Participantes e indicação** - inscrição pela página pública, pontos por tarefa cumprida e link de indicação `?ref=` com o código público do participante (a indicação só pontua pela tarefa "Indicar amigos"; não há mais ponto fixo). Na lista de participantes, o organizador vê as respostas de cada um (pergunta bônus, código secreto, carteira e pesquisa) e exporta em CSV quem assinou a newsletter
 - 🛡️ **Moderação** - aba Envios na lista de participantes: o organizador abre o arquivo ou comprovante (guardado com ACL privada e servido só por proxy autenticado), aprova ou recusa com motivo; os pontos entram só na aprovação e a recusa permite reenviar. Cada tarefa mostra quantos concluíram, estão pendentes ou foram recusados
 - 🏆 **Sorteio de ganhadores** - seleção e notificação por e-mail (MailerSend)
-- 🤖 **Servidor MCP e tokens de acesso** - o organizador opera a conta por assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou outro cliente MCP) com 42 ferramentas: campanhas, tarefas, campos, prêmios, imagens, participantes, moderação, sorteio e números. O acesso é por token pessoal (`vrt_pat_…`) criado em Conta > Tokens de acesso, com expiração de 1 hora a 366 dias, até 10 ativos, revogação imediata e aviso por e-mail 7 dias antes de expirar. A tela ensina a conectar cada assistente. O MCP roda em container próprio (`viralt-mcp`), sem banco e sem secrets, como cliente da API: mesmas regras, mesmos erros e só os dados do dono do token. Veja [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md)
-- ✉️ **E-mails transacionais** - 9 e-mails montados a partir de modelos versionados (`backend/Viralt.Infra/EmailTemplates/`, HTML + texto, pt/en/es): boas-vindas e confirmação da conta, redefinição de senha, aviso de senha alterada, confirmação de e-mail e boas-vindas do participante, convite de amigo, aviso ao ganhador e aviso de token de acesso perto de expirar. Links de confirmação de 24 h e uso único (só o hash fica no banco). Sem o e-mail confirmado, o organizador não cria campanhas nem as duplica (duplicar existe só pela API/MCP), com `403` `EMAIL_NOT_CONFIRMED`; editar, publicar, excluir e o resto continuam liberados, e o painel mostra o aviso com reenvio. Trocar o e-mail volta a exigir a confirmação. A opção "Exigir confirmação de e-mail" da campanha recusa tarefas até o participante confirmar e adia a indicação até o amigo confirmar. Limites de envio por IP, por participante e por conta; falha do provedor nunca derruba cadastro, inscrição nem troca de senha. Pré-visualização dos modelos só em Development. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md)
+- 🤖 **Servidor MCP e tokens de acesso** - o organizador opera a conta por assistentes de IA (Claude Code, Claude Desktop, Cursor, VS Code ou outro cliente MCP) com 47 ferramentas: marcas, campanhas, tarefas, campos, prêmios, imagens, participantes, moderação, sorteio e números. O acesso é por token pessoal (`vrt_pat_…`) criado em Conta > Tokens de acesso, com expiração de 1 hora a 366 dias, até 10 ativos, revogação imediata e aviso por e-mail 7 dias antes de expirar. A tela ensina a conectar cada assistente. O MCP roda em container próprio (`viralt-mcp`), sem banco e sem secrets, como cliente da API: mesmas regras, mesmos erros e só os dados do dono do token. Veja [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md)
+- ✉️ **E-mails transacionais** - 9 e-mails montados a partir de modelos versionados (`backend/Viralt.Infra/EmailTemplates/`, HTML + texto, pt/en/es): boas-vindas e confirmação da conta, redefinição de senha, aviso de senha alterada, confirmação de e-mail e boas-vindas do participante, convite de amigo, aviso ao ganhador e aviso de token de acesso perto de expirar. Links de confirmação de 24 h e uso único (só o hash fica no banco). E-mails aos participantes de campanhas com marca saem como "{marca} via Viralt", com reply-to no e-mail de contato da marca. Sem o e-mail confirmado, o organizador não cria marcas nem campanhas, nem as duplica (duplicar existe só pela API/MCP), com `403` `EMAIL_NOT_CONFIRMED`; editar, publicar, excluir e o resto continuam liberados, e o painel mostra o aviso com reenvio. Trocar o e-mail volta a exigir a confirmação. A opção "Exigir confirmação de e-mail" da campanha recusa tarefas até o participante confirmar e adia a indicação até o amigo confirmar. Limites de envio por IP, por participante e por conta; falha do provedor nunca derruba cadastro, inscrição nem troca de senha. Pré-visualização dos modelos só em Development. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md)
 - 📊 **Painel** - dashboard com métricas das campanhas
 - 🔐 **Contas de organizador** - cadastro com confirmação de e-mail (exigida para criar campanhas), login, edição de perfil, troca e recuperação de senha, com JWT Bearer. Cada organizador vê só as próprias campanhas
 - 🌐 **Idiomas** - português, inglês e espanhol (pt, en, es)
@@ -169,9 +171,10 @@ O frontend chama a API na mesma origem: no cluster, o Ingress envia `/api`, `/gr
 | [`frontend/README.md`](frontend/README.md) | Detalhes do frontend: scripts, variáveis, estrutura e build |
 | [`docs/design/README.md`](docs/design/README.md) | Design system "Viralt — noite em ascensão" (tema escuro, paleta da logo, Fredoka + Figtree) |
 | [`docs/METODOS_DE_PONTUAR.pt-BR.md`](docs/METODOS_DE_PONTUAR.pt-BR.md) | Métodos de pontuar: campos, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) de e-mail (confirmar e-mail e convidar amigos) e do Instagram (sistema de honra com "Abrir no Instagram" + "Já fiz"), regras de cumprimento, mapa de complexidade do catálogo, respostas, envios e exportação para o organizador e fluxo de criação em 7 passos |
-| [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md) | Servidor MCP e tokens de acesso: arquitetura, tokens, como conectar cada assistente, as 42 ferramentas, limites, erros, logs e regra de manutenção |
+| [`docs/MARCAS.pt-BR.md`](docs/MARCAS.pt-BR.md) | Marcas: conceito, limite por conta, dados, perfis por rede e links extras, perfil da marca × link de conteúdo nas tarefas, troca e exclusão, página pública, e-mails, migração, endpoints, códigos de erro e MCP |
+| [`docs/MCP.pt-BR.md`](docs/MCP.pt-BR.md) | Servidor MCP e tokens de acesso: arquitetura, tokens, como conectar cada assistente, as 47 ferramentas, limites, erros, logs e regra de manutenção |
 | [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md) | E-mails transacionais: os 9 modelos, pasta de modelos e como editar, links e validade, confirmação da conta e do participante, campanha que exige confirmação, convites por e-mail, limites de envio, falhas do provedor e configuração |
-| [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md) | Upload de imagens da campanha: formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, modo e camada do fundo |
+| [`docs/IMAGENS.pt-BR.md`](docs/IMAGENS.pt-BR.md) | Upload de imagens (logo da marca, capa, fundo, prêmio): formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, modo e camada do fundo |
 | [`docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md`](docs/ESPECIFICACAO_SWEEPWIDGET_CLONE.md) | Especificação funcional da plataforma |
 | [`deploy/k8s/README.md`](deploy/k8s/README.md) | Deploy e operação no cluster Kubernetes |
 | [`specs/004-constitution-transition/a11y.md`](specs/004-constitution-transition/a11y.md) | Auditoria de acessibilidade do painel |
@@ -200,6 +203,7 @@ Preencha o `.env`. As principais variáveis são:
 | `API_PORT`, `APP_PORT`, `VITE_API_URL` | — | Portas publicadas e URL da API usada no build do frontend |
 | `MCP_PORT` | — | Porta publicada do servidor MCP (padrão `5100`) |
 | `MCP_PUBLIC_URL` | `Mcp__PublicUrl` | Endereço do MCP mostrado na tela "Tokens de acesso" (padrão `http://localhost:5100/mcp`) |
+| `BRANDS_MAX_PER_USER` | `Brands__MaxPerUser` | Limite de marcas por conta (padrão `10`) |
 
 ### Configuração da API (`appsettings` ou variáveis de ambiente)
 
@@ -212,6 +216,7 @@ Preencha o `.env`. As principais variáveis são:
 | `Cors__AllowedOrigins` | Lista de origens liberadas no CORS (`Cors__AllowedOrigins__0`, `__1`...) |
 | `Database__MigrateOnStartup` | Aplica as migrations no startup (padrão `false`; `true` no cluster) |
 | `Mcp__PublicUrl` | Endereço público do servidor MCP, devolvido por `GET api/AccessToken/settings` (produção: `https://viralt.site/mcp`) |
+| `Brands__MaxPerUser` | Máximo de marcas por conta, igual para todas (padrão `10`; no cluster, no configmap da API). Veja [`docs/MARCAS.pt-BR.md`](docs/MARCAS.pt-BR.md#limite-de-marcas) |
 | `MailerSend__ApiToken`, `MailerSend__FromEmail`, `MailerSend__FromName`, `MailerSend__ApiUrl` | E-mail. Sem o token, o envio falha no primeiro uso. Veja [`docs/EMAILS.pt-BR.md`](docs/EMAILS.pt-BR.md#configuração) |
 | `S3__BucketName`, `S3__Prefix`, `S3__Region`, `S3__ServiceUrl`, `S3__PublicBaseUrl`, `S3__AccessKey`, `S3__SecretKey` | Armazenamento (bucket real do DigitalOcean Spaces em todos os ambientes; só as chaves variam). Sem as chaves, o upload falha no primeiro uso (`502`, causa no log) |
 
@@ -270,7 +275,7 @@ Configure `Jwt:Secret` (32 bytes ou mais) no `appsettings.Development.json` loca
 
 ### Seed de desenvolvimento
 
-Com `ASPNETCORE_ENVIRONMENT=Development`, a API cria dados de exemplo: a conta `demo@viralt.local` (senha `Demo1234!`) e a campanha publicada `demo`, com prêmios, métodos de pontuar "Visitar página", participantes, um envio e um ganhador.
+Com `ASPNETCORE_ENVIRONMENT=Development`, a API cria dados de exemplo: a conta `demo@viralt.local` (senha `Demo1234!`), uma marca ("Demo", com site e perfil de Instagram) e a campanha publicada `demo` nessa marca, com prêmios, métodos de pontuar "Visitar página", participantes, um envio e um ganhador.
 
 ```bash
 cd backend
@@ -337,7 +342,20 @@ sequenceDiagram
 | POST | `/api/auth/confirm-email` | Confirma o e-mail da conta com o código do link (`200` / `400`) | Não |
 | POST | `/api/auth/resend-confirmation` | Reenvia o link de confirmação (1/min e 5/h por conta) | Sim |
 
-As demais rotas autenticadas (campanhas, ações, campos, prêmios, ganhadores, participantes, envios e o GraphQL admin) só retornam recursos do organizador logado. Um recurso de outro dono responde `404`.
+As demais rotas autenticadas (marcas, campanhas, ações, campos, prêmios, ganhadores, participantes, envios e o GraphQL admin) só retornam recursos do organizador logado. Um recurso de outro dono responde `404`.
+
+### Marcas
+
+| Método | Rota | Descrição | Auth |
+|---|---|---|---|
+| GET | `/api/Brand/list` | Marcas do organizador, com `count` e `max` (limite) | Sim |
+| GET | `/api/Brand/get/{id}` | Uma marca | Sim |
+| POST | `/api/Brand/insert` | Cria (`BRAND_LIMIT_REACHED`, `INVALID_BRAND_PROFILE`, `403 EMAIL_NOT_CONFIRMED`) | Sim |
+| POST | `/api/Brand/update` | Salva a marca inteira (`409 BRAND_PROFILE_IN_USE` com as campanhas afetadas) | Sim |
+| DELETE | `/api/Brand/delete/{id}` | Exclui marca sem campanhas (`409 BRAND_HAS_CAMPAIGNS`) | Sim |
+| GET | `/api/Brand/networks` | Catálogo de redes: domínios, tipos de tarefa e se o link de conteúdo contém o perfil | Sim |
+
+`POST /api/Campaign/insert` exige `brandId` (`BRAND_REQUIRED`); trocar a marca de campanha publicada ou com participantes responde `409` `BRAND_CHANGE_NOT_ALLOWED`. Detalhes em [`docs/MARCAS.pt-BR.md`](docs/MARCAS.pt-BR.md).
 
 ### Tokens de acesso pessoais (MCP)
 

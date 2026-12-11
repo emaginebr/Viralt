@@ -26,7 +26,7 @@ public sealed class EntryTools : ToolBase
 
     [McpServerTool(Name = "entries_list", Title = "List entry methods", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the entry methods (tasks) of a campaign in their saved order, with every field (including the private secret code " +
-                 "entryValue of type 8, as in the panel) and stats { approved, pending, rejected } of the completions. Paged.")]
+                 "entryValue of type 8, as in the panel; targetUrl already resolved from the brand when useBrandProfile is true) and stats { approved, pending, rejected } of the completions. Paged.")]
     public Task<CallToolResult> EntriesList(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         [Description("Items to skip (default 0).")] int? skip = null,
@@ -42,8 +42,11 @@ public sealed class EntryTools : ToolBase
 
     [McpServerTool(Name = "entry_create", Title = "Create entry method", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Adds an entry method (task) to a campaign. Required: entry.entryType, entry.title and entry.entries (points), plus the fields " +
-                 "the type requires (see entry_types_catalog). Example: { entryType: 1, title: \"Visit our site\", entries: 5, targetUrl: \"https://example.com\" }. " +
-                 "Returns the saved entry method.")]
+                 "the type requires (see entry_types_catalog). Tasks that point to a profile or page of the company use the campaign brand: " +
+                 "useBrandProfile: true takes the brand profile of the task network (or the brand website for visit page) — Instagram follow/visit profile (2, 52) always do; " +
+                 "if the brand lacks it the API answers BRAND_PROFILE_MISSING (add it with brand_update). A content link (useBrandProfile false, targetUrl) must belong to the brand " +
+                 "(website domain, extra link or registered profile/network), otherwise URL_NOT_FROM_BRAND. " +
+                 "Example: { entryType: 1, title: \"Visit our site\", entries: 5, useBrandProfile: true }. Returns the saved entry method.")]
     public Task<CallToolResult> EntryCreate(
         [Description("Campaign id (from campaigns_list).")] long campaignId,
         [Description("Entry method fields.")] EntryInput entry,
@@ -86,7 +89,9 @@ public sealed class EntryTools : ToolBase
     });
 
     [McpServerTool(Name = "entry_update", Title = "Update entry method", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
-    [Description("Changes an entry method (patch): send only the fields to change; the tool reads the current entry method and saves it whole. Returns the saved entry method.")]
+    [Description("Changes an entry method (patch): send only the fields to change; the tool reads the current entry method and saves it whole. " +
+                 "useBrandProfile switches between the brand profile and a content link of the brand (errors BRAND_PROFILE_MISSING / URL_NOT_FROM_BRAND, see entry_create). " +
+                 "Returns the saved entry method.")]
     public Task<CallToolResult> EntryUpdate(
         [Description("Campaign id the entry method belongs to (from campaigns_list).")] long campaignId,
         [Description("Entry method id (from entries_list or campaign_get).")] long entryId,

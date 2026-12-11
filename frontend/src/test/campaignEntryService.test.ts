@@ -58,6 +58,8 @@ describe('campaignEntryService', () => {
       referralLimit: null, minPreviousCampaigns: null, survey: null,
       // Feature 011: Instagram field (`null` outside the tag-friends action); no requireVerification.
       minMentions: null,
+      // Feature 014: content link unless the task uses the brand profile.
+      useBrandProfile: false,
     });
     expect(result.sucesso).toBe(true);
     expect(result.entryMethod).toMatchObject({ entryId: 45, unlockAfterPoints: 5, icon: 'visit-page' });

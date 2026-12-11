@@ -149,6 +149,7 @@ public class CampaignToolsTests
         var result = await _sut.CampaignCreate(new CampaignInput
         {
             Title = "Nova",
+            BrandId = 3,
             EndTime = "2026-12-31T20:00:00-03:00",
             EntryType = 2
         });
@@ -161,6 +162,7 @@ public class CampaignToolsTests
         body["entryType"]!.GetValue<string>().Should().Be("2");
         body["endTime"]!.GetValue<string>().Should().Be("2026-12-31T23:00:00");
         body["userId"]!.GetValue<long>().Should().Be(0);
+        body["brandId"]!.GetValue<long>().Should().Be(3);
     }
 
     [Fact]
@@ -175,7 +177,7 @@ public class CampaignToolsTests
     {
         _h.Api.On("POST", "api/Campaign/insert", HttpStatusCode.BadRequest, """{"sucesso":false,"code":"SLUG_TAKEN","mensagem":"Slug em uso"}""");
 
-        var result = await _sut.CampaignCreate(new CampaignInput { Title = "x", Slug = "dup" });
+        var result = await _sut.CampaignCreate(new CampaignInput { Title = "x", Slug = "dup", BrandId = 3 });
 
         McpHarness.ErrorCode(result).Should().Be("SLUG_TAKEN");
         McpHarness.Text(result).Should().Be("SLUG_TAKEN: Slug em uso");
@@ -190,7 +192,7 @@ public class CampaignToolsTests
     {
         _h.Api.On("POST", "api/Campaign/insert", HttpStatusCode.Forbidden, EMAIL_NOT_CONFIRMED_BODY);
 
-        var result = await _sut.CampaignCreate(new CampaignInput { Title = "Nova" });
+        var result = await _sut.CampaignCreate(new CampaignInput { Title = "Nova", BrandId = 3 });
 
         result.IsError.Should().BeTrue();
         McpHarness.ErrorCode(result).Should().Be("EMAIL_NOT_CONFIRMED");

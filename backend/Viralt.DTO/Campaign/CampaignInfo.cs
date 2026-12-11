@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -87,6 +87,10 @@ namespace Viralt.DTO.Campaign
         [JsonPropertyName("themeFont")]
         public string ThemeFont { get; set; }
 
+        /// <summary>
+        /// Legacy logo of the campaign (feature 014, research R5): kept on read, ignored on insert/update.
+        /// The logo now belongs to the brand.
+        /// </summary>
         [JsonPropertyName("logoImage")]
         public string LogoImage { get; set; }
 
@@ -152,7 +156,10 @@ namespace Viralt.DTO.Campaign
         [JsonPropertyName("bgOverlay")]
         public int BgOverlay { get; set; } = (int)Campaign.BgOverlay.Medium;
 
-        /// <summary>Read-only: public URL resolved from <see cref="LogoImage"/> (key or legacy link); null when empty.</summary>
+        /// <summary>
+        /// Read-only: public URL of the logo shown on the page — the legacy campaign logo
+        /// (<see cref="LogoImage"/>) when it exists, otherwise the brand logo (feature 014, research R5); null when none.
+        /// </summary>
         [JsonPropertyName("logoImageUrl")]
         public string LogoImageUrl { get; set; }
 
@@ -163,5 +170,20 @@ namespace Viralt.DTO.Campaign
         /// <summary>Read-only: public URL resolved from <see cref="BgImage"/> (background); null when empty.</summary>
         [JsonPropertyName("bgImageUrl")]
         public string BgImageUrl { get; set; }
+
+        /// <summary>
+        /// Read-only (feature 014): summary of the campaign brand (<c>brandId</c>, <c>name</c>,
+        /// <c>logoImageUrl</c>); null only for legacy campaigns without brand. Ignored on insert/update
+        /// (the brand is chosen by <see cref="BrandId"/>).
+        /// </summary>
+        [JsonPropertyName("brand")]
+        public CampaignBrandInfo Brand { get; set; }
+
+        /// <summary>
+        /// Read-only (feature 014, FR-010): true while the brand can still be changed (campaign not
+        /// published and without participants). The builder locks the brand selector when false.
+        /// </summary>
+        [JsonPropertyName("canChangeBrand")]
+        public bool CanChangeBrand { get; set; }
     }
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faArrowRight, faRocket, faSpinner } from '@fortawesome/free-solid-svg-icons';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useCampaign } from '../../hooks/useCampaign';
@@ -19,8 +19,16 @@ import { ApiError, getSessionUserId } from '../../Services/apiHelpers';
 import { useAuth } from '../../hooks/useAuth';
 import EmailConfirmationBanner from '../../Components/EmailConfirmationBanner';
 import EmailRequiredNotice from './EmailRequiredNotice';
-import { hasEntryMethodErrors } from '../../Services/entryMethodValidation';
+import { hasEntryMethodErrors, type EntryMethodErrorCode } from '../../Services/entryMethodValidation';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
+import {
+  brandTargetMode, entryTypeBrandNetwork, isBrandProfileForced, usesBrandProfile,
+} from '../../Services/entryActionCatalog';
+import { brandProfileUrl, toEntryBrandContext, type EntryBrandState } from '../../Services/brandTarget';
+import { brandErrorMessage } from '../../Services/brandErrors';
+import { brandNetworkName } from '../../Components/BrandNetworkTile';
+import BrandPicker, { BRAND_PICKER_ID, type BrandMissingProfiles } from './steps/BrandPicker';
+import { selectedCampaignBrand, useBuilderBrands } from './useBuilderBrands';
 import type { PrizeInfo, PrizeInsertInfo } from '../../types/prize';
 import type { ImageValue } from '../../types/image';
 import EntriesStep from './steps/EntriesStep';
@@ -57,6 +65,17 @@ let prizeKeyCounter = 0;
 
 /** Refusal of `POST api/Campaign/insert` (403) while the organizer's e-mail is not confirmed. */
 export const EMAIL_NOT_CONFIRMED = 'EMAIL_NOT_CONFIRMED';
+
+/**
+ * Task field error of a brand refusal of the API (feature 014): `BRAND_PROFILE_MISSING` (network
+ * null = the brand website) and `URL_NOT_FROM_BRAND`; null for any other error.
+ */
+export const brandEntryErrorCode = (err: unknown): EntryMethodErrorCode | null => {
+  if (!(err instanceof ApiError)) return null;
+  if (err.code === 'BRAND_PROFILE_MISSING') return err.network === null ? 'brandSiteMissing' : 'brandProfileMissing';
+  if (err.code === 'URL_NOT_FROM_BRAND') return 'urlNotFromBrand';
+  return null;
+};
 
 const CampaignBuilder = () => {
   const { t } = useTranslation();
@@ -129,6 +148,18 @@ const CampaignBuilder = () => {
   const persistedPrizeIdsRef = useRef<Set<number>>(new Set());
   const createdCampaignRef = useRef<CampaignInfo | null>(null);
 
+  // --- Brand (feature 014, docs/design/brands.md §6) ---
+  const [searchParams] = useSearchParams();
+  const preferredBrandId = Number(searchParams.get('brandId')) || null;
+  const brandsState = useBuilderBrands({ enabled: true });
+  /** The API refused a brand change (409 `BRAND_CHANGE_NOT_ALLOWED`): the brand is fixed from now on. */
+  const [brandLockedByServer, setBrandLockedByServer] = useState(false);
+  /** The organizer left the "Básico" step once: a missing brand shows its error from then on. */
+  const [basicLeft, setBasicLeft] = useState(false);
+  /** Refusals of the last save per task key (`BRAND_PROFILE_MISSING`, `URL_NOT_FROM_BRAND`). */
+  const [entryServerErrors, setEntryServerErrors] = useState<Record<string, EntryMethodErrorCode>>({});
+  const preferredAppliedRef = useRef(false);
+
   // Load existing campaign data for editing. The campaign and the prizes are read through REST
   // (`api/Campaign/get`, `api/Prize/get`): GraphQL hides `password`, `geoCountries`, the welcome
   // e-mail and `couponCode`, and the update overwrites the whole row — loading them empty would
@@ -171,6 +202,7 @@ const CampaignBuilder = () => {
       const c = result.campaign;
       setLoadedCampaign(c);
       setBasic({
+        brandId: c.brandId ?? c.brand?.brandId ?? null,
         title: c.title || '',
         description: c.description || '',
         startTime: c.startTime || '',
@@ -216,7 +248,11 @@ const CampaignBuilder = () => {
         gtmId: c.gtmId || '',
       });
       persistedEntryIdsRef.current = new Set(entries.map((entry) => entry.entryId));
-      setEntryItems(entries.map((entry) => toEntryFormItem(entry, c.timezone)));
+      setEntryItems(entries.map((entry) => {
+        const item = toEntryFormItem(entry, c.timezone);
+        // Feature 014: Instagram follow/visit profile always use the brand profile (forced by the API).
+        return isBrandProfileForced(item.entryType) ? { ...item, useBrandProfile: true } : item;
+      }));
 
       persistedPrizeIdsRef.current = new Set(prizes.map((p) => p.prizeId));
       setPrizeItems(prizes.map((p) => ({
@@ -275,6 +311,7 @@ const CampaignBuilder = () => {
    */
   const changeTab = (next: string) => {
     if (next === 'review' && uploadsPending) return;
+    if (activeTab === 'basic' && next !== 'basic') setBasicLeft(true);
     if (activeTab === 'entries' || next === 'review') setEntriesValidated(true);
     if (next === 'review') setReviewReached(true);
     setActiveTab(next);
@@ -290,15 +327,96 @@ const CampaignBuilder = () => {
     if (idx > 0) changeTab(TABS[idx - 1]);
   };
 
+  // --- Brand state (feature 014) ---
+  const savedCampaign = createdCampaignRef.current ?? loadedCampaign;
+  const canChangeBrand = !brandLockedByServer && savedCampaign?.canChangeBrand !== false;
+  const listedBrand = brandsState.findBrand(basic.brandId);
+  const campaignBrand = selectedCampaignBrand(basic.brandId, listedBrand, savedCampaign?.brand);
+  const brandNetworks = brandsState.networks;
+
+  // New campaign (or a legacy one without brand): `?brandId=` of the owner, else the only brand.
+  const { status: brandsStatus, brands: brandList, findBrand } = brandsState;
+  useEffect(() => {
+    if (brandsStatus !== 'ready' || basic.brandId || !canChangeBrand) return;
+    if (isEditing && !editLoaded) return;
+    if (!preferredAppliedRef.current) {
+      preferredAppliedRef.current = true;
+      const preferred = findBrand(preferredBrandId);
+      if (preferred) {
+        setBasicField('brandId', preferred.brandId);
+        return;
+      }
+    }
+    if (brandList.length === 1) setBasicField('brandId', brandList[0].brandId);
+  }, [brandsStatus, brandList, findBrand, basic.brandId, canChangeBrand, isEditing, editLoaded, preferredBrandId, setBasicField]);
+
+  const selectBrand = useCallback((brandId: number) => {
+    setBasicField('brandId', brandId);
+    // The refusals were about the previous brand.
+    setEntryServerErrors({});
+  }, [setBasicField]);
+
+  const goToBasic = useCallback(() => {
+    setActiveTab('basic');
+    window.requestAnimationFrame(() => document.getElementById(BRAND_PICKER_ID)?.focus());
+  }, []);
+
+  const entryBrandState: EntryBrandState = {
+    brand: campaignBrand,
+    // The brand rules wait for the brand data (list loaded and the chosen brand in it).
+    ready: brandsState.status === 'ready' && (!basic.brandId || !!listedBrand),
+    networks: brandNetworks,
+    onRefresh: brandsState.reload,
+    refreshing: brandsState.refreshing,
+    onGoToBasic: goToBasic,
+  };
+  const brandContext = toEntryBrandContext(entryBrandState);
+
+  /** Tasks of the brand profile whose network the chosen brand lacks (brands.md §6.4). */
+  const missingBrandProfiles = ((): BrandMissingProfiles | null => {
+    if (!listedBrand) return null;
+    const networks = new Set<number>();
+    let count = 0;
+    for (const item of entryItems) {
+      if (!usesBrandProfile(item, brandNetworks)) continue;
+      const mode = brandTargetMode(item.entryType, brandNetworks);
+      if (mode !== 'network' && mode !== 'forcedProfile') continue;
+      const network = entryTypeBrandNetwork(item.entryType, brandNetworks);
+      if (network === null || brandProfileUrl(listedBrand, network)) continue;
+      networks.add(network);
+      count += 1;
+    }
+    if (count === 0) return null;
+    const names = [...networks].map((network) =>
+      brandNetworkName(t, network, brandNetworks.find((info) => info.network === network)?.name));
+    return { networks: names.join(', '), count };
+  })();
+
+  /** Task edited: its server refusal no longer applies. */
+  const handleEntriesChange = (next: EntryMethodFormItem[]) => {
+    const before = new Map(entryItems.map((item) => [item.key, item]));
+    setEntryItems(next);
+    setEntryServerErrors((errors) => {
+      if (Object.keys(errors).length === 0) return errors;
+      const kept: Record<string, EntryMethodErrorCode> = {};
+      for (const item of next) {
+        if (errors[item.key] && before.get(item.key) === item) kept[item.key] = errors[item.key];
+      }
+      return kept;
+    });
+  };
+
   const formState: CampaignBuilderFormState = { basic, login, appearance, settings, entryItems, prizeItems };
-  const pendings = getReviewPendings(formState);
+  const pendings = getReviewPendings(formState, brandContext);
   const canPublish = pendings.length === 0 && !loadPending;
-  const entriesInvalid = hasEntryMethodErrors(entryItems, { campaignEndTime: basic.endTime });
+  const entriesInvalid = hasEntryMethodErrors(entryItems, { campaignEndTime: basic.endTime, brand: brandContext })
+    || Object.keys(entryServerErrors).length > 0;
   const missingEntries = entryItems.length === 0;
   const missingPrizes = basic.entryType === ENTRY_TYPE_DRAW && prizeItems.length === 0;
+  const missingBrand = !basic.brandId;
 
   // Preview: rebuilt from the form on every render (no request, nothing saved; research R11).
-  const previewModel = buildPreviewModel(formState, createdCampaignRef.current ?? loadedCampaign);
+  const previewModel = buildPreviewModel(formState, savedCampaign, { brand: campaignBrand, networks: brandNetworks });
 
   /**
    * Saves the entry actions in list order: update the saved ones, insert the new ones, delete the
@@ -309,9 +427,20 @@ const CampaignBuilder = () => {
     const savedKeys = new Map<string, number>();
     for (const [index, item] of entryItems.entries()) {
       const payload = toEntryPayload(item, targetCampaignId, index, basic.timezone);
-      const result = item.entryId
-        ? await updateEntryMethod({ ...payload, entryId: item.entryId })
-        : await insertEntryMethod(payload);
+      let result: Awaited<ReturnType<typeof insertEntryMethod>>;
+      try {
+        result = item.entryId
+          ? await updateEntryMethod({ ...payload, entryId: item.entryId })
+          : await insertEntryMethod(payload);
+      } catch (err) {
+        // Feature 014: a brand refusal goes to the task link (brands.md §9.2).
+        const code = brandEntryErrorCode(err);
+        if (code) {
+          setEntryServerErrors((prev) => ({ ...prev, [item.key]: code }));
+          setEntriesValidated(true);
+        }
+        throw err;
+      }
       if (!result.sucesso || !result.entryMethod) {
         throw new Error(result.mensagem || t('campaignBuilder.entries.saveFailed'));
       }
@@ -389,7 +518,8 @@ const CampaignBuilder = () => {
         fbPixelId: settings.fbPixelId || null,
         tiktokPixelId: settings.tiktokPixelId || null,
         gtmId: settings.gtmId || null,
-        brandId: null,
+        // Feature 014: required (400 `BRAND_REQUIRED`); the logo comes from the brand.
+        brandId: basic.brandId ?? null,
         language: null,
         // Always sent (the update overwrites the whole row): loaded value or default 1/2.
         bgImageMode: appearance.bgImageMode,
@@ -411,7 +541,6 @@ const CampaignBuilder = () => {
           minEntry: base.minEntry,
           slug: base.slug,
           maxEntriesPerUser: base.maxEntriesPerUser,
-          brandId: base.brandId,
           language: base.language,
           totalEntries: base.totalEntries,
           totalParticipants: base.totalParticipants,
@@ -491,6 +620,51 @@ const CampaignBuilder = () => {
       if (err instanceof ApiError && err.code === EMAIL_NOT_CONFIRMED) {
         toast.error(err.message || t('campaignBuilder.emailRequired.title'));
         void loadProfile();
+        return;
+      }
+      // Feature 014 (brands.md §6.3 and §11): brand refusals of the campaign.
+      if (err instanceof ApiError && err.code === 'BRAND_CHANGE_NOT_ALLOWED') {
+        const savedBrandId = savedCampaign?.brandId ?? savedCampaign?.brand?.brandId ?? null;
+        setBasicField('brandId', savedBrandId);
+        setBrandLockedByServer(true);
+        toast.error(brandErrorMessage(t, err));
+        goToBasic();
+        return;
+      }
+      if (err instanceof ApiError && (err.code === 'BRAND_REQUIRED' || err.code === 'BRAND_NOT_FOUND')) {
+        if (err.code === 'BRAND_NOT_FOUND') {
+          setBasicField('brandId', null);
+          brandsState.reload();
+        }
+        setBasicLeft(true);
+        toast.error(brandErrorMessage(t, err));
+        goToBasic();
+        return;
+      }
+      const brandCode = brandEntryErrorCode(err);
+      if (brandCode && err instanceof ApiError) {
+        // A brand change revalidates the tasks: the refusal goes to the tasks of that network.
+        const affected = entryItems.filter((item) => {
+          if (!usesBrandProfile(item, brandNetworks) && brandCode !== 'urlNotFromBrand') return false;
+          const mode = brandTargetMode(item.entryType, brandNetworks);
+          if (brandCode === 'brandSiteMissing') return mode === 'site';
+          if (brandCode === 'brandProfileMissing') return entryTypeBrandNetwork(item.entryType, brandNetworks) === err.network;
+          return false;
+        });
+        if (affected.length > 0) {
+          setEntryServerErrors((prev) => {
+            const next = { ...prev };
+            for (const item of affected) next[item.key] = brandCode;
+            return next;
+          });
+        }
+        setEntriesValidated(true);
+        toast.error(t('campaignBuilder.errorTitle'), {
+          description: brandErrorMessage(t, err, {
+            network: err.network !== null ? brandNetworkName(t, err.network, brandNetworks.find((info) => info.network === err.network)?.name) : '',
+          }),
+        });
+        setActiveTab('entries');
         return;
       }
       toast.error(t('campaignBuilder.errorTitle'), {
@@ -603,12 +777,35 @@ const CampaignBuilder = () => {
 
   const stepContent: Record<BuilderStepId, ReactNode> = {
     basic: renderStep('basic', t('campaignBuilder.basic.description'), (
-      <BasicStep values={basic} onChange={setBasicField} showTitleError={reviewReached} />
+      <BasicStep
+        values={basic}
+        onChange={setBasicField}
+        showTitleError={reviewReached}
+        brandPicker={(
+          <BrandPicker
+            brands={brandsState.brands}
+            count={brandsState.count}
+            max={brandsState.max}
+            status={brandsState.status}
+            value={basic.brandId ?? null}
+            onChange={selectBrand}
+            locked={!canChangeBrand && !!basic.brandId}
+            selected={campaignBrand}
+            showError={basicLeft || reviewReached}
+            refreshing={brandsState.refreshing}
+            refreshedAt={brandsState.refreshedAt}
+            onRefresh={brandsState.reload}
+            missing={missingBrandProfiles}
+          />
+        )}
+      />
     )),
     entries: renderStep('entries', t('campaignBuilder.entries.description'), (
       <EntriesStep
         items={entryItems}
-        onChange={setEntryItems}
+        onChange={handleEntriesChange}
+        brand={entryBrandState}
+        serverErrors={entryServerErrors}
         showAllErrors={entriesValidated}
         campaign={{
           title: basic.title,
@@ -640,20 +837,23 @@ const CampaignBuilder = () => {
         values={appearance}
         onChange={setAppearanceField}
         onUploadingChange={handleUploadingChange}
+        brand={campaignBrand}
+        onGoToBasic={goToBasic}
       />
     )),
     settings: renderStep('settings', t('campaignBuilder.settings.description'), (
       <SettingsStep values={settings} onChange={setSettingsField} />
     )),
     review: renderStep('review', t('campaignBuilder.review.description'), (
-      <ReviewStep form={formState} pendings={pendings} onEdit={changeTab} />
+      <ReviewStep form={formState} pendings={pendings} onEdit={changeTab} brand={campaignBrand} />
     )),
   };
 
   const stepStatus = (id: BuilderStepId): TabStatus | undefined => {
     switch (id) {
       case 'basic':
-        return basic.title ? 'complete' : reviewReached ? 'error' : undefined;
+        if (basic.title && !missingBrand) return 'complete';
+        return reviewReached || (missingBrand && basicLeft) ? 'error' : undefined;
       case 'entries':
         if (entriesInvalid) return entriesValidated ? 'error' : undefined;
         if (missingEntries) return reviewReached ? 'error' : undefined;

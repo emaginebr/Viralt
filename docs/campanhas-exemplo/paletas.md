@@ -18,6 +18,10 @@ imagem. Modo de fundo: 1 Cobrir, 2 Repetir (Tile), 3 Fixa ao rolar. As imagens d
 
 Contrastes calculados pela fórmula WCAG 2.1 (a mesma do `campaignTheme.ts`). AA para texto normal = 4,5:1.
 
+**Logo**: desde a feature 014, o logo é da **marca** (`brand_create`/`brand_update`, campo
+`logoImage`), não da campanha. O logo indicado em cada paleta vale para todas as campanhas da marca
+(veja [`../MARCAS.pt-BR.md`](../MARCAS.pt-BR.md#logo)). Cores, capa e fundo continuam por campanha.
+
 ## AvaBot
 
 Arquivos em `avabot/`: `logo.png` (texto escuro, para fundos claros), `logo-claro.png` (texto

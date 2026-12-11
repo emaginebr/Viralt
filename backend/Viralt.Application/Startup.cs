@@ -98,6 +98,8 @@ public static class Startup
         services.Configure<FrontendSetting>(configuration.GetSection(FrontendSetting.SECTION));
         // Feature 013: public address of the MCP server shown by the panel (Mcp__PublicUrl, default empty).
         services.Configure<McpSettings>(configuration.GetSection(McpSettings.SECTION));
+        // Feature 014: brand limit of every account (Brands__MaxPerUser, default 10).
+        services.Configure<BrandSettings>(configuration.GetSection(BrandSettings.SECTION));
         services.AddSingleton(TimeProvider.System);
         // Singleton IMemoryCache: wrong secret code streaks of EntryCompletionService (feature 008).
         services.AddMemoryCache();
@@ -119,6 +121,7 @@ public static class Startup
         services.AddScoped<IWinnerRepository<Winner>, WinnerRepository>();
         services.AddScoped<ICampaignViewRepository<CampaignView>, CampaignViewRepository>();
         services.AddScoped<IBrandRepository<Brand>, BrandRepository>();
+        services.AddScoped<IBrandProfileRepository<BrandProfile>, BrandProfileRepository>();
         services.AddScoped<IReferralRepository<Referral>, ReferralRepository>();
         services.AddScoped<ISubmissionRepository<Submission>, SubmissionRepository>();
         services.AddScoped<IVoteRepository<Vote>, VoteRepository>();

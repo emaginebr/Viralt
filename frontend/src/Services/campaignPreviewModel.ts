@@ -6,8 +6,11 @@ import type { EntryMethodStateResult } from './entryMethodState';
 import type { LeaderboardEntry } from './publicService';
 import { needsTargetUrl } from './entryMethodValidation';
 import {
-  INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, hasExtraField, isInstagramEntryAction,
+  INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, hasExtraField, isInstagramEntryAction, usesBrandProfile,
+  type EntryBrandNetwork,
 } from './entryActionCatalog';
+import { brandTargetUrl } from './brandTarget';
+import type { CampaignBrandInfo } from '../types/brand';
 import { normalizeHashtags, normalizeInstagramPost, normalizeInstagramProfile } from './instagram';
 import { wallTimeToUtcIso } from './calendarLinks';
 import { normalizeSurveyForSave } from './entrySurvey';
@@ -33,6 +36,12 @@ export interface CampaignPreviewModel {
   themeBgColor: string | null;
 }
 
+/** Brand side of the preview (feature 014): the chosen brand and the network catalog. */
+export interface PreviewBrand {
+  brand: CampaignBrandInfo | null;
+  networks?: readonly EntryBrandNetwork[];
+}
+
 const orNull = (value: string): string | null => (value.trim() ? value : null);
 
 /** Display URL of a builder image field: the `url` of the form (upload result or loaded `*Url`). */
@@ -45,12 +54,21 @@ const imageSrcOf = (value: ImageValue | null): string | null => (value ? resolve
  *
  * `base` is the campaign as loaded in edit mode: fields without a form control (video, slug,
  * counters…) come from it. Images and background options always come from the form.
+ *
+ * `brand` (feature 014): the chosen brand. The logo is the legacy campaign logo or, without it,
+ * the brand logo (same rule as the API); "Perfil da marca" tasks show the brand profile/website.
+ * Without it the brand of `base` is used.
  */
 export const buildPreviewModel = (
   form: CampaignBuilderFormState,
   base: CampaignInfo | null = null,
+  brand: PreviewBrand | null = null,
 ): CampaignPreviewModel => {
   const { basic, login, appearance, settings, entryItems, prizeItems } = form;
+  const campaignBrand: CampaignBrandInfo | null = brand ? brand.brand : base?.brand ?? null;
+  const networks = brand?.networks ?? [];
+  // Legacy campaign logo (kept) or the brand logo.
+  const logoUrl = imageSrcOf(appearance.logoImage) ?? campaignBrand?.logoImageUrl ?? null;
 
   const campaign: CampaignInfo = {
     campaignId: base?.campaignId ?? 0,
@@ -96,14 +114,15 @@ export const buildPreviewModel = (
     fbPixelId: orNull(settings.fbPixelId),
     tiktokPixelId: orNull(settings.tiktokPixelId),
     gtmId: orNull(settings.gtmId),
-    brandId: base?.brandId ?? null,
+    brandId: basic.brandId ?? campaignBrand?.brandId ?? base?.brandId ?? null,
     language: base?.language ?? null,
     // Images are shown by the URL of the form (an upload is reflected at once, FR-004).
-    logoImageUrl: imageSrcOf(appearance.logoImage),
+    logoImageUrl: logoUrl,
     topImageUrl: imageSrcOf(appearance.topImage),
     bgImageUrl: imageSrcOf(appearance.bgImage),
     bgImageMode: appearance.bgImageMode,
     bgOverlay: appearance.bgOverlay,
+    brand: campaignBrand,
   };
 
   // Unsaved items have no id: negative ids keep the keys and element ids unique.
@@ -119,6 +138,11 @@ export const buildPreviewModel = (
     const label = hasExtraField(item.entryType, 'entryLabel')
       ? orNull(isInstagram ? normalizeHashtags(item.entryLabel) : (item.entryLabel ?? '').trim())
       : null;
+    // Feature 014 (brands.md §9.6): "Perfil da marca" shows the profile/website of the brand.
+    const byBrand = usesBrandProfile(item, networks);
+    const url = byBrand
+      ? brandTargetUrl(item.entryType, campaignBrand, networks)
+      : isInstagram ? instagramUrl : needsTargetUrl(item.entryType) ? orNull(item.targetUrl.trim()) : null;
     return {
       entryMethodId: item.entryId ?? -(index + 1),
       title: item.title.trim(),
@@ -126,7 +150,8 @@ export const buildPreviewModel = (
       points: Number.isFinite(item.entries) ? item.entries : 0,
       entryType: item.entryType,
       icon: null,
-      url: isInstagram ? instagramUrl : needsTargetUrl(item.entryType) ? orNull(item.targetUrl.trim()) : null,
+      url,
+      useBrandProfile: byBrand || undefined,
       daily: item.daily,
       mandatory: item.mandatory,
       unlockAfterPoints,

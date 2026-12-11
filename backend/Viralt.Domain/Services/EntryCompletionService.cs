@@ -299,12 +299,14 @@ public class EntryCompletionService : IEntryCompletionService
 
     /// <summary>
     /// Enabled type and, for link actions and the Instagram actions with a target (2, 52–56,
-    /// feature 011), a configured <c>targetUrl</c> (publish post, 57, has an optional one).
+    /// feature 011), a configured target: its own <c>targetUrl</c> or the brand profile
+    /// (<c>use_brand_profile</c>, feature 014 — the profile is resolved on read and cannot be removed from
+    /// the brand while an entry uses it). Publish post (57) has an optional one.
     /// </summary>
     public static bool IsCompletable(CampaignEntry entry) =>
         entry != null
         && EntryActionTypes.IsEnabled(entry.EntryType)
-        && (!NeedsTargetUrl(entry.EntryType) || !string.IsNullOrWhiteSpace(entry.TargetUrl));
+        && (!NeedsTargetUrl(entry.EntryType) || entry.UseBrandProfile || !string.IsNullOrWhiteSpace(entry.TargetUrl));
 
     private static bool NeedsTargetUrl(int entryType) =>
         EntryActionTypes.IsLink(entryType)

@@ -2,7 +2,7 @@ import type {
   EntryMethod, EntryMethodInsertInfo, EntryMethodUpdateInfo, EntryMethodReorderItem,
   EntryMethodGetResult, EntryMethodStatusResult, EntryMethodListResult,
 } from '../types/campaignEntry';
-import { ApiError, getApiUrl, getHeaders, handleUnauthorized } from './apiHelpers';
+import { ApiError, getApiUrl, getHeaders, handleUnauthorized, toErrorNetwork } from './apiHelpers';
 import { normalizeSurveyForSave, parseSurveyData } from './entrySurvey';
 
 const API_BASE = `${getApiUrl()}/api/CampaignEntry`;
@@ -41,6 +41,8 @@ interface EntryMethodDto {
   minMentions?: number | null;
   /** Feature 011: completions by status (list of the owner only) */
   stats?: { approved?: number | null; pending?: number | null; rejected?: number | null } | null;
+  /** Feature 014: the task uses the brand profile; `targetUrl` comes resolved */
+  useBrandProfile?: boolean | null;
 }
 
 /** REST body (`CampaignEntryDefinitionInfo`, contracts/entry-methods-api.md §1). */
@@ -55,6 +57,10 @@ interface FailureBody {
   erros?: string[] | null;
   title?: string | null;
   errors?: Record<string, string[] | string> | null;
+  /** Feature 014: `BRAND_PROFILE_MISSING`, `URL_NOT_FROM_BRAND`… */
+  code?: unknown;
+  /** Feature 014: network of `BRAND_PROFILE_MISSING` (null = brand website) */
+  network?: unknown;
 }
 
 /** Joins `mensagem` and `erros` into one readable message ("Método de pontuar inválido: a; b"). */
@@ -81,7 +87,16 @@ const readEntryApiError = async (response: Response): Promise<ApiError> => {
     if (body && typeof body === 'object') {
       if (body.mensagem || Array.isArray(body.erros)) {
         const erros = Array.isArray(body.erros) ? body.erros : null;
-        return new ApiError(response.status, describeFailure(body.mensagem, erros) || fallback, erros);
+        // Feature 014: the brand refusals keep their `code` (and `network`) for the task field.
+        const code = typeof body.code === 'string' && body.code ? body.code : null;
+        return new ApiError(
+          response.status,
+          describeFailure(body.mensagem, erros) || fallback,
+          erros,
+          code,
+          null,
+          toErrorNetwork(body.network),
+        );
       }
       if (body.errors && typeof body.errors === 'object') {
         // Model binding 400 (ProblemDetails): `{ title, errors: { field: [messages] } }`.
@@ -120,6 +135,8 @@ const fromDto = (dto: EntryMethodDto): EntryMethod => ({
   stats: dto.stats
     ? { approved: dto.stats.approved ?? 0, pending: dto.stats.pending ?? 0, rejected: dto.stats.rejected ?? 0 }
     : null,
+  // Feature 014: absent on older payloads (legacy task = content link).
+  useBrandProfile: dto.useBrandProfile ?? undefined,
 });
 
 const bySortOrder = (a: EntryMethod, b: EntryMethod): number => a.sortOrder - b.sortOrder || a.entryId - b.entryId;
@@ -149,6 +166,8 @@ const toRequestBody = (data: EntryMethodInsertInfo | EntryMethodUpdateInfo, entr
   survey: normalizeSurveyForSave(data.survey),
   // Instagram (feature 011): `null` when the type does not use it.
   minMentions: data.minMentions ?? null,
+  // Feature 014: brand profile × content link (the API forces true on 2/52).
+  useBrandProfile: data.useBrandProfile ?? false,
 });
 
 /** CampaignEntry Service — organizer CRUD of a campaign's entry actions ("métodos de pontuar"). */

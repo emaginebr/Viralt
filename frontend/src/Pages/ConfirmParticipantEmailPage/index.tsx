@@ -270,7 +270,13 @@ const ConfirmParticipantEmailPage = () => {
                   {campaignTitle.charAt(0).toUpperCase()}
                 </span>
               )}
-              <p className="truncate font-display text-lg font-bold">{campaignTitle}</p>
+              {/* Feature 014 (brands.md §10.1): "por {marca}" under the title. */}
+              <div className="min-w-0">
+                <p className="truncate font-display text-lg font-bold">{campaignTitle}</p>
+                {campaign.brand?.name && (
+                  <p className="truncate text-xs text-muted-foreground">{t('public.brand.by', { brand: campaign.brand.name })}</p>
+                )}
+              </div>
             </div>
           )}
 

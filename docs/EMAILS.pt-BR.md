@@ -1,6 +1,6 @@
 # E-mails transacionais
 
-> Quais e-mails o Viralt envia, quando e para quem; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador e do participante; convites por e-mail; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
+> Quais e-mails o Viralt envia, quando e para quem; remetente e reply-to da marca nos e-mails aos participantes; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador e do participante; convites por e-mail; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
 
 **Created:** 2026-12-07
 **Last Updated:** 2026-12-10
@@ -11,17 +11,18 @@
 
 1. [Visão geral](#visão-geral)
 2. [Os 9 e-mails](#os-9-e-mails)
-3. [Pasta de modelos](#pasta-de-modelos)
-4. [Links e validade](#links-e-validade)
-5. [Confirmação da conta do organizador](#confirmação-da-conta-do-organizador)
-6. [Confirmação do participante](#confirmação-do-participante)
-7. [Campanha que exige confirmação de e-mail](#campanha-que-exige-confirmação-de-e-mail)
-8. [Convites por e-mail](#convites-por-e-mail)
-9. [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso)
-10. [Limites de envio](#limites-de-envio)
-11. [Falhas do provedor](#falhas-do-provedor)
-12. [Configuração](#configuração)
-13. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+3. [Remetente e marca](#remetente-e-marca)
+4. [Pasta de modelos](#pasta-de-modelos)
+5. [Links e validade](#links-e-validade)
+6. [Confirmação da conta do organizador](#confirmação-da-conta-do-organizador)
+7. [Confirmação do participante](#confirmação-do-participante)
+8. [Campanha que exige confirmação de e-mail](#campanha-que-exige-confirmação-de-e-mail)
+9. [Convites por e-mail](#convites-por-e-mail)
+10. [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso)
+11. [Limites de envio](#limites-de-envio)
+12. [Falhas do provedor](#falhas-do-provedor)
+13. [Configuração](#configuração)
+14. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -55,10 +56,10 @@ flowchart LR
 | `account-confirm-email` | Organizador | Reenvio pelo aviso do painel (`resend-confirmation`) e troca do e-mail da conta (`PUT api/auth/me`), no endereço novo | pt | `name`, `confirmLink` |
 | `password-reset` | Organizador | "Esqueci minha senha" (`forgot-password`), só se o e-mail existir | pt | `name`, `resetLink` |
 | `password-changed` | Organizador | Depois de qualquer troca de senha: tela de troca (`change-password`) ou redefinição (`reset-password`) | pt | `name`, `changedAt`, `forgotLink` |
-| `participant-confirm-email` | Participante | Botão "Enviar link de confirmação" (`send-confirmation`); inscrição numa campanha que exige confirmação **sem** boas-vindas ligadas | pt, en, es | `name`, `campaignTitle`, `confirmLink` |
-| `participant-welcome` | Participante | Inscrição com "E-mail de boas-vindas" ligado. Se a campanha exige confirmação, o link vai neste mesmo e-mail (um e-mail só) | pt, en, es | `name`, `campaignTitle`, `subject`, `body`, `bodyText`, `referralLink`, `confirmLink` (bloco opcional) |
-| `friend-invite` | Amigo convidado | Tarefa "Convidar amigos por e-mail" (`invite-friends`), um e-mail por amigo aceito | pt, en, es (idioma de quem convidou) | `inviterName`, `campaignTitle`, `campaignLink` |
-| `winner-notification` | Ganhador | Aviso ao ganhador pelo painel | pt, en, es | `name`, `campaignTitle`, `prizeTitle` |
+| `participant-confirm-email` | Participante | Botão "Enviar link de confirmação" (`send-confirmation`); inscrição numa campanha que exige confirmação **sem** boas-vindas ligadas | pt, en, es | `name`, `campaignTitle`, `confirmLink`, `brandName` (bloco opcional) |
+| `participant-welcome` | Participante | Inscrição com "E-mail de boas-vindas" ligado. Se a campanha exige confirmação, o link vai neste mesmo e-mail (um e-mail só) | pt, en, es | `name`, `campaignTitle`, `subject`, `body`, `bodyText`, `referralLink`, `confirmLink` (bloco opcional), `brandName` (bloco opcional) |
+| `friend-invite` | Amigo convidado | Tarefa "Convidar amigos por e-mail" (`invite-friends`), um e-mail por amigo aceito | pt, en, es (idioma de quem convidou) | `inviterName`, `campaignTitle`, `campaignLink`, `brandName` (bloco opcional) |
+| `winner-notification` | Ganhador | Aviso ao ganhador pelo painel | pt, en, es | `name`, `campaignTitle`, `prizeTitle`, `brandName` (bloco opcional) |
 | `access-token-expiring` | Organizador | Token de acesso pessoal (MCP, feature 013) a 7 dias ou menos de expirar, uma vez por token. Veja [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso) | pt (en e es existem na pasta, mas o organizador recebe pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` |
 
 Detalhes que valem para todos:
@@ -66,10 +67,32 @@ Detalhes que valem para todos:
 - `name` e `inviterName` podem vir vazios: o modelo troca a saudação por uma neutra.
 - **`password-changed` não leva link de acesso direto**: o `forgotLink` aponta para a página de recuperação (`/account/recovery-password`), onde o organizador pede um link novo se não foi ele quem trocou. `changedAt` sai como `dd/MM/yyyy às HH:mm (horário de Brasília)`.
 - **`participant-welcome`**: o assunto e o texto são os do organizador (passo Configurações). Assunto vazio usa o assunto padrão do idioma. O texto é tratado como **texto puro**: o HTML é escapado e as quebras de linha viram `<br>` (um `<b>oi</b>` aparece como `&lt;b&gt;oi&lt;/b&gt;`). O e-mail leva o link de indicação do participante (`/c/{slug}?ref={referral_token}`).
-- **`friend-invite`** não tem texto livre do participante (para reduzir o uso como spam): sai em nome do Viralt ("Ana convidou você para…"), com o link de indicação de quem convidou.
+- **`friend-invite`** não tem texto livre do participante (para reduzir o uso como spam): "Ana convidou você para…", com o link de indicação de quem convidou. Numa campanha com marca, o remetente é a marca (veja [Remetente e marca](#remetente-e-marca)).
 - **`winner-notification`** não tem link; `prizeTitle` pode vir vazio.
 
 Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!" · "Seu token de acesso do Viralt expira em {{days}} dias".
+
+---
+
+## Remetente e marca
+
+Desde a feature 014, toda campanha pertence a uma **marca** (veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)). Os 4 e-mails de participante (`participant-confirm-email`, `participant-welcome`, `friend-invite` e `winner-notification`) de uma campanha com marca saem em nome dela:
+
+| Item | Campanha com marca | Campanha legada sem marca |
+|---|---|---|
+| Nome do remetente | **`{marca} via Viralt`** (ex.: "Loja Sol & Mar via Viralt") | `MailerSend__FromName` (padrão `Viralt`) |
+| Endereço do remetente | `MailerSend__FromEmail` (`noreply@viralt.site`, domínio verificado), sempre | O mesmo |
+| Reply-to | O **e-mail de contato da marca** (`brands.contact_email`), com o nome da marca. Sem e-mail de contato, sem reply-to | Sem reply-to |
+| Campo `brandName` | Nome da marca | Vazio |
+
+- O endereço nunca muda: só o **nome** exibido vira o da marca, para não perder a verificação do domínio remetente na MailerSend. `MailerInfo` ganhou `ReplyTo`; o `MailerSendAppService` completa o endereço do remetente quando o chamador manda só o nome e descarta um reply-to sem e-mail.
+- Os modelos usam `brandName` em blocos opcionais (`{{#brandName}}…{{/brandName}}`), com texto neutro no `{{^brandName}}`:
+  - confirmação, boas-vindas, convite e ganhador: "…na campanha Kit Verão & Praia**, de Loja Sol & Mar**";
+  - boas-vindas: o título do texto do organizador vira "Mensagem de {marca}" (sem marca: "Mensagem de quem organiza a campanha");
+  - ganhador: "A equipe de {marca} vai falar com você…" (sem marca: "Quem organiza a campanha…").
+- Os assuntos não mudam.
+- E-mails do **organizador** (`account-*`, `password-*`, `access-token-expiring`) não mudam: continuam saindo como Viralt.
+- A pré-visualização mostra a marca de exemplo "Loja Sol & Mar"; `variant=alt` deixa `brandName` vazio (texto neutro).
 
 ---
 
@@ -128,7 +151,7 @@ GET /api/dev/email-preview/{templateId}?lang=en&format=text    (assunto na prime
 GET /api/dev/email-preview/participant-welcome?variant=alt     (partes opcionais vazias)
 ```
 
-- Renderiza o modelo com os dados de exemplo de `EmailTemplateSamples` (os mesmos do `README.md` da pasta). `variant=alt` deixa vazias as partes opcionais: boas-vindas sem o bloco de confirmação, convite sem o nome de quem convidou.
+- Renderiza o modelo com os dados de exemplo de `EmailTemplateSamples` (os mesmos do `README.md` da pasta). `variant=alt` deixa vazias as partes opcionais: boas-vindas sem o bloco de confirmação, convite sem o nome de quem convidou e os e-mails de participante sem `brandName`.
 - **Fora de `Development`, a rota responde `404`** (`DevEmailPreviewController`).
 - `siteUrl` vem de `Frontend__BaseUrl`; vazio, usa o site de exemplo.
 
@@ -196,12 +219,13 @@ O `confirm-email` público **responde sempre `200`**, com `sucesso: false` nos e
 
 ### Criar campanha exige e-mail confirmado
 
-Sem e-mail confirmado, o organizador **não cria campanhas**. É a única ação bloqueada pela falta de confirmação.
+Sem e-mail confirmado, o organizador **não cria campanhas nem marcas**. São as únicas ações bloqueadas pela falta de confirmação.
 
 | Ação | Sem e-mail confirmado |
 |---|---|
 | Criar campanha (`POST api/Campaign/insert`, tool MCP `campaign_create`) | **Bloqueada** |
 | Duplicar campanha (`POST api/Campaign/duplicate/{id}`, tool MCP `campaign_duplicate`) | **Bloqueada** |
+| Criar marca (`POST api/Brand/insert`, tool MCP `brand_create`, feature 014) | **Bloqueada** ("Confirme seu e-mail para criar marcas.") |
 | Editar, publicar, despublicar e excluir campanhas existentes | Liberada |
 | Tarefas, prêmios, campos, imagens, participantes, moderação, sorteio e demais ações | Liberadas |
 
@@ -429,7 +453,7 @@ O que acontece em cada fluxo:
 |---|---|---|
 | `MailerSend__ApiToken` | `MAILERSEND_API_TOKEN` | Token da MailerSend (**secret**). Sem ele, o envio falha no primeiro uso, não na subida |
 | `MailerSend__FromEmail` | `MAILERSEND_FROM_EMAIL` | Remetente (padrão `noreply@viralt.site`; o domínio `viralt.site` precisa estar verificado na MailerSend) |
-| `MailerSend__FromName` | `MAILERSEND_FROM_NAME` | Nome do remetente (padrão `Viralt`) |
+| `MailerSend__FromName` | `MAILERSEND_FROM_NAME` | Nome do remetente (padrão `Viralt`). Nos e-mails de participante de campanhas com marca, o nome vira `{marca} via Viralt` (veja [Remetente e marca](#remetente-e-marca)) |
 | `MailerSend__ApiUrl` | — | URL da API (padrão `https://api.mailersend.com/v1/`). Nos testes locais, aponta para um receptor falso |
 | `MailerSend__TimeoutSeconds` | — | Timeout das chamadas (padrão 30 s) |
 | `Frontend__BaseUrl` | `FRONTEND_BASE_URL` | Base de **todos os links dos e-mails** (confirmação, redefinição, recuperação, indicação, convite) e do `siteUrl` da logo. Sem ela, o envio falha e é registrado; a ação principal segue |
@@ -482,7 +506,8 @@ Migration **`AddTransactionalEmails`**:
 | Motor de modelos e dados de exemplo | `backend/Viralt.Infra/AppServices/EmailTemplateService.cs`, `EmailTemplateSamples.cs` |
 | Ids dos modelos (`EmailTemplateIds`) e contrato | `backend/Viralt.Infra.Interfaces/AppServices/IEmailTemplateService.cs` |
 | Cliente da MailerSend | `backend/Viralt.Infra/AppServices/MailerSendAppService.cs` |
-| Campos, links e tratamento de falha | `backend/Viralt.Domain/Services/EmailNotificationService.cs` |
+| Campos, links, remetente da marca (`BRAND_SENDER_FORMAT`, reply-to) e tratamento de falha | `backend/Viralt.Domain/Services/EmailNotificationService.cs` |
+| `ReplyTo` e remetente só com nome | `backend/Viralt.DTO/MailerSend/MailerInfo.cs`, `backend/Viralt.Infra/AppServices/MailerSendAppService.cs` |
 | Tokens, confirmação do participante e e-mails da inscrição | `backend/Viralt.Domain/Services/EmailConfirmationService.cs` |
 | Convites por e-mail | `backend/Viralt.Domain/Services/EmailInviteService.cs`, `Viralt.Domain/Utils/EmailMasker.cs` |
 | Limites por participante e organizador | `backend/Viralt.Domain/Services/EmailSendLimiter.cs` |
@@ -495,5 +520,5 @@ Migration **`AddTransactionalEmails`**:
 | Páginas de confirmação | `frontend/src/Pages/ConfirmAccountEmailPage`, `frontend/src/Pages/ConfirmParticipantEmailPage` |
 | Aviso do painel | `frontend/src/Components/EmailConfirmationBanner` |
 | Cartões | `frontend/src/Components/EntryMethodCard/ConfirmEmailCard.tsx`, `InviteFriendsForm.tsx` |
-| Testes | `backend/Viralt.Tests/Infra/AppServices/EmailTemplateServiceTests.cs`, `Domain/Services/Email*Tests.cs`, `AuthServiceEmailTests.cs`, `EmailVerificationRequiredTests.cs`, `API/Controllers/*EmailTests.cs`, `DevEmailPreviewControllerTests.cs` |
-| Especificação | `specs/010-transactional-emails/` |
+| Testes | `backend/Viralt.Tests/Infra/AppServices/EmailTemplateServiceTests.cs`, `Domain/Services/Email*Tests.cs` (inclui `EmailBrandSenderTests.cs`), `AuthServiceEmailTests.cs`, `EmailVerificationRequiredTests.cs`, `API/Controllers/*EmailTests.cs`, `DevEmailPreviewControllerTests.cs` |
+| Especificação | `specs/010-transactional-emails/`; remetente da marca em `specs/014-brands/` (research R9) |
