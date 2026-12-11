@@ -232,6 +232,8 @@ describe('CampaignBuilderPage edit: fields hidden by GraphQL', () => {
       totalParticipants: 35,
       viewCount: 900,
     });
+    // Feature 015 (R7): the logo is the brand logo; the builder never sends `logoImage`.
+    expect(sent).not.toHaveProperty('logoImage');
 
     const sentPrize = mocks.prize.updatePrize.mock.calls[0][0] as PrizeUpdateInfo;
     expect(sentPrize).toMatchObject({ prizeId: PRIZE_ID, campaignId: CAMPAIGN_ID, couponCode: 'CAFE10' });

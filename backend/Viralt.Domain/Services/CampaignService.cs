@@ -49,8 +49,8 @@ public class CampaignService : ICampaignService
     public CampaignInfo Insert(CampaignInfo dto, long userId) => Insert(dto, userId, validateImages: true);
 
     /// <param name="validateImages">
-    /// False only for <see cref="Duplicate"/>: the copy keeps the source images (same owner, legacy
-    /// links included) and both campaigns point to the same files.
+    /// False only for <see cref="Duplicate"/>: the copy keeps the source cover/background images (same
+    /// owner, legacy links included) and both campaigns point to the same files. The logo is never copied.
     /// </param>
     private CampaignInfo Insert(CampaignInfo dto, long userId, bool validateImages)
     {
@@ -70,9 +70,8 @@ public class CampaignService : ICampaignService
         model.CampaignId = 0;
         // The owner always comes from the authenticated user, never from the body.
         model.UserId = userId;
-        // Research R5: the logo belongs to the brand. Only a duplicate keeps the legacy logo of its source.
-        if (validateImages)
-            model.LogoImage = null;
+        // Feature 015 (research R7): the logo always comes from the brand; the legacy column is never written.
+        model.LogoImage = null;
 
         if (!string.IsNullOrWhiteSpace(dto.Title) && string.IsNullOrWhiteSpace(dto.Slug))
         {
@@ -89,7 +88,6 @@ public class CampaignService : ICampaignService
         Validate(dto);
         // Captured before the update: the repository overwrites the tracked entity.
         var previousImages = new[] { existing.LogoImage, existing.TopImage, existing.BgImage };
-        var legacyLogo = existing.LogoImage;
         ValidateImages(dto, existing, userId);
         var brand = ResolveBrandForUpdate(dto, existing, userId);
         // Only the transition to published requires an entry method: campaigns that are already
@@ -106,8 +104,9 @@ public class CampaignService : ICampaignService
         // Ownership cannot be transferred through the body.
         model.UserId = userId;
         model.BrandId = brand?.BrandId ?? existing.BrandId;
-        // Research R5: the logo belongs to the brand; the legacy logo of the campaign is kept as it is.
-        model.LogoImage = legacyLogo;
+        // Feature 015 (research R7): the logo always comes from the brand; a legacy logo still stored
+        // is discarded here (and its file released below when nothing else references it).
+        model.LogoImage = null;
         var updated = _repository.Update(model);
 
         // Replaced or removed platform keys are deleted once the change is saved (best-effort).
@@ -127,7 +126,7 @@ public class CampaignService : ICampaignService
         // Checked before reading the source: an unconfirmed organizer gets the same 403 for any id.
         EnsureEmailConfirmed(userId);
         var source = _repository.GetOwnedCampaign(campaignId, userId);
-        // The copy stays in the brand of the source (research R7) and keeps its legacy logo, if any.
+        // The copy stays in the brand of the source (feature 014, research R7); its logo is the brand's.
         var existing = MapToDto(source, null, false);
 
         existing.CampaignId = 0;
@@ -309,7 +308,8 @@ public class CampaignService : ICampaignService
             ThemeSecondaryColor = model.ThemeSecondaryColor,
             ThemeBgColor = model.ThemeBgColor,
             ThemeFont = model.ThemeFont,
-            LogoImage = model.LogoImage,
+            // Feature 015 (research R7): always null; the logo comes from the brand.
+            LogoImage = null,
             TermsUrl = model.TermsUrl,
             RedirectUrl = model.RedirectUrl,
             WelcomeEmailEnabled = model.WelcomeEmailEnabled,
@@ -330,8 +330,8 @@ public class CampaignService : ICampaignService
             Language = model.Language,
             BgImageMode = model.BgImageMode,
             BgOverlay = model.BgOverlay,
-            // Research R5: legacy campaign logo first, then the brand logo.
-            LogoImageUrl = ResolveImageUrl(model.LogoImage) ?? brandInfo?.LogoImageUrl,
+            // Feature 015 (research R7): the brand logo only (null when the brand has none).
+            LogoImageUrl = brandInfo?.LogoImageUrl,
             TopImageUrl = ResolveImageUrl(model.TopImage),
             BgImageUrl = ResolveImageUrl(model.BgImage),
             Brand = brandInfo,
@@ -376,7 +376,8 @@ public class CampaignService : ICampaignService
         ThemeSecondaryColor = dto.ThemeSecondaryColor,
         ThemeBgColor = dto.ThemeBgColor,
         ThemeFont = dto.ThemeFont,
-        LogoImage = dto.LogoImage,
+        // Feature 015 (research R7): the logo of the input is ignored.
+        LogoImage = null,
         TermsUrl = dto.TermsUrl,
         RedirectUrl = dto.RedirectUrl,
         WelcomeEmailEnabled = dto.WelcomeEmailEnabled,

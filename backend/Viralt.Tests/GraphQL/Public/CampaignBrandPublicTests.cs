@@ -19,7 +19,8 @@ namespace Viralt.Tests.GraphQL.Public;
 /// T026 / T032 (feature 014, contracts/graphql-public.md, research R3/R5/R8) — public GraphQL of the brand:
 /// <c>BrandPublic</c> exposes only name, logo, website, contact e-mail (only with <c>showContactEmail</c>)
 /// and profiles, never the owner, slug, custom domain, color, dates or campaigns; the raw <c>Brand</c>
-/// navigation is not in the schema; <c>Campaign.logoImageUrl</c> = legacy campaign logo ?? brand logo; and
+/// navigation is not in the schema; <c>Campaign.logoImageUrl</c> = brand logo only (feature 015; the legacy
+/// campaign logo is ignored and <c>logoImage</c> is always null); and
 /// <c>CampaignEntry.targetUrl</c> comes resolved from the current brand profile when <c>useBrandProfile</c>.
 /// The real schema (<see cref="GraphQLServiceExtensions.AddViraltGraphQL"/>) runs over an in-memory
 /// <see cref="ViraltContext"/>.
@@ -208,20 +209,21 @@ public class CampaignBrandPublicTests : IAsyncLifetime
         var campaign = await CampaignAsync("brand { name } logoImageUrl");
 
         Assert.Equal(JsonValueKind.Null, campaign.GetProperty("brand").ValueKind);
-        Assert.Equal(Cdn + "campaigns/1/legacy.png", Text(campaign, "logoImageUrl"));
+        Assert.Equal(JsonValueKind.Null, campaign.GetProperty("logoImageUrl").ValueKind);
     }
 
     // ---------- execution: logoImageUrl ----------
 
     [Fact]
-    public async Task LogoImageUrl_ShouldPreferTheLegacyCampaignLogo()
+    public async Task LogoImageUrl_ShouldIgnoreTheLegacyCampaignLogo_AndUseTheBrandLogo()
     {
         var brand = SeedBrand(showContactEmail: false);
         SeedCampaign(brand.BrandId, legacyLogo: "campaigns/1/legacy.png");
 
-        var campaign = await CampaignAsync("logoImageUrl");
+        var campaign = await CampaignAsync("logoImageUrl logoImage");
 
-        Assert.Equal(Cdn + "campaigns/1/legacy.png", Text(campaign, "logoImageUrl"));
+        Assert.Equal(Cdn + "campaigns/1/brand.png", Text(campaign, "logoImageUrl"));
+        Assert.Equal(JsonValueKind.Null, campaign.GetProperty("logoImage").ValueKind);
     }
 
     [Fact]
@@ -244,6 +246,19 @@ public class CampaignBrandPublicTests : IAsyncLifetime
         var campaign = await CampaignAsync("logoImageUrl");
 
         Assert.Null(Text(campaign, "logoImageUrl"));
+    }
+
+    [Fact]
+    public async Task LogoImageUrl_ShouldBeNull_WhenTheBrandHasNoLogo_EvenWithALegacyLogoStored()
+    {
+        var brand = SeedBrand(showContactEmail: false, logo: null);
+        SeedCampaign(brand.BrandId, legacyLogo: "campaigns/1/legacy.png");
+
+        var campaign = await CampaignAsync("logoImageUrl logoImage");
+
+        Assert.Null(Text(campaign, "logoImageUrl"));
+        Assert.Null(Text(campaign, "logoImage"));
+        Assert.DoesNotContain("legacy", campaign.GetRawText());
     }
 
     // ---------- execution: entry targets (T032) ----------

@@ -7,7 +7,7 @@ import { brandLogoToneFor, campaignThemeAttributes } from '../campaignTheme';
 import { MadeWithBrand } from '../BrandLogo';
 import { Badge, Button, Modal, cn } from '../ui';
 import type { CampaignPreviewModel } from '../../Services/campaignPreviewModel';
-import { resolveImageSrc } from '../../Services/imageUrl';
+import { campaignLogoSrc } from '../../Services/imageUrl';
 import CampaignBackground, { campaignBackgroundSrc } from '../CampaignBackground';
 import { BG_IMAGE_MODE } from '../../types/campaign';
 
@@ -33,7 +33,8 @@ interface PreviewScreenProps {
 const PreviewScreen = ({ model, idPrefix, className }: PreviewScreenProps) => {
   const { t } = useTranslation();
   const { campaign } = model;
-  const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
+  // Feature 015 (R7): the brand logo only; without it, the initial and the brand name.
+  const logoSrc = campaignLogoSrc(campaign);
   const bgSrc = campaignBackgroundSrc(campaign);
   const hasBg = !!bgSrc;
   return (
@@ -100,6 +101,11 @@ export interface CampaignPreviewProps {
    * Decided by the builder container width, never by the viewport.
    */
   band?: CampaignPreviewBand;
+  /**
+   * Note under the frame (and of the modal region). Default: the builder note ("Atualiza enquanto
+   * você edita…" + where the text summary is); the campaign page passes its own (feature 015).
+   */
+  note?: string;
   className?: string;
 }
 
@@ -116,7 +122,7 @@ const regionFocus =
  * §4, contracts/builder-ui.md §2). It renders the same `CampaignPageView` as `/c/:slug`, fed by
  * `buildPreviewModel` (form state in memory): no request and nothing saved.
  */
-const CampaignPreview = ({ model, variant, band = 'wide', className }: CampaignPreviewProps) => {
+const CampaignPreview = ({ model, variant, band = 'wide', note, className }: CampaignPreviewProps) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const openPreview = useCallback(() => setOpen(true), []);
@@ -154,8 +160,12 @@ const CampaignPreview = ({ model, variant, band = 'wide', className }: CampaignP
             </div>
           </div>
           <p id="preview-note" className="text-xs text-muted-foreground">
-            {t('campaignBuilder.preview.note')}
-            <span className="sr-only"> {t('campaignBuilder.preview.textSummary')}</span>
+            {note ?? (
+              <>
+                {t('campaignBuilder.preview.note')}
+                <span className="sr-only"> {t('campaignBuilder.preview.textSummary')}</span>
+              </>
+            )}
           </p>
           {fixedNote && <p className="text-xs text-muted-foreground">{t('campaignBuilder.preview.fixedNote')}</p>}
         </div>
@@ -198,7 +208,7 @@ const CampaignPreview = ({ model, variant, band = 'wide', className }: CampaignP
             </div>
           </div>
           <p id="preview-modal-note" className="sr-only">
-            {t('campaignBuilder.preview.note')} {t('campaignBuilder.preview.textSummary')}
+            {note ?? `${t('campaignBuilder.preview.note')} ${t('campaignBuilder.preview.textSummary')}`}
           </p>
           {fixedNote && (
             <p className="px-4 pt-3 text-center text-xs text-muted-foreground sm:mx-auto sm:max-w-[375px]">

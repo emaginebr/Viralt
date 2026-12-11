@@ -6,6 +6,7 @@ import { publicService } from '../Services/publicService';
 import { ENTRY_ACTION_TYPE } from '../Services/entryActionCatalog';
 import CampaignPreview from '../Components/CampaignPreview';
 import type { CampaignInfo } from '../types/campaign';
+import type { CampaignBrandInfo } from '../types/brand';
 import type { CampaignBuilderFormState } from '../types/campaignBuilder';
 import type { EntryMethodFormItem } from '../types/campaignEntry';
 
@@ -29,6 +30,9 @@ const entry = (overrides: Partial<EntryMethodFormItem> = {}): EntryMethodFormIte
   ...overrides,
 });
 
+/** Brand with a logo (feature 015: the campaign logo is the brand logo). */
+const BRAND_WITH_LOGO: CampaignBrandInfo = { brandId: 3, name: 'Café Bom', logoImageUrl: 'https://cdn.example/viralt/brand.png' };
+
 const form = (overrides: Partial<CampaignBuilderFormState> = {}): CampaignBuilderFormState => ({
   basic: {
     title: '  Ganhe um ano de café  ',
@@ -46,7 +50,6 @@ const form = (overrides: Partial<CampaignBuilderFormState> = {}): CampaignBuilde
     themeSecondaryColor: '#10b981',
     themeBgColor: '',
     themeFont: '',
-    logoImage: null,
     topImage: null,
     bgImage: null,
     bgImageMode: 1,
@@ -128,18 +131,18 @@ describe('buildPreviewModel', () => {
   });
 
   // T031 (feature 007): images are shown by URL; only the key goes to the campaign fields.
-  it('uses the form image url for the logo and the prizes (key kept apart)', () => {
+  // Feature 015 (R7): the logo is the brand logo, never a campaign field.
+  it('uses the brand logo and the form image url of the prizes (key kept apart)', () => {
     const key = 'campaigns/7/0123456789abcdef0123456789abcdef.png';
     const model = buildPreviewModel(form({
-      appearance: { ...form().appearance, logoImage: { key, url: 'https://cdn.example/viralt/logo.png' } },
       prizeItems: [
         { key: 1, title: 'Prêmio', description: '', image: { key, url: 'https://cdn.example/viralt/p.png' }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 },
         { key: 2, title: 'Antigo', description: '', image: { key: 'https://old.example/p.jpg', url: null }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 2 },
       ],
-    }));
+    }), null, { brand: BRAND_WITH_LOGO });
 
-    expect(model.campaign.logoImage).toBe(key);
-    expect(model.campaign.logoImageUrl).toBe('https://cdn.example/viralt/logo.png');
+    expect(model.campaign.logoImage).toBeNull();
+    expect(model.campaign.logoImageUrl).toBe('https://cdn.example/viralt/brand.png');
     expect(model.prizes.map((p) => [p.image, p.imageUrl])).toEqual([
       [key, 'https://cdn.example/viralt/p.png'],
       ['https://old.example/p.jpg', 'https://old.example/p.jpg'],
@@ -220,22 +223,31 @@ describe('CampaignPreview', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('shows the logo and the prize images by URL, never a bare key (T031)', () => {
+  it('shows the brand logo and the prize images by URL, never a bare key (T031, feature 015)', () => {
     const key = 'campaigns/7/0123456789abcdef0123456789abcdef.png';
     const model = buildPreviewModel(form({
-      appearance: { ...form().appearance, logoImage: { key, url: 'https://cdn.example/viralt/logo.png' } },
       prizeItems: [
         { key: 1, title: 'Com URL', description: '', image: { key, url: 'https://cdn.example/viralt/p.png' }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 },
         { key: 2, title: 'Sem URL', description: '', image: { key, url: null }, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 2 },
       ],
-    }));
+    }), null, { brand: BRAND_WITH_LOGO });
     render(<CampaignPreview model={model} variant="panel" />);
 
     const content = screen.getByTestId('campaign-preview-content');
     const sources = Array.from(content.querySelectorAll('img')).map((img) => img.getAttribute('src'));
-    expect(sources).toContain('https://cdn.example/viralt/logo.png');
+    expect(sources).toContain('https://cdn.example/viralt/brand.png');
     expect(sources).toContain('https://cdn.example/viralt/p.png');
     expect(sources).not.toContain(key);
+  });
+
+  it('a brand without logo: no logo image, the initial and "por {marca}" (feature 015)', () => {
+    const model = buildPreviewModel(form({ prizeItems: [] }), null, { brand: { ...BRAND_WITH_LOGO, logoImageUrl: null } });
+    render(<CampaignPreview model={model} variant="panel" />);
+
+    const content = screen.getByTestId('campaign-preview-content');
+    const sources = Array.from(content.querySelectorAll('img')).map((img) => img.getAttribute('src'));
+    expect(sources).not.toContain('https://cdn.example/viralt/brand.png');
+    expect(within(content).getAllByText('public.brand.by').length).toBeGreaterThan(0);
   });
 
   it('shows placeholders when the title and the task list are empty', () => {

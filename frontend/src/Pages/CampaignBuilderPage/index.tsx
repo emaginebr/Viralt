@@ -8,7 +8,6 @@ import { useCampaign } from '../../hooks/useCampaign';
 import { usePrize } from '../../hooks/usePrize';
 import { useCampaignEntry } from '../../hooks/useCampaignEntry';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
-import { toBgImageMode, toBgOverlay } from '../../types/campaign';
 import type { CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo } from '../../types/campaign';
 import type { EntryMethod, EntryMethodFormItem } from '../../types/campaignEntry';
 import type {
@@ -22,8 +21,9 @@ import EmailRequiredNotice from './EmailRequiredNotice';
 import { hasEntryMethodErrors, type EntryMethodErrorCode } from '../../Services/entryMethodValidation';
 import { buildPreviewModel } from '../../Services/campaignPreviewModel';
 import {
-  brandTargetMode, entryTypeBrandNetwork, isBrandProfileForced, usesBrandProfile,
+  brandTargetMode, entryTypeBrandNetwork, usesBrandProfile,
 } from '../../Services/entryActionCatalog';
+import { campaignToFormState } from '../../Services/campaignFormMapping';
 import { brandProfileUrl, toEntryBrandContext, type EntryBrandState } from '../../Services/brandTarget';
 import { brandErrorMessage } from '../../Services/brandErrors';
 import { brandNetworkName } from '../../Components/BrandNetworkTile';
@@ -40,7 +40,7 @@ import SettingsStep from './steps/SettingsStep';
 import ReviewStep from './steps/ReviewStep';
 import {
   BUILDER_STEPS, DEFAULT_APPEARANCE, DEFAULT_BASIC, DEFAULT_LOGIN, DEFAULT_SETTINGS, OPTIONAL_STEPS,
-  getReviewPendings, imageKeyOf, toEntryFormItem, toEntryPayload, toImageValue, useFieldSetter, type BuilderStepId,
+  getReviewPendings, imageKeyOf, toEntryPayload, useFieldSetter, type BuilderStepId,
 } from './formState';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Card, CardDescription, CardTitle } from '../../Components/ui/Card';
@@ -52,8 +52,7 @@ import { useConfirm } from '../../Components/ui/ConfirmModal';
 import { cn } from '../../Components/ui/cn';
 import Breadcrumb from '../../Components/Breadcrumb';
 import CampaignPreview from '../../Components/CampaignPreview';
-import { isBrandDefaultBg } from '../../Components/campaignTheme';
-import { CampaignStatusBadge, DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
+import { CampaignStatusBadge, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
 
 /** Builder steps, in order: basic → entries → prizes → login → appearance → settings → review. */
 const TABS: readonly BuilderStepId[] = BUILDER_STEPS;
@@ -200,73 +199,18 @@ const CampaignBuilder = () => {
       if (cancelled) return;
 
       const c = result.campaign;
+      // Same mapping as the campaign detail preview (Services/campaignFormMapping, feature 015).
+      const form = campaignToFormState(c, entries, prizes, { nextPrizeKey: () => ++prizeKeyCounter });
       setLoadedCampaign(c);
-      setBasic({
-        brandId: c.brandId ?? c.brand?.brandId ?? null,
-        title: c.title || '',
-        description: c.description || '',
-        startTime: c.startTime || '',
-        endTime: c.endTime || '',
-        timezone: c.timezone || '',
-        // An unknown loaded value (e.g. 0) is kept as is: no option is checked and the review
-        // shows "unknown" until the organizer picks a type.
-        entryType: c.entryType ?? DEFAULT_ENTRY_TYPE,
-        winnerCount: c.winnerCount ?? 1,
-        password: c.password || '',
-      });
-      setLogin({
-        nameRequired: c.nameRequired,
-        emailRequired: c.emailRequired || c.requireEmailVerification,
-        phoneRequired: c.phoneRequired,
-        requireEmailVerification: c.requireEmailVerification,
-      });
-      setAppearance({
-        themePrimaryColor: c.themePrimaryColor || DEFAULT_APPEARANCE.themePrimaryColor,
-        themeSecondaryColor: c.themeSecondaryColor || DEFAULT_APPEARANCE.themeSecondaryColor,
-        // The legacy white default (and null) is the brand default now ('').
-        themeBgColor: isBrandDefaultBg(c.themeBgColor) ? '' : (c.themeBgColor ?? ''),
-        themeFont: c.themeFont || '',
-        // Key from the raw field, display URL from `logoImageUrl` (feature 007).
-        logoImage: toImageValue(c.logoImage, c.logoImageUrl),
-        topImage: toImageValue(c.topImage, c.topImageUrl),
-        bgImage: toImageValue(c.bgImage, c.bgImageUrl),
-        bgImageMode: toBgImageMode(c.bgImageMode),
-        bgOverlay: toBgOverlay(c.bgOverlay),
-        customCss: c.customCss || '',
-      });
-      setSettings({
-        termsUrl: c.termsUrl || '',
-        redirectUrl: c.redirectUrl || '',
-        geoCountries: c.geoCountries || '',
-        blockVpn: c.blockVpn,
-        welcomeEmailEnabled: c.welcomeEmailEnabled,
-        welcomeEmailSubject: c.welcomeEmailSubject || '',
-        welcomeEmailBody: c.welcomeEmailBody || '',
-        gaTrackingId: c.gaTrackingId || '',
-        fbPixelId: c.fbPixelId || '',
-        tiktokPixelId: c.tiktokPixelId || '',
-        gtmId: c.gtmId || '',
-      });
+      setBasic(form.basic);
+      setLogin(form.login);
+      setAppearance(form.appearance);
+      setSettings(form.settings);
       persistedEntryIdsRef.current = new Set(entries.map((entry) => entry.entryId));
-      setEntryItems(entries.map((entry) => {
-        const item = toEntryFormItem(entry, c.timezone);
-        // Feature 014: Instagram follow/visit profile always use the brand profile (forced by the API).
-        return isBrandProfileForced(item.entryType) ? { ...item, useBrandProfile: true } : item;
-      }));
+      setEntryItems(form.entryItems);
 
       persistedPrizeIdsRef.current = new Set(prizes.map((p) => p.prizeId));
-      setPrizeItems(prizes.map((p) => ({
-        key: ++prizeKeyCounter,
-        prizeId: p.prizeId,
-        minEntriesRequired: p.minEntriesRequired,
-        title: p.title,
-        description: p.description || '',
-        image: toImageValue(p.image, p.imageUrl),
-        quantity: p.quantity,
-        prizeType: p.prizeType,
-        couponCode: p.couponCode || '',
-        sortOrder: p.sortOrder,
-      })));
+      setPrizeItems(form.prizeItems);
       setEditLoaded(true);
     };
 
@@ -504,7 +448,7 @@ const CampaignBuilder = () => {
         themeSecondaryColor: appearance.themeSecondaryColor || null,
         themeBgColor: appearance.themeBgColor || null,
         themeFont: appearance.themeFont || null,
-        logoImage: imageKeyOf(appearance.logoImage),
+        // Feature 015 (R7): no `logoImage` — the campaign logo is always the brand logo.
         termsUrl: settings.termsUrl || null,
         redirectUrl: settings.redirectUrl || null,
         welcomeEmailEnabled: settings.welcomeEmailEnabled,

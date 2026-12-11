@@ -55,9 +55,9 @@ const imageSrcOf = (value: ImageValue | null): string | null => (value ? resolve
  * `base` is the campaign as loaded in edit mode: fields without a form control (video, slug,
  * counters…) come from it. Images and background options always come from the form.
  *
- * `brand` (feature 014): the chosen brand. The logo is the legacy campaign logo or, without it,
- * the brand logo (same rule as the API); "Perfil da marca" tasks show the brand profile/website.
- * Without it the brand of `base` is used.
+ * `brand` (feature 014): the chosen brand. The logo is always the brand logo (feature 015, R7; no
+ * brand logo → no logo, only the brand name); "Perfil da marca" tasks show the brand
+ * profile/website. Without it the brand of `base` is used.
  */
 export const buildPreviewModel = (
   form: CampaignBuilderFormState,
@@ -67,8 +67,8 @@ export const buildPreviewModel = (
   const { basic, login, appearance, settings, entryItems, prizeItems } = form;
   const campaignBrand: CampaignBrandInfo | null = brand ? brand.brand : base?.brand ?? null;
   const networks = brand?.networks ?? [];
-  // Legacy campaign logo (kept) or the brand logo.
-  const logoUrl = imageSrcOf(appearance.logoImage) ?? campaignBrand?.logoImageUrl ?? null;
+  // Feature 015 (R7): the logo is the brand logo only.
+  const logoUrl = campaignBrand?.logoImageUrl || null;
 
   const campaign: CampaignInfo = {
     campaignId: base?.campaignId ?? 0,
@@ -97,7 +97,7 @@ export const buildPreviewModel = (
     themeSecondaryColor: orNull(appearance.themeSecondaryColor),
     themeBgColor: orNull(appearance.themeBgColor),
     themeFont: orNull(appearance.themeFont),
-    logoImage: appearance.logoImage?.key ?? null,
+    logoImage: null,
     termsUrl: orNull(settings.termsUrl),
     redirectUrl: orNull(settings.redirectUrl),
     welcomeEmailEnabled: settings.welcomeEmailEnabled,
@@ -116,7 +116,8 @@ export const buildPreviewModel = (
     gtmId: orNull(settings.gtmId),
     brandId: basic.brandId ?? campaignBrand?.brandId ?? base?.brandId ?? null,
     language: base?.language ?? null,
-    // Images are shown by the URL of the form (an upload is reflected at once, FR-004).
+    // Images are shown by the URL of the form (an upload is reflected at once, FR-004); the logo
+    // by the brand.
     logoImageUrl: logoUrl,
     topImageUrl: imageSrcOf(appearance.topImage),
     bgImageUrl: imageSrcOf(appearance.bgImage),

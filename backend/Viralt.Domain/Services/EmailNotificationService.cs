@@ -292,7 +292,7 @@ public class EmailNotificationService : IEmailNotificationService
     /// <summary>"dd/MM/yyyy HH:mm (horário de Brasília)" in the default campaign time zone.</summary>
     private static string FormatOrganizerDate(DateTime changedAtUtc)
     {
-        var timeZone = EntryCompletionService.ResolveTimeZone(null);
+        var timeZone = CampaignTimeZone.ResolveTimeZone(null);
         var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(changedAtUtc, DateTimeKind.Utc), timeZone);
         return local.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture) + " (horário de Brasília)";
     }

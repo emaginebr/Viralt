@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -17,6 +17,7 @@ import {
     faUsers,
 } from '@fortawesome/free-solid-svg-icons';
 import { useCampaign } from "../../hooks/useCampaign";
+import { useBrand } from "../../hooks/useBrand";
 import type { CampaignInfo } from "../../types/campaign";
 import { PageContainer, PageHeader } from "../../Components/ui/PageContainer";
 import { Button, buttonClasses } from "../../Components/ui/Button";
@@ -27,7 +28,7 @@ import { Table, type TableColumn } from "../../Components/ui/Table";
 import { Pagination } from "../../Components/ui/Pagination";
 import { DropdownMenu } from "../../Components/ui/DropdownMenu";
 import { useConfirm } from "../../Components/ui/ConfirmModal";
-import { focusRing } from "../../Components/ui/cn";
+import { cn, focusRing } from "../../Components/ui/cn";
 import Breadcrumb from "../../Components/Breadcrumb";
 import { CAMPAIGN_STATUS_VALUES, CampaignStatusBadge, campaignStatusKey, entryTypeKey } from "../../Components/CampaignStatusBadge";
 import { usePaginationLabels } from "../../hooks/usePaginationLabels";
@@ -40,6 +41,26 @@ const BASENAME = (import.meta.env.VITE_SITE_BASENAME ?? '').replace(/\/+$/, '');
 /** Absolute path of the public page, outside the router (it opens in a new tab). */
 const publicCampaignHref = (slug: string): string => `${BASENAME}/c/${encodeURIComponent(slug)}`;
 
+/** Filters kept in the URL (feature 015, R6). */
+type FilterParam = 'q' | 'status' | 'brand';
+
+/** Brand list of the selector: loading (disabled select), ready, or failed (selector hidden). */
+type BrandsState = 'loading' | 'ready' | 'failed';
+
+/** `?brand=` → positive integer id, else null. */
+const parsePositiveIntParam = (value: string | null): number | null => {
+    if (!value || !/^\d+$/.test(value)) return null;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+};
+
+/** `?status=` → a known campaign status, else null ("Todos"). */
+const parseStatusParam = (value: string | null): number | null => {
+    if (value === null || !/^\d+$/.test(value)) return null;
+    const parsed = Number(value);
+    return (CAMPAIGN_STATUS_VALUES as readonly number[]).includes(parsed) ? parsed : null;
+};
+
 const CampaignSearchPage = () => {
 
     const { t, i18n } = useTranslation();
@@ -48,18 +69,63 @@ const CampaignSearchPage = () => {
     const paginationLabels = usePaginationLabels(t('campaignSearch.paginationNav'));
 
     const { campaigns, loading, error, loadCampaigns, deleteCampaign, clearError } = useCampaign();
+    const { brands, loadBrands } = useBrand();
 
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<number | null>(null);
+    // Feature 015 (R6): the filters live in the URL (`?q=&status=&brand=`), so going back to the
+    // list keeps them.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const searchTerm = searchParams.get('q') ?? '';
+    const statusFilter = parseStatusParam(searchParams.get('status'));
+    const brandFilter = parsePositiveIntParam(searchParams.get('brand'));
+
     const [currentPage, setCurrentPage] = useState(1);
     const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [brandsState, setBrandsState] = useState<BrandsState>('loading');
+
+    /** Sets (or removes, when empty) URL filters; `replace` so typing does not pile up history. */
+    const updateFilters = useCallback((changes: Partial<Record<FilterParam, string | null>>) => {
+        setSearchParams((previous) => {
+            const next = new URLSearchParams(previous);
+            (Object.keys(changes) as FilterParam[]).forEach((key) => {
+                const value = changes[key];
+                if (value === null || value === undefined || value === '') next.delete(key);
+                else next.set(key, value);
+            });
+            return next;
+        }, { replace: true });
+        setCurrentPage(1);
+    }, [setSearchParams]);
 
     useEffect(() => {
-        // GraphQL MaxPageSize is 50 (offset paging)
-        loadCampaigns(50).catch(() => { /* handled by context */ });
-    }, [loadCampaigns]);
+        let active = true;
+        loadBrands()
+            .then(() => { if (active) setBrandsState('ready'); })
+            // A brand failure only hides the selector: the list keeps working.
+            .catch(() => { if (active) setBrandsState('failed'); });
+        return () => { active = false; };
+    }, [loadBrands]);
 
-    // Filter campaigns
+    useEffect(() => {
+        // GraphQL MaxPageSize is 50 (offset paging); the brand is filtered on the server (R6).
+        loadCampaigns(50, { brandId: brandFilter }).catch(() => { /* handled by context */ });
+    }, [loadCampaigns, brandFilter]);
+
+    // A brand that is not in the account any more (deleted) or a hidden selector → "Todas as marcas".
+    useEffect(() => {
+        if (brandFilter === null || brandsState === 'loading') return;
+        const known = brandsState === 'ready' && brands.some((brand) => brand.brandId === brandFilter);
+        if (!known) updateFilters({ brand: null });
+    }, [brandFilter, brandsState, brands, updateFilters]);
+
+    const sortedBrands = useMemo(
+        () => [...brands].sort((a, b) => a.name.localeCompare(b.name, i18n.language)),
+        [brands, i18n.language],
+    );
+    const showBrandFilter = brandsState === 'loading' || (brandsState === 'ready' && brands.length > 0);
+    const selectedBrand = brandFilter === null ? null : brands.find((brand) => brand.brandId === brandFilter) ?? null;
+    const selectedBrandLogo = selectedBrand?.logoImageUrl?.trim() || null;
+
+    // Filter campaigns (search and status stay local; the brand came filtered from the server)
     const filteredCampaigns = campaigns.filter((c) => {
         const matchesSearch = !searchTerm.trim() ||
             c.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -75,7 +141,7 @@ const CampaignSearchPage = () => {
         currentPage * PAGE_SIZE
     );
 
-    const hasFilters = Boolean(searchTerm) || statusFilter !== null;
+    const hasFilters = Boolean(searchTerm) || statusFilter !== null || brandFilter !== null;
 
     const handleDelete = async (campaign: CampaignInfo) => {
         const confirmed = await confirm({
@@ -98,9 +164,7 @@ const CampaignSearchPage = () => {
     };
 
     const clearFilters = () => {
-        setSearchTerm('');
-        setStatusFilter(null);
-        setCurrentPage(1);
+        updateFilters({ q: null, status: null, brand: null });
     };
 
     const formatDate = (value: string | null) =>
@@ -283,7 +347,10 @@ const CampaignSearchPage = () => {
                 role="search"
                 aria-label={t('campaignSearch.filtersLabel')}
                 onSubmit={(e) => e.preventDefault()}
-                className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+                className={cn(
+                    'mb-4 grid gap-3 sm:items-end',
+                    showBrandFilter ? 'sm:grid-cols-[1fr_12rem_14rem_auto]' : 'sm:grid-cols-[1fr_12rem_auto]',
+                )}
             >
                 <Input
                     variant="search"
@@ -291,20 +358,47 @@ const CampaignSearchPage = () => {
                     hideLabel={false}
                     placeholder={t('campaignSearch.searchPlaceholder')}
                     value={searchTerm}
-                    onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                    onChange={(e) => updateFilters({ q: e.target.value })}
                 />
                 <Select
                     label={t('campaignSearch.statusLabel')}
                     value={statusFilter === null ? '' : String(statusFilter)}
-                    onChange={(e) => {
-                        setStatusFilter(e.target.value === '' ? null : parseInt(e.target.value, 10));
-                        setCurrentPage(1);
-                    }}
+                    onChange={(e) => updateFilters({ status: e.target.value })}
                     options={[
                         { value: '', label: t('campaignSearch.allStatuses') },
                         ...CAMPAIGN_STATUS_VALUES.map((status) => ({ value: String(status), label: t(campaignStatusKey(status)) })),
                     ]}
                 />
+                {/* Feature 015 (campaign-detail.md §7): brand filter, hidden with 0 brands. */}
+                {showBrandFilter && (
+                    brandsState === 'loading' ? (
+                        <Select
+                            label={t('campaignSearch.brandLabel')}
+                            disabled
+                            value=""
+                            onChange={() => undefined}
+                            options={[{ value: '', label: t('campaignSearch.brandLoading') }]}
+                        />
+                    ) : (
+                        <Select
+                            label={t('campaignSearch.brandLabel')}
+                            value={selectedBrand ? String(selectedBrand.brandId) : ''}
+                            onChange={(e) => updateFilters({ brand: e.target.value })}
+                            startAdornment={selectedBrandLogo ? (
+                                <img
+                                    src={selectedBrandLogo}
+                                    alt=""
+                                    data-testid="brand-filter-logo"
+                                    className="size-5 rounded-sm bg-surface object-contain ring-1 ring-border"
+                                />
+                            ) : undefined}
+                            options={[
+                                { value: '', label: t('campaignSearch.brandAll') },
+                                ...sortedBrands.map((brand) => ({ value: String(brand.brandId), label: brand.name })),
+                            ]}
+                        />
+                    )
+                )}
                 <Button
                     type="button"
                     variant="ghost"
@@ -330,7 +424,11 @@ const CampaignSearchPage = () => {
                 empty={
                     <div className="flex flex-col items-center gap-3 py-4">
                         <FontAwesomeIcon icon={faBullhorn} className="text-2xl" aria-hidden="true" />
-                        <p>{hasFilters ? t('campaignSearch.emptyFiltered') : t('campaignSearch.empty')}</p>
+                        <p>
+                            {brandFilter !== null
+                                ? t('campaignSearch.emptyBrand')
+                                : hasFilters ? t('campaignSearch.emptyFiltered') : t('campaignSearch.empty')}
+                        </p>
                         {hasFilters ? (
                             <Button variant="outline" size="sm" onClick={clearFilters}>{t('shared.clearFilters')}</Button>
                         ) : (

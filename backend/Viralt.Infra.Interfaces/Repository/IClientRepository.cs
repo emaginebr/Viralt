@@ -16,6 +16,11 @@ public interface IClientRepository<TModel> where TModel : class
     /// A blank e-mail counts 0.
     /// </summary>
     int CountOtherCampaignsByEmail(long ownerUserId, string email, long excludeCampaignId);
+    /// <summary>
+    /// Feature 015 (performance): registration dates (<c>created_at</c>, UTC) of the participants of
+    /// <paramref name="campaignId"/> that are not disqualified. Single-column projection, no tracking.
+    /// </summary>
+    IList<DateTime> ListCreatedAtByCampaign(long campaignId);
     TModel Insert(TModel model);
     TModel Update(TModel model);
     void Delete(long clientId);

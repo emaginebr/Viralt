@@ -9,7 +9,7 @@ import {
   buildReferralLink, loadParticipantReferralCode, loadParticipantToken, saveParticipantToken,
 } from '../../Services/apiHelpers';
 import type { CampaignInfo } from '../../types/campaign';
-import { resolveImageSrc } from '../../Services/imageUrl';
+import { campaignLogoSrc, resolveImageSrc } from '../../Services/imageUrl';
 import CampaignBackground, { campaignBackgroundSrc } from '../../Components/CampaignBackground';
 import CountdownTimer from '../../Components/CountdownTimer';
 import CampaignJoinForm from '../../Components/CampaignJoinForm';
@@ -145,7 +145,8 @@ const WidgetPage = () => {
     : null;
   const totalPoints = myEntries.reduce((sum, entry) => sum + (entry.points || 0), 0);
   // Images by their resolved URLs (`*Url`); legacy links still work, bare keys never are a src.
-  const logoSrc = campaign ? resolveImageSrc(campaign.logoImageUrl, campaign.logoImage) : null;
+  // Logo = the brand logo only (feature 015, R7).
+  const logoSrc = campaignLogoSrc(campaign);
   const coverSrc = campaign ? resolveImageSrc(campaign.topImageUrl, campaign.topImage) : null;
   const bgSrc = campaign ? campaignBackgroundSrc(campaign) : null;
 

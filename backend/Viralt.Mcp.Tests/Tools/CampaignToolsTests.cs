@@ -100,6 +100,66 @@ public class CampaignToolsTests
     }
 
     [Fact]
+    public async Task CampaignsList_ShouldFilterByBrand_WhenBrandIdIsInformed()
+    {
+        _h.Api.OnGraphQL(_ => JsonNode.Parse("""{"campaigns":{"items":[{"campaignId":1,"brandId":3}],"totalCount":1}}""")!.AsObject());
+
+        var result = await _sut.CampaignsList(brandId: 3);
+
+        McpHarness.ShouldSucceed(result);
+        var request = _h.Api.Requests.Single();
+        request.GraphQLQuery.Should().Contain("$brandId: Long!").And.Contain("{ brandId: { eq: $brandId } }")
+            .And.NotContain("$search").And.NotContain("$status");
+        request.GraphQLVariables["brandId"]!.GetValue<long>().Should().Be(3);
+        request.GraphQLVariables.ContainsKey("search").Should().BeFalse();
+        request.GraphQLVariables.ContainsKey("status").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CampaignsList_ShouldCombineBrandWithTheOtherFilters()
+    {
+        _h.Api.OnGraphQL(_ => JsonNode.Parse("""{"campaigns":{"items":[],"totalCount":0}}""")!.AsObject());
+
+        await _sut.CampaignsList(search: "Natal", status: 2, brandId: 3);
+
+        var request = _h.Api.Requests.Single();
+        request.GraphQLQuery.Should().Contain("{ status: { eq: $status } }").And.Contain("{ brandId: { eq: $brandId } }")
+            .And.Contain("where: { and: [");
+        request.GraphQLVariables["brandId"]!.GetValue<long>().Should().Be(3);
+        request.GraphQLVariables["status"]!.GetValue<int>().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CampaignsList_ShouldNotFilterByBrand_WhenBrandIdIsNotInformed()
+    {
+        _h.Api.OnGraphQL(_ => JsonNode.Parse("""{"campaigns":{"items":[],"totalCount":0}}""")!.AsObject());
+
+        await _sut.CampaignsList();
+
+        var request = _h.Api.Requests.Single();
+        request.GraphQLQuery.Should().NotContain("brandId: {").And.NotContain("$brandId");
+        request.GraphQLVariables.ContainsKey("brandId").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task CampaignsList_ShouldRefuseAnInvalidBrandId_WithoutCallingTheApi(long brandId)
+    {
+        McpHarness.ErrorCode(await _sut.CampaignsList(brandId: brandId)).Should().Be(ApiErrorCodes.INVALID_ARGUMENT);
+        _h.Api.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CampaignQueries_ShouldNotReadTheLegacyLogo_ButTheBrandLogoUrl()
+    {
+        // Feature 015: the legacy campaign logo column is not read; logoImageUrl is the brand logo.
+        var lines = GraphQLQueries.CAMPAIGN_FIELDS.Split('\n').Select(l => l.Trim()).ToList();
+        lines.Should().NotContain("logoImage");
+        lines.Should().Contain("logoImageUrl");
+    }
+
+    [Fact]
     public async Task CampaignGet_ShouldSortEntriesBySortOrder()
     {
         _h.Api.OnGraphQL(_ => JsonNode.Parse("""
@@ -226,9 +286,10 @@ public class CampaignToolsTests
         body["startTime"]!.GetValue<string>().Should().Be("2026-12-01T03:00:00");
         body["winnerCount"]!.GetValue<int>().Should().Be(3);
         body["bgImageMode"]!.GetValue<int>().Should().Be(2);
-        body["logoImage"]!.GetValue<string>().Should().Be("campaigns/42/logo.png");
         body["entryType"]!.GetValue<string>().Should().Be("1");
         // Read-only URLs are never sent back; the owner comes from the token, not the body.
+        // Feature 015: the logo comes from the brand, so the legacy logoImage is never sent either.
+        body.ContainsKey("logoImage").Should().BeFalse();
         body.ContainsKey("logoImageUrl").Should().BeFalse();
         body.ContainsKey("topImageUrl").Should().BeFalse();
         body.ContainsKey("bgImageUrl").Should().BeFalse();

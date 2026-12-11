@@ -20,6 +20,11 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
   /** Simple options. For `<optgroup>`, pass `<option>`/`<optgroup>` as children instead. */
   options?: SelectOption[];
   wrapperClassName?: string;
+  /**
+   * Decorative element inside the control, on the left (e.g. a 20 px logo of the selected option);
+   * the select gets `pl-10`. It is not announced: give it `alt=""`/`aria-hidden`.
+   */
+  startAdornment?: ReactNode;
 }
 
 /** Native `<select>` styled with the design system (docs/design/components.md §4). */
@@ -36,6 +41,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       options,
       className,
       wrapperClassName,
+      startAdornment,
       children,
       'aria-describedby': ariaDescribedBy,
       ...rest
@@ -56,13 +62,26 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         className={wrapperClassName}
       >
         <div className="relative">
+          {startAdornment != null && startAdornment !== false && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center"
+            >
+              {startAdornment}
+            </span>
+          )}
           <select
             ref={ref}
             id={ids.id}
             required={required}
             aria-invalid={hasError || undefined}
             aria-describedby={ids.describedBy}
-            className={cn(controlClasses, 'appearance-none pr-10 cursor-pointer', className)}
+            className={cn(
+              controlClasses,
+              'appearance-none pr-10 cursor-pointer',
+              startAdornment != null && startAdornment !== false && 'pl-10',
+              className,
+            )}
             {...rest}
           >
             {placeholder !== undefined && (

@@ -25,15 +25,19 @@ vi.mock('../Services/analyticsService', () => ({
     getDashboardAnalytics: () =>
       Promise.resolve({ activeCampaigns: 1, totalParticipantsAll: 3, totalEntriesAll: 10 }),
     getCampaignAnalytics,
+    // Feature 015: the performance charts of the detail page (not under test here).
+    getCampaignPerformance: () => new Promise(() => undefined),
   },
 }));
 
 // The campaign row keeps stale counters (0): the detail page must show the analytics numbers.
+// Feature 015: the page reads the campaign in full (REST, like the builder) for the preview.
 vi.mock('../hooks/useCampaign', () => {
-  const getCampaignById = () => Promise.resolve({
+  const result = () => Promise.resolve({
     sucesso: true,
     mensagem: null as string | null,
     erros: null as string[] | null,
+    entryMethods: [],
     campaign: {
       campaignId: 5,
       title: 'Summer',
@@ -48,7 +52,26 @@ vi.mock('../hooks/useCampaign', () => {
       viewCount: 100,
     },
   });
-  return { useCampaign: () => ({ getCampaignById }) };
+  const hook = { getCampaignById: result, getCampaignFull: result };
+  return { useCampaign: () => hook };
+});
+vi.mock('../hooks/usePrize', () => {
+  const hook = {
+    listByCampaign: () => Promise.resolve({ sucesso: true, mensagem: null, erros: null, prizes: [] }),
+    getPrizeById: () => Promise.resolve({ sucesso: false, mensagem: null, erros: null, prize: null }),
+  };
+  return { usePrize: () => hook };
+});
+vi.mock('../hooks/useCampaignEntry', () => {
+  const hook = {
+    listEntryMethods: () => Promise.resolve({ sucesso: true, mensagem: null, erros: null, entryMethods: [] }),
+  };
+  return { useCampaignEntry: () => hook };
+});
+vi.mock('../hooks/useBrand', async () => {
+  const { createBrandHookMock } = await import('./brandHookMock');
+  const brand = createBrandHookMock();
+  return { useBrand: () => brand, default: () => brand };
 });
 
 const renderCampaignDetail = () =>

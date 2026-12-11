@@ -15,10 +15,11 @@ namespace Viralt.Tests.Domain.Services;
 /// <summary>
 /// T026 (feature 014, US2, research R5/R7) — campaign ↔ brand in <see cref="CampaignService"/>: a new
 /// campaign requires a brand of its owner (400 <c>BRAND_REQUIRED</c>, 404 <c>BRAND_NOT_FOUND</c>), the
-/// brand can change only while the campaign was never published and has no participants (409
+/// brand can change only while the campaign is not published and has no participants (409
 /// <c>BRAND_CHANGE_NOT_ALLOWED</c>) and the entries are revalidated against the new brand
-/// (<c>BRAND_PROFILE_MISSING</c> / <c>URL_NOT_FROM_BRAND</c>), the duplicate keeps brand and legacy logo,
-/// <c>canChangeBrand</c> on the reads and <c>logoImageUrl</c> = legacy campaign logo ?? brand logo.
+/// (<c>BRAND_PROFILE_MISSING</c> / <c>URL_NOT_FROM_BRAND</c>), the duplicate keeps the brand,
+/// <c>canChangeBrand</c> on the reads and (feature 015, research R7) <c>logoImageUrl</c> = brand logo only,
+/// with the legacy campaign logo discarded on read and never written.
 /// </summary>
 public class CampaignBrandTests
 {
@@ -250,7 +251,7 @@ public class CampaignBrandTests
     }
 
     [Fact]
-    public void Update_ShouldKeepTheLegacyLogo_AndIgnoreTheLogoSent()
+    public void Update_ShouldDiscardTheLegacyLogo_AndIgnoreTheLogoSent()
     {
         GivenStoredCampaign(BrandA, logoImage: LegacyLogo);
         var dto = UpdateDto(BrandA);
@@ -258,8 +259,10 @@ public class CampaignBrandTests
 
         var updated = _sut.Update(dto, Owner);
 
-        _campaignRepo.Verify(r => r.Update(It.Is<Campaign>(c => c.LogoImage == LegacyLogo)), Times.Once);
-        Assert.Equal(Cdn + LegacyLogo, updated.LogoImageUrl);
+        // Feature 015 (research R7): the legacy logo is never written again; the brand logo is shown.
+        _campaignRepo.Verify(r => r.Update(It.Is<Campaign>(c => c.LogoImage == null)), Times.Once);
+        Assert.Equal(Cdn + BrandALogo, updated.LogoImageUrl);
+        Assert.Null(updated.LogoImage);
     }
 
     // ---------- update: entries revalidated against the new brand ----------
@@ -342,17 +345,17 @@ public class CampaignBrandTests
     // ---------- duplicate ----------
 
     [Fact]
-    public void Duplicate_ShouldKeepTheBrandAndTheLegacyLogo()
+    public void Duplicate_ShouldKeepTheBrand_AndNotCopyTheLegacyLogo()
     {
         GivenStoredCampaign(BrandA, isPublished: true, logoImage: LegacyLogo);
 
         var copy = _sut.Duplicate(CampaignId, Owner);
 
         _campaignRepo.Verify(r => r.Insert(It.Is<Campaign>(c =>
-            c.BrandId == BrandA && c.LogoImage == LegacyLogo && !c.IsPublished && c.UserId == Owner)), Times.Once);
+            c.BrandId == BrandA && c.LogoImage == null && !c.IsPublished && c.UserId == Owner)), Times.Once);
         Assert.Equal(BrandA, copy.BrandId);
         Assert.Equal("Marca A", copy.Brand.Name);
-        Assert.Equal(Cdn + LegacyLogo, copy.LogoImageUrl);
+        Assert.Equal(Cdn + BrandALogo, copy.LogoImageUrl);
         Assert.True(copy.CanChangeBrand);
     }
 
@@ -412,17 +415,18 @@ public class CampaignBrandTests
         Assert.False(_sut.GetBySlug("campanha").CanChangeBrand);
     }
 
-    // ---------- logoImageUrl = legacy ?? brand ----------
+    // ---------- logoImageUrl = brand logo only (feature 015) ----------
 
     [Fact]
-    public void GetById_ShouldUseTheLegacyCampaignLogo_BeforeTheBrandLogo()
+    public void GetById_ShouldUseTheBrandLogo_EvenWhenALegacyCampaignLogoIsStored()
     {
         GivenStoredCampaign(BrandA, logoImage: LegacyLogo);
 
         var dto = _sut.GetById(CampaignId, Owner);
 
-        Assert.Equal(Cdn + LegacyLogo, dto.LogoImageUrl);
+        Assert.Equal(Cdn + BrandALogo, dto.LogoImageUrl);
         Assert.Equal(Cdn + BrandALogo, dto.Brand.LogoImageUrl);
+        Assert.Null(dto.LogoImage);
     }
 
     [Fact]
@@ -455,14 +459,58 @@ public class CampaignBrandTests
     }
 
     [Fact]
-    public void GetById_ShouldKeepTheLegacyLogoAndNoBrand_ForALegacyCampaignWithoutBrand()
+    public void GetById_ShouldHaveNoLogo_WhenTheBrandHasNoLogo_EvenWithALegacyLogoStored()
+    {
+        GivenStoredCampaign(BrandA, logoImage: LegacyLogo);
+        _brandA.LogoImage = null;
+
+        var dto = _sut.GetById(CampaignId, Owner);
+
+        Assert.Null(dto.LogoImageUrl);
+        Assert.Null(dto.LogoImage);
+        Assert.Equal("Marca A", dto.Brand.Name);
+    }
+
+    [Fact]
+    public void ListByUser_ShouldUseTheBrandLogo_AndDiscardTheLegacyLogo()
+    {
+        _campaignRepo.Setup(r => r.ListByUser(Owner)).Returns(new List<Campaign>
+        {
+            new() { CampaignId = 1, UserId = Owner, Title = "Com legado", BrandId = BrandA, LogoImage = LegacyLogo },
+            new() { CampaignId = 2, UserId = Owner, Title = "Legado sem marca", LogoImage = LegacyLogo }
+        });
+        _campaignRepo.Setup(r => r.ListIdsWithParticipants(Owner)).Returns(new HashSet<long>());
+
+        var list = _sut.ListByUser(Owner).ToDictionary(c => c.CampaignId);
+
+        Assert.Equal(Cdn + BrandALogo, list[1].LogoImageUrl);
+        Assert.Null(list[1].LogoImage);
+        Assert.Null(list[2].LogoImageUrl);
+        Assert.Null(list[2].LogoImage);
+    }
+
+    [Fact]
+    public void GetBySlug_ShouldUseTheBrandLogo_AndDiscardTheLegacyLogo()
+    {
+        var campaign = GivenStoredCampaign(BrandA, logoImage: LegacyLogo);
+        _campaignRepo.Setup(r => r.GetBySlug("campanha")).Returns(campaign);
+
+        var dto = _sut.GetBySlug("campanha");
+
+        Assert.Equal(Cdn + BrandALogo, dto.LogoImageUrl);
+        Assert.Null(dto.LogoImage);
+    }
+
+    [Fact]
+    public void GetById_ShouldHaveNoLogoAndNoBrand_ForALegacyCampaignWithoutBrand()
     {
         GivenStoredCampaign(brandId: null, logoImage: LegacyLogo);
 
         var dto = _sut.GetById(CampaignId, Owner);
 
         Assert.Null(dto.Brand);
-        Assert.Equal(Cdn + LegacyLogo, dto.LogoImageUrl);
+        Assert.Null(dto.LogoImageUrl);
+        Assert.Null(dto.LogoImage);
     }
 
     [Fact]

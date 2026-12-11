@@ -120,6 +120,10 @@
     "resultCount_other": "{{count}} campañas encontradas",
     "empty": "Aún no hay campañas. ¡Crea tu primera campaña!",
     "emptyFiltered": "Ninguna campaña coincide con los filtros.",
+    "emptyBrand": "Ninguna campaña de esta marca.",
+    "brandLabel": "Marca",
+    "brandAll": "Todas las marcas",
+    "brandLoading": "Cargando marcas…",
     "columns": {
       "campaign": "Campaña",
       "status": "Estado",
@@ -622,9 +626,10 @@
       "fontPlaceholder": "Ej.: Inter, Roboto, Arial",
       "logo": "Logo",
       "logoHint": "JPG, PNG, GIF o WEBP, hasta 5 MB. Un PNG o WEBP con fondo transparente queda mejor.",
-      "brandLogo": "El logo viene de la marca {{brand}}.",
-      "brandLogoMissing": "La marca {{brand}} no tiene logo. La página muestra la inicial.",
-      "brandLogoLegacy": "Este es el logo antiguo de la campaña. Cuando la marca {{brand}} tenga logo, pasará a usarse.",
+      "brandLogo": "Logo de la marca {{brand}}. Aparece en la página, la vista previa, el widget y los correos.",
+      "brandLogoMissing": "Esta marca no tiene logo",
+      "brandLogoMissingHint": "La campaña aparece sin logo, solo con el nombre de la marca.",
+      "brandLogoChange": "Cambiar en la marca",
       "brandLogoAdd": "Agregar logo en la marca",
       "brandLogoAlt": "Logo de la marca {{brand}}",
       "brandLogoNoBrand": "Elige la marca en el paso Básico.",
@@ -817,7 +822,51 @@
     "selectWinnersHint": "Realiza el sorteo de ganadores de esta campaña.",
     "editCampaign": "Editar campaña",
     "editCampaignHint": "Cambia la configuración de la campaña.",
-    "embedDescription": "Copia el código de abajo para insertar esta campaña en tu sitio."
+    "embedDescription": "Copia el código de abajo para insertar esta campaña en tu sitio.",
+    "performance": {
+      "loading": "Cargando el rendimiento…",
+      "failed": "No se pudo cargar el rendimiento.",
+      "retry": "Intentar de nuevo",
+      "showTable": "Ver como tabla",
+      "showChart": "Ver como gráfico"
+    },
+    "daily": {
+      "title": "Registros por día",
+      "subtitle_one": "{{total}} registro del {{from}} al {{to}} · zona horaria {{timezone}}",
+      "subtitle_other": "{{total}} registros del {{from}} al {{to}} · zona horaria {{timezone}}",
+      "bestDay_one": "Mejor día: {{date}} ({{total}} registro)",
+      "bestDay_other": "Mejor día: {{date}} ({{total}} registros)",
+      "bar_zero": "{{date}}: ningún registro",
+      "bar_one": "{{date}}: {{total}} registro",
+      "bar_other": "{{date}}: {{total}} registros",
+      "bestSuffix": ", mejor día",
+      "colDate": "Fecha",
+      "colRegistrations": "Registros",
+      "empty": "Aún no hay registros",
+      "startsOn": "La campaña empieza el {{date}}",
+      "emptyHint": "Los registros aparecen aquí día a día, en la zona horaria de la campaña."
+    },
+    "entries": {
+      "title": "Tareas con más resultado",
+      "subtitle": "Tareas completadas y aprobadas por tarea. Los envíos pendientes o rechazados y los participantes descalificados no cuentan.",
+      "completions_one": "{{total}} completada",
+      "completions_other": "{{total}} completadas",
+      "none": "Ninguna completada",
+      "detail": "{{points}} puntos · {{participants}} participantes",
+      "top": "Más resultado",
+      "noneYet": "Todavía no se ha completado ninguna tarea.",
+      "row": "{{rank}}.º {{title}}: {{completions}} completadas, {{points}} puntos, {{participants}} participantes",
+      "rowNone": "{{rank}}.º {{title}}: ninguna completada",
+      "colTask": "Tarea",
+      "colCompletions": "Completadas",
+      "colPoints": "Puntos",
+      "colParticipants": "Participantes",
+      "empty": "Esta campaña aún no tiene tareas",
+      "add": "Agregar tareas"
+    },
+    "preview": {
+      "note": "Así ven los participantes la página ahora. Aquí no se registra nada."
+    }
   },
   "participantList": {
     "title": "Participantes",

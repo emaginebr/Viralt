@@ -17,6 +17,8 @@ import { BG_MODE_OPTIONS, BG_OVERLAY_OPTIONS } from './AppearanceStep';
 import { level3SummaryExtra, summaryPointsText } from './entrySummary';
 import BrandLogoFrame from '../../../Components/BrandLogoFrame';
 import { brandUrlHost } from '../../../Services/brandNetworkCatalog';
+import { brandPageHref } from '../../../Services/brandTarget';
+import NewTabLink from './NewTabLink';
 import type { CampaignBrandInfo } from '../../../types/brand';
 
 interface ReviewRowProps {
@@ -90,9 +92,8 @@ const linkClasses =
 const ReviewStep = ({ form, pendings, onEdit, brand }: ReviewStepProps) => {
   const { t } = useTranslation();
   const { basic, login, appearance, settings, entryItems, prizeItems } = form;
-  // Logo: the legacy campaign logo or the brand logo (feature 014).
-  const logoValue: ImageValue | null = appearance.logoImage
-    ?? (brand?.logoImageUrl ? { key: '', url: brand.logoImageUrl } : null);
+  // Logo: always the brand logo (feature 015, R7).
+  const brandLogoSrc = brand?.logoImageUrl?.trim() || null;
   const brandHost = brandUrlHost(brand?.websiteUrl);
   const notSet = <em className="text-muted-foreground">{t('shared.notSet')}</em>;
   const yesNo = (value: boolean) => (value ? t('shared.yes') : t('shared.no'));
@@ -252,13 +253,27 @@ const ReviewStep = ({ form, pendings, onEdit, brand }: ReviewStepProps) => {
           <ReviewRow label={t('campaignBuilder.appearance.secondaryColor')}><Swatch color={appearance.themeSecondaryColor} /></ReviewRow>
           <ReviewRow label={t('campaignBuilder.appearance.backgroundColor')}><Swatch color={appearance.themeBgColor} emptyLabel={t('campaignBuilder.appearance.brandDefault')} /></ReviewRow>
           {appearance.themeFont && <ReviewRow label={t('campaignBuilder.appearance.font')}>{appearance.themeFont}</ReviewRow>}
+          {/* Feature 015 (campaign-detail.md §8): the logo is the brand logo, edited in the brand. */}
           <ReviewRow label={t('campaignBuilder.appearance.logo')}>
-            <ReviewThumb
-              value={logoValue}
-              alt={t('imageUpload.thumbAlt', { label: t('campaignBuilder.appearance.logo') })}
-              className="h-12 w-24 bg-transparency-grid object-contain"
-              notSetLabel={t('imageUpload.notSet')}
-            />
+            {brand ? (
+              <span className="flex flex-wrap items-center gap-3" data-testid="review-logo">
+                {brandLogoSrc ? (
+                  <BrandLogoFrame
+                    src={brandLogoSrc}
+                    name={brand.name}
+                    size="sm"
+                    alt={t('campaignBuilder.appearance.brandLogoAlt', { brand: brand.name })}
+                  />
+                ) : (
+                  <span className="text-sm text-muted-foreground">{t('campaignBuilder.appearance.brandLogoMissing')}</span>
+                )}
+                <NewTabLink href={brandPageHref(brand.brandId)}>
+                  {t('campaignBuilder.appearance.brandLogoChange')}
+                </NewTabLink>
+              </span>
+            ) : (
+              <span className="text-sm text-muted-foreground">{t('imageUpload.notSet')}</span>
+            )}
           </ReviewRow>
           <ReviewRow label={t('campaignBuilder.appearance.cover')}>
             <ReviewThumb

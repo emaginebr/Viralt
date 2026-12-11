@@ -28,6 +28,7 @@ public static partial class ApiRoutes
     public const string CAMPAIGN_DUPLICATE = "api/Campaign/duplicate/{id}";
     public const string CAMPAIGN_DELETE = "api/Campaign/delete/{id}";
     public const string CAMPAIGN_DRAW = "api/Campaign/draw/{id}";
+    public const string CAMPAIGN_PERFORMANCE = "api/Campaign/performance/{campaignId}";
 
     public const string ENTRY_LIST = "api/CampaignEntry/list/{campaignId}";
     public const string ENTRY_INSERT = "api/CampaignEntry/insert";

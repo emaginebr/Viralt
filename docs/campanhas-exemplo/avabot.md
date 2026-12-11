@@ -3,7 +3,7 @@
 > Especificação completa de uma campanha de **teste** (dados fictícios) do produto AvaBot, pronta para ser criada pelo servidor MCP do Viralt depois de aprovada.
 
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-11
 
 ---
 
@@ -94,7 +94,7 @@ imagem (`topImage`, `bgImage`) vêm dos uploads do passo 1 do roteiro; o `brandI
 | `themePrimaryColor` | `#1f45f1` | Paleta A (seção 3) |
 | `themeBgColor` | `#0f1430` | Paleta A |
 | `themeSecondaryColor` | `#90b8ff` | Gravada e mostrada no painel; a página pública atual não usa (ver seção 9) |
-| `logoImage` | *(não enviar)* | O logo vem da marca; a API não grava logo na campanha nova |
+| `logoImage` | *(não enviar)* | O logo é sempre o da marca; a API ignora `logoImage` de campanha (criação, edição e duplicação) |
 | `topImage` | chave de `topo.png` | Seção 3 |
 | `bgImage` | chave de `fundo-1.png` | Seção 3 |
 | `bgImageMode` | `3` | Fixa ao rolar |

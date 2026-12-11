@@ -6,7 +6,10 @@ using Viralt.Mcp.Api;
 
 namespace Viralt.Mcp.Tools;
 
-/// <summary>Numbers of the account and of a campaign (GraphQL <c>dashboardAnalytics</c> / <c>campaignAnalytics</c>).</summary>
+/// <summary>
+/// Numbers of the account and of a campaign (GraphQL <c>dashboardAnalytics</c> / <c>campaignAnalytics</c>) and the
+/// performance of a campaign (feature 015, REST <c>api/Campaign/performance/{campaignId}</c>).
+/// </summary>
 [McpServerToolType]
 public sealed class AnalyticsTools : ToolBase
 {
@@ -40,5 +43,29 @@ public sealed class AnalyticsTools : ToolBase
         return ToolResults.Ok(analytics,
             $"Campaign {campaignId} \"{campaign["title"]}\": {analytics["totalParticipants"]} participants, {analytics["totalEntries"]} points, " +
             $"{analytics["totalViews"]} views, conversion {analytics["conversionRate"]}%, {analytics["referralCount"]} referrals.");
+    });
+
+    [McpServerTool(Name = "campaign_get_performance", Title = "Campaign performance", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Gets the performance of a campaign of the account: new participants per day (in the campaign time zone, zero days included) " +
+                 "and, for every entry method, approved completions, points and distinct participants, ordered from the best to the worst. " +
+                 "Disqualified participants and pending/rejected submissions are not counted.")]
+    public Task<CallToolResult> CampaignGetPerformance(
+        [Description("Campaign id (from campaigns_list).")] long campaignId,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        RequirePositive(campaignId, nameof(campaignId));
+        var node = await Api.GetJsonAsync(ApiRoutes.Format(ApiRoutes.CAMPAIGN_PERFORMANCE, campaignId), cancellationToken);
+        var performance = (node as JsonObject)?.DeepClone() as JsonObject ?? new JsonObject();
+        performance.Without("sucesso", "mensagem", "erros");
+
+        var days = performance["daily"] as JsonArray;
+        var entries = performance["entries"] as JsonArray;
+        var period = performance["from"] is null
+            ? "no registrations yet"
+            : $"{performance["from"]} to {performance["to"]} ({days?.Count ?? 0} days, {performance["timezone"]})";
+        var best = entries?.OfType<JsonObject>().FirstOrDefault();
+        var bestText = best == null ? "no entry methods" : $"best entry method \"{best["title"]}\" with {best["completions"]} completions";
+        return ToolResults.Ok(performance,
+            $"Campaign {campaignId}: {performance["totalParticipants"]} participants, {period}; {bestText}.");
     });
 }

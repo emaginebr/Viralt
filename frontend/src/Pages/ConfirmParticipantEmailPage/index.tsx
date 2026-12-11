@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faCircleCheck, faClock, faPaperPlane, faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { publicService } from '../../Services/publicService';
 import { ApiError, loadParticipantToken } from '../../Services/apiHelpers';
-import { resolveImageSrc } from '../../Services/imageUrl';
+import { campaignLogoSrc } from '../../Services/imageUrl';
 import { RESEND_WAIT_SECONDS, useResendCountdown } from '../../hooks/useResendCountdown';
 import ConfirmationResult, { confirmationOutcomeOf, type ConfirmationOutcome } from '../../Components/ConfirmationResult';
 import { campaignThemeAttributes } from '../../Components/campaignTheme';
@@ -248,7 +248,8 @@ const ConfirmParticipantEmailPage = () => {
     }
   })();
 
-  const logoSrc = campaign ? resolveImageSrc(campaign.logoImageUrl, campaign.logoImage) : null;
+  // Logo = the brand logo only (feature 015, R7).
+  const logoSrc = campaignLogoSrc(campaign);
   const showsRequest = result.outcome === 'expired' || result.outcome === 'invalid' || result.outcome === 'used';
 
   return (

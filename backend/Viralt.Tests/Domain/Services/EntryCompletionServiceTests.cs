@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
+using Viralt.Domain.Utils;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Context;
 using Viralt.Infra.Repository;
@@ -443,8 +444,8 @@ public class EntryCompletionServiceTests : IDisposable
     [Fact]
     public void ResolveTimeZone_ShouldReturnSaoPaulo_WhenIdIsUnknown()
     {
-        var fallback = EntryCompletionService.ResolveTimeZone("Not/AZone");
-        var saoPaulo = EntryCompletionService.ResolveTimeZone(SaoPaulo);
+        var fallback = CampaignTimeZone.ResolveTimeZone("Not/AZone");
+        var saoPaulo = CampaignTimeZone.ResolveTimeZone(SaoPaulo);
 
         Assert.Equal(saoPaulo.Id, fallback.Id);
         Assert.Equal(TimeSpan.FromHours(-3), saoPaulo.GetUtcOffset(new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc)));

@@ -21,3 +21,12 @@ export const resolveImageSrc = (
   if (raw && isLegacyImageLink(raw)) return raw.trim();
   return null;
 };
+
+/**
+ * Campaign logo (feature 015, R7): only the brand logo, which the API sends as `logoImageUrl`
+ * (the legacy `logoImage` is obsolete and never read). `null` = the brand has no logo.
+ */
+export const campaignLogoSrc = (campaign: { logoImageUrl?: string | null } | null | undefined): string | null => {
+  const url = campaign?.logoImageUrl?.trim();
+  return url ? url : null;
+};

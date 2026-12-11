@@ -34,7 +34,7 @@ namespace Viralt.Domain.Services;
 /// </summary>
 public class EntryCompletionService : IEntryCompletionService
 {
-    public const string DEFAULT_TIME_ZONE = "America/Sao_Paulo";
+    public const string DEFAULT_TIME_ZONE = CampaignTimeZone.DEFAULT_TIME_ZONE;
 
     /// <summary><c>campaigns.status</c> values that close a campaign: 3 Ended, 4 Paused, 5 Archived.</summary>
     public static readonly IReadOnlySet<int> CLOSED_STATUSES = new HashSet<int> { 3, 4, 5 };
@@ -209,9 +209,9 @@ public class EntryCompletionService : IEntryCompletionService
                 if (!entry.Daily || EntryActionTypes.IsOnceOnly(entry.EntryType))
                     return Refused(EntryCompletionCodes.ALREADY_COMPLETED, MSG_ALREADY_COMPLETED);
 
-                var timeZone = ResolveTimeZone(campaign.Timezone);
-                var today = LocalDate(now, timeZone);
-                if (previous.Any(c => LocalDate(c.CompletedAt, timeZone) == today))
+                var timeZone = CampaignTimeZone.ResolveTimeZone(campaign.Timezone);
+                var today = CampaignTimeZone.LocalDate(now, timeZone);
+                if (previous.Any(c => CampaignTimeZone.LocalDate(c.CompletedAt, timeZone) == today))
                     return Refused(EntryCompletionCodes.ALREADY_COMPLETED_TODAY, MSG_ALREADY_COMPLETED_TODAY);
             }
         }
@@ -593,37 +593,5 @@ public class EntryCompletionService : IEntryCompletionService
     {
         public int Failures { get; set; }
         public DateTimeOffset? BlockedUntil { get; set; }
-    }
-
-    /// <summary>
-    /// IANA time zone of the campaign; blank or unknown falls back to <see cref="DEFAULT_TIME_ZONE"/>
-    /// (and to UTC if even that one is missing on the host).
-    /// </summary>
-    public static TimeZoneInfo ResolveTimeZone(string timeZoneId)
-    {
-        if (TryFindTimeZone(timeZoneId, out var timeZone) || TryFindTimeZone(DEFAULT_TIME_ZONE, out timeZone))
-            return timeZone;
-        return TimeZoneInfo.Utc;
-    }
-
-    /// <summary>Calendar date, in <paramref name="timeZone"/>, of a stored UTC wall-clock value.</summary>
-    public static DateOnly LocalDate(DateTime utc, TimeZoneInfo timeZone) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), timeZone));
-
-    private static bool TryFindTimeZone(string timeZoneId, out TimeZoneInfo timeZone)
-    {
-        timeZone = null;
-        if (string.IsNullOrWhiteSpace(timeZoneId))
-            return false;
-        try
-        {
-            timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId.Trim());
-            return true;
-        }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException
-                                   or ArgumentException or System.Security.SecurityException)
-        {
-            return false;
-        }
     }
 }

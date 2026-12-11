@@ -2,19 +2,19 @@ import { useCallback, type Dispatch, type SetStateAction } from 'react';
 import { DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignStatusBadge';
 import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
 import {
-  ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, getEntryActionKind, hasExtraField,
+  ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, hasExtraField,
   isInstagramEntryAction, isMandatoryForbiddenEntryAction, isOnceOnlyEntryAction, usesBrandProfile,
 } from '../../Services/entryActionCatalog';
 import type { EntryBrandContext } from '../../Services/brandTarget';
-import {
-  INSTAGRAM_MIN_MENTIONS_DEFAULT, instagramHandleLabel, normalizeHashtags, normalizeInstagramPost,
-  normalizeInstagramProfile,
-} from '../../Services/instagram';
-import { utcIsoToWallTime, wallTimeToUtcIso } from '../../Services/calendarLinks';
-import { cloneSurvey, normalizeSurveyForSave } from '../../Services/entrySurvey';
-import { resolveImageSrc } from '../../Services/imageUrl';
-import type { EntryMethod, EntryMethodFormItem, EntryMethodInsertInfo } from '../../types/campaignEntry';
+import { normalizeHashtags, normalizeInstagramPost, normalizeInstagramProfile } from '../../Services/instagram';
+import { wallTimeToUtcIso } from '../../Services/calendarLinks';
+import { normalizeSurveyForSave } from '../../Services/entrySurvey';
+import { DEFAULT_THEME_PRIMARY_COLOR, DEFAULT_THEME_SECONDARY_COLOR } from '../../Services/campaignFormMapping';
+import type { EntryMethodFormItem, EntryMethodInsertInfo } from '../../types/campaignEntry';
 import type { ImageValue } from '../../types/image';
+
+// Moved to Services/campaignFormMapping (feature 015); re-exported for the existing imports.
+export { toEntryFormItem, toImageValue } from '../../Services/campaignFormMapping';
 import { DEFAULT_BG_IMAGE_MODE, DEFAULT_BG_OVERLAY } from '../../types/campaign';
 import type {
   BuilderAppearanceValues, BuilderBasicValues, BuilderFieldSetter, BuilderLoginValues, BuilderSettingsValues,
@@ -52,27 +52,16 @@ export const DEFAULT_LOGIN: BuilderLoginValues = {
 
 export const DEFAULT_APPEARANCE: BuilderAppearanceValues = {
   // Brand magenta (theme.css `--color-primary`): a new campaign starts with the brand look.
-  themePrimaryColor: '#ff4f9a',
-  themeSecondaryColor: '#10b981',
+  themePrimaryColor: DEFAULT_THEME_PRIMARY_COLOR,
+  themeSecondaryColor: DEFAULT_THEME_SECONDARY_COLOR,
   // '' = "Padrão da marca": no organizer background (campaignTheme.isBrandDefaultBg).
   themeBgColor: '',
   themeFont: '',
-  logoImage: null,
   topImage: null,
   bgImage: null,
   bgImageMode: DEFAULT_BG_IMAGE_MODE,
   bgOverlay: DEFAULT_BG_OVERLAY,
   customCss: '',
-};
-
-/**
- * Stored image value → builder field (feature 007): `key` is the raw value loaded from the API
- * (platform key or legacy link), `url` the resolved `*Url`. Empty → `null`.
- */
-export const toImageValue = (raw: string | null | undefined, url: string | null | undefined): ImageValue | null => {
-  // The key is kept byte for byte: a legacy link must go back unchanged (the API refuses a new link).
-  if (!raw || !raw.trim()) return null;
-  return { key: raw, url: resolveImageSrc(url, raw) };
 };
 
 /** Builder image field → value sent to the API: only the key (or the unchanged legacy link), or ''. */
@@ -117,50 +106,6 @@ export const getReviewPendings = (
     pendings.push({ key: 'prizesMissing', step: 'prizes' });
   }
   return pendings;
-};
-
-/**
- * Saved entry action → builder item (edit mode). The event dates (UTC) become wall time of the
- * campaign timezone; the secret code comes as saved (masked by the field); the survey is copied
- * (the editor changes the copy).
- */
-export const toEntryFormItem = (entry: EntryMethod, timezone: string | null): EntryMethodFormItem => {
-  const kind = getEntryActionKind(entry.entryType);
-  const isInstagram = kind === 'instagram';
-  // Instagram profile (2, 52, 57): the field shows `@marca` (entry-methods.md §12.6); a legacy value
-  // that is not an Instagram profile stays as typed (no error until the blur or the publish).
-  const targetUrl = isInstagram && INSTAGRAM_PROFILE_TYPES.has(entry.entryType)
-    ? instagramHandleLabel(entry.targetUrl) ?? entry.targetUrl ?? ''
-    : entry.targetUrl ?? '';
-  return {
-    key: `saved-${entry.entryId}`,
-    entryId: entry.entryId,
-    entryType: entry.entryType,
-    title: entry.title,
-    entries: entry.entries,
-    // A once-only action (3, 4, 47, 50, 51; Instagram 2, 53, 54, 55) is never daily, and the
-    // referral / e-mail invite never mandatory (server rules).
-    daily: isOnceOnlyEntryAction(entry.entryType) ? false : entry.daily,
-    mandatory: isMandatoryForbiddenEntryAction(entry.entryType) ? false : entry.mandatory,
-    unlockAfterPoints: entry.mandatory ? 0 : entry.unlockAfterPoints,
-    targetUrl,
-    entryLabel: entry.entryLabel ?? '',
-    entryValue: entry.entryValue ?? '',
-    instructions: entry.instructions ?? '',
-    eventStartAt: utcIsoToWallTime(entry.eventStartAt, timezone),
-    eventEndAt: utcIsoToWallTime(entry.eventEndAt, timezone),
-    referralLimit: entry.referralLimit ?? null,
-    // The API fills 1 when empty; the form shows the same default.
-    minPreviousCampaigns: kind === 'loyalty' ? (entry.minPreviousCampaigns ?? 1) : (entry.minPreviousCampaigns ?? null),
-    survey: cloneSurvey(entry.survey),
-    // Feature 011: minimum of friends (55, default 2).
-    minMentions: entry.entryType === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS
-      ? (entry.minMentions ?? INSTAGRAM_MIN_MENTIONS_DEFAULT)
-      : null,
-    stats: entry.stats ?? null,
-    // Feature 014: legacy tasks (no flag) open in "Link de conteúdo" with the saved URL (R10).
-    useBrandProfile: entry.useBrandProfile ?? false,
-  };
 };
 
 /**

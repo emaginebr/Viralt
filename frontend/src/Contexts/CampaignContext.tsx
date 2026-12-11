@@ -2,7 +2,7 @@ import { createContext, useState, useCallback, PropsWithChildren } from 'react';
 import { campaignService } from '../Services/campaignService';
 import type {
   CampaignInfo, CampaignListResult, CampaignGetResult,
-  CampaignInsertInfo, CampaignUpdateInfo, StatusResult,
+  CampaignInsertInfo, CampaignUpdateInfo, StatusResult, CampaignListFilter,
 } from '../types/campaign';
 
 interface CampaignContextType {
@@ -12,7 +12,7 @@ interface CampaignContextType {
   loading: boolean;
   error: string | null;
   // API Methods
-  listCampaigns: (take: number) => Promise<CampaignListResult>;
+  listCampaigns: (take: number, filter?: CampaignListFilter) => Promise<CampaignListResult>;
   listByUser: (userId: number) => Promise<CampaignListResult>;
   getCampaignById: (id: number) => Promise<CampaignGetResult>;
   /** Full campaign (REST, with the fields GraphQL hides): base of a full update. */
@@ -21,7 +21,8 @@ interface CampaignContextType {
   updateCampaign: (data: CampaignUpdateInfo) => Promise<CampaignGetResult>;
   deleteCampaign: (id: number) => Promise<StatusResult>;
   // State Management
-  loadCampaigns: (take: number) => Promise<void>;
+  /** Loads the list into `campaigns`; `filter.brandId` filters on the server (feature 015). */
+  loadCampaigns: (take: number, filter?: CampaignListFilter) => Promise<void>;
   loadCampaignsByUser: (userId: number) => Promise<void>;
   setSelectedCampaign: (item: CampaignInfo | null) => void;
   clearError: () => void;
@@ -43,8 +44,8 @@ export const CampaignProvider = ({ children }: PropsWithChildren) => {
 
   // --- API Methods ---
 
-  const listCampaigns = useCallback(async (take: number): Promise<CampaignListResult> => {
-    try { setError(null); return await campaignService.list(take); }
+  const listCampaigns = useCallback(async (take: number, filter?: CampaignListFilter): Promise<CampaignListResult> => {
+    try { setError(null); return await campaignService.list(take, 0, filter); }
     catch (err) { return handleError(err); }
   }, []);
 
@@ -104,11 +105,11 @@ export const CampaignProvider = ({ children }: PropsWithChildren) => {
 
   // --- State Management ---
 
-  const loadCampaigns = useCallback(async (take: number): Promise<void> => {
+  const loadCampaigns = useCallback(async (take: number, filter?: CampaignListFilter): Promise<void> => {
     try {
       setLoading(true);
       setError(null);
-      const result = await campaignService.list(take);
+      const result = await campaignService.list(take, 0, filter);
       if (result.sucesso) setCampaigns(result.campaigns);
       else throw new Error(result.mensagem || 'Failed to load campaigns');
     } catch (err) { handleError(err); }
