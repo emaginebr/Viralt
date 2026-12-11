@@ -533,12 +533,11 @@ Logo
 | Caso | Texto e ação |
 |---|---|
 | Marca com logo | "O logo vem da marca {nome}." + "Editar marca" |
-| Marca sem logo, campanha sem logo legado | moldura com a inicial (`bg-accent`), "A marca {nome} não tem logo. A página mostra a inicial." + "Adicionar logo na marca" |
-| Marca sem logo, campanha com logo legado | moldura com o logo antigo, "Este é o logo antigo da campanha. Quando a marca {nome} tiver logo, ele passa a valer." + "Adicionar logo na marca" |
+| Marca sem logo | moldura com a inicial (`bg-accent`), "A marca {nome} não tem logo. A página mostra a inicial." + "Adicionar logo na marca" |
 | Sem marca | "Escolha a marca no passo Básico." + `Button ghost sm` "Ir para Básico" |
 
-O preview usa o logo resolvido (`brand.logo ?? campaign.logo` legado), igual à página pública. O
-`logoImage` deixa de ser enviado no `update` (o servidor ignora, R5).
+O preview e a página pública usam só o logo da marca (feature 015; o logo legado da campanha foi
+descartado). O `logoImage` deixa de ser enviado no `update` (o servidor ignora, R5).
 
 ---
 
@@ -661,8 +660,8 @@ autorizado, `profiles[] { network, url, label }`). `brand` nulo (legado) → nad
 
 ### 10.1 Header da página pública
 
-O header atual (logo + título da campanha) passa a usar o logo resolvido (já vem em
-`campaign.logoImageUrl`) e ganha a marca como segunda linha:
+O header atual (logo + título da campanha) passa a usar só o logo da marca (feature 015; já vem em
+`campaign.logoImageUrl`, sem fallback para o logo legado da campanha) e ganha a marca como segunda linha:
 
 ```
 [logo]  Sorteio de aniversário        [Idioma]

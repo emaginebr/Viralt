@@ -230,6 +230,55 @@ describe('campaignService', () => {
     expect(result.campaign.entryType).toBe(2);
   });
 
+  // T023 (feature 015, US3): the brand filter goes to the server.
+  it('list with brandId filters on the server (where brandId eq) and keeps the list fields', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaigns: { items: [], totalCount: 0 } } }));
+
+    await campaignService.list(50, 0, { brandId: 7 });
+
+    const body = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(body.query).toMatch(/\$brandId: Long!/);
+    expect(body.query).toMatch(/where: \{ brandId: \{ eq: \$brandId \} \}/);
+    expect(body.query).toMatch(/brand\s*\{\s*brandId\s+name\s+logoImageUrl\s*\}/);
+    expect(body.query).not.toMatch(/\bprofiles\b/);
+    expect(body.variables).toEqual({ skip: 0, take: 50, brandId: 7 });
+  });
+
+  it('list without brandId (or with null) sends no where', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaigns: { items: [], totalCount: 0 } } }));
+
+    await campaignService.list(50, 0, { brandId: null });
+
+    const body = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(body.query).not.toMatch(/\bwhere\b/);
+    expect(body.query).not.toMatch(/\$brandId/);
+    expect(body.variables).toEqual({ skip: 0, take: 50 });
+  });
+
+  // T029/T030 (feature 015, US4): the legacy logo is never asked nor sent.
+  it('queries ask logoImageUrl but never the legacy logoImage', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaignById: [], campaignBySlug: [] } }));
+
+    await campaignService.getById(5);
+    const byId = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(byId.query).toMatch(/\blogoImageUrl\b/);
+    expect(byId.query).not.toMatch(/\blogoImage\b/);
+
+    await campaignService.getBySlug('summer');
+    const bySlug = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(bySlug.query).not.toMatch(/\blogoImage\b/);
+  });
+
+  it('insert never sends logoImage (the logo comes from the brand)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ ...insertData(), campaignId: 10, entryType: '2' }));
+
+    await campaignService.insert({ ...insertData(), logoImage: 'campaigns/1/old.png' });
+
+    const sent = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
+    expect(sent).not.toHaveProperty('logoImage');
+    expect(sent).not.toHaveProperty('logoImageUrl');
+  });
+
   it('insert maps { sucesso: false, mensagem } to a failed result', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ sucesso: false, mensagem: 'Campaign is empty' }));
 

@@ -20,7 +20,7 @@ import {
 } from '../../Services/entryMethodState';
 import { getEntryActionKind } from '../../Services/entryActionCatalog';
 import type { CampaignReturnState } from '../ConfirmParticipantEmailPage';
-import { resolveImageSrc } from '../../Services/imageUrl';
+import { campaignLogoSrc, resolveImageSrc } from '../../Services/imageUrl';
 import CampaignPageView from '../../Components/CampaignPageView';
 import LanguageSelect from '../../Components/LanguageSelect';
 import { brandLogoToneFor, campaignThemeAttributes } from '../../Components/campaignTheme';
@@ -451,8 +451,8 @@ const PublicCampaignPage = () => {
   // The participant's own row of the ranking ("(você)"): server rows carry the client id (local ones 0).
   const currentClientId = registered ? myEntries.find((row) => row.clientId > 0)?.clientId ?? null : null;
 
-  // Logo by its resolved URL (`logoImageUrl`); a legacy link still works (feature 007).
-  const logoSrc = resolveImageSrc(campaign.logoImageUrl, campaign.logoImage);
+  // Logo = the brand logo (`logoImageUrl`, feature 015 R7); without it, the initial + brand name.
+  const logoSrc = campaignLogoSrc(campaign);
   // Background image (§24): header and footer become solid strips so no text sits on it.
   const bgSrc = campaignBackgroundSrc(campaign);
   const hasBg = !!bgSrc;

@@ -34,14 +34,13 @@ export interface BuilderAppearanceValues {
   themeSecondaryColor: string;
   themeBgColor: string;
   themeFont: string;
+  // Feature 015 (R7): no `logoImage` — the campaign logo is always the brand logo.
   /**
-   * Logo (feature 007): `key` is what is saved (platform key or unchanged legacy link), `url` what
-   * is shown. `null` = no logo (saved as '').
+   * Cover (top of the page, widget and `og:image`), feature 007: `key` is what is saved (platform
+   * key or unchanged legacy link), `url` what is shown. `null` = no cover (saved as '').
    */
-  logoImage: ImageValue | null;
-  /** Cover (top of the page, widget and `og:image`); same rules as the logo. */
   topImage: ImageValue | null;
-  /** Page background image; same rules as the logo. */
+  /** Page background image; same rules as the cover. */
   bgImage: ImageValue | null;
   /** Background mode (1 Cover, 2 Tile, 3 Fixed). Kept (and always saved) even without a background. */
   bgImageMode: BgImageMode;

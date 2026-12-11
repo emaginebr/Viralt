@@ -10,7 +10,8 @@ namespace Viralt.Mcp.Api;
 /// <c>CampaignEntry</c> and <c>email</c>/<c>phone</c>/<c>ipAddress</c>/<c>userAgent</c>/<c>birthday</c>/<c>token</c>
 /// on <c>Client</c>. Feature 014: <c>Campaign.brand</c> is the public brand (name, logo, website, profiles;
 /// <c>contactEmail</c> only when shown) and <c>CampaignEntry.targetUrl</c> comes resolved from the brand
-/// when <c>useBrandProfile</c> is true. <c>campaignById</c>/<c>campaignBySlug</c>/<c>clientById</c> return lists (first item
+/// when <c>useBrandProfile</c> is true. Feature 015: the campaign logo is always the brand logo
+/// (<c>logoImageUrl</c>); the legacy <c>logoImage</c> column is not read. <c>campaignById</c>/<c>campaignBySlug</c>/<c>clientById</c> return lists (first item
 /// or none). Offset lists (<c>campaigns</c>, <c>clientsByCampaign</c>) accept at most 50 items per call.
 /// </summary>
 public static class GraphQLQueries
@@ -40,7 +41,6 @@ public static class GraphQLQueries
         themeSecondaryColor
         themeBgColor
         themeFont
-        logoImage
         termsUrl
         redirectUrl
         welcomeEmailEnabled
@@ -271,7 +271,7 @@ public static class GraphQLQueries
     /// <c>campaigns_list</c>: newest first, optional filters by text (<c>title</c> or <c>slug</c>
     /// contains <c>$search</c>, case-sensitive) and <c>status</c>. Only the declared variables are used.
     /// </summary>
-    public static string CampaignsList(bool search, bool status)
+    public static string CampaignsList(bool search, bool status, bool brand = false)
     {
         var declarations = new StringBuilder("$skip: Int, $take: Int");
         var filters = new List<string>();
@@ -284,6 +284,12 @@ public static class GraphQLQueries
         {
             declarations.Append(", $status: Int!");
             filters.Add("{ status: { eq: $status } }");
+        }
+        if (brand)
+        {
+            // Feature 015: campaigns of one brand (brandId is filterable in the admin campaigns query).
+            declarations.Append(", $brandId: Long!");
+            filters.Add("{ brandId: { eq: $brandId } }");
         }
 
         var where = filters.Count == 0 ? string.Empty : $", where: {{ and: [ {string.Join(", ", filters)} ] }}";

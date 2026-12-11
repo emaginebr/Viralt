@@ -42,7 +42,6 @@ const CAMPAIGN_FIELDS = `
   themeSecondaryColor
   themeBgColor
   themeFont
-  logoImage
   termsUrl
   redirectUrl
   welcomeEmailEnabled

@@ -8,22 +8,20 @@ namespace Viralt.GraphQL.Types;
 /// <summary>
 /// Computed image URLs of a campaign (feature 007, research R3), resolved from the stored key or
 /// legacy link by <see cref="IImageAppService.GetImageUrl"/>; empty → null. The schema is shared by
-/// the Admin and Public queries, so this single extension serves both. The raw columns are always
-/// projected (<see cref="Public.Types.CampaignPublicType"/>), so these fields work under
-/// <c>[UseProjection]</c> even when the raw field is not selected.
+/// the Admin and Public queries, so this single extension serves both. The raw columns (and
+/// <c>brandId</c> for the logo) are always projected (<see cref="Public.Types.CampaignPublicType"/>), so
+/// these fields work under <c>[UseProjection]</c> even when the raw field is not selected.
 /// </summary>
 [ExtendObjectType(typeof(Campaign))]
 public class CampaignImageExtension
 {
     /// <summary>
-    /// Feature 014 (research R5): the legacy logo of the campaign when it has one, otherwise the logo of
-    /// its brand (always current); null when neither exists.
+    /// Feature 015 (research R7): always the logo of the campaign brand (current); null when the
+    /// campaign has no brand or the brand has no logo. The legacy campaign logo is never used.
     /// </summary>
     public async Task<string?> GetLogoImageUrlAsync([Parent] Campaign campaign, [Service] IImageAppService images,
         BrandByIdDataLoader brands, CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrWhiteSpace(campaign.LogoImage))
-            return ImageUrl.Resolve(images, campaign.LogoImage);
         if (campaign.BrandId is not long brandId)
             return null;
         var brand = await brands.LoadAsync(brandId, cancellationToken);

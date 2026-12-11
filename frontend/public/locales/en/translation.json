@@ -120,6 +120,10 @@
     "resultCount_other": "{{count}} campaigns found",
     "empty": "No campaigns yet. Create your first campaign!",
     "emptyFiltered": "No campaigns match your filters.",
+    "emptyBrand": "No campaigns for this brand.",
+    "brandLabel": "Brand",
+    "brandAll": "All brands",
+    "brandLoading": "Loading brands…",
     "columns": {
       "campaign": "Campaign",
       "status": "Status",
@@ -622,9 +626,10 @@
       "fontPlaceholder": "E.g. Inter, Roboto, Arial",
       "logo": "Logo",
       "logoHint": "JPG, PNG, GIF or WEBP, up to 5 MB. PNG or WEBP with a transparent background works best.",
-      "brandLogo": "The logo comes from the brand {{brand}}.",
-      "brandLogoMissing": "The brand {{brand}} has no logo. The page shows its initial.",
-      "brandLogoLegacy": "This is the campaign's old logo. Once the brand {{brand}} has a logo, it takes over.",
+      "brandLogo": "Logo of the brand {{brand}}. It shows on the page, the preview, the widget and the e-mails.",
+      "brandLogoMissing": "This brand has no logo",
+      "brandLogoMissingHint": "The campaign shows no logo, only the brand name.",
+      "brandLogoChange": "Change in the brand",
       "brandLogoAdd": "Add logo to the brand",
       "brandLogoAlt": "Logo of the brand {{brand}}",
       "brandLogoNoBrand": "Choose the brand in the Basics step.",
@@ -817,7 +822,51 @@
     "selectWinnersHint": "Run the winner selection for this campaign.",
     "editCampaign": "Edit campaign",
     "editCampaignHint": "Change the campaign settings.",
-    "embedDescription": "Copy the code below to embed this campaign on your website."
+    "embedDescription": "Copy the code below to embed this campaign on your website.",
+    "performance": {
+      "loading": "Loading performance…",
+      "failed": "Could not load the performance.",
+      "retry": "Try again",
+      "showTable": "View as table",
+      "showChart": "View as chart"
+    },
+    "daily": {
+      "title": "Sign-ups per day",
+      "subtitle_one": "{{total}} sign-up from {{from}} to {{to}} · time zone {{timezone}}",
+      "subtitle_other": "{{total}} sign-ups from {{from}} to {{to}} · time zone {{timezone}}",
+      "bestDay_one": "Best day: {{date}} ({{total}} sign-up)",
+      "bestDay_other": "Best day: {{date}} ({{total}} sign-ups)",
+      "bar_zero": "{{date}}: no sign-ups",
+      "bar_one": "{{date}}: {{total}} sign-up",
+      "bar_other": "{{date}}: {{total}} sign-ups",
+      "bestSuffix": ", best day",
+      "colDate": "Date",
+      "colRegistrations": "Sign-ups",
+      "empty": "No sign-ups yet",
+      "startsOn": "The campaign starts on {{date}}",
+      "emptyHint": "Sign-ups show up here day by day, in the campaign time zone."
+    },
+    "entries": {
+      "title": "Top performing tasks",
+      "subtitle": "Approved completions per task. Pending or rejected submissions and disqualified participants do not count.",
+      "completions_one": "{{total}} completion",
+      "completions_other": "{{total}} completions",
+      "none": "No completions",
+      "detail": "{{points}} points · {{participants}} participants",
+      "top": "Top performer",
+      "noneYet": "No task has been completed yet.",
+      "row": "#{{rank}} {{title}}: {{completions}} completions, {{points}} points, {{participants}} participants",
+      "rowNone": "#{{rank}} {{title}}: no completions",
+      "colTask": "Task",
+      "colCompletions": "Completions",
+      "colPoints": "Points",
+      "colParticipants": "Participants",
+      "empty": "This campaign has no tasks yet",
+      "add": "Add tasks"
+    },
+    "preview": {
+      "note": "This is how participants see the page now. Nothing is recorded here."
+    }
   },
   "participantList": {
     "title": "Participants",

@@ -53,7 +53,11 @@ export interface CampaignInfo {
   themeSecondaryColor: string | null;
   themeBgColor: string | null;
   themeFont: string | null;
-  logoImage: string | null;
+  /**
+   * Obsolete (feature 015, R7): always `null`; the campaign logo is the brand logo
+   * (`logoImageUrl`). Never read it nor ask it in queries.
+   */
+  logoImage?: string | null;
   termsUrl: string | null;
   redirectUrl: string | null;
   welcomeEmailEnabled: boolean;
@@ -73,9 +77,8 @@ export interface CampaignInfo {
   brandId: number | null;
   language: string | null;
   /**
-   * Read-only (feature 007): public URL resolved by the API from `logoImage` (platform key or legacy
-   * link); `null` when there is no image. Use it (not the raw field) as `src`. Optional because the
-   * builder preview and older payloads may not carry it (see `Services/imageUrl.ts`).
+   * Read-only: public URL of the **brand** logo (feature 015, R7); `null` when the brand has no
+   * logo (the page then shows only the brand name). The only source of the campaign logo.
    */
   logoImageUrl?: string | null;
   /** Read-only: URL resolved from `topImage` (cover). */
@@ -127,8 +130,8 @@ export interface CampaignInsertInfo {
   themeSecondaryColor: string | null;
   themeBgColor: string | null;
   themeFont: string | null;
-  /** Platform key, unchanged legacy link or '' (a new link is refused by the API). */
-  logoImage: string | null;
+  /** Obsolete (feature 015): ignored by the API (always saved as null). The builder never sends it. */
+  logoImage?: string | null;
   termsUrl: string | null;
   redirectUrl: string | null;
   welcomeEmailEnabled: boolean;
@@ -162,6 +165,12 @@ export interface CampaignUpdateInfo extends CampaignInsertInfo {
   totalEntries?: number;
   totalParticipants?: number;
   viewCount?: number;
+}
+
+/** Server-side filters of the campaign list (feature 015, R6). */
+export interface CampaignListFilter {
+  /** Only campaigns of this brand; `null`/missing = every brand. */
+  brandId?: number | null;
 }
 
 /** Campaign list API result */

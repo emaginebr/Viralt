@@ -18,8 +18,9 @@ namespace Viralt.Tests.Domain.Services;
 /// the real <see cref="CampaignImageCleanupService"/>; only the storage (<see cref="IImageAppService"/>)
 /// and the repositories are mocked. Replaced or removed platform keys are deleted after the save
 /// unless still referenced; legacy <c>http(s)</c> links are never deleted; invalid values give 400.
-/// Feature 014 (research R5): the logo belongs to the brand — the campaign logo received is ignored and
-/// the stored (legacy) one is kept, so the replace/remove scenarios use the cover.
+/// Feature 014 (research R5): the logo belongs to the brand — the campaign logo received is ignored, so
+/// the replace/remove scenarios use the cover. Feature 015 (research R7): a stored legacy logo is
+/// discarded by the next update (saved as null) and its file released like any removed image.
 /// </summary>
 public class CampaignImageCleanupTests
 {
@@ -106,14 +107,16 @@ public class CampaignImageCleanupTests
     // ---------- campaign: replace / remove ----------
 
     [Fact]
-    public void Update_ShouldKeepLegacyLogoAndDeleteNothing_WhenAnotherLogoIsSent()
+    public void Update_ShouldDiscardLegacyLogoAndReleaseItsFile_WhenAnotherLogoIsSent()
     {
         GivenStoredCampaign(logo: OldLogo, top: TopKey, bg: BgKey);
 
         var updated = CampaignSut().Update(CampaignDto(logo: NewLogo, top: TopKey, bg: BgKey), Owner);
 
-        Assert.Equal(OldLogo, updated.LogoImage);
-        VerifyNothingDeleted();
+        Assert.Null(updated.LogoImage);
+        _campaignRepo.Verify(r => r.Update(It.Is<Campaign>(c => c.LogoImage == null)), Times.Once);
+        VerifyDeleted(OldLogo);
+        _image.Verify(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -154,17 +157,17 @@ public class CampaignImageCleanupTests
 
         var updated = CampaignSut().Update(CampaignDto(logo: empty, top: empty, bg: empty), Owner);
 
-        // The legacy logo is kept (feature 014); cover and background are removed.
-        Assert.Equal(OldLogo, updated.LogoImage);
+        // Cover and background are removed; the legacy logo is discarded too (feature 015).
+        Assert.Null(updated.LogoImage);
         VerifyDeleted(TopKey);
         VerifyDeleted(BgKey);
-        _image.Verify(s => s.DeleteAsync(OldLogo, It.IsAny<CancellationToken>()), Times.Never);
+        VerifyDeleted(OldLogo);
     }
 
     [Fact]
     public void Update_ShouldNotDeleteAnything_WhenImagesAreKept()
     {
-        GivenStoredCampaign(logo: OldLogo, top: TopKey, bg: BgKey);
+        GivenStoredCampaign(top: TopKey, bg: BgKey);
 
         CampaignSut().Update(CampaignDto(logo: OldLogo, top: TopKey, bg: BgKey), Owner);
 
@@ -174,7 +177,7 @@ public class CampaignImageCleanupTests
     [Fact]
     public void Update_ShouldDeleteOnlyCover_WhenOnlyCoverIsReplaced()
     {
-        GivenStoredCampaign(logo: OldLogo, top: TopKey, bg: BgKey);
+        GivenStoredCampaign(top: TopKey, bg: BgKey);
 
         CampaignSut().Update(CampaignDto(logo: OldLogo, top: NewLogo, bg: BgKey), Owner);
 
@@ -212,8 +215,9 @@ public class CampaignImageCleanupTests
 
         var updated = CampaignSut().Update(CampaignDto(logo: LegacyLink, top: LegacyLink, bg: LegacyLink), Owner);
 
-        Assert.Equal(LegacyLink, updated.LogoImage);
-        _campaignRepo.Verify(r => r.Update(It.Is<Campaign>(c => c.LogoImage == LegacyLink && c.TopImage == LegacyLink && c.BgImage == LegacyLink)), Times.Once);
+        // The legacy logo link is discarded (feature 015) but, being a link, never deleted.
+        Assert.Null(updated.LogoImage);
+        _campaignRepo.Verify(r => r.Update(It.Is<Campaign>(c => c.LogoImage == null && c.TopImage == LegacyLink && c.BgImage == LegacyLink)), Times.Once);
         VerifyNothingDeleted();
     }
 
@@ -371,9 +375,10 @@ public class CampaignImageCleanupTests
         var copy = CampaignSut().Duplicate(CampaignId, Owner);
 
         // Assert
+        // The legacy logo is not copied (feature 015): the copy shows the brand logo.
         _campaignRepo.Verify(r => r.Insert(It.Is<Campaign>(c =>
-            c.LogoImage == LegacyLink && c.TopImage == TopKey && c.BgImage == BgKey && c.UserId == Owner)), Times.Once);
-        Assert.Equal(LegacyLink, copy.LogoImage);
+            c.LogoImage == null && c.TopImage == TopKey && c.BgImage == BgKey && c.UserId == Owner)), Times.Once);
+        Assert.Null(copy.LogoImage);
         VerifyNothingDeleted();
     }
 

@@ -49,7 +49,7 @@ public class CampaignControllerEmailConfirmationTests
         var service = new CampaignService(_campaignRepo.Object, brandRepo.Object, entryRepo.Object,
             _userRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
         var identity = new ClaimsIdentity(new[] { new Claim("sub", UserId.ToString()) }, "Test");
-        return new CampaignController(service, new Mock<IWinnerService>().Object)
+        return new CampaignController(service, new Mock<IWinnerService>().Object, new Mock<ICampaignPerformanceService>().Object)
         {
             ControllerContext = new ControllerContext
             {

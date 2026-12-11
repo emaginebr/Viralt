@@ -8,9 +8,19 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useCampaign } from '../../hooks/useCampaign';
+import { usePrize } from '../../hooks/usePrize';
+import { useCampaignEntry } from '../../hooks/useCampaignEntry';
+import { useContainerWidth } from '../../hooks/useContainerWidth';
 import type { CampaignInfo } from '../../types/campaign';
 import type { CampaignAnalytics } from '../../types/analytics';
+import type { EntryMethod } from '../../types/campaignEntry';
+import type { PrizeInfo } from '../../types/prize';
 import { analyticsService } from '../../Services/analyticsService';
+import { campaignToFormState } from '../../Services/campaignFormMapping';
+import { buildPreviewModel } from '../../Services/campaignPreviewModel';
+import CampaignPreview from '../../Components/CampaignPreview';
+import { selectedCampaignBrand, useBuilderBrands } from '../CampaignBuilderPage/useBuilderBrands';
+import PerformanceSection from './PerformanceSection';
 import { PageContainer, PageHeader } from '../../Components/ui/PageContainer';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../Components/ui/Card';
 import { Button } from '../../Components/ui/Button';
@@ -79,7 +89,15 @@ const CampaignDetailPage = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
   const campaignIdNum = parseInt(campaignId || '0', 10);
 
-  const { getCampaignById } = useCampaign();
+  const { getCampaignById, getCampaignFull } = useCampaign();
+  const { listByCampaign: listPrizes, getPrizeById } = usePrize();
+  const { listEntryMethods } = useCampaignEntry();
+  // Same band rule as the builder (docs/design/campaign-detail.md §2.1): the width of the page
+  // container decides, never the viewport.
+  const { ref: detailRef, band } = useContainerWidth();
+  const isNarrow = band === 'narrow';
+  // Brand (fresh from the list, else the one the campaign came with) and the network catalog.
+  const brandsState = useBuilderBrands({ enabled: true });
 
   const [campaign, setCampaign] = useState<CampaignInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,22 +106,57 @@ const CampaignDetailPage = () => {
   const [analytics, setAnalytics] = useState<CampaignAnalytics | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState(false);
+  /** Tasks and prizes of the preview (loaded after the campaign; a failure only hides the preview). */
+  const [previewData, setPreviewData] = useState<{ entries: EntryMethod[]; prizes: PrizeInfo[] } | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
 
+  // The campaign is read like the builder reads it to edit (feature 015, T017): full owner read
+  // (REST), tasks from the organizer list (GraphQL as fallback) and every prize in full.
   useEffect(() => {
-    if (campaignIdNum > 0) {
-      setLoading(true);
-      getCampaignById(campaignIdNum)
-        .then((result) => {
-          if (result.sucesso && result.campaign) {
-            setCampaign(result.campaign);
-          } else {
-            setError(result.mensagem || t('campaignDetail.notFound'));
-          }
-        })
-        .catch((err) => setError(err instanceof Error ? err.message : t('campaignDetail.loadFailed')))
-        .finally(() => setLoading(false));
-    }
-  }, [campaignIdNum, getCampaignById, t]);
+    if (campaignIdNum <= 0) return undefined;
+    let cancelled = false;
+
+    const loadEntries = async (): Promise<EntryMethod[]> => {
+      try {
+        const listed = await listEntryMethods(campaignIdNum);
+        if (listed.sucesso) return listed.entryMethods;
+      } catch {
+        // falls back to GraphQL below
+      }
+      const detail = await getCampaignById(campaignIdNum);
+      return detail.entryMethods ?? [];
+    };
+
+    const loadPrizes = async (): Promise<PrizeInfo[]> => {
+      const listed = await listPrizes(campaignIdNum);
+      if (!listed.sucesso) throw new Error(listed.mensagem || 'Failed to load prizes');
+      return Promise.all(listed.prizes.map(async (prize) => {
+        const full = await getPrizeById(prize.prizeId);
+        if (!full.sucesso || !full.prize) throw new Error(full.mensagem || 'Failed to load prize');
+        return full.prize;
+      }));
+    };
+
+    setLoading(true);
+    setError(null);
+    setPreviewData(null);
+    setPreviewFailed(false);
+    getCampaignFull(campaignIdNum)
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.sucesso || !result.campaign) {
+          setError(result.mensagem || t('campaignDetail.notFound'));
+          return;
+        }
+        setCampaign(result.campaign);
+        Promise.all([loadEntries(), loadPrizes()])
+          .then(([entries, prizes]) => { if (!cancelled) setPreviewData({ entries, prizes }); })
+          .catch(() => { if (!cancelled) setPreviewFailed(true); });
+      })
+      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : t('campaignDetail.loadFailed')); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [campaignIdNum, getCampaignById, getCampaignFull, listEntryMethods, listPrizes, getPrizeById, t]);
 
   // Numbers come from the admin `campaignAnalytics` query (counted from the participants): the
   // Campaign.TotalEntries/TotalParticipants columns are not kept up to date by the public flows.
@@ -137,7 +190,7 @@ const CampaignDetailPage = () => {
 
   if (loading) {
     return (
-      <PageContainer>
+      <PageContainer variant="builder">
         <SkeletonGroup label={t('campaignDetail.loading')} className="@container/page flex flex-col gap-6">
           <Skeleton className="h-4 w-40" />
           <SkeletonTitle />
@@ -167,125 +220,163 @@ const CampaignDetailPage = () => {
 
   const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString(i18n.language) : null);
 
+  // Preview: same model and component as the builder, built from the saved campaign (inert, no
+  // request; research R5). The brand comes fresh from the account list when it is there.
+  const brandId = campaign.brandId ?? campaign.brand?.brandId ?? null;
+  const campaignBrand = selectedCampaignBrand(brandId, brandsState.findBrand(brandId), campaign.brand);
+  const previewModel = previewData
+    ? buildPreviewModel(
+      campaignToFormState(campaign, previewData.entries, previewData.prizes),
+      campaign,
+      { brand: campaignBrand, networks: brandsState.networks },
+    )
+    : null;
+  const previewNote = t('campaignDetail.preview.note');
+
   return (
-    <PageContainer>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            className="mb-1"
-            label={breadcrumbLabel}
-            items={[
-              { label: t('layout.nav.campaigns'), to: '/campaigns' },
-              { label: campaign.title },
-            ]}
-          />
-        }
-        title={campaign.title}
-        description={campaign.description}
-        actions={
-          <Button
-            leftIcon={<FontAwesomeIcon icon={faPen} aria-hidden="true" />}
-            onClick={() => navigate(`/campaigns/${campaignIdNum}/edit`)}
-          >
-            {t('campaignDetail.edit')}
-          </Button>
-        }
-      />
-
-      <div className="mb-8 flex flex-wrap items-center gap-2">
-        <CampaignStatusBadge status={campaign.status} />
-        {campaign.slug && <Badge variant="info" className="font-mono">/{campaign.slug}</Badge>}
-        <Badge variant="neutral">{t(entryTypeKey(campaign.entryType))}</Badge>
-        <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-          <FontAwesomeIcon icon={faCalendar} aria-hidden="true" />
-          <span className="sr-only">{t('campaignDetail.period')}:</span>
-          <span className="tabular-nums">
-            {formatDate(campaign.startTime) ?? t('campaignDetail.noStartDate')}
-            {' – '}
-            {formatDate(campaign.endTime) ?? t('campaignDetail.noEndDate')}
-          </span>
-        </span>
-      </div>
-
-      {/* Columns follow the content width (sidebar open), not the viewport (builder-layout.md §6). */}
-      <section aria-labelledby="campaign-stats" aria-busy={analyticsLoading || undefined} className="@container/page mb-8">
-        <h2 id="campaign-stats" className="sr-only">{t('campaignDetail.statsTitle')}</h2>
-        {analyticsLoading ? (
-          <SkeletonGroup label={t('campaignDetail.statsLoading')} className="grid gap-4 @2xl/page:grid-cols-3">
-            <Skeleton className="h-[5.5rem] rounded-lg" />
-            <Skeleton className="h-[5.5rem] rounded-lg" />
-            <Skeleton className="h-[5.5rem] rounded-lg" />
-          </SkeletonGroup>
-        ) : analyticsError || !analytics ? (
-          <Alert variant="danger">{t('campaignDetail.statsFailed')}</Alert>
-        ) : (
-          <dl className="grid gap-4 @2xl/page:grid-cols-3 [&>*]:min-w-0">
-            <StatCard icon={faUsers} value={analytics.totalParticipants} label={t('campaignDetail.participants')} locale={i18n.language} />
-            <StatCard icon={faChartColumn} value={analytics.totalEntries} label={t('campaignDetail.totalEntries')} locale={i18n.language} />
-            <StatCard icon={faEye} value={analytics.totalViews} label={t('campaignDetail.views')} locale={i18n.language} />
-          </dl>
-        )}
-      </section>
-
-      <section aria-labelledby="campaign-actions" className="@container/page mb-8">
-        <h2 id="campaign-actions" className="mb-4 font-display text-xl font-bold">{t('campaignDetail.manageTitle')}</h2>
-        <div className="grid gap-4 @2xl/page:grid-cols-3 [&>*]:min-w-0">
-          <ActionCard
-            icon={faUsers}
-            title={t('campaignDetail.manageParticipants')}
-            description={t('campaignDetail.manageParticipantsHint')}
-            to={`/campaigns/${campaignIdNum}/participants`}
-            linkLabel={t('campaignDetail.viewParticipants')}
-          />
-          <ActionCard
-            icon={faTrophy}
-            title={t('campaignDetail.selectWinners')}
-            description={t('campaignDetail.selectWinnersHint')}
-            to={`/campaigns/${campaignIdNum}/winners`}
-            linkLabel={t('campaignDetail.selectWinners')}
-          />
-          <ActionCard
-            icon={faPen}
-            title={t('campaignDetail.editCampaign')}
-            description={t('campaignDetail.editCampaignHint')}
-            to={`/campaigns/${campaignIdNum}/edit`}
-            linkLabel={t('campaignDetail.editCampaign')}
-          />
-        </div>
-      </section>
-
-      {campaign.slug && (
-        <Card as="section" aria-labelledby="campaign-embed">
-          <CardHeader>
-            <div>
-              <CardTitle id="campaign-embed" className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faCode} aria-hidden="true" />
-                {t('embedCode.title')}
-              </CardTitle>
-              <CardDescription>{t('campaignDetail.embedDescription')}</CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <pre
-              role="region"
-              tabIndex={0}
-              aria-label={t('embedCode.label')}
-              className={cn('relative overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-sm', focusRing)}
-            >
-              <code>{getEmbedCode()}</code>
-            </pre>
-            <div>
+    <PageContainer variant="builder">
+      {/*
+        Bands by the width of this container (campaign-detail.md §2.1):
+        narrow < 896 px: one column, "Ver preview" in the header;
+        medium 896–1279: content | preview 301 px (zoom 0.75);
+        wide ≥ 1280 px: content | preview 399 px (zoom 1). Same DOM order everywhere.
+      */}
+      <div ref={detailRef} className="@container/detail" data-band={band}>
+        <PageHeader
+          breadcrumb={
+            <Breadcrumb
+              className="mb-1"
+              label={breadcrumbLabel}
+              items={[
+                { label: t('layout.nav.campaigns'), to: '/campaigns' },
+                { label: campaign.title },
+              ]}
+            />
+          }
+          title={campaign.title}
+          description={campaign.description}
+          actions={(
+            <>
+              {isNarrow && previewModel && <CampaignPreview model={previewModel} variant="button" note={previewNote} />}
               <Button
-                variant={embedCopied ? 'secondary' : 'outline'}
-                leftIcon={<FontAwesomeIcon icon={embedCopied ? faCheck : faCopy} aria-hidden="true" />}
-                onClick={copyEmbedCode}
+                leftIcon={<FontAwesomeIcon icon={faPen} aria-hidden="true" />}
+                onClick={() => navigate(`/campaigns/${campaignIdNum}/edit`)}
               >
-                {embedCopied ? t('embedCode.copied') : t('embedCode.copy')}
+                {t('campaignDetail.edit')}
               </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </>
+          )}
+        />
+
+        <div className="mb-6 flex flex-wrap items-center gap-2">
+          <CampaignStatusBadge status={campaign.status} />
+          {campaign.slug && <Badge variant="info" className="font-mono">/{campaign.slug}</Badge>}
+          <Badge variant="neutral">{t(entryTypeKey(campaign.entryType))}</Badge>
+          <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            <FontAwesomeIcon icon={faCalendar} aria-hidden="true" />
+            <span className="sr-only">{t('campaignDetail.period')}:</span>
+            <span className="tabular-nums">
+              {formatDate(campaign.startTime) ?? t('campaignDetail.noStartDate')}
+              {' – '}
+              {formatDate(campaign.endTime) ?? t('campaignDetail.noEndDate')}
+            </span>
+          </span>
+        </div>
+
+        <div className="grid items-start gap-6 @builder-medium/detail:grid-cols-[minmax(0,1fr)_301px] @builder-wide/detail:grid-cols-[minmax(0,1fr)_399px]">
+          {/* Main column: its grids follow its own width (`@container/main`), not the viewport. */}
+          <div className="@container/main flex min-w-0 flex-col gap-6">
+            <section aria-labelledby="campaign-stats" aria-busy={analyticsLoading || undefined}>
+              <h2 id="campaign-stats" className="sr-only">{t('campaignDetail.statsTitle')}</h2>
+              {analyticsLoading ? (
+                <SkeletonGroup label={t('campaignDetail.statsLoading')} className="grid gap-4 @2xl/main:grid-cols-3">
+                  <Skeleton className="h-[5.5rem] rounded-lg" />
+                  <Skeleton className="h-[5.5rem] rounded-lg" />
+                  <Skeleton className="h-[5.5rem] rounded-lg" />
+                </SkeletonGroup>
+              ) : analyticsError || !analytics ? (
+                <Alert variant="danger">{t('campaignDetail.statsFailed')}</Alert>
+              ) : (
+                <dl className="grid gap-4 @2xl/main:grid-cols-3 [&>*]:min-w-0">
+                  <StatCard icon={faUsers} value={analytics.totalParticipants} label={t('campaignDetail.participants')} locale={i18n.language} />
+                  <StatCard icon={faChartColumn} value={analytics.totalEntries} label={t('campaignDetail.totalEntries')} locale={i18n.language} />
+                  <StatCard icon={faEye} value={analytics.totalViews} label={t('campaignDetail.views')} locale={i18n.language} />
+                </dl>
+              )}
+            </section>
+
+            <PerformanceSection campaignId={campaignIdNum} startTime={campaign.startTime} />
+
+            <section aria-labelledby="campaign-actions">
+              <h2 id="campaign-actions" className="mb-4 font-display text-xl font-bold">{t('campaignDetail.manageTitle')}</h2>
+              <div className="grid gap-4 @2xl/main:grid-cols-3 [&>*]:min-w-0">
+                <ActionCard
+                  icon={faUsers}
+                  title={t('campaignDetail.manageParticipants')}
+                  description={t('campaignDetail.manageParticipantsHint')}
+                  to={`/campaigns/${campaignIdNum}/participants`}
+                  linkLabel={t('campaignDetail.viewParticipants')}
+                />
+                <ActionCard
+                  icon={faTrophy}
+                  title={t('campaignDetail.selectWinners')}
+                  description={t('campaignDetail.selectWinnersHint')}
+                  to={`/campaigns/${campaignIdNum}/winners`}
+                  linkLabel={t('campaignDetail.selectWinners')}
+                />
+                <ActionCard
+                  icon={faPen}
+                  title={t('campaignDetail.editCampaign')}
+                  description={t('campaignDetail.editCampaignHint')}
+                  to={`/campaigns/${campaignIdNum}/edit`}
+                  linkLabel={t('campaignDetail.editCampaign')}
+                />
+              </div>
+            </section>
+
+            {campaign.slug && (
+              <Card as="section" aria-labelledby="campaign-embed">
+                <CardHeader>
+                  <div>
+                    <CardTitle id="campaign-embed" className="flex items-center gap-2">
+                      <FontAwesomeIcon icon={faCode} aria-hidden="true" />
+                      {t('embedCode.title')}
+                    </CardTitle>
+                    <CardDescription>{t('campaignDetail.embedDescription')}</CardDescription>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <pre
+                    role="region"
+                    tabIndex={0}
+                    aria-label={t('embedCode.label')}
+                    className={cn('relative overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-sm', focusRing)}
+                  >
+                    <code>{getEmbedCode()}</code>
+                  </pre>
+                  <div>
+                    <Button
+                      variant={embedCopied ? 'secondary' : 'outline'}
+                      leftIcon={<FontAwesomeIcon icon={embedCopied ? faCheck : faCopy} aria-hidden="true" />}
+                      onClick={copyEmbedCode}
+                    >
+                      {embedCopied ? t('embedCode.copied') : t('embedCode.copy')}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* The panel is already sticky (`top-24`); not reapplied here. */}
+          {!isNarrow && (previewModel ? (
+            <CampaignPreview model={previewModel} variant="panel" band={band} note={previewNote} className="self-stretch" />
+          ) : !previewFailed && (
+            // Preview data still loading: decorative frame placeholder.
+            <Skeleton className={cn('self-start rounded-[2.5rem]', band === 'wide' ? 'h-[44rem]' : 'h-[33rem]')} />
+          ))}
+        </div>
+      </div>
     </PageContainer>
   );
 };

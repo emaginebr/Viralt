@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Viralt.Domain.Models;
 using Viralt.Infra.Context;
 using Viralt.Infra.Interfaces.Repository;
@@ -62,6 +63,15 @@ public class ClientRepository : IClientRepository<Client>
                 select client.CampaignId)
             .Distinct()
             .Count();
+    }
+
+    public IList<DateTime> ListCreatedAtByCampaign(long campaignId)
+    {
+        return _context.Clients
+            .AsNoTracking()
+            .Where(x => x.CampaignId == campaignId && !x.IsDisqualified)
+            .Select(x => x.CreatedAt)
+            .ToList();
     }
 
     public Client Insert(Client model)

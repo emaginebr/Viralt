@@ -13,15 +13,20 @@ namespace Viralt.API.Controllers;
 [Authorize]
 public class CampaignController : ViraltControllerBase
 {
+    public const string MSG_CAMPAIGN_NOT_FOUND = "Campanha não encontrada.";
+
     private readonly ICampaignService _campaignService;
     private readonly IWinnerService _winnerService;
+    private readonly ICampaignPerformanceService _performanceService;
 
     public CampaignController(
         ICampaignService campaignService,
-        IWinnerService winnerService)
+        IWinnerService winnerService,
+        ICampaignPerformanceService performanceService)
     {
         _campaignService = campaignService;
         _winnerService = winnerService;
+        _performanceService = performanceService;
     }
 
     /// <summary>
@@ -35,6 +40,30 @@ public class CampaignController : ViraltControllerBase
         try
         {
             return Ok(_campaignService.GetById(id, CurrentUserId));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
+    /// <summary>
+    /// Performance of a campaign of the current organizer (feature 015): new participants per day in the
+    /// campaign time zone (zero days included) and, for every entry method, approved completions, points
+    /// and distinct participants, best first. Disqualified participants and pending/rejected submissions
+    /// are not counted. Other owner or missing → 404.
+    /// </summary>
+    [HttpGet("performance/{campaignId}")]
+    [ProducesResponseType(typeof(CampaignPerformanceInfo), 200)]
+    [ProducesResponseType(typeof(StatusResult), 404)]
+    public IActionResult Performance(long campaignId)
+    {
+        try
+        {
+            var result = _performanceService.Get(campaignId, CurrentUserId);
+            if (result == null)
+                return NotFound(new StatusResult { Sucesso = false, Mensagem = MSG_CAMPAIGN_NOT_FOUND });
+            return Ok(result);
         }
         catch (Exception ex)
         {

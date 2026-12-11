@@ -28,6 +28,11 @@ public class Campaign
     public string ThemeSecondaryColor { get; set; }
     public string ThemeBgColor { get; set; }
     public string ThemeFont { get; set; }
+    /// <summary>
+    /// Obsolete (feature 015, research R7): legacy campaign logo, always null (discarded by the
+    /// <c>DiscardCampaignLegacyLogo</c> migration and never written again). The logo comes from the brand.
+    /// The column is kept for compatibility.
+    /// </summary>
     public string LogoImage { get; set; }
     public string TermsUrl { get; set; }
     public string RedirectUrl { get; set; }

@@ -222,14 +222,28 @@ describe('Aparência and Revisão with the brand', () => {
     brandId: 1, name: 'Pontua', logoImageUrl: 'https://cdn.example/brand-logo.png', websiteUrl: 'https://www.pontua.com.br',
   };
 
-  it('Aparência shows the brand logo read-only, with "Editar marca" in a new tab', () => {
+  it('Aparência shows the brand logo read-only, with "Alterar na marca" in a new tab (feature 015)', () => {
     const { container } = render(<AppearanceStep values={{ ...DEFAULT_APPEARANCE }} onChange={vi.fn()} brand={brand} />);
 
     expect(screen.getByRole('img', { name: 'campaignBuilder.appearance.brandLogoAlt' }))
       .toHaveAttribute('src', 'https://cdn.example/brand-logo.png');
     expect(screen.getByText('campaignBuilder.appearance.brandLogo')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /campaignBuilder\.basic\.brandEdit/ })).toHaveAttribute('href', '/brands/1?from=builder');
+    const change = screen.getByRole('link', { name: /campaignBuilder\.appearance\.brandLogoChange/ });
+    expect(change).toHaveAttribute('href', '/brands/1?from=builder');
+    expect(change).toHaveAttribute('target', '_blank');
+    expect(screen.queryByText('campaignBuilder.appearance.brandLogoMissing')).not.toBeInTheDocument();
     expect(container.querySelector('#campaign-logo-image')).toBeNull();
+  });
+
+  it('Aparência with a brand without logo: placeholder "Esta marca não tem logo" + "Adicionar logo na marca"', () => {
+    render(<AppearanceStep values={{ ...DEFAULT_APPEARANCE }} onChange={vi.fn()} brand={{ ...brand, logoImageUrl: null }} />);
+
+    const block = screen.getByTestId('brand-logo-block');
+    expect(within(block).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(block).getByText('campaignBuilder.appearance.brandLogoMissing')).toBeInTheDocument();
+    expect(within(block).getByText('campaignBuilder.appearance.brandLogoMissingHint')).toBeInTheDocument();
+    expect(within(block).getByRole('link', { name: /campaignBuilder\.appearance\.brandLogoAdd/ }))
+      .toHaveAttribute('href', '/brands/1?from=builder');
   });
 
   it('Aparência without a brand points to the Básico step', async () => {
@@ -261,18 +275,34 @@ describe('Aparência and Revisão with the brand', () => {
     expect(screen.getByText('campaignBuilder.review.brandRequired')).toBeInTheDocument();
   });
 
-  it('the preview uses the brand logo unless the campaign keeps a legacy logo', () => {
+  it('Revisão: the logo row shows the brand logo and "Alterar na marca" (feature 015)', () => {
+    const { rerender } = render(<ReviewStep form={form()} pendings={[]} onEdit={vi.fn()} brand={brand} />);
+    const row = screen.getByTestId('review-logo');
+    expect(within(row).getByRole('img', { name: 'campaignBuilder.appearance.brandLogoAlt' }))
+      .toHaveAttribute('src', 'https://cdn.example/brand-logo.png');
+    expect(within(row).getByRole('link', { name: /campaignBuilder\.appearance\.brandLogoChange/ }))
+      .toHaveAttribute('href', '/brands/1?from=builder');
+
+    rerender(<ReviewStep form={form()} pendings={[]} onEdit={vi.fn()} brand={{ ...brand, logoImageUrl: null }} />);
+    const empty = screen.getByTestId('review-logo');
+    expect(within(empty).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(empty).getByText('campaignBuilder.appearance.brandLogoMissing')).toBeInTheDocument();
+  });
+
+  it('the preview always uses the brand logo (feature 015); a brand without logo → no logo', () => {
     const preview = buildPreviewModel(form(), null, { brand });
     expect(preview.campaign.logoImageUrl).toBe('https://cdn.example/brand-logo.png');
+    expect(preview.campaign.logoImage).toBeNull();
     expect(preview.campaign.brand?.name).toBe('Pontua');
     expect(preview.campaign.brandId).toBe(1);
 
-    const legacy = buildPreviewModel(
-      { ...form(), appearance: { ...DEFAULT_APPEARANCE, logoImage: { key: 'campaigns/1/old.png', url: 'https://cdn.example/old.png' } } },
-      null,
-      { brand },
-    );
-    expect(legacy.campaign.logoImageUrl).toBe('https://cdn.example/old.png');
+    // A saved campaign with a legacy logo: the brand logo wins (the legacy one is gone).
+    const base = { ...buildPreviewModel(form(), null, { brand }).campaign, logoImage: 'campaigns/1/old.png', logoImageUrl: 'https://cdn.example/old.png' };
+    expect(buildPreviewModel(form(), base, { brand }).campaign.logoImageUrl).toBe('https://cdn.example/brand-logo.png');
+
+    const noLogo = buildPreviewModel(form(), null, { brand: { ...brand, logoImageUrl: null } });
+    expect(noLogo.campaign.logoImageUrl).toBeNull();
+    expect(noLogo.campaign.brand?.name).toBe('Pontua');
   });
 });
 

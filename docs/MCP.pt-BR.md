@@ -1,9 +1,9 @@
 # Servidor MCP e tokens de acesso
 
-> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 47 ferramentas (inclusive as de marcas), limites, erros, logs e a regra de manutenção.
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 48 ferramentas (inclusive as de marcas e o desempenho da campanha), limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-11
 
 ---
 
@@ -194,7 +194,7 @@ Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
 
 ## Ferramentas
 
-São **47 ferramentas** (42 da feature 013 e as 5 de marcas da feature 014). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+São **48 ferramentas** (42 da feature 013, as 5 de marcas da feature 014 e `campaign_get_performance` da feature 015). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
 
 Convenções:
 
@@ -212,6 +212,7 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 | `account_get_profile` | L | Perfil do dono do token (id, nome, e-mail, e-mail confirmado, criação) | `GET api/auth/me` |
 | `dashboard_get_analytics` | L | Totais da conta: campanhas ativas, participantes e pontos | GraphQL `dashboardAnalytics` |
 | `campaign_get_analytics` | L | Números de uma campanha: participantes, pontos, visualizações, conversão e indicações | GraphQL `campaignAnalytics` (+ `campaignById`) |
+| `campaign_get_performance` | L | Desempenho de uma campanha (`campaignId`): participantes novos por dia no fuso da campanha (dias zerados incluídos, até 366 dias) e, para cada tarefa, conclusões aprovadas, pontos e participantes distintos, da melhor para a pior. Desqualificados e envios pendentes/recusados não contam. Veja [`DESEMPENHO.pt-BR.md`](DESEMPENHO.pt-BR.md) | `GET api/Campaign/performance/{campaignId}` |
 
 ### Marcas
 
@@ -233,8 +234,8 @@ Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS
 
 | Ferramenta | Tipo | O que faz | Chamada na API |
 |---|---|---|---|
-| `campaigns_list` | L | Lista as campanhas, mais recentes primeiro, com filtros `search` e `status` | GraphQL `campaigns` |
-| `campaign_get` | L | Campanha completa por `campaignId` ou `slug`, com tarefas, campos, prêmios, `brandId` e `brand` | GraphQL `campaignById` / `campaignBySlug` |
+| `campaigns_list` | L | Lista as campanhas, mais recentes primeiro, com filtros `search`, `status` e `brandId` (só as campanhas dessa marca, de `brand_list`), combinados | GraphQL `campaigns` |
+| `campaign_get` | L | Campanha completa por `campaignId` ou `slug`, com tarefas, campos, prêmios, `brandId` e `brand`. O `logoImageUrl` é o logo da marca (ou `null`) | GraphQL `campaignById` / `campaignBySlug` |
 | `campaign_create` | E | Cria uma campanha não publicada. Obrigatórios: `title` e **`brandId`** (sem ele, o MCP recusa com `BRAND_REQUIRED` antes de chamar a API; marca inexistente ou de outra conta → `NOT_FOUND`, o `404` `BRAND_NOT_FOUND` da API). Exige e-mail da conta confirmado. O logo vem da marca | `POST api/Campaign/insert` |
 | `campaign_update` | E | Altera a campanha (patch). Aceita `brandId`: a troca só é permitida enquanto a campanha não está publicada e não tem participantes (`BRAND_CHANGE_NOT_ALLOWED`) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
 | `campaign_set_published` | E | Publica ou despublica (publicar exige ao menos uma tarefa) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |

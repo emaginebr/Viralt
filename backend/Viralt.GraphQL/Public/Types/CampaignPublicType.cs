@@ -16,12 +16,17 @@ public class CampaignPublicType : ObjectType<Campaign>
         // Feature 014 (research R8): the raw navigation would expose the owner, slug, custom domain and
         // contact e-mail of the brand; "brand" comes from CampaignBrandExtension (public fields only).
         descriptor.Ignore(c => c.Brand);
-        // Always projected: brand and logoImageUrl (brand logo fallback) resolve from it.
+        // Always projected: brand and logoImageUrl (the brand logo) resolve from it.
         descriptor.Field(c => c.BrandId).IsProjected(true);
 
-        // Always projected: logoImageUrl/topImageUrl/bgImageUrl (CampaignImageExtension) resolve
-        // from these columns even when the raw fields are not selected.
-        descriptor.Field(c => c.LogoImage).IsProjected(true);
+        // Feature 015 (research R7): the legacy campaign logo is discarded; the field stays in the
+        // schema for compatibility and is always null (logoImageUrl is the brand logo).
+        descriptor.Field(c => c.LogoImage)
+            .Deprecated("Always null: the logo comes from the brand (use logoImageUrl).")
+            .Resolve(_ => (string?)null);
+
+        // Always projected: topImageUrl/bgImageUrl (CampaignImageExtension) resolve from these
+        // columns even when the raw fields are not selected.
         descriptor.Field(c => c.TopImage).IsProjected(true);
         descriptor.Field(c => c.BgImage).IsProjected(true);
     }

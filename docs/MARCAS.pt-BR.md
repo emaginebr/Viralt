@@ -3,7 +3,7 @@
 > O que é a marca no Viralt, o limite de marcas por conta, os dados e perfis da marca, como as tarefas usam os perfis da marca, troca e exclusão, página pública, e-mails, migração dos dados existentes, endpoints, códigos de erro e ferramentas MCP.
 
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-11
 
 ---
 
@@ -254,7 +254,7 @@ GraphQL público (`CampaignPublicType`), com um tipo explícito que expõe só d
 
 ```graphql
 type Campaign {
-  logoImageUrl: String        # logo legado da campanha ?? logo da marca
+  logoImageUrl: String        # logo da marca (null se a marca não tem logo)
   brand: BrandPublic          # null só em campanhas legadas sem marca
 }
 
@@ -275,11 +275,13 @@ Ficam de fora da leitura pública: `userId`, `slug`, `customDomain`, `primaryCol
 
 ## Logo
 
-- O logo passa a ser da **marca** (`brands.logo_image`). Upload pelo mesmo `POST api/image/campaign` (JPG, PNG, GIF ou WEBP até 5 MB), com a mesma regra de chave das imagens de campanha (`campaigns/{userId}/{guid}.{ext}`, validada por `CampaignImageRules`).
-- `campaigns.logo_image` fica **só como legado**: o construtor não edita mais o logo da campanha e o `insert` grava a campanha sem logo (só a duplicação copia o logo legado da original).
-- Leitura: `logoImageUrl` da campanha = **logo legado da campanha ?? logo da marca**. O legado tem prioridade para que as páginas existentes não mudem.
-- A migração **não copia logo para a marca** (a marca migrada nasce sem logo) e **não altera** `campaigns.logo_image`: as campanhas com logo mantêm o próprio como legado e as sem logo continuam sem. O organizador escolhe o logo da marca depois; ele passa a aparecer nas campanhas sem logo legado.
-- Trocar ou remover o logo da marca e excluir a marca apagam a chave antiga se nada mais a usa (`CampaignImageCleanupService`; `IsImageReferenced` passou a considerar `brands.logo_image`).
+- O logo é **sempre o da marca** (`brands.logo_image`). Upload pelo mesmo `POST api/image/campaign` (JPG, PNG, GIF ou WEBP até 5 MB), com a mesma regra de chave das imagens de campanha (`campaigns/{userId}/{guid}.{ext}`, validada por `CampaignImageRules`).
+- Leitura (feature 015): `logoImageUrl` da campanha = **logo da marca**, ou `null` quando a marca não tem logo. Vale em REST (`GET api/Campaign/get/{id}` e respostas de `insert`/`update`/`duplicate`), no GraphQL admin e público, na página pública, no widget, na prévia e na confirmação de e-mail. O `logoImage` da campanha sai sempre `null`.
+- **Logo legado descartado**: a migration `20261211075742_DiscardCampaignLegacyLogo` zerou `campaigns.logo_image` (coluna mantida só por compatibilidade). Campanhas que tinham logo próprio, inclusive as publicadas, passaram a mostrar o logo da marca na hora. O legado **não** foi copiado para a marca.
+- Escrita: `insert`, `update` e `duplicate` (painel e MCP) ignoram o `logoImage` da entrada e gravam `logo_image = null`.
+- **Logo da marca continua opcional**: marca sem logo pode ser salva e usada; a campanha fica sem logo (o header mostra o nome da marca) e nenhum logo próprio da campanha é usado no lugar. Trocar o logo da marca muda todas as campanhas dela, sem editar nenhuma.
+- **Arquivos dos logos legados**: a migration não apaga nada no S3. Se uma campanha ainda tivesse logo legado ao ser salva, o `update` o descarta e o `CampaignImageCleanupService` libera o arquivo quando nenhuma outra campanha, prêmio ou marca usa a mesma chave.
+- Trocar ou remover o logo da marca e excluir a marca apagam a chave antiga se nada mais a usa (`CampaignImageCleanupService`; `IsImageReferenced` considera `brands.logo_image`).
 
 Detalhes de upload e armazenamento em [`IMAGENS.pt-BR.md`](IMAGENS.pt-BR.md).
 
@@ -309,6 +311,7 @@ Campanhas legadas sem marca mantêm o remetente padrão (`MailerSend__FromName`)
   - passo Como pontuar: "Destino da tarefa" com "Perfil da marca" / "Site da marca" (padrão) × "Link de conteúdo", URL resolvida somente leitura, aviso de perfil ausente com atalho "Adicionar perfil de {rede} na marca" e a regra do link na dica;
   - passo Aparência: o upload de logo saiu; no lugar, o logo da marca somente leitura com "Editar marca";
   - passo Revisão: linha "Marca" (obrigatória para publicar).
+- **Lista de campanhas** (feature 015): filtro "Marca" ("Todas as marcas" + marcas da conta), combinado com a busca e o status e guardado na URL (`?brand=`); aplicado no servidor. Veja [`DESEMPENHO.pt-BR.md`](DESEMPENHO.pt-BR.md#filtro-por-marca-na-lista).
 
 Especificação visual completa em [`design/brands.md`](design/brands.md).
 
@@ -323,9 +326,9 @@ Migration EF **`20261211011449_Brands`** (`backend/Viralt.Infra/Migrations/`):
 3. **Campanhas vinculadas**: toda campanha sem marca vai para a marca do dono (a mais antiga, se ele já tinha marcas). Resultado: 100% das campanhas com marca.
 4. **Perfil do Instagram** da marca = alvo da tarefa Seguir perfil (2) ou Visitar perfil (52) mais recente das campanhas dela.
 5. **Tarefas convertidas**: tarefas 2/52 com o alvo igual a esse perfil passam a `use_brand_profile = true` e `target_url = NULL`. As demais tarefas ficam como estão (`use_brand_profile = false`, validadas pela regra da marca só quando forem editadas).
-6. **Logo**: nada muda. `campaigns.logo_image` não é alterado (todas as campanhas mantêm o próprio logo legado; as sem logo continuam sem) e a marca não recebe logo.
+6. **Logo**: a migration da feature 014 não alterou `campaigns.logo_image` e a marca não recebeu logo. Depois, a feature 015 (`DiscardCampaignLegacyLogo`) descartou o logo legado de todas as campanhas: o logo exibido passou a ser só o da marca (veja [Logo](#logo)).
 
-Todos os passos são idempotentes. As páginas públicas existentes continuam mostrando os mesmos links, perfis e logos. Contas que já tinham campanhas de empresas diferentes não perdem nada: todas ficam na marca migrada e a regra nova vale para o que for criado ou editado a partir daí.
+Todos os passos são idempotentes. As páginas públicas existentes continuaram mostrando os mesmos links e perfis. Contas que já tinham campanhas de empresas diferentes não perdem nada: todas ficam na marca migrada e a regra nova vale para o que for criado ou editado a partir daí.
 
 O `Down` devolve o `target_url` às tarefas convertidas antes de remover as colunas; as marcas criadas e `campaigns.brand_id` ficam (são válidos no esquema anterior).
 
@@ -370,9 +373,10 @@ Mudanças em endpoints existentes:
 | Endpoint | Mudança |
 |---|---|
 | `POST api/Campaign/insert` | `brandId` obrigatório (`BRAND_REQUIRED`, `BRAND_NOT_FOUND`); `logoImage` não é gravado |
-| `POST api/Campaign/update` | Troca de `brandId` limitada (`BRAND_CHANGE_NOT_ALLOWED`, revalidação das tarefas); `logoImage` ignorado (legado mantido) |
-| `POST api/Campaign/duplicate/{id}` | Mantém a marca |
-| `GET api/Campaign/get/{id}` | Inclui `brand` e `canChangeBrand` |
+| `POST api/Campaign/update` | Troca de `brandId` limitada (`BRAND_CHANGE_NOT_ALLOWED`, revalidação das tarefas); `logoImage` ignorado e gravado como `null` |
+| `POST api/Campaign/duplicate/{id}` | Mantém a marca; a cópia não leva logo próprio |
+| `GET api/Campaign/get/{id}` | Inclui `brand` e `canChangeBrand`; `logoImageUrl` = logo da marca |
+| `GET api/Campaign/performance/{campaignId}` | Desempenho da campanha (feature 015, veja [`DESEMPENHO.pt-BR.md`](DESEMPENHO.pt-BR.md)) |
 | `POST api/CampaignEntry/insert` / `update` | Campo `useBrandProfile`; erros `BRAND_PROFILE_MISSING` (`network`) e `URL_NOT_FROM_BRAND` |
 | `GET api/CampaignEntry/list/{campaignId}` | `targetUrl` resolvido + `useBrandProfile` |
 
@@ -399,7 +403,7 @@ Os códigos ficam em `BrandCodes` (`backend/Viralt.DTO/Brand/BrandCodes.cs`) e p
 
 ## MCP
 
-A feature 014 acrescentou 5 ferramentas ao servidor MCP (total **47**):
+A feature 014 acrescentou 5 ferramentas ao servidor MCP (que chegou a 47; hoje são **48**, veja [`MCP.pt-BR.md`](MCP.pt-BR.md)):
 
 | Ferramenta | Tipo | Chamada na API |
 |---|---|---|

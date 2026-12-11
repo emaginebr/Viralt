@@ -88,8 +88,8 @@ namespace Viralt.DTO.Campaign
         public string ThemeFont { get; set; }
 
         /// <summary>
-        /// Legacy logo of the campaign (feature 014, research R5): kept on read, ignored on insert/update.
-        /// The logo now belongs to the brand.
+        /// Obsolete (feature 015, research R7): always null; the logo comes from the brand. Ignored on
+        /// insert, update and duplicate; kept in the contract for compatibility.
         /// </summary>
         [JsonPropertyName("logoImage")]
         public string LogoImage { get; set; }
@@ -157,8 +157,8 @@ namespace Viralt.DTO.Campaign
         public int BgOverlay { get; set; } = (int)Campaign.BgOverlay.Medium;
 
         /// <summary>
-        /// Read-only: public URL of the logo shown on the page — the legacy campaign logo
-        /// (<see cref="LogoImage"/>) when it exists, otherwise the brand logo (feature 014, research R5); null when none.
+        /// Read-only: public URL of the logo shown on the page — always the logo of the campaign brand
+        /// (feature 015, research R7); null when the campaign has no brand or the brand has no logo.
         /// </summary>
         [JsonPropertyName("logoImageUrl")]
         public string LogoImageUrl { get; set; }

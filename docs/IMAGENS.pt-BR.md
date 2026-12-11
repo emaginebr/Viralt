@@ -1,9 +1,9 @@
 # Imagens da campanha
 
-> Como funciona o upload de imagens (logo da marca, capa, fundo e prêmio, mais o logo legado da campanha): formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, opções do fundo e configuração.
+> Como funciona o upload de imagens (logo da marca, capa, fundo e prêmio): formatos, endpoint, armazenamento no S3, regras ao salvar, limpeza, opções do fundo e configuração.
 
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-11
 
 ---
 
@@ -25,23 +25,22 @@
 
 | Imagem | Onde o organizador define | Onde aparece | Campo salvo | Campo de leitura |
 |---|---|---|---|---|
-| **Logo da marca** | Cadastro da marca (`/brands/new`, `/brands/:brandId`, seção Identidade) | Header da página pública, widget e preview de todas as campanhas da marca, cartão "Quem promove" e lista de marcas | `brands.logo_image` | `logoImageUrl` (da marca e, resolvido, da campanha) |
-| **Logo legado da campanha** | Não é mais editável (o passo Aparência mostra o logo da marca, somente leitura) | Header da página pública, widget e preview, **com prioridade** sobre o logo da marca | `campaigns.logo_image` | `logoImageUrl` da campanha |
+| **Logo da marca** | Cadastro da marca (`/brands/new`, `/brands/:brandId`, seção Identidade) | Header da página pública, widget, preview e confirmação de e-mail de todas as campanhas da marca, cartão "Quem promove" e lista de marcas | `brands.logo_image` | `logoImageUrl` (da marca e, igual, da campanha) |
 | **Capa** | Passo Aparência | Topo da página pública, do widget e do preview. Também é o `og:image` (imagem exibida ao compartilhar o link) | `campaigns.top_image` | `topImageUrl` |
 | **Fundo** | Passo Aparência | Atrás do conteúdo da página pública, do widget e do preview | `campaigns.bg_image` | `bgImageUrl` |
 | **Prêmio** | Passo Prêmios (um por prêmio) | Cartão do prêmio (`PrizeCard`) | `prizes.image` | `imageUrl` |
 
 Na tela de revisão do construtor, cada imagem aparece como miniatura (ou "Não definida"), e o fundo mostra também o modo e a camada (por exemplo, "Cobrir · camada Média").
 
-### Logo da marca e logo legado da campanha
+### Logo da marca
 
-Desde a feature 014, o logo é da **marca** (veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#logo)):
+O logo é **sempre o da marca** (feature 014; regra fechada na feature 015, veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#logo)):
 
 - O organizador envia o logo no cadastro da marca, pelo mesmo `ImageUpload` (`aspect="logo"`) e o mesmo `POST /api/image/campaign`. A chave segue a mesma regra (`campaigns/{userId}/{guid}.{ext}`) e passa por `CampaignImageRules.ValidateIncoming` ao salvar a marca.
-- **Leitura**: o `logoImageUrl` da campanha é **logo legado da campanha ?? logo da marca**. O legado vem antes para que as páginas que já existiam não mudem.
-- `campaigns.logo_image` ficou **só como legado**: o construtor não envia mais o logo (`update` ignora `logoImage` e mantém o valor salvo) e o `insert` cria a campanha sem logo. Só a duplicação copia o logo legado da campanha original.
-- **Migração**: a marca criada para cada conta nasce **sem logo** e nenhum `campaigns.logo_image` foi alterado: as campanhas que tinham logo mantêm o próprio como legado e as sem logo continuam sem. O organizador escolhe o logo da marca depois, no cadastro da marca; ele aparece nas campanhas sem logo legado.
-- No passo Aparência, o lugar do upload de logo mostra o logo da marca (ou a inicial, ou o logo legado com a explicação) e o botão "Editar marca", que abre a marca em nova aba.
+- **Leitura**: o `logoImageUrl` da campanha é o **logo da marca**, ou `null` quando a marca não tem logo (o logo da marca é opcional; o header mostra só o nome da marca). O `logoImage` da campanha sai sempre `null`.
+- **Escrita**: `insert`, `update` e `duplicate` ignoram o `logoImage` da entrada e gravam `campaigns.logo_image = null`.
+- **Logo legado descartado**: a migration `DiscardCampaignLegacyLogo` (feature 015) zerou `campaigns.logo_image` em todas as campanhas, que passaram a mostrar o logo da marca na hora. O legado não foi copiado para a marca, e a coluna ficou só por compatibilidade. Os arquivos no S3 não foram apagados pela migration (veja [Limpeza dos arquivos](#limpeza-dos-arquivos)).
+- No passo Aparência e na revisão, o lugar do logo mostra o logo da marca (ou a inicial) com o botão "Editar marca", que abre a marca em nova aba.
 
 Ficam fora desta feature: a foto de perfil do organizador (que já tinha upload próprio, `POST /api/image/uploadImageUser`), os envios de participantes em concursos, os ícones das ações de pontuar e os links que não são imagem (termos, redirecionamento, URL das tarefas, vídeo).
 
@@ -154,7 +153,8 @@ Depois que a alteração é gravada no banco, o `CampaignImageCleanupService` ap
 
 - **Quando:** ao trocar ou remover uma imagem e salvar (campanha, prêmio ou logo da marca), ao excluir um prêmio, uma campanha ou uma marca.
 - **Só chaves da plataforma:** links legados `http(s)` nunca são apagados.
-- **Só se ninguém mais usa:** antes de apagar, `ICampaignRepository.IsImageReferenced` confere se alguma campanha (logo legado, capa, fundo), prêmio ou **marca** (`brands.logo_image`) ainda referencia a chave. Se sim, o arquivo fica. Isso protege uma chave usada ao mesmo tempo pelo logo legado de uma campanha e pelo logo da marca.
+- **Só se ninguém mais usa:** antes de apagar, `ICampaignRepository.IsImageReferenced` confere se alguma campanha (`logo_image`, capa, fundo), prêmio ou **marca** (`brands.logo_image`) ainda referencia a chave. Se sim, o arquivo fica. Isso protege, por exemplo, uma chave usada ao mesmo tempo como capa de uma campanha e como logo da marca.
+- **Logos legados:** os arquivos dos logos próprios de campanha descartados pela migration `DiscardCampaignLegacyLogo` ficam no bucket (exclusão irreversível, fora do escopo). Se uma campanha ainda tiver um logo legado gravado ao ser salva, o `update` o descarta e a limpeza libera o arquivo quando nada mais o referencia.
 - **Duplicar campanha compartilha os arquivos:** a cópia aponta para as mesmas chaves da original. Trocar a imagem numa delas não apaga o arquivo enquanto a outra ainda o usa.
 - **Best-effort:** uma falha do S3 ou da consulta só gera log de aviso. O salvamento já concluído não é desfeito e o usuário não vê erro; o arquivo fica órfão no bucket.
 - **Órfãos de envios não salvos permanecem:** uma imagem enviada e descartada (o organizador trocou de novo antes de salvar, removeu ou saiu sem salvar) fica no bucket. Não há limpeza automática nesta feature. "Remover" no construtor não apaga nada antes de salvar.
@@ -265,7 +265,7 @@ A configuração é validada no **primeiro uso** (upload ou exclusão), não na 
 
 | Tabela | Coluna | Tipo | Conteúdo |
 |---|---|---|---|
-| `campaigns` | `logo_image`, `top_image`, `bg_image` | `varchar(80)` null | Chave relativa, link legado ou vazio (`logo_image` só como legado desde a feature 014) |
+| `campaigns` | `logo_image`, `top_image`, `bg_image` | `varchar(80)` null | Chave relativa, link legado ou vazio (`logo_image` sempre `null` desde a feature 015; coluna mantida por compatibilidade) |
 | `brands` | `logo_image` | `varchar(80)` null | Logo da marca: chave relativa ou vazio |
 | `campaigns` | `bg_image_mode` | `smallint` not null, padrão `1` | `BgImageMode` |
 | `campaigns` | `bg_overlay` | `smallint` not null, padrão `2` | `BgOverlay` |
@@ -295,4 +295,4 @@ enviado (órfão) ─salvar campanha─▶ referenciado ─trocar/remover e salv
 | Página da campanha | `frontend/src/Components/CampaignPageView/index.tsx` |
 | `og:image` | `frontend/src/Services/metaTags.ts` |
 | Logo da marca (serviço e formulário) | `backend/Viralt.Domain/Services/BrandService.cs`, `frontend/src/Pages/BrandFormPage/` |
-| Especificação da feature | `specs/007-image-upload/`; logo da marca em `specs/014-brands/` (research R5) |
+| Especificação da feature | `specs/007-image-upload/`; logo da marca em `specs/014-brands/` (research R5) e `specs/015-campaign-insights/` (research R7) |

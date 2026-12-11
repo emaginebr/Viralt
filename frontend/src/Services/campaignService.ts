@@ -1,6 +1,6 @@
 import type {
   CampaignInfo, CampaignInsertInfo, CampaignUpdateInfo,
-  CampaignListResult, CampaignGetResult, CampaignDetailResult, StatusResult,
+  CampaignListResult, CampaignGetResult, CampaignDetailResult, StatusResult, CampaignListFilter,
 } from '../types/campaign';
 import { toBgImageMode, toBgOverlay } from '../types/campaign';
 import type { EntryMethod } from '../types/campaignEntry';
@@ -49,7 +49,6 @@ const CAMPAIGN_FIELDS = `
   themeSecondaryColor
   themeBgColor
   themeFont
-  logoImage
   termsUrl
   redirectUrl
   welcomeEmailEnabled
@@ -156,7 +155,6 @@ const CAMPAIGN_LIST_DEFAULTS: Omit<CampaignNode, CampaignListField> = {
   themeSecondaryColor: null,
   themeBgColor: null,
   themeFont: null,
-  logoImage: null,
   termsUrl: null,
   redirectUrl: null,
   welcomeEmailEnabled: false,
@@ -290,7 +288,10 @@ const fromDto = (dto: CampaignDto): CampaignInfo => {
 const toRequestBody = (data: CampaignInsertInfo | CampaignUpdateInfo, campaignId: number): CampaignRequestBody => {
   const update = data as Partial<CampaignUpdateInfo>;
   // Feature 014: `brand` and `canChangeBrand` are read-only (the brand goes by `brandId`).
-  const { brand: _brand, canChangeBrand: _canChangeBrand, ...fields } = data as CampaignInsertInfo & Partial<Pick<CampaignInfo, 'brand' | 'canChangeBrand'>>;
+  // Feature 015 (R7): `logoImage` is obsolete (the logo is the brand logo) and is never sent.
+  const {
+    brand: _brand, canChangeBrand: _canChangeBrand, logoImage: _logoImage, logoImageUrl: _logoImageUrl, ...fields
+  } = data as CampaignInsertInfo & Partial<Pick<CampaignInfo, 'brand' | 'canChangeBrand' | 'logoImageUrl'>>;
   return {
     ...fields,
     campaignId,
@@ -340,9 +341,26 @@ class CampaignService {
     return { sucesso: true, mensagem: null, erros: null, campaign: fromDto(body as CampaignDto) };
   }
 
-  /** List campaigns (GraphQL `campaigns`, offset paging: `skip`/`take` → `{ items, totalCount }`) */
-  async list(take: number, skip: number = 0): Promise<CampaignListResult> {
-    const query = `
+  /**
+   * List campaigns (GraphQL `campaigns`, offset paging: `skip`/`take` → `{ items, totalCount }`).
+   * Feature 015 (R6): `filter.brandId` restricts the list to one brand on the server
+   * (`where: { brandId: { eq } }`), so a brand's older campaigns are not lost beyond the first page.
+   */
+  async list(take: number, skip: number = 0, filter: CampaignListFilter = {}): Promise<CampaignListResult> {
+    const brandId = filter.brandId ?? null;
+    const byBrand = brandId !== null && Number.isFinite(brandId) && brandId > 0;
+    const query = byBrand
+      ? `
+      query ListCampaignsByBrand($skip: Int!, $take: Int!, $brandId: Long!) {
+        campaigns(skip: $skip, take: $take, where: { brandId: { eq: $brandId } }) {
+          items {
+            ${CAMPAIGN_LIST_FIELDS}
+          }
+          totalCount
+        }
+      }
+    `
+      : `
       query ListCampaigns($skip: Int!, $take: Int!) {
         campaigns(skip: $skip, take: $take) {
           items {
@@ -353,8 +371,10 @@ class CampaignService {
       }
     `;
     const pageSize = Math.min(Math.max(Math.trunc(take) || 1, 1), MAX_PAGE_SIZE);
+    const variables: Record<string, number> = { skip: Math.max(0, Math.trunc(skip) || 0), take: pageSize };
+    if (byBrand) variables.brandId = brandId as number;
     const data = await graphqlQuery<{ campaigns: { items: CampaignListNode[] | null; totalCount: number } | null }>(
-      GRAPHQL_ADMIN, query, { skip: Math.max(0, Math.trunc(skip) || 0), take: pageSize }, true
+      GRAPHQL_ADMIN, query, variables, true
     );
     const items = data?.campaigns?.items ?? [];
     return {

@@ -18,11 +18,12 @@ public sealed class CampaignTools : ToolBase
     }
 
     [McpServerTool(Name = "campaigns_list", Title = "List campaigns", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Lists the campaigns of the account, newest first, with summary fields (campaignId, title, slug, status, isPublished, dates, totals). " +
-                 "Use the returned campaignId in the other tools. Paged: { items, totalCount, hasMore, nextSkip }.")]
+    [Description("Lists the campaigns of the account, newest first, with summary fields (campaignId, title, slug, status, isPublished, dates, totals, brand). " +
+                 "Optional filters: search, status and brandId (combined). Use the returned campaignId in the other tools. Paged: { items, totalCount, hasMore, nextSkip }.")]
     public Task<CallToolResult> CampaignsList(
         [Description("Optional text contained in the title or slug (case-sensitive), e.g. \"Natal\".")] string? search = null,
         [Description("Optional status filter: 0 draft, 1 scheduled, 2 active, 3 ended, 4 paused, 5 archived.")] int? status = null,
+        [Description("Only campaigns of this brand (from brand_list).")] long? brandId = null,
         [Description("Items to skip (default 0).")] int? skip = null,
         [Description("Items to return (default 50, max 200).")] int? take = null,
         CancellationToken cancellationToken = default) => Run(async () =>
@@ -34,15 +35,20 @@ public sealed class CampaignTools : ToolBase
             variables["search"] = search!.Trim();
         if (status.HasValue)
             variables["status"] = status.Value;
+        if (brandId.HasValue)
+        {
+            RequirePositive(brandId.Value, nameof(brandId));
+            variables["brandId"] = brandId.Value;
+        }
 
-        var page = await Api.GraphQLOffsetPageAsync(GraphQLQueries.CampaignsList(hasSearch, status.HasValue), "campaigns",
+        var page = await Api.GraphQLOffsetPageAsync(GraphQLQueries.CampaignsList(hasSearch, status.HasValue, brandId.HasValue), "campaigns",
             variables, s, t, cancellationToken);
         return ToolResults.Ok(page, PageText(page, "campaigns"));
     });
 
     [McpServerTool(Name = "campaign_get", Title = "Get campaign", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Gets one campaign of the account with all its settings plus its entry methods (campaignEntries, ordered by sortOrder), " +
-                 "registration fields (campaignFields) and prizes. Inform campaignId or slug. " +
+                 "registration fields (campaignFields) and prizes. Inform campaignId or slug. The logo (logoImageUrl) is always the brand logo. " +
                  "The secret code of type 8 tasks and per-task stats are only in entries_list; password, geoCountries and welcome e-mail texts are never returned.")]
     public Task<CallToolResult> CampaignGet(
         [Description("Campaign id (from campaigns_list).")] long? campaignId = null,
@@ -178,7 +184,7 @@ public sealed class CampaignTools : ToolBase
     });
 
     [McpServerTool(Name = "campaign_duplicate", Title = "Duplicate campaign", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates an unpublished copy of a campaign (title + \" (Copy)\", new slug, counters reset). Returns the new campaign. " +
+    [Description("Creates an unpublished copy of a campaign (title + \" (Copy)\", new slug, counters reset) in the same brand, whose logo it shows. Returns the new campaign. " +
                  "Requires a confirmed account e-mail: otherwise the API refuses with code EMAIL_NOT_CONFIRMED (403); ask the user to confirm the e-mail " +
                  "(link sent on sign-up, or resend it in the Viralt panel) and try again.")]
     public Task<CallToolResult> CampaignDuplicate(
@@ -217,8 +223,9 @@ public sealed class CampaignTools : ToolBase
     internal static JsonObject ToRequestBody(JsonObject campaign)
     {
         var body = (JsonObject)campaign.DeepClone();
-        // brand / canChangeBrand are read-only summaries of GET api/Campaign/get (feature 014).
-        body.Without("logoImageUrl", "topImageUrl", "bgImageUrl", "brand", "canChangeBrand")
+        // brand / canChangeBrand are read-only summaries of GET api/Campaign/get (feature 014); the logo
+        // always comes from the brand, so the legacy logoImage is never sent (feature 015).
+        body.Without("logoImage", "logoImageUrl", "topImageUrl", "bgImageUrl", "brand", "canChangeBrand")
             .NumberToString("entryType", "1")
             .NormalizeDates("startTime", "endTime")
             .Default("bgImageMode", 1)

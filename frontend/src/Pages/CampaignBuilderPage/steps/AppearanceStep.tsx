@@ -7,7 +7,6 @@ import { Button } from '../../../Components/ui/Button';
 import BrandLogoFrame from '../../../Components/BrandLogoFrame';
 import { brandPageHref } from '../../../Services/brandTarget';
 import type { CampaignBrandInfo } from '../../../types/brand';
-import type { ImageValue } from '../../../types/image';
 import NewTabLink from './NewTabLink';
 import { Input } from '../../../Components/ui/Input';
 import { Textarea } from '../../../Components/ui/Textarea';
@@ -35,15 +34,15 @@ export interface AppearanceStepProps {
 }
 
 /**
- * Logo of the campaign (feature 014, brands.md §7): read-only, from the brand, with "Editar marca"
- * in a new tab. A legacy campaign logo still wins until the campaign is saved without it (API rule).
+ * Logo of the campaign (feature 015, docs/design/campaign-detail.md §8): it **is** the brand logo
+ * (R7), read-only here, with "Alterar na marca" (or "Adicionar logo na marca" when the brand has
+ * none) opening the brand page in a new tab.
  */
 const BrandLogoBlock = ({
-  brand, legacyLogo, onGoToBasic,
-}: { brand: CampaignBrandInfo | null; legacyLogo: ImageValue | null; onGoToBasic?: () => void }) => {
+  brand, onGoToBasic,
+}: { brand: CampaignBrandInfo | null; onGoToBasic?: () => void }) => {
   const { t } = useTranslation();
   const p = 'campaignBuilder.appearance';
-  const legacySrc = legacyLogo ? resolveImageSrc(legacyLogo.url, legacyLogo.key) : null;
 
   if (!brand) {
     return (
@@ -61,24 +60,30 @@ const BrandLogoBlock = ({
     );
   }
 
-  const src = legacySrc ?? brand.logoImageUrl;
-  const text = legacySrc
-    ? t(`${p}.brandLogoLegacy`, { brand: brand.name })
-    : brand.logoImageUrl ? t(`${p}.brandLogo`, { brand: brand.name }) : t(`${p}.brandLogoMissing`, { brand: brand.name });
-  const hasBrandLogo = !!brand.logoImageUrl;
+  const src = brand.logoImageUrl?.trim() || null;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <p className="text-sm font-semibold text-foreground">{t(`${p}.logo`)}</p>
-      <div className="@container flex min-w-0 flex-col gap-3 rounded-md border border-border bg-surface-2 p-4 @sm:flex-row @sm:items-center">
+      <div
+        data-testid="brand-logo-block"
+        className="@container flex min-w-0 flex-col gap-3 rounded-md border border-border bg-surface-2 p-4 @sm:flex-row @sm:items-center"
+      >
         <BrandLogoFrame src={src} name={brand.name} size="lg" alt={src ? t(`${p}.brandLogoAlt`, { brand: brand.name }) : ''} />
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-          <p className="text-sm text-foreground">{text}</p>
+          {src ? (
+            <p className="text-sm text-foreground">{t(`${p}.brandLogo`, { brand: brand.name })}</p>
+          ) : (
+            <div className="flex flex-col gap-0.5">
+              <p className="text-sm font-semibold text-foreground">{t(`${p}.brandLogoMissing`)}</p>
+              <p className="text-sm text-muted-foreground">{t(`${p}.brandLogoMissingHint`)}</p>
+            </div>
+          )}
           <NewTabLink
             href={brandPageHref(brand.brandId)}
             variant="outline"
-            icon={<FontAwesomeIcon icon={hasBrandLogo ? faPen : faPlus} aria-hidden="true" />}
+            icon={<FontAwesomeIcon icon={src ? faPen : faPlus} aria-hidden="true" />}
           >
-            {hasBrandLogo ? t('campaignBuilder.basic.brandEdit') : t(`${p}.brandLogoAdd`)}
+            {src ? t(`${p}.brandLogoChange`) : t(`${p}.brandLogoAdd`)}
           </NewTabLink>
         </div>
       </div>
@@ -182,8 +187,8 @@ const AppearanceStep = ({ values, onChange, onUploadingChange, brand, onGoToBasi
       <fieldset className="flex min-w-0 flex-col gap-5">
         <legend className={legendClasses}>{t('campaignBuilder.appearance.imagesTitle')}</legend>
         <div className="grid gap-5 @xl/form:grid-cols-2">
-          {/* Feature 014 (brands.md §7): the logo comes from the brand (read-only here). */}
-          <BrandLogoBlock brand={brand ?? null} legacyLogo={values.logoImage} onGoToBasic={onGoToBasic} />
+          {/* Feature 015 (campaign-detail.md §8): the logo is the brand logo (read-only here). */}
+          <BrandLogoBlock brand={brand ?? null} onGoToBasic={onGoToBasic} />
           <ImageUpload
             id="campaign-cover-image"
             label={t('campaignBuilder.appearance.cover')}
