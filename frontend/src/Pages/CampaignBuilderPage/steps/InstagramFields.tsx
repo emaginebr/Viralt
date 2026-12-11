@@ -6,13 +6,16 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { faInstagram } from '@fortawesome/free-brands-svg-icons';
 import { Input, Textarea, cn, describedBy, textLinkClasses } from '../../../Components/ui';
-import { ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES } from '../../../Services/entryActionCatalog';
+import { ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, isBrandProfileForced } from '../../../Services/entryActionCatalog';
 import {
   INSTAGRAM_LABEL_MAX_LENGTH, INSTAGRAM_MIN_MENTIONS_DEFAULT, INSTAGRAM_MIN_MENTIONS_MAX, INSTAGRAM_MIN_MENTIONS_MIN,
   formatHashtagsInput, instagramDisplayUrl, instagramProfileUrl, normalizeInstagramHandle, normalizeInstagramPost,
 } from '../../../Services/instagram';
 import { ENTRY_INSTRUCTIONS_MAX_LENGTH, type EntryMethodField } from '../../../Services/entryMethodValidation';
 import type { EntryMethodFormItem } from '../../../types/campaignEntry';
+import { brandProfileUrl, type EntryBrandState } from '../../../Services/brandTarget';
+import { BRAND_NETWORK_INSTAGRAM } from '../../../Services/brandNetworkCatalog';
+import BrandTargetField, { BrandMissingAlert, contentLinkHint, entryNetworkName } from './BrandTargetField';
 
 export interface InstagramFieldsProps {
   item: EntryMethodFormItem;
@@ -21,6 +24,11 @@ export interface InstagramFieldsProps {
   update: (patch: Partial<EntryMethodFormItem>) => void;
   markTouched: (field: EntryMethodField) => void;
   announce?: (message: string) => void;
+  /**
+   * Feature 014 (brands.md §9.3): with the brand, follow (2) and visit profile (52) always use the
+   * brand profile and the posts (53–56) must be of the brand Instagram.
+   */
+  brand?: EntryBrandState;
 }
 
 const P = 'campaignBuilder.entries.fields';
@@ -69,9 +77,13 @@ const Recognized = ({ id, text, href, linkLabel }: { id: string; text: ReactNode
  * entry-methods.md §12.2–§12.6): profile or post (normalized on blur, with the recognized line), the
  * keyword (54), the minimum of friends as 1–5 pills (55) and hashtags + mention + instructions (57).
  */
-const InstagramFields = ({ item, fieldId, errorText, update, markTouched, announce }: InstagramFieldsProps) => {
+const InstagramFields = ({ item, fieldId, errorText, update, markTouched, announce, brand }: InstagramFieldsProps) => {
   const { t } = useTranslation();
   const type = item.entryType;
+  // Feature 014: the brand rules of the post (hint + missing profile).
+  const postBrandHint = brand && INSTAGRAM_POST_TYPES.has(type) ? contentLinkHint(t, item, brand) : null;
+  const postProfileMissing = !!brand?.brand && INSTAGRAM_POST_TYPES.has(type)
+    && !brandProfileUrl(brand.brand, BRAND_NETWORK_INSTAGRAM);
   const isPublish = type === ENTRY_ACTION_TYPE.INSTAGRAM_PUBLISH_POST;
   const isPost = INSTAGRAM_POST_TYPES.has(type);
   const urlId = fieldId('targetUrl');
@@ -137,7 +149,7 @@ const InstagramFields = ({ item, fieldId, errorText, update, markTouched, announ
           required
           className="font-mono text-sm"
           label={t(`${P}.igPost`)}
-          hint={t(`${P}.igPostHint`)}
+          hint={postBrandHint ? `${t(`${P}.igPostHint`)} ${postBrandHint}` : t(`${P}.igPostHint`)}
           placeholder={t(`${P}.igPostPlaceholder`)}
           leftAddon={<FontAwesomeIcon icon={faLink} aria-hidden="true" />}
           value={item.targetUrl}
@@ -164,6 +176,13 @@ const InstagramFields = ({ item, fieldId, errorText, update, markTouched, announ
             )}
             href={post.url}
             linkLabel={t(`${P}.igOpenPost`)}
+          />
+        )}
+        {postProfileMissing && brand && (
+          <BrandMissingAlert
+            state={brand}
+            network={BRAND_NETWORK_INSTAGRAM}
+            networkName={entryNetworkName(t, type, brand)}
           />
         )}
       </>
@@ -290,9 +309,21 @@ const InstagramFields = ({ item, fieldId, errorText, update, markTouched, announ
     </>
   );
 
+  // Feature 014 (brands.md §9.3): follow/visit profile always use the brand profile.
+  const brandProfile = brand && isBrandProfileForced(type) ? (
+    <BrandTargetField
+      item={item}
+      state={brand}
+      fieldId={fieldId}
+      errorText={errorText}
+      update={update}
+      renderContentInput={() => profileField()}
+    />
+  ) : null;
+
   return (
     <>
-      {isPublish ? publishFields : isPost ? postField() : profileField()}
+      {isPublish ? publishFields : isPost ? postField() : brandProfile ?? profileField()}
       {type === ENTRY_ACTION_TYPE.INSTAGRAM_COMMENT && keywordField}
       {type === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS && minMentionsField}
     </>

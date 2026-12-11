@@ -53,13 +53,13 @@ public static class EmailTemplateIds
     public const string PASSWORD_RESET = "password-reset";
     /// <summary>Organizer, pt: <c>name</c>, <c>changedAt</c>, <c>forgotLink</c>.</summary>
     public const string PASSWORD_CHANGED = "password-changed";
-    /// <summary>Participant, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>confirmLink</c>.</summary>
+    /// <summary>Participant, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>confirmLink</c>, optional <c>brandName</c> (feature 014).</summary>
     public const string PARTICIPANT_CONFIRM_EMAIL = "participant-confirm-email";
-    /// <summary>Participant, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>subject</c>, <c>body</c> (escaped HTML), <c>bodyText</c>, <c>referralLink</c>, optional <c>confirmLink</c>.</summary>
+    /// <summary>Participant, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>subject</c>, <c>body</c> (escaped HTML), <c>bodyText</c>, <c>referralLink</c>, optional <c>confirmLink</c> and <c>brandName</c>.</summary>
     public const string PARTICIPANT_WELCOME = "participant-welcome";
-    /// <summary>Invited friend, pt/en/es: <c>inviterName</c>, <c>campaignTitle</c>, <c>campaignLink</c>.</summary>
+    /// <summary>Invited friend, pt/en/es: <c>inviterName</c>, <c>campaignTitle</c>, <c>campaignLink</c>, optional <c>brandName</c>.</summary>
     public const string FRIEND_INVITE = "friend-invite";
-    /// <summary>Winner, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>prizeTitle</c>.</summary>
+    /// <summary>Winner, pt/en/es: <c>name</c>, <c>campaignTitle</c>, <c>prizeTitle</c>, optional <c>brandName</c>.</summary>
     public const string WINNER_NOTIFICATION = "winner-notification";
     /// <summary>
     /// Organizer, pt/en/es (sent in pt, like every organizer e-mail; feature 013): <c>name</c>,

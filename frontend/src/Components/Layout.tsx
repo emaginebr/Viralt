@@ -7,10 +7,13 @@ import { cn } from './ui/cn';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
 /** Organizer routes get the panel shell (sidebar); the rest gets the public header. */
-const PANEL_PREFIXES = ['/campaigns', '/admin', '/account/access-tokens'];
+const PANEL_PREFIXES = ['/brands', '/campaigns', '/admin', '/account/access-tokens'];
 
-/** Campaign builder for a new campaign: it renders the "Confirme seu e-mail" notice itself. */
-const NEW_CAMPAIGN_PATH = /^\/campaigns\/new\/?$/;
+/**
+ * New campaign / new brand: both need a confirmed e-mail and render the "Confirme seu e-mail"
+ * notice themselves (EmailRequiredNotice), so the panel banner is not repeated above them.
+ */
+const NEW_CAMPAIGN_PATH = /^\/(campaigns|brands)\/new\/?$/;
 
 const getLayoutVariant =(path: string): HeaderVariant =>
   PANEL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? 'panel' : 'public';

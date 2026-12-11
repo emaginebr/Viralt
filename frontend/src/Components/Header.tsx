@@ -7,6 +7,7 @@ import {
     faAnglesLeft,
     faAnglesRight,
     faBars,
+    faBuilding,
     faBullhorn,
     faChevronDown,
     faGaugeHigh,
@@ -72,6 +73,13 @@ const PANEL_NAV: NavGroup[] = [
                 labelKey: 'layout.nav.dashboard',
                 icon: faGaugeHigh,
                 match: (path) => path === '/admin' || path === '/admin/dashboard',
+            },
+            // Feature 014 (docs/design/brands.md §2): the brand is the unit above the campaign.
+            {
+                to: '/brands',
+                labelKey: 'layout.nav.brands',
+                icon: faBuilding,
+                match: startsWith('/brands'),
             },
             {
                 to: '/campaigns',

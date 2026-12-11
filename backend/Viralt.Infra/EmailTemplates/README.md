@@ -26,10 +26,10 @@ EmailTemplates/
 | `account-confirm-email` | organizador | pt | `name`, `confirmLink` | reenvio pelo painel; troca do e-mail da conta |
 | `password-reset` | organizador | pt | `name`, `resetLink` | "Esqueci minha senha" (link de 1 h, uso único) |
 | `password-changed` | organizador | pt | `name`, `changedAt`, `forgotLink` | troca de senha e redefinição (sem link de acesso direto) |
-| `participant-confirm-email` | participante | pt, en, es | `name`, `campaignTitle`, `confirmLink` | "Enviar link de confirmação"; inscrição em campanha que exige verificação sem boas-vindas |
-| `participant-welcome` | participante | pt, en, es | `name`, `campaignTitle`, `subject`, `body`, `bodyText`, `referralLink`, `confirmLink` (bloco opcional) | inscrição com "E-mail de boas-vindas" ligado |
-| `friend-invite` | amigo convidado | pt, en, es | `inviterName`, `campaignTitle`, `campaignLink` | tarefa "Convidar amigos por e-mail" |
-| `winner-notification` | ganhador | pt, en, es | `name`, `campaignTitle`, `prizeTitle` | aviso ao ganhador pelo painel |
+| `participant-confirm-email` | participante | pt, en, es | `name`, `campaignTitle`, `confirmLink`, `brandName` (bloco opcional, feature 014) | "Enviar link de confirmação"; inscrição em campanha que exige verificação sem boas-vindas |
+| `participant-welcome` | participante | pt, en, es | `name`, `campaignTitle`, `subject`, `body`, `bodyText`, `referralLink`, `confirmLink` (bloco opcional), `brandName` (bloco opcional) | inscrição com "E-mail de boas-vindas" ligado |
+| `friend-invite` | amigo convidado | pt, en, es | `inviterName`, `campaignTitle`, `campaignLink`, `brandName` (bloco opcional) | tarefa "Convidar amigos por e-mail" |
+| `winner-notification` | ganhador | pt, en, es | `name`, `campaignTitle`, `prizeTitle`, `brandName` (bloco opcional) | aviso ao ganhador pelo painel |
 | `access-token-expiring` | organizador | pt, en, es (enviado em pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` | 7 dias antes de um token de acesso pessoal expirar (feature 013, `AccessTokenExpiryNoticeService`) |
 
 Os ids estão em `EmailTemplateIds` (`Viralt.Infra.Interfaces/AppServices/IEmailTemplateService.cs`) e os
@@ -87,10 +87,10 @@ O título com `&` testa o escape: no assunto sai `Kit Verão & Praia`; no HTML, 
 | `account-welcome`, `account-confirm-email` | `name` "Marina Costa"; `confirmLink` `https://viralt.site/account/confirm-email?code=Hk3pV9sQ1xL7bT2mW5zR8cN4dF6gJ0aYuE1iO3qP9tS` |
 | `password-reset` | `name` "Marina Costa"; `resetLink` `https://viralt.site/account/reset-password?token=Zr8tB2nM6vC1xL4kJ7hG0fD3sA9pQ5wE2rT8yU1iO6` |
 | `password-changed` | `name` "Marina Costa"; `changedAt` "07/12/2026 às 14:32 (horário de Brasília)"; `forgotLink` `https://viralt.site/account/recovery-password` |
-| `participant-confirm-email` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `confirmLink` `https://viralt.site/c/kit-verao/confirm-email?code=q9X2mB7rTz4Kc1VwH8nL0pYd3sEa6fGj5uRi2oQ7xZk` |
-| `participant-welcome` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `subject` "" (padrão); `bodyText` "Oi! Que bom ter você com a gente.⏎O sorteio será no dia 20/12, ao vivo no nosso Instagram.⏎Boa sorte & até lá!"; `body` = o mesmo escapado com `<br>`; `referralLink` `https://viralt.site/c/kit-verao?ref=K7P2QX`; `confirmLink` o mesmo do modelo anterior (variante `alt`: vazio) |
-| `friend-invite` | `inviterName` "Ana Souza" (variante `alt`: vazio); `campaignTitle` "Kit Verão & Praia"; `campaignLink` `https://viralt.site/c/kit-verao?ref=K7P2QX` |
-| `winner-notification` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `prizeTitle` "Kit Verão completo (cadeira, guarda-sol e bolsa térmica)" |
+| `participant-confirm-email` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `confirmLink` `https://viralt.site/c/kit-verao/confirm-email?code=q9X2mB7rTz4Kc1VwH8nL0pYd3sEa6fGj5uRi2oQ7xZk` |
+| `participant-welcome` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `subject` "" (padrão); `bodyText` "Oi! Que bom ter você com a gente.⏎O sorteio será no dia 20/12, ao vivo no nosso Instagram.⏎Boa sorte & até lá!"; `body` = o mesmo escapado com `<br>`; `referralLink` `https://viralt.site/c/kit-verao?ref=K7P2QX`; `confirmLink` o mesmo do modelo anterior (variante `alt`: vazio) |
+| `friend-invite` | `inviterName` "Ana Souza" (variante `alt`: vazio); `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `campaignLink` `https://viralt.site/c/kit-verao?ref=K7P2QX` |
+| `winner-notification` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `prizeTitle` "Kit Verão completo (cadeira, guarda-sol e bolsa térmica)" |
 
 en/es usam os mesmos valores, com `bodyText` en "Hi! Great to have you with us.⏎The draw is on Dec 20,
 live on our Instagram.⏎Good luck & see you there!" e es "¡Hola! Qué bueno tenerte con nosotros.⏎El

@@ -1,6 +1,6 @@
 Confirma tu correo
 
-{{#name}}¡Hola, {{name}}!{{/name}}{{^name}}¡Hola!{{/name}} Para que tu participación en {{campaignTitle}} cuente, confirma que este correo es tuyo. Abre el enlace:
+{{#name}}¡Hola, {{name}}!{{/name}}{{^name}}¡Hola!{{/name}} Para que tu participación en {{campaignTitle}}{{#brandName}}, de {{brandName}}{{/brandName}} cuente, confirma que este correo es tuyo. Abre el enlace:
 {{confirmLink}}
 
 El enlace vale por 24 horas y solo se puede usar una vez. Si pediste más de uno, usa el más reciente.

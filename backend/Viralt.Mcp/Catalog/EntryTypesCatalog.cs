@@ -36,13 +36,18 @@ public static class EntryTypesCatalog
                 ["unlockAfterPoints"] = "optional, >= 0: locked until the participant has this many points",
                 ["sortOrder"] = "optional: position in the list (0 = first)",
                 ["instructions"] = "optional (<= 500 chars) unless required by the type",
-                ["icon"] = "optional icon key"
+                ["icon"] = "optional icon key",
+                ["useBrandProfile"] = "optional bool (feature 014): true = target is the campaign brand's profile of the task network, or the brand website for type 1; " +
+                                      "always true for 2 and 52; not for 53-56. Missing profile → BRAND_PROFILE_MISSING. With false, targetUrl must belong to the brand → otherwise URL_NOT_FROM_BRAND"
             },
             ["notes"] = new JsonArray(
                 "Publishing a campaign requires at least one entry method.",
                 "Answers of answerListed types are read with answers_list; files of moderated types with entry_submissions_list / entry_submission_get_file and approved/rejected with entry_submission_approve / entry_submission_reject (points only on approval).",
                 "Instagram types are honor system: points are credited immediately and nothing is verified automatically (requireVerification is always saved false).",
-                "minMentions must be empty for every type except 55."),
+                "minMentions must be empty for every type except 55.",
+                "Brand rules (feature 014): a targetUrl is accepted only when it belongs to the campaign brand — on the brand website domain (or a subdomain), starting with a brand extra link, " +
+                "or on the network of a profile registered in the brand (for X, TikTok, Threads, Twitch, Telegram, Reddit and similar, inside the registered profile). " +
+                "Prefer useBrandProfile: true for follow/subscribe/visit tasks."),
             ["types"] = types,
             ["disabledTypes"] = disabled
         };
@@ -77,12 +82,13 @@ public static class EntryTypesCatalog
     {
         var id = (int)type;
         if (EntryActionTypes.IsLink(id))
-            return ("link", new[] { "targetUrl (absolute http/https URL, <= 500 chars)" }, Array.Empty<string>(),
+            return ("link", new[] { "useBrandProfile: true (brand profile/website) or targetUrl (absolute http/https URL of the brand, <= 500 chars)" }, Array.Empty<string>(),
                 "The participant opens the link and earns the points (honor system).");
 
         if (EntryActionTypes.IsInstagramProfile(id))
-            return ("instagram", new[] { "targetUrl (Instagram profile: @user or profile link)" }, Array.Empty<string>(),
-                type == EntryActionType.InstagramFollow ? "Follow profile; once only." : "Visit profile; may be daily.");
+            return ("instagram", Array.Empty<string>(), Array.Empty<string>(),
+                (type == EntryActionType.InstagramFollow ? "Follow profile; once only." : "Visit profile; may be daily.") +
+                " Always uses the Instagram profile of the campaign brand (useBrandProfile is forced true; targetUrl is ignored).");
 
         return type switch
         {

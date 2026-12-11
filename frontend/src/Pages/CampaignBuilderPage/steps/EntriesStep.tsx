@@ -12,13 +12,20 @@ import InstagramBadge from '../../../Components/InstagramBadge';
 import {
   DEFAULT_ENTRY_ACTION_ICON, ENTRY_ACTION_TYPE, getEntryAction, getEntryActionKind,
   isMandatoryForbiddenEntryAction, isModeratedEntryAction, isOnceOnlyEntryAction, isSinglePerCampaignEntryAction,
+  supportsBrandProfile, usesBrandProfile,
 } from '../../../Services/entryActionCatalog';
+import {
+  brandPageHref, brandTargetUrl, displayUrl, toEntryBrandContext, type EntryBrandState,
+} from '../../../Services/brandTarget';
+import { BOLD_MARK, withBoldValue } from '../../../Components/EmailConfirmationBanner';
+import { entryNetworkName } from './BrandTargetField';
+import NewTabLink from './NewTabLink';
 import { INSTAGRAM_MIN_MENTIONS_DEFAULT, firstInvalidHashtag } from '../../../Services/instagram';
 import { FixedLine } from './InstagramFields';
 import { createSurvey } from '../../../Services/entrySurvey';
 import {
   ENTRY_TITLE_MAX_LENGTH, maxEntryPoints, unreachableUnlockTotal, validateEntryMethod,
-  type EntryMethodErrors, type EntryMethodField, type EntryValidationContext,
+  type EntryMethodErrorCode, type EntryMethodErrors, type EntryMethodField, type EntryValidationContext,
 } from '../../../Services/entryMethodValidation';
 import { formatInstant } from '../../../Services/calendarLinks';
 import { parseUtcDate } from '../../../Services/apiHelpers';
@@ -38,6 +45,16 @@ export interface EntriesStepProps {
    * used when the event has no dates). Without it, the "no date at all" rule is not checked here.
    */
   campaign?: EntryStepCampaign;
+  /**
+   * Feature 014: brand of the campaign (brands.md §9). With it, new tasks start in "Perfil da
+   * marca", the links follow the brand rules and the step shows where they come from.
+   */
+  brand?: EntryBrandState;
+  /**
+   * Feature 014: refusals of the last save per task key (`BRAND_PROFILE_MISSING`,
+   * `URL_NOT_FROM_BRAND`), shown on the task link until the task changes.
+   */
+  serverErrors?: Readonly<Record<string, EntryMethodErrorCode>>;
 }
 
 let entryKeyCounter = 0;
@@ -94,9 +111,34 @@ const parseNumber = (value: string): number => (value.trim() === '' ? Number.NaN
 const numberValue = (value: number): number | string => (Number.isFinite(value) ? value : '');
 
 /** "Métodos de pontuar" step of the campaign builder (docs/design/entry-methods.md §1). */
-const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: EntriesStepProps) => {
+const EntriesStep = ({ items, onChange, showAllErrors = false, campaign, brand, serverErrors }: EntriesStepProps) => {
   const { t, i18n } = useTranslation();
-  const context: EntryValidationContext = campaign ? { campaignEndTime: campaign.endTime } : {};
+  const context: EntryValidationContext = {
+    ...(campaign ? { campaignEndTime: campaign.endTime } : {}),
+    brand: toEntryBrandContext(brand),
+  };
+  const brandNetworks = brand?.networks ?? [];
+
+  /** Errors of a task: the local rules plus the last server refusal of its link (feature 014). */
+  const allErrors = (item: EntryMethodFormItem): EntryMethodErrors => {
+    const errors = validateEntryMethod(item, context);
+    const server = serverErrors?.[item.key];
+    if (server && !errors.targetUrl) return { ...errors, targetUrl: server };
+    return errors;
+  };
+
+  /**
+   * Feature 014 (brands.md §9.5): summary of a task that uses the brand profile; `missing` when the
+   * brand does not have it. Null when the task does not use the brand profile.
+   */
+  const brandSummary = (item: EntryMethodFormItem): { text: string; missing: boolean } | null => {
+    if (!brand?.ready || !usesBrandProfile(item, brandNetworks)) return null;
+    const url = brandTargetUrl(item.entryType, brand.brand, brandNetworks);
+    if (!brand.brand) return null;
+    return url
+      ? { text: t('campaignBuilder.entries.target.summaryProfile', { url: displayUrl(url) }), missing: false }
+      : { text: t('campaignBuilder.entries.target.summaryMissing'), missing: true };
+  };
   const confirm = useConfirm();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
@@ -138,8 +180,10 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
     const p = 'campaignBuilder.entries';
     const title = item.title.trim() || null;
     const label = (item.entryLabel ?? '').trim();
+    const byBrand = brandSummary(item);
     switch (getEntryAction(item.entryType)?.kind ?? null) {
       case 'link': {
+        if (byBrand) return { headline: byBrand.text, extra: null };
         // Second line: the target URL (or a "no URL yet" note) instead of the label.
         const url = item.targetUrl.trim();
         if (url) return { headline: url, extra: null };
@@ -164,6 +208,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
       }
       case 'instagram': {
         // Feature 011 (entry-methods.md §12.7): target · extra.
+        if (byBrand) return { headline: title, extra: byBrand.text };
         const instagram = instagramSummaryExtra(item, t);
         return { headline: title, extra: instagram ? instagram.text : null };
       }
@@ -194,12 +239,15 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
   };
 
   const visibleErrors = (item: EntryMethodFormItem): EntryMethodErrors => {
-    const all = validateEntryMethod(item, context);
+    const all = allErrors(item);
     if (showAllErrors) return all;
     const shown: EntryMethodErrors = {};
     (Object.keys(all) as EntryMethodField[]).forEach((field) => {
       if (touched.has(`${item.key}:${field}`)) shown[field] = all[field];
     });
+    // A server refusal is always shown (the organizer just tried to save).
+    const server = serverErrors?.[item.key];
+    if (server && all.targetUrl === server) shown.targetUrl = server;
     return shown;
   };
 
@@ -209,6 +257,13 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
     // "Hashtag inválida: “{tag}”." names the token in fault (entry-methods.md §12.6).
     if (code === 'igHashtagInvalid') {
       return t('campaignBuilder.entries.errors.igHashtagInvalid', { tag: firstInvalidHashtag(item?.entryLabel) ?? '' });
+    }
+    // Feature 014: the brand refusals name the network and the brand.
+    if (code === 'brandProfileMissing' || code === 'brandSiteMissing' || code === 'urlNotFromBrand') {
+      return t(`campaignBuilder.entries.errors.${code}`, {
+        network: item ? entryNetworkName(t, item.entryType, brand) : '',
+        brand: brand?.brand?.name ?? '',
+      });
     }
     return t(`campaignBuilder.entries.errors.${code}`);
   };
@@ -249,6 +304,8 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
       // Feature 011: 2 friends by default (55).
       minMentions: type === ENTRY_ACTION_TYPE.INSTAGRAM_TAG_FRIENDS ? INSTAGRAM_MIN_MENTIONS_DEFAULT : null,
       stats: null,
+      // Feature 014 (brands.md §9.2): with a brand, new tasks start in "Perfil da marca".
+      ...(brand ? { useBrandProfile: supportsBrandProfile(type, brandNetworks) } : {}),
     };
     // The new task comes in collapsed; focus lands on its heading (the "Editar" button is next to it).
     const nameId = fieldId(item.key, 'name');
@@ -316,7 +373,7 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
   // Fields with an error, for the "fix before publishing" alert (shown after "Próximo").
   const errorLinks = showAllErrors
     ? items.flatMap((item, index) => {
-      const errors = validateEntryMethod(item, context);
+      const errors = allErrors(item);
       return (Object.keys(errors) as EntryMethodField[])
         .filter((field) => field !== 'entryType')
         .map((field) => ({
@@ -333,6 +390,29 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
     // Grids follow the step card (`@container/form` in CampaignBuilderPage), builder-layout.md §4.2.
     <div className="flex min-w-0 flex-col gap-5">
       <p className="sr-only" aria-live="polite">{announcement}</p>
+
+      {/* Feature 014 (brands.md §6.6): where the profiles and links come from. */}
+      {brand?.ready && (brand.brand ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-surface-2 px-3 py-1 text-sm text-foreground">
+          <span className="min-w-0">
+            {withBoldValue(t('campaignBuilder.entries.brandOrigin', { brand: BOLD_MARK }), brand.brand.name)}
+          </span>
+          <NewTabLink href={brandPageHref(brand.brand.brandId)} className="ml-auto">
+            {t('campaignBuilder.basic.brandEdit')}
+          </NewTabLink>
+        </div>
+      ) : (
+        <Alert
+          variant="warning"
+          action={brand.onGoToBasic ? (
+            <Button variant="outline" size="sm" onClick={brand.onGoToBasic}>
+              {t('campaignBuilder.entries.goToBasic')}
+            </Button>
+          ) : undefined}
+        >
+          {t('campaignBuilder.entries.noBrand')}
+        </Alert>
+      ))}
 
       {errorLinks.length > 0 && (
         <Alert variant="warning" title={t('campaignBuilder.entries.stepAlert')}>
@@ -500,9 +580,14 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                           </p>
                         )}
                       </div>
-                      {hasErrors && (
+                      {hasErrors ? (
                         <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleExclamation} />}>
                           {t('campaignBuilder.entries.hasErrors')}
+                        </Badge>
+                      ) : brandSummary(item)?.missing && (
+                        // Feature 014 (§9.5): the brand lacks the profile this task uses.
+                        <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleExclamation} />}>
+                          {t('campaignBuilder.entries.target.summaryMissing')}
                         </Badge>
                       )}
                       <div
@@ -611,6 +696,8 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign }: Entri
                         update={(patch) => update(item.key, patch)}
                         markTouched={(field) => markTouched(item.key, field)}
                         announce={setAnnouncement}
+                        // While the brand data loads, the fields stay as before (no false warnings).
+                        brand={brand?.ready ? brand : undefined}
                       />
 
                       <div className="grid gap-3 @xl/form:grid-cols-2 [&>*]:min-w-0">

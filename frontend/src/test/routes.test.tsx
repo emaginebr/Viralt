@@ -60,6 +60,10 @@ vi.mock('react-i18next', async () => {
 /** Every route of src/App.tsx (one concrete URL per route). */
 const ROUTES = [
   '/',
+  '/brands',
+  '/brands/new',
+  '/brands/1',
+  '/brands/1?from=builder&add=4',
   '/campaigns',
   '/campaigns/new',
   '/campaigns/1',
@@ -107,6 +111,10 @@ const REMOVED_ROUTES = [
 
 /** Organizer panel routes: behind RequireAuth, they need a session. */
 const PROTECTED_ROUTES = [
+  '/brands',
+  '/brands/new',
+  '/brands/1',
+  '/brands/1?from=builder&add=4',
   '/campaigns',
   '/campaigns/new',
   '/campaigns/1',

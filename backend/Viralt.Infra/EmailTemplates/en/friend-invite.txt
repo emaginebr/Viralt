@@ -1,6 +1,6 @@
 You have an invitation!
 
-{{#inviterName}}{{inviterName}} invited you to take part in the {{campaignTitle}} campaign, made with Viralt.{{/inviterName}}{{^inviterName}}A participant invited you to the {{campaignTitle}} campaign, made with Viralt.{{/inviterName}}
+{{#inviterName}}{{inviterName}} invited you to take part in the {{campaignTitle}}{{#brandName}} by {{brandName}}{{/brandName}} campaign, made with Viralt.{{/inviterName}}{{^inviterName}}A participant invited you to the {{campaignTitle}}{{#brandName}} by {{brandName}}{{/brandName}} campaign, made with Viralt.{{/inviterName}}
 
 To take part, open the campaign and sign up. Campaign link:
 {{campaignLink}}

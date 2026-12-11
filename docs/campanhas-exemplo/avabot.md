@@ -47,11 +47,33 @@ para o teste e precisa ser trocado antes de qualquer uso real.
 
 ## 2. Dados da campanha
 
+### Marca (criar ou escolher antes da campanha)
+
+Desde a feature 014, toda campanha pertence a uma **marca**, e o logo, o site e os perfis sociais
+vêm dela (veja [`../MARCAS.pt-BR.md`](../MARCAS.pt-BR.md)). Antes do `campaign_create`, use a marca
+**AvaBot** da conta (`brand_list`) ou crie-a com `brand_create`:
+
+| Campo (`brand_create`) | Valor | Observação |
+|---|---|---|
+| `name` | `AvaBot` | Aparece na página ("por AvaBot") e no remetente dos e-mails aos participantes ("AvaBot via Viralt") |
+| `logoImage` | chave de `logo-claro.png` (passo 1a) | O logo é da marca, não da campanha (seção 3) |
+| `websiteUrl` | `https://avabot.net` **[real]** | Obrigatório para a tarefa 1 (Visitar página), cujo link precisa ser do site da marca |
+| `contactEmail` | *(não enviar)* | Opcional; se informado, vira o reply-to dos e-mails aos participantes |
+| `showContactEmail` | `false` | |
+| `profiles` | `[{ "network": 1, "url": "@avabot.exemplo" }]` **[fictício]** | Instagram da marca, normalizado para `https://www.instagram.com/avabot.exemplo/`. As tarefas 2 (seguir) e 3 (comentar no post) dependem dele |
+
+Se a marca já existir sem o Instagram ou o site, complete-a com `brand_update` (`profiles` substitui
+a lista inteira: inclua os perfis que já existem). A conta tem limite de marcas (`count`/`max` em
+`brand_list`); criar uma marca nova acima dele falha com `BRAND_LIMIT_REACHED`.
+
+### Campanha
+
 Argumento `campaign` de `campaign_create` (nomes de `CampaignInput` / `CampaignInfo`). As chaves de
-imagem (`logoImage`, `topImage`, `bgImage`) vêm dos uploads do passo 1 do roteiro.
+imagem (`topImage`, `bgImage`) vêm dos uploads do passo 1 do roteiro; o `brandId`, da marca acima.
 
 | Campo | Valor | Observação |
 |---|---|---|
+| `brandId` | id da marca AvaBot | **Obrigatório** (`BRAND_REQUIRED` sem ele). Fica fixo depois de publicar ou ter participantes |
 | `title` | `Sorteio AvaBot 2027: ganhe 12 meses do plano Business` | ≤ 260 caracteres |
 | `slug` | `sorteio-avabot-2027` | Endereço público `/c/sorteio-avabot-2027`. Conferir antes se está livre (passo 0 do roteiro) |
 | `description` | Texto abaixo | **Texto puro**: a página exibe com `whitespace-pre-line` (quebras de linha valem, HTML não é interpretado). Mostra 3 linhas e "Ver mais" |
@@ -72,7 +94,7 @@ imagem (`logoImage`, `topImage`, `bgImage`) vêm dos uploads do passo 1 do rotei
 | `themePrimaryColor` | `#1f45f1` | Paleta A (seção 3) |
 | `themeBgColor` | `#0f1430` | Paleta A |
 | `themeSecondaryColor` | `#90b8ff` | Gravada e mostrada no painel; a página pública atual não usa (ver seção 9) |
-| `logoImage` | chave de `logo-claro.png` | Seção 3 |
+| `logoImage` | *(não enviar)* | O logo vem da marca; a API não grava logo na campanha nova |
 | `topImage` | chave de `topo.png` | Seção 3 |
 | `bgImage` | chave de `fundo-1.png` | Seção 3 |
 | `bgImageMode` | `3` | Fixa ao rolar |
@@ -122,8 +144,11 @@ Fonte: [`paletas.md`](paletas.md) (seção AvaBot). Recomendada: **A. Rede notur
 | `bgImage` | `avabot/fundo-1.png` | `avabot/fundo-2.png` | `avabot/fundo-1.png` |
 | `bgImageMode` | `3` Fixa ao rolar | `1` Cobrir | `1` Cobrir |
 | `bgOverlay` | `1` Leve | `1` Leve | `2` Médio |
-| `logoImage` | `avabot/logo-claro.png` | `avabot/logo.png` | `avabot/logo-claro.png` |
+| `logoImage` **da marca** | `avabot/logo-claro.png` | `avabot/logo.png` | `avabot/logo-claro.png` |
 | `topImage` | `avabot/topo.png` | `avabot/topo.png` | `avabot/topo.png` |
+
+- O logo é da **marca**: escolher a paleta B troca o logo da marca AvaBot, e isso vale para todas as
+  campanhas dela, não só para esta.
 
 - Ressalva da paleta A: a primária tem só 2,73:1 contra o fundo. O botão continua legível (texto
   branco passa AA), mas não use a cor primária como único sinal de um estado.
@@ -133,7 +158,7 @@ Fonte: [`paletas.md`](paletas.md) (seção AvaBot). Recomendada: **A. Rede notur
 
 | Arquivo | Campo que recebe a chave | Uso |
 |---|---|---|
-| [`avabot/logo-claro.png`](avabot/logo-claro.png) | `logoImage` (campanha) | Logo com texto branco, para o fundo escuro |
+| [`avabot/logo-claro.png`](avabot/logo-claro.png) | `logoImage` (**marca**) | Logo com texto branco, para o fundo escuro |
 | [`avabot/topo.png`](avabot/topo.png) | `topImage` (campanha) | Capa 1200×400; também é a imagem de compartilhamento (`og:image`) |
 | [`avabot/fundo-1.png`](avabot/fundo-1.png) | `bgImage` (campanha) | Fundo: grafo de nós e balões nas laterais, centro escuro |
 | [`avabot/mascote.png`](avabot/mascote.png) | `image` (prêmio 1) | Foto da Ava no cartão do prêmio principal |
@@ -155,7 +180,13 @@ Todas devem ser PNG, JPG, GIF ou WEBP com **no máximo 5 MB** (o tipo é detecta
 
 9 tarefas, todas de tipos habilitados (`EntryActionTypes.Enabled`). Argumento `entry` de
 `entry_create` (nomes de `EntryInput` / `CampaignEntryDefinitionInfo`). Campos omitidos ficam com o
-padrão do MCP: `daily: false`, `mandatory: false`, `unlockAfterPoints: 0`, `requireVerification: false`.
+padrão do MCP: `daily: false`, `mandatory: false`, `unlockAfterPoints: 0`, `requireVerification: false`,
+`useBrandProfile: false`.
+
+**Regras da marca** (feature 014, [`../METODOS_DE_PONTUAR.pt-BR.md`](../METODOS_DE_PONTUAR.pt-BR.md#perfil-da-marca--link-de-conteúdo)):
+o link da tarefa 1 precisa ser do site da marca (`avabot.net`); a tarefa 2 usa o Instagram da marca
+(sem `targetUrl`); o post da tarefa 3 precisa ser do Instagram e a marca precisa ter o perfil de
+Instagram. Fora disso, a API responde `URL_NOT_FROM_BRAND` ou `BRAND_PROFILE_MISSING`.
 
 | `sortOrder` | Tipo (`entryType`) | `title` | `entries` (pontos) | Frequência | `mandatory` | `unlockAfterPoints` |
 |---|---|---|---|---|---|---|
@@ -193,20 +224,25 @@ entram quando o participante abre o link de confirmação.
 ```
 
 `https://avabot.net` é o domínio de produção **[real]** e `#precos` é a seção de preços da página
-principal **[real]** (feature 036 do AvaBot).
+principal **[real]** (feature 036 do AvaBot). É um link de conteúdo aceito porque o host é o do
+`websiteUrl` da marca. Para abrir só a página inicial, use `"useBrandProfile": true` sem `targetUrl`
+(site da marca).
 
-**2 — Instagram: seguir perfil (2).** Perfil normalizado pela API para
-`https://www.instagram.com/avabot.exemplo/`. Só uma vez (a API recusa `daily: true`).
+**2 — Instagram: seguir perfil (2).** Usa sempre o **Instagram da marca**
+(`https://www.instagram.com/avabot.exemplo/`): não envie `targetUrl` (a API força
+`useBrandProfile: true` e ignora o link). Marca sem Instagram → `BRAND_PROFILE_MISSING`. Só uma vez
+(a API recusa `daily: true`).
 
 ```json
 { "entryType": 2, "title": "Siga o AvaBot no Instagram", "entries": 3, "sortOrder": 2,
-  "targetUrl": "@avabot.exemplo" }
+  "useBrandProfile": true }
 ```
 
-Perfil **[fictício]**.
+Perfil **[fictício]**, cadastrado na marca (seção 2).
 
 **3 — Instagram: comentar em publicação (54).** `targetUrl` = link de post (`/p/{id}`, id de 5 a 64
-caracteres `[A-Za-z0-9_-]`); `entryLabel` = palavra exigida (≤ 100, pública no cartão).
+caracteres `[A-Za-z0-9_-]`), aceito porque a marca tem perfil de Instagram; `entryLabel` = palavra
+exigida (≤ 100, pública no cartão).
 
 ```json
 { "entryType": 54, "title": "Comente \"AvaBot\" no post do sorteio", "entries": 3, "sortOrder": 3,
@@ -331,23 +367,29 @@ estimados.
 |---|---|---|---|
 | 0a | `entry_types_catalog` | — | Confirmar que 1, 2, 3, 8, 46, 49, 50, 51 e 54 estão habilitados |
 | 0b | `campaign_get` | `slug: "sorteio-avabot-2027"` | Esperado `NOT_FOUND`. Se existir, escolher outro slug |
-| 1a | `image_upload_campaign` | `fileName: "logo-claro.png"`, `contentBase64` de `docs/campanhas-exemplo/avabot/logo-claro.png` | `key` → `logoImage` |
+| 0c | `brand_list` | — | Procurar a marca **AvaBot**. Se existir, guardar o `brandId` e conferir logo, site e Instagram; anotar `count`/`max` |
+| 1a | `image_upload_campaign` | `fileName: "logo-claro.png"`, `contentBase64` de `docs/campanhas-exemplo/avabot/logo-claro.png` | `key` → `logoImage` **da marca** (pular se a marca já tiver o logo) |
 | 1b | `image_upload_campaign` | `fileName: "topo.png"`, base64 de `avabot/topo.png` | `key` → `topImage` |
 | 1c | `image_upload_campaign` | `fileName: "fundo-1.png"`, base64 de `avabot/fundo-1.png` | `key` → `bgImage` |
 | 1d | `image_upload_campaign` | `fileName: "mascote.png"`, base64 de `avabot/mascote.png` | `key` → `image` do prêmio 0 |
-| 2 | `campaign_create` | `campaign` = todos os campos da seção 2, com as chaves de 1a–1c | `campaignId`, `slug` |
+| 1e | `brand_create` (ou `brand_update`) | Marca da seção 2 (`name`, `logoImage` de 1a, `websiteUrl`, `profiles` com o Instagram). `brand_update` só se a marca já existia sem algum dado | `brandId` |
+| 2 | `campaign_create` | `campaign` = todos os campos da seção 2, com `brandId` de 0c/1e e as chaves de 1b–1c | `campaignId`, `slug` |
 | 3 | `entry_create` ×9 | `campaignId` + cada `entry` da seção 4, na ordem de `sortOrder` (0 a 8) | `entryId` de cada uma |
 | 4 | `prize_create` ×3 | `campaignId`, `title`, `description`, `quantity`, `prizeType`, `couponCode` (só no 2), `image` (só no 0), `sortOrder` | `prizeId` de cada um |
 | 5 | `field_create` | **Pular por padrão** (seção 6) | — |
-| 6 | `campaign_get` + `entries_list` | `campaignId` | Conferir 9 tarefas, 3 prêmios, imagens (`*ImageUrl`), cores, datas e o código `AVA2027` |
+| 6 | `campaign_get` + `entries_list` | `campaignId` | Conferir a marca (`brand`), 9 tarefas (a 2 com o `targetUrl` resolvido para o Instagram da marca), 3 prêmios, imagens (`*ImageUrl`, logo vindo da marca), cores, datas e o código `AVA2027` |
 | 7 | **PARAR** | Mostrar o resumo e o link do preview no painel (`/campaigns/{id}`) ao usuário | Aguardar aprovação explícita |
 | 8 | `campaign_set_published` | `campaignId`, `published: true` — **só depois da aprovação do passo 7** | Página pública `/c/sorteio-avabot-2027` |
 
 Observações:
 
-- As chaves de imagem já vão no `campaign_create` (a API valida o dono no `insert`). `campaign_update`
-  só é necessário se algum upload for refeito depois: `campaign_update` com `campaignId` e apenas os
-  campos que mudam (patch), por exemplo `{ "bgImage": "<nova chave>" }`.
+- As chaves de capa e fundo já vão no `campaign_create` (a API valida o dono no `insert`).
+  `campaign_update` só é necessário se algum upload for refeito depois: `campaign_update` com
+  `campaignId` e apenas os campos que mudam (patch), por exemplo `{ "bgImage": "<nova chave>" }`.
+- O logo é trocado na marca: `brand_update` com `{ "logoImage": "<nova chave>" }` (vale para todas as
+  campanhas da marca).
+- Se a conta não tiver o e-mail confirmado, `brand_create` e `campaign_create` falham com
+  `EMAIL_NOT_CONFIRMED`.
 - Se uma tarefa falhar com `400`, corrigir só aquela e repetir o `entry_create` dela; as demais ficam.
 - O MCP recebe imagens em base64 dentro do argumento da chamada; um PNG de alguns MB vira uma string
   grande no contexto do assistente. Se o cliente MCP não suportar, faça o upload das imagens pelo
@@ -359,6 +401,7 @@ Observações:
 
 Marque cada item para aprovar a criação:
 
+- [ ] Marca **AvaBot** (nome, logo `logo-claro.png`, site `https://avabot.net` e Instagram `@avabot.exemplo`), criada ou reaproveitada antes da campanha.
 - [ ] Título, slug `sorteio-avabot-2027` e descrição (texto e regras resumidas) estão bons.
 - [ ] Período 11/01/2027 09:00 a 07/02/2027 23:59 (Brasília) e data do aviso aos ganhadores (14/02/2027).
 - [ ] Confirmação de e-mail obrigatória (`requireEmailVerification: true`) e e-mail de boas-vindas ligado, com o texto da seção 2.

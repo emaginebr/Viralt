@@ -1,4 +1,4 @@
-using Viralt.Tests.Helpers;
+﻿using Viralt.Tests.Helpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Viralt.Domain.Exceptions;
@@ -18,6 +18,8 @@ namespace Viralt.Tests.Domain.Services;
 /// the real <see cref="CampaignImageCleanupService"/>; only the storage (<see cref="IImageAppService"/>)
 /// and the repositories are mocked. Replaced or removed platform keys are deleted after the save
 /// unless still referenced; legacy <c>http(s)</c> links are never deleted; invalid values give 400.
+/// Feature 014 (research R5): the logo belongs to the brand — the campaign logo received is ignored and
+/// the stored (legacy) one is kept, so the replace/remove scenarios use the cover.
 /// </summary>
 public class CampaignImageCleanupTests
 {
@@ -25,6 +27,7 @@ public class CampaignImageCleanupTests
     private const long OtherOwner = 7;
     private const long CampaignId = 100;
     private const long PrizeId = 500;
+    private const long BrandId = 9;
 
     private const string OldLogo = "campaigns/42/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png";
     private const string NewLogo = "campaigns/42/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp";
@@ -49,6 +52,7 @@ public class CampaignImageCleanupTests
         _prizeRepo.Setup(r => r.Update(It.IsAny<Prize>())).Returns<Prize>(p => p);
         _entryRepo.Setup(r => r.ListEntries(It.IsAny<long>())).Returns(new List<CampaignEntry>());
         _image.Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _brandRepo.Setup(r => r.GetById(BrandId)).Returns(new Brand { BrandId = BrandId, UserId = Owner, Name = "Marca" });
         _cleanup = new CampaignImageCleanupService(_image.Object, _campaignRepo.Object, NullLogger<CampaignImageCleanupService>.Instance);
     }
 
@@ -64,6 +68,7 @@ public class CampaignImageCleanupTests
             UserId = Owner,
             Title = "Campanha",
             Slug = "campanha",
+            BrandId = BrandId,
             LogoImage = logo,
             TopImage = top,
             BgImage = bg
@@ -77,6 +82,7 @@ public class CampaignImageCleanupTests
         CampaignId = CampaignId,
         Title = "Campanha",
         Slug = "campanha",
+        BrandId = BrandId,
         LogoImage = logo,
         TopImage = top,
         BgImage = bg
@@ -100,29 +106,40 @@ public class CampaignImageCleanupTests
     // ---------- campaign: replace / remove ----------
 
     [Fact]
-    public void Update_ShouldDeleteOldLogo_WhenLogoIsReplaced()
+    public void Update_ShouldKeepLegacyLogoAndDeleteNothing_WhenAnotherLogoIsSent()
     {
         GivenStoredCampaign(logo: OldLogo, top: TopKey, bg: BgKey);
 
         var updated = CampaignSut().Update(CampaignDto(logo: NewLogo, top: TopKey, bg: BgKey), Owner);
 
-        Assert.Equal(NewLogo, updated.LogoImage);
-        VerifyDeleted(OldLogo);
+        Assert.Equal(OldLogo, updated.LogoImage);
+        VerifyNothingDeleted();
+    }
+
+    [Fact]
+    public void Update_ShouldDeleteOldCover_WhenCoverIsReplaced()
+    {
+        GivenStoredCampaign(top: TopKey, bg: BgKey);
+
+        var updated = CampaignSut().Update(CampaignDto(top: NewLogo, bg: BgKey), Owner);
+
+        Assert.Equal(NewLogo, updated.TopImage);
+        VerifyDeleted(TopKey);
         _image.Verify(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public void Update_ShouldDeleteAfterSave_WhenLogoIsReplaced()
+    public void Update_ShouldDeleteAfterSave_WhenCoverIsReplaced()
     {
         // Arrange: the delete must only happen once the change is persisted
-        GivenStoredCampaign(logo: OldLogo);
+        GivenStoredCampaign(top: TopKey);
         var sequence = new List<string>();
         _campaignRepo.Setup(r => r.Update(It.IsAny<Campaign>())).Returns<Campaign>(c => { sequence.Add("update"); return c; });
         _image.Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback(() => sequence.Add("delete")).Returns(Task.CompletedTask);
 
         // Act
-        CampaignSut().Update(CampaignDto(logo: NewLogo), Owner);
+        CampaignSut().Update(CampaignDto(top: NewLogo), Owner);
 
         // Assert
         Assert.Equal(new[] { "update", "delete" }, sequence);
@@ -137,10 +154,11 @@ public class CampaignImageCleanupTests
 
         var updated = CampaignSut().Update(CampaignDto(logo: empty, top: empty, bg: empty), Owner);
 
-        Assert.True(string.IsNullOrEmpty(updated.LogoImage));
-        VerifyDeleted(OldLogo);
+        // The legacy logo is kept (feature 014); cover and background are removed.
+        Assert.Equal(OldLogo, updated.LogoImage);
         VerifyDeleted(TopKey);
         VerifyDeleted(BgKey);
+        _image.Verify(s => s.DeleteAsync(OldLogo, It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -169,11 +187,11 @@ public class CampaignImageCleanupTests
     [Fact]
     public void Update_ShouldNeverDeleteLegacyLink_WhenItIsReplacedByUpload()
     {
-        GivenStoredCampaign(logo: LegacyLink);
+        GivenStoredCampaign(top: LegacyLink);
 
-        var updated = CampaignSut().Update(CampaignDto(logo: NewLogo), Owner);
+        var updated = CampaignSut().Update(CampaignDto(top: NewLogo), Owner);
 
-        Assert.Equal(NewLogo, updated.LogoImage);
+        Assert.Equal(NewLogo, updated.TopImage);
         VerifyNothingDeleted();
     }
 
@@ -204,9 +222,9 @@ public class CampaignImageCleanupTests
     [Fact]
     public void Update_ShouldThrowInvalidImage_WhenKeyBelongsToAnotherUser()
     {
-        GivenStoredCampaign(logo: OldLogo);
+        GivenStoredCampaign(top: TopKey);
 
-        AssertInvalidImage(() => CampaignSut().Update(CampaignDto(logo: OtherOwnerKey), Owner));
+        AssertInvalidImage(() => CampaignSut().Update(CampaignDto(top: OtherOwnerKey), Owner));
 
         _campaignRepo.Verify(r => r.Update(It.IsAny<Campaign>()), Times.Never);
         VerifyNothingDeleted();
@@ -217,9 +235,9 @@ public class CampaignImageCleanupTests
     [InlineData("http://example.com/x.png")]
     public void Update_ShouldThrowInvalidImage_WhenNewLinkIsSent(string link)
     {
-        GivenStoredCampaign(logo: LegacyLink);
+        GivenStoredCampaign(top: LegacyLink);
 
-        AssertInvalidImage(() => CampaignSut().Update(CampaignDto(logo: link), Owner));
+        AssertInvalidImage(() => CampaignSut().Update(CampaignDto(top: link), Owner));
 
         _campaignRepo.Verify(r => r.Update(It.IsAny<Campaign>()), Times.Never);
     }
@@ -238,7 +256,7 @@ public class CampaignImageCleanupTests
     [Fact]
     public void Insert_ShouldThrowInvalidImage_WhenKeyBelongsToAnotherUser()
     {
-        var dto = CampaignDto(logo: OtherOwnerKey);
+        var dto = CampaignDto(top: OtherOwnerKey);
         dto.CampaignId = 0;
 
         AssertInvalidImage(() => CampaignSut().Insert(dto, Owner));
@@ -263,7 +281,8 @@ public class CampaignImageCleanupTests
 
         var created = CampaignSut().Insert(dto, Owner);
 
-        Assert.Equal(OldLogo, created.LogoImage);
+        // Feature 014: a new campaign never stores a logo (it belongs to the brand).
+        Assert.Null(created.LogoImage);
         Assert.Equal(TopKey, created.TopImage);
         Assert.Equal(BgKey, created.BgImage);
         VerifyNothingDeleted();
@@ -274,37 +293,37 @@ public class CampaignImageCleanupTests
     [Fact]
     public void Update_ShouldKeepSharedKey_WhenItIsStillReferencedByAnotherCampaign()
     {
-        GivenStoredCampaign(logo: OldLogo);
-        _campaignRepo.Setup(r => r.IsImageReferenced(OldLogo)).Returns(true);
+        GivenStoredCampaign(top: TopKey);
+        _campaignRepo.Setup(r => r.IsImageReferenced(TopKey)).Returns(true);
 
-        CampaignSut().Update(CampaignDto(logo: NewLogo), Owner);
+        CampaignSut().Update(CampaignDto(top: NewLogo), Owner);
 
-        _campaignRepo.Verify(r => r.IsImageReferenced(OldLogo), Times.Once);
+        _campaignRepo.Verify(r => r.IsImageReferenced(TopKey), Times.Once);
         VerifyNothingDeleted();
     }
 
     [Fact]
     public void Update_ShouldStillSave_WhenStorageDeleteFails()
     {
-        GivenStoredCampaign(logo: OldLogo);
+        GivenStoredCampaign(top: TopKey);
         _image.Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new S3StorageException("boom"));
 
-        var updated = CampaignSut().Update(CampaignDto(logo: NewLogo), Owner);
+        var updated = CampaignSut().Update(CampaignDto(top: NewLogo), Owner);
 
-        Assert.Equal(NewLogo, updated.LogoImage);
+        Assert.Equal(NewLogo, updated.TopImage);
         _campaignRepo.Verify(r => r.Update(It.IsAny<Campaign>()), Times.Once);
     }
 
     [Fact]
     public void Update_ShouldContinueCleanup_WhenOneDeleteFails()
     {
-        GivenStoredCampaign(logo: OldLogo, top: TopKey);
-        _image.Setup(s => s.DeleteAsync(OldLogo, It.IsAny<CancellationToken>())).ThrowsAsync(new S3StorageException("boom"));
+        GivenStoredCampaign(top: TopKey, bg: BgKey);
+        _image.Setup(s => s.DeleteAsync(TopKey, It.IsAny<CancellationToken>())).ThrowsAsync(new S3StorageException("boom"));
 
         CampaignSut().Update(CampaignDto(), Owner);
 
-        VerifyDeleted(TopKey);
+        VerifyDeleted(BgKey);
     }
 
     [Fact]

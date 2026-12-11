@@ -15,6 +15,9 @@ import type { ImageValue } from '../../../types/image';
 import type { BuilderStepId, ReviewPending } from '../formState';
 import { BG_MODE_OPTIONS, BG_OVERLAY_OPTIONS } from './AppearanceStep';
 import { level3SummaryExtra, summaryPointsText } from './entrySummary';
+import BrandLogoFrame from '../../../Components/BrandLogoFrame';
+import { brandUrlHost } from '../../../Services/brandNetworkCatalog';
+import type { CampaignBrandInfo } from '../../../types/brand';
 
 interface ReviewRowProps {
   label: ReactNode;
@@ -70,6 +73,11 @@ export interface ReviewStepProps {
   pendings: ReviewPending[];
   /** Goes to a step ("Editar" buttons and pendency links). */
   onEdit: (step: BuilderStepId) => void;
+  /**
+   * Feature 014 (brands.md §8): brand of the campaign, first row of "Básico" (`null` = not chosen:
+   * "Obrigatória"). Without the prop the row is not shown.
+   */
+  brand?: CampaignBrandInfo | null;
 }
 
 const linkClasses =
@@ -79,9 +87,13 @@ const linkClasses =
  * Step "Revisar e publicar": one summary per step, each with "Editar", and the pendencies that block
  * publishing as links to the step that fixes them (contracts/builder-ui.md §1).
  */
-const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
+const ReviewStep = ({ form, pendings, onEdit, brand }: ReviewStepProps) => {
   const { t } = useTranslation();
   const { basic, login, appearance, settings, entryItems, prizeItems } = form;
+  // Logo: the legacy campaign logo or the brand logo (feature 014).
+  const logoValue: ImageValue | null = appearance.logoImage
+    ?? (brand?.logoImageUrl ? { key: '', url: brand.logoImageUrl } : null);
+  const brandHost = brandUrlHost(brand?.websiteUrl);
   const notSet = <em className="text-muted-foreground">{t('shared.notSet')}</em>;
   const yesNo = (value: boolean) => (value ? t('shared.yes') : t('shared.no'));
   const required = (value: boolean) => (value ? t('campaignBuilder.review.required') : t('campaignBuilder.review.notRequired'));
@@ -130,6 +142,23 @@ const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
 
       {section('basic', stepLabel('basic'), (
         <dl className="mt-2 divide-y divide-border">
+          {brand !== undefined && (
+            <ReviewRow label={t('campaignBuilder.review.brand')}>
+              {brand ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <BrandLogoFrame src={brand.logoImageUrl} name={brand.name} size="sm" />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{brand.name}</span>
+                    {brandHost && <span className="block truncate text-sm text-muted-foreground">{brandHost}</span>}
+                  </span>
+                </span>
+              ) : (
+                <Badge variant="danger" icon={<FontAwesomeIcon icon={faCircleExclamation} />}>
+                  {t('campaignBuilder.review.brandRequired')}
+                </Badge>
+              )}
+            </ReviewRow>
+          )}
           <ReviewRow label={t('campaignBuilder.basic.title')}>{basic.title || notSet}</ReviewRow>
           <ReviewRow label={t('campaignBuilder.basic.descriptionLabel')}>{basic.description || notSet}</ReviewRow>
           <ReviewRow label={t('campaignBuilder.basic.startDate')}>{basic.startTime || notSet}</ReviewRow>
@@ -225,7 +254,7 @@ const ReviewStep = ({ form, pendings, onEdit }: ReviewStepProps) => {
           {appearance.themeFont && <ReviewRow label={t('campaignBuilder.appearance.font')}>{appearance.themeFont}</ReviewRow>}
           <ReviewRow label={t('campaignBuilder.appearance.logo')}>
             <ReviewThumb
-              value={appearance.logoImage}
+              value={logoValue}
               alt={t('imageUpload.thumbAlt', { label: t('campaignBuilder.appearance.logo') })}
               className="h-12 w-24 bg-transparency-grid object-contain"
               notSetLabel={t('imageUpload.notSet')}

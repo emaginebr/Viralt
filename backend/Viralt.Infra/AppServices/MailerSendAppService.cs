@@ -49,11 +49,15 @@ public class MailerSendAppService : IMailerSendAppService
         if (string.IsNullOrWhiteSpace(_setting.ApiToken))
             throw new MailerSendException("MailerSend__ApiToken não configurado");
 
-        email.From ??= new MailerRecipientInfo
-        {
-            Email = _setting.FromEmail,
-            Name = _setting.FromName
-        };
+        email.From ??= new MailerRecipientInfo();
+        // A caller that sets only the display name (feature 014: "{brand} via Viralt") keeps the
+        // configured, verified sender address.
+        if (string.IsNullOrWhiteSpace(email.From.Email))
+            email.From.Email = _setting.FromEmail;
+        if (string.IsNullOrWhiteSpace(email.From.Name))
+            email.From.Name = _setting.FromName;
+        if (email.ReplyTo != null && string.IsNullOrWhiteSpace(email.ReplyTo.Email))
+            email.ReplyTo = null;
         email.Tags = NormalizeTags(email.Tags);
 
         var client = _httpClientFactory.CreateClient(HttpClientName);

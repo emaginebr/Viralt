@@ -1,5 +1,7 @@
+using HotChocolate;
 using HotChocolate.Types;
 using Viralt.Domain.Models;
+using Viralt.Domain.Services;
 
 namespace Viralt.GraphQL.Types;
 
@@ -35,5 +37,28 @@ public class CampaignEntryType : ObjectType<CampaignEntry>
         descriptor.Field(e => e.SurveyData).Type<StringType>();
         descriptor.Field(e => e.MinMentions).Type<IntType>();
         descriptor.Field(e => e.RequireVerification).Type<NonNullType<BooleanType>>();
+
+        // Feature 014 (research R3): an entry that uses the brand profile has no target_url of its own;
+        // targetUrl is resolved from the current profile (or website) of the campaign brand.
+        descriptor.Field(e => e.UseBrandProfile).Type<NonNullType<BooleanType>>().IsProjected(true);
+        descriptor.Field(e => e.EntryType).IsProjected(true);
+        descriptor.Field(e => e.CampaignId).IsProjected(true);
+        descriptor.Field(e => e.TargetUrl)
+            .Type<StringType>()
+            .IsProjected(true)
+            .ResolveWith<CampaignEntryTargetResolver>(r => r.GetTargetUrlAsync(default!, default!, default));
+    }
+}
+
+/// <summary>Resolver of <c>CampaignEntry.targetUrl</c> (feature 014).</summary>
+public class CampaignEntryTargetResolver
+{
+    public async Task<string?> GetTargetUrlAsync([Parent] CampaignEntry entry, BrandByCampaignDataLoader brands,
+        CancellationToken cancellationToken)
+    {
+        if (!entry.UseBrandProfile)
+            return entry.TargetUrl;
+        var brand = await brands.LoadAsync(entry.CampaignId, cancellationToken);
+        return BrandUrlRules.ResolveProfileUrl(entry.EntryType, brand);
     }
 }

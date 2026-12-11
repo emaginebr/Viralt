@@ -1,6 +1,6 @@
 Confirm your email
 
-{{#name}}Hi {{name}}!{{/name}}{{^name}}Hi!{{/name}} To make your entry in {{campaignTitle}} count, confirm that this email is yours. Open the link below:
+{{#name}}Hi {{name}}!{{/name}}{{^name}}Hi!{{/name}} To make your entry in {{campaignTitle}}{{#brandName}} by {{brandName}}{{/brandName}} count, confirm that this email is yours. Open the link below:
 {{confirmLink}}
 
 The link is valid for 24 hours and can be used only once. If you requested more than one, use the most recent.

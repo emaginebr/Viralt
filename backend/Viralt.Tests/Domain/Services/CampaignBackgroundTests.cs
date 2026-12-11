@@ -31,9 +31,12 @@ public class CampaignBackgroundTests
     private readonly Mock<ICampaignEntryRepository<CampaignEntry>> _entryRepo = new();
     private readonly Mock<IImageAppService> _image = new();
     private readonly CampaignService _sut;
+    private const long BrandId = 9;
 
     public CampaignBackgroundTests()
     {
+        // Feature 014: every campaign belongs to a brand of its owner.
+        _brandRepo.Setup(r => r.GetById(BrandId)).Returns(new Brand { BrandId = BrandId, UserId = Owner, Name = "Marca" });
         _campaignRepo.Setup(r => r.Insert(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _campaignRepo.Setup(r => r.Update(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _entryRepo.Setup(r => r.ListEntries(It.IsAny<long>())).Returns(new List<CampaignEntry>());
@@ -53,12 +56,13 @@ public class CampaignBackgroundTests
             UserId = Owner,
             Title = "Campanha",
             Slug = "campanha",
+            BrandId = BrandId,
             BgImage = bg,
             BgImageMode = mode,
             BgOverlay = overlay
         });
 
-    private static CampaignInfo NewDto() => new() { Title = "Campanha", Slug = "campanha" };
+    private static CampaignInfo NewDto() => new() { Title = "Campanha", Slug = "campanha", BrandId = BrandId };
 
     // ---------- defaults ----------
 
@@ -76,7 +80,7 @@ public class CampaignBackgroundTests
     public void Insert_ShouldUseCoverAndMedium_WhenFieldsAreOmittedFromJson()
     {
         // Arrange: body as the API receives it, without bgImageMode / bgOverlay
-        var dto = JsonSerializer.Deserialize<CampaignInfo>("{\"title\":\"Campanha\",\"slug\":\"campanha\"}")!;
+        var dto = JsonSerializer.Deserialize<CampaignInfo>("{\"title\":\"Campanha\",\"slug\":\"campanha\",\"brandId\":9}")!;
 
         // Act
         _sut.Insert(dto, Owner);

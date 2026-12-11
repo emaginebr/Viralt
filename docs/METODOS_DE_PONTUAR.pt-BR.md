@@ -1,6 +1,6 @@
 # Métodos de pontuar
 
-> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) de e-mail (confirmar e-mail e convidar amigos por e-mail) e do Instagram ("Abrir no Instagram" + "Já fiz"), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
+> Como funcionam as tarefas que dão pontos ao participante: campos, regras do servidor, ações de link, perfil da marca × link de conteúdo, com resposta, do nível 3 (indicação, moderação de envios, pesquisa, newsletter e fidelidade) de e-mail (confirmar e-mail e convidar amigos por e-mail) e do Instagram ("Abrir no Instagram" + "Já fiz"), mapa de complexidade do catálogo, respostas e envios para o organizador, fluxo de criação em 7 passos e preview.
 
 **Created:** 2026-12-01
 **Last Updated:** 2026-12-10
@@ -13,19 +13,20 @@
 2. [Mapa de complexidade](#mapa-de-complexidade)
 3. [Campos de um método de pontuar](#campos-de-um-método-de-pontuar)
 4. [Ações de link](#ações-de-link)
-5. [Ações com resposta](#ações-com-resposta)
-6. [Ações do nível 3](#ações-do-nível-3)
-7. [Ações de e-mail](#ações-de-e-mail)
-8. [Ações do Instagram](#ações-do-instagram)
-9. [Regras de cumprimento](#regras-de-cumprimento)
-10. [Segurança do código secreto](#segurança-do-código-secreto)
-11. [Respostas para o organizador](#respostas-para-o-organizador)
-12. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
-13. [Catálogo de ações](#catálogo-de-ações)
-14. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
-15. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
-16. [Preview da página da campanha](#preview-da-página-da-campanha)
-17. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+5. [Perfil da marca × link de conteúdo](#perfil-da-marca--link-de-conteúdo)
+6. [Ações com resposta](#ações-com-resposta)
+7. [Ações do nível 3](#ações-do-nível-3)
+8. [Ações de e-mail](#ações-de-e-mail)
+9. [Ações do Instagram](#ações-do-instagram)
+10. [Regras de cumprimento](#regras-de-cumprimento)
+11. [Segurança do código secreto](#segurança-do-código-secreto)
+12. [Respostas para o organizador](#respostas-para-o-organizador)
+13. [Publicação exige ao menos uma tarefa](#publicação-exige-ao-menos-uma-tarefa)
+14. [Catálogo de ações](#catálogo-de-ações)
+15. [Como habilitar uma ação nova](#como-habilitar-uma-ação-nova)
+16. [Fluxo de criação em 7 passos](#fluxo-de-criação-em-7-passos)
+17. [Preview da página da campanha](#preview-da-página-da-campanha)
+18. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -97,11 +98,13 @@ Os campos próprios reaproveitam colunas que já existiam em `campaign_entries` 
 
 - feature 008 (migration `AddEntryEventDates`): `event_start_at` e `event_end_at`;
 - feature 009 (migration `AddLevel3EntryMethods`): `referral_limit`, `min_previous_campaigns` e `survey_data` (`jsonb`);
-- feature 011 (migration `InstagramEntryMethods`): `min_mentions`. A coluna `require_verification` (que já existia) fica sempre `false` nas ações do Instagram.
+- feature 011 (migration `InstagramEntryMethods`): `min_mentions`. A coluna `require_verification` (que já existia) fica sempre `false` nas ações do Instagram;
+- feature 014 (migration `Brands`): `use_brand_profile` (`boolean`, padrão `false`).
 
 | Tipo | Campo no construtor | API | Coluna | Regra |
 |---|---|---|---|---|
-| Link (35 tipos) | Link | `targetUrl` | `target_url` | Obrigatório, absoluto, `http`/`https`, até 500 caracteres |
+| Tipos com rede, 1 Visitar página, 2 e 52 | Destino da tarefa: "Perfil da marca" / "Site da marca" × "Link de conteúdo" | `useBrandProfile` | `use_brand_profile` | Feature 014. `true` = o alvo é o perfil da marca na rede do tipo (ou o site da marca, no tipo 1), resolvido na leitura, com `target_url` nulo. Forçado `true` em 2 e 52; `false` nos tipos que não podem usar perfil. Veja [Perfil da marca × link de conteúdo](#perfil-da-marca--link-de-conteúdo) |
+| Link (35 tipos) | Link | `targetUrl` | `target_url` | Obrigatório quando não usa o perfil da marca: absoluto, `http`/`https`, até 500 caracteres, **e pertencente à marca da campanha** (`URL_NOT_FROM_BRAND`) |
 | 3 Indicar amigos | Limite de indicações | `referralLimit` | `referral_limit` | Opcional, de 1 a 1000. Vazio (`null`) = sem limite. Só uma tarefa de indicação por campanha |
 | 4 Assinar a newsletter | Texto de consentimento | `entryLabel` | `entry_label` | Obrigatório, até 300 caracteres (por exemplo "Quero receber novidades da Loja X por e-mail") |
 | 5 Enviar arquivo | O que enviar | `instructions` | `instructions` | Obrigatório, até 500 caracteres |
@@ -121,8 +124,8 @@ Os campos próprios reaproveitam colunas que já existiam em `campaign_entries` 
 | 49 Adicionar à agenda | Fim do evento | `eventEndAt` | `event_end_at` | Opcional. Se houver início e fim, o fim precisa ser igual ou posterior ao início. **Sem fim, a campanha precisa ter data de término** |
 | 50 Confirmar e-mail | — | — | — | Sem campo próprio: o construtor mostra só a explicação. Só uma por campanha |
 | 51 Convidar amigos por e-mail | Convites que pontuam | `referralLimit` | `referral_limit` | Opcional, de 1 a 20. Vazio (`null`) = 20. Só uma por campanha |
-| 2 Seguir perfil, 52 Visitar perfil | Perfil | `targetUrl` | `target_url` | Obrigatório: `@usuario`, `usuario` ou link do perfil. Gravado **normalizado** (veja [Perfil e publicação](#perfil-e-publicação-normalizados)) |
-| 53, 54, 55, 56 (publicação) | Link da publicação | `targetUrl` | `target_url` | Obrigatório: link de post (`/p/`) ou reel (`/reel/`) do Instagram, gravado normalizado |
+| 2 Seguir perfil, 52 Visitar perfil | Perfil | `targetUrl` | `target_url` | Numa campanha com marca, **sempre o perfil de Instagram da marca** (`useBrandProfile` forçado, `targetUrl` ignorado; marca sem Instagram → `BRAND_PROFILE_MISSING`). Só em campanhas legadas sem marca: obrigatório, `@usuario`, `usuario` ou link do perfil, gravado **normalizado** (veja [Perfil e publicação](#perfil-e-publicação-normalizados)) |
+| 53, 54, 55, 56 (publicação) | Link da publicação | `targetUrl` | `target_url` | Obrigatório: link de post (`/p/`) ou reel (`/reel/`) do Instagram, gravado normalizado. Numa campanha com marca, a marca precisa ter perfil de Instagram (`URL_NOT_FROM_BRAND`) |
 | 54 Comentar em publicação | Palavra exigida | `entryLabel` | `entry_label` | Opcional, até 100 caracteres. É pública: aparece no cartão ("Use a palavra: …") |
 | 55 Marcar amigos | Mínimo de amigos marcados | `minMentions` | `min_mentions` | Obrigatório, de 1 a 5. Nos demais tipos é sempre nulo |
 | 57 Publicar post | Hashtags | `entryLabel` | `entry_label` | Até 100 caracteres, hashtags separadas por espaço (`#marca #promo`), cada uma `#` + 1 a 100 letras, números ou `_` |
@@ -210,6 +213,10 @@ Regras que dependem da campanha ficam no `CampaignEntryService`:
 | `entryType: a campanha já tem uma tarefa de indicação` | Segunda tarefa Indicar amigos (3) na mesma campanha (`DUPLICATE_REFERRAL_ENTRY`). Sai como **`400`**, com a mensagem em `erros`, como as demais falhas de validação |
 | `entryType: a campanha já tem uma tarefa de confirmação de e-mail` | Segunda tarefa Confirmar e-mail (50) (`DUPLICATE_CONFIRM_EMAIL_ENTRY`), `400` |
 | `entryType: a campanha já tem uma tarefa de convite por e-mail` | Segunda tarefa Convidar amigos por e-mail (51) (`DUPLICATE_INVITE_ENTRY`), `400` |
+| "A marca da campanha não tem perfil de {rede}. Cadastre o perfil na marca para usar esta tarefa." / "A marca da campanha não tem site cadastrado…" | Tarefa com `useBrandProfile` e a marca sem o perfil da rede (ou sem site, tipo 1): **`400` `BRAND_PROFILE_MISSING`**, com `network` (nulo quando falta o site). Feature 014 |
+| "O link precisa ser do site ou de um perfil/link cadastrado na marca da campanha." (`erros: ["targetUrl: o link não pertence à marca da campanha"]`) | Link de conteúdo fora da marca: **`400` `URL_NOT_FROM_BRAND`**. Feature 014 |
+
+As duas regras da marca valem só para campanhas com marca (todas as novas e as migradas); campanhas legadas sem marca seguem as regras anteriores.
 
 Tarefa ou campanha de outro organizador responde `404`.
 
@@ -245,12 +252,64 @@ O que muda de uma ação para outra é só a apresentação:
 | Exemplo de link no campo | `entryActions.<key>.urlPlaceholder` |
 | Ícone e cor da plataforma | `frontend/src/Services/entryActionCatalog.ts` (cores em `docs/design/entry-picker-redesign.md`) |
 
+Numa campanha com marca, o link pode vir do **perfil da marca** em vez de ser digitado (veja a seção seguinte).
+
 **Tarefa de link sem URL (legado).** O seed antigo criou tarefas de Instagram (tipo 2) sem link. Essas tarefas, hoje "Seguir perfil", seguem a mesma regra das ações de link sem URL:
 
 - mostram o erro de URL no construtor, que exige o link antes de publicar;
 - **não aparecem na página pública nem no widget** (`isEntryShownToParticipant`, em `entryMethodState.ts`). O preview do construtor continua mostrando o cartão;
 - **não podem ser cumpridas**: o servidor responde `entry_type_unavailable`;
 - se forem obrigatórias, **não bloqueiam** as demais tarefas.
+
+---
+
+## Perfil da marca × link de conteúdo
+
+Desde a feature 014, toda campanha pertence a uma **marca**, que guarda o site, os perfis nas redes sociais e os links extras da empresa (veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)). As tarefas que apontam para um endereço passam a usar esses dados, para que uma marca não promova perfis de outras empresas.
+
+### Os dois destinos
+
+| Destino | `useBrandProfile` | O que acontece |
+|---|---|---|
+| **Perfil da marca** (ou **Site da marca**, no tipo 1) | `true` | A tarefa não guarda endereço (`target_url` nulo); o alvo é resolvido na leitura: perfil da marca na rede do tipo ou `websiteUrl` da marca. Mudou o perfil na marca, mudou o alvo de todas as tarefas que o usam |
+| **Link de conteúdo** | `false` | O organizador informa o `targetUrl` (um post, vídeo, página de avaliação, app), que precisa **pertencer à marca** |
+
+### Quais tipos têm o quê
+
+| Grupo | Tipos | Destino |
+|---|---|---|
+| Rede com escolha | Tipos com rede, exceto Instagram: 9, 10, 11, 12, 13, 17, 18, 19, 20, 23, 26–33, 36–39, 41, 42, 45, 48 | "Perfil da marca" (padrão no construtor) ou "Link de conteúdo" |
+| Site com escolha | 1 Visitar página | "Site da marca" (padrão) ou "Link de conteúdo" |
+| Instagram perfil | 2 Seguir perfil, 52 Visitar perfil | **Sempre** o perfil da marca (`useBrandProfile` forçado) |
+| Instagram publicação | 53–56 | Link da publicação, com a regra da marca |
+| Sem rede, com URL | 6 (com link), 21, 24, 25, 34, 35, 40, 43, 44 | Só "Link de conteúdo" (site ou link extra da marca) |
+| Sem URL | 57 (perfil a mencionar opcional) e os demais | Sem mudança |
+
+### Quando um link de conteúdo pertence à marca
+
+| Tipo | Regra |
+|---|---|
+| Rede cujo link contém o perfil (X, TikTok, Threads, Twitch, Telegram, SoundCloud, Bluesky, Kick, Reddit, Snapchat, Tumblr, Medium, Substack, Patreon, Bandcamp, Etsy) | Domínio da rede **e** começar pelo perfil cadastrado (`x.com/marca/status/1` para o perfil `x.com/marca`) |
+| Rede cujo link não contém o perfil (posts do Instagram, Facebook, YouTube, LinkedIn, Pinterest, Discord, Spotify, Vimeo, Steam, eBay, Goodreads) | Domínio da rede **e** a marca ter o perfil daquela rede |
+| Sem rede (1, 6, 21, 24, 25, 34, 35, 40, 43, 44) | Host do site da marca (ou subdomínio) **ou** começar por um link extra da marca (App Store, Google Play, página de avaliação…) |
+
+As URLs são comparadas sem `www.`/`m.`, em minúsculas, sem querystring nem barra final; `twitter.com` vale como `x.com` e `threads.net` como `threads.com`. A tabela completa de redes, domínios e tipos está em [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#catálogo-de-redes).
+
+### Erros
+
+| `code` | HTTP | Quando |
+|---|---|---|
+| `BRAND_PROFILE_MISSING` | 400 | `useBrandProfile` e a marca não tem o perfil da rede (ou o site, no tipo 1). A resposta traz `network` (nulo quando falta o site) |
+| `URL_NOT_FROM_BRAND` | 400 | Link de conteúdo fora do site, dos perfis e dos links extras da marca |
+
+Os mesmos códigos aparecem ao **trocar a marca** de uma campanha em rascunho (as tarefas são revalidadas contra a nova marca). Do outro lado, a marca não deixa remover um perfil, link extra ou site que alguma tarefa usa (`409` `BRAND_PROFILE_IN_USE`, com as campanhas afetadas).
+
+### Legado e leitura
+
+- O `targetUrl` sai **resolvido** em `GET api/CampaignEntry/list/{campaignId}`, no GraphQL (admin e público), no preview e no MCP, junto com `useBrandProfile`.
+- Na migração, as tarefas 2/52 que apontavam para o perfil copiado para a marca viraram `useBrandProfile = true`. As demais ficaram como link próprio e só passam pela regra da marca quando são editadas.
+- Campanhas legadas sem marca seguem as regras anteriores (`useBrandProfile` sempre `false`).
+- No construtor, uma tarefa de perfil sem o perfil na marca mostra o aviso "A marca {marca} não tem perfil de {rede}" com o atalho "Adicionar perfil de {rede} na marca" (nova aba); o resumo da tarefa recolhida mostra "Perfil da marca · instagram.com/marca" ou o selo "Falta perfil na marca".
 
 ---
 
@@ -985,11 +1044,11 @@ O construtor de campanhas (`CampaignBuilderPage`) segue esta ordem:
 
 | # | Passo | Opcional | Conteúdo |
 |---|---|---|---|
-| 1 | Informações básicas | Não | Título, slug, descrição, imagem, tipo da campanha, datas e fuso, senha |
+| 1 | Informações básicas | Não | **Marca** (obrigatória, primeiro campo; fixa depois de publicada ou com participantes), título, slug, descrição, imagem, tipo da campanha, datas e fuso, senha |
 | 2 | **Métodos de pontuar** | Não | Lista de tarefas (veja abaixo) |
 | 3 | Prêmios | Não | Lista de prêmios |
 | 4 | Login | Sim | Campos pedidos na inscrição (nome, e-mail, telefone) e "Exigir confirmação de e-mail" (com ela ligada, "E-mail obrigatório" fica ligado e travado). Padrão: nome e e-mail obrigatórios, sem verificação |
-| 5 | Aparência | Sim | Cores, tema e demais campos visuais |
+| 5 | Aparência | Sim | Cores, tema e demais campos visuais. O logo vem da marca (somente leitura, com "Editar marca") |
 | 6 | Configurações | Sim | Rastreamento, e-mail de boas-vindas, proteção (VPN e países), termos, redirecionamento |
 | 7 | Revisar e publicar | — | Resumo de cada passo com o atalho "Editar", pendências e o botão Publicar |
 
@@ -1004,18 +1063,19 @@ flowchart LR
 ```
 
 - Os passos opcionais têm o selo "Opcional" e nunca bloqueiam o botão "Próximo". Se forem pulados, valem os padrões.
-- **Pendências que impedem a publicação**: título vazio, nenhuma tarefa, tarefa inválida (incluindo tarefa de link sem URL, agenda sem fim numa campanha sem término, newsletter sem texto de consentimento, envio de arquivo sem instrução e pesquisa inválida) e nenhum prêmio (em campanha de sorteio). Cada pendência é um link para o passo correspondente.
+- **Pendências que impedem a publicação**: marca não escolhida, título vazio, nenhuma tarefa, tarefa inválida (incluindo tarefa de link sem URL, agenda sem fim numa campanha sem término, newsletter sem texto de consentimento, envio de arquivo sem instrução e pesquisa inválida) e nenhum prêmio (em campanha de sorteio). Cada pendência é um link para o passo correspondente.
 
 ### Passo "Métodos de pontuar"
 
 1. Sem tarefas, o passo explica que o participante ganha pontos cumprindo tarefas e mostra o botão **Adicionar método de pontuar**.
 2. O botão abre o modal **Escolher ação**, com o catálogo agrupado por categoria, o ícone e a cor de cada plataforma e a busca por nome. Com uma tarefa de indicação, de confirmação de e-mail ou de convite por e-mail já adicionada, a ação correspondente aparece desabilitada com "Já adicionada".
 3. Escolher uma ação adiciona um item à lista com Rótulo (texto padrão da ação), Pontos, Diária, Obrigatória e Liberar após N pontos, mais os campos próprios do tipo (veja [Campos próprios por tipo](#campos-próprios-por-tipo)). "Liberar após N pontos" fica desabilitado quando Obrigatória está marcada. Diária fica desabilitada em Indicar amigos, Newsletter, Bônus de fidelidade, Confirmar e-mail e Convidar amigos por e-mail, e oculta em Seguir perfil, Curtir publicação, Comentar em publicação e Marcar amigos ("Uma vez por participante"); Obrigatória, em Indicar amigos e Convidar amigos por e-mail.
-4. As ações do Instagram pedem só os campos da ação (perfil, link da publicação, palavra exigida, mínimo de amigos, hashtags), sem opção de verificação. O perfil e o link são validados ao sair do campo e, ao salvar, o perfil aparece normalizado (`@marca`).
-5. O código secreto é um campo de senha com o botão Mostrar/Ocultar.
-6. A Pesquisa tem um editor de perguntas: adicionar, reordenar e remover perguntas e opções, escolher o tipo (texto, escolha única, múltipla escolha) e marcar a pergunta como obrigatória.
-7. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link), a pergunta, "Código definido", a rede, a data do evento, "Sem limite" / "Até N indicações", o início do texto de consentimento ou da instrução de envio, "Comprovante" (+ "com número do pedido"), "N perguntas", "Quem participou de N campanha(s)" ou, no Instagram, o alvo (`@marca` ou "Publicação") e a contagem "N concluídos".
-8. Erros e avisos aparecem junto do campo: link inválido, perfil ou publicação que não é do Instagram, campo obrigatório vazio, texto longo demais, fim do evento antes do início, pontos menores que 1, limite ou mínimo fora da faixa, pergunta ou opção inválida e desbloqueio inalcançável (só aviso).
+4. As ações do Instagram pedem só os campos da ação (link da publicação, palavra exigida, mínimo de amigos, hashtags), sem opção de verificação. Seguir perfil e Visitar perfil não pedem perfil: mostram o Instagram da marca ("Esta tarefa sempre usa o perfil da marca."). O link é validado ao sair do campo.
+5. No topo do passo, uma faixa mostra de qual marca vêm os perfis e links ("Perfis e links vêm da marca {marca}", com "Editar marca"). Tarefas de rede e Visitar página têm o grupo **Destino da tarefa** ("Perfil da marca"/"Site da marca" × "Link de conteúdo"; veja [Perfil da marca × link de conteúdo](#perfil-da-marca--link-de-conteúdo)), com a URL resolvida em modo somente leitura ou o aviso de perfil ausente.
+6. O código secreto é um campo de senha com o botão Mostrar/Ocultar.
+7. A Pesquisa tem um editor de perguntas: adicionar, reordenar e remover perguntas e opções, escolher o tipo (texto, escolha única, múltipla escolha) e marcar a pergunta como obrigatória.
+8. Cada item tem os botões Subir, Descer e Remover. Remover uma tarefa já salva pede confirmação. Uma tarefa nova vem recolhida; o resumo da tarefa recolhida mostra o link (ações de link) ou "Perfil da marca · {endereço}" (ou o selo "Falta perfil na marca"), a pergunta, "Código definido", a rede, a data do evento, "Sem limite" / "Até N indicações", o início do texto de consentimento ou da instrução de envio, "Comprovante" (+ "com número do pedido"), "N perguntas", "Quem participou de N campanha(s)" ou, no Instagram, o alvo (`@marca` ou "Publicação") e a contagem "N concluídos".
+9. Erros e avisos aparecem junto do campo: link inválido, link que não é da marca (`URL_NOT_FROM_BRAND`), perfil ausente na marca (`BRAND_PROFILE_MISSING`), perfil ou publicação que não é do Instagram, campo obrigatório vazio, texto longo demais, fim do evento antes do início, pontos menores que 1, limite ou mínimo fora da faixa, pergunta ou opção inválida e desbloqueio inalcançável (só aviso).
 
 ---
 
@@ -1053,8 +1113,8 @@ Com 9 tarefas e 5 prêmios, a página caiu de 5215 para 2149 px de altura no cel
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/api/CampaignEntry/list/{campaignId}` | Lista as tarefas da campanha, **incluindo o código secreto** (`entryValue`), para o construtor, com `stats: { approved, pending, rejected }` em cada tarefa |
-| POST | `/api/CampaignEntry/insert` | Cria uma tarefa |
+| GET | `/api/CampaignEntry/list/{campaignId}` | Lista as tarefas da campanha, **incluindo o código secreto** (`entryValue`), para o construtor, com `stats: { approved, pending, rejected }` em cada tarefa, `useBrandProfile` e o `targetUrl` já resolvido pela marca |
+| POST | `/api/CampaignEntry/insert` | Cria uma tarefa (`BRAND_PROFILE_MISSING` / `URL_NOT_FROM_BRAND` nas regras da marca) |
 | POST | `/api/CampaignEntry/update` | Altera uma tarefa |
 | POST | `/api/CampaignEntry/reorder` | Grava a ordem das tarefas |
 | DELETE | `/api/CampaignEntry/delete/{id}` | Remove uma tarefa (os cumprimentos são mantidos) |
@@ -1206,6 +1266,7 @@ erDiagram
         jsonb survey_data "perguntas da pesquisa (46)"
         int min_mentions "mínimo de amigos marcados (55)"
         bool require_verification "sempre false no Instagram"
+        bool use_brand_profile "alvo = perfil/site da marca (014)"
     }
     clients {
         bigint client_id PK
@@ -1262,12 +1323,15 @@ erDiagram
 - `completed_at`, `reviewed_at`, `event_start_at` e `event_end_at` são gravados em UTC (`timestamp without time zone`). A comparação de "mesmo dia" converte para o fuso da campanha.
 - Feature 010 (migration `AddTransactionalEmails`): `email_confirmation_tokens` guarda só o hash do código do link; `email_invites` tem índice único `ux_email_invites_campaign_email` em `(campaign_id, email)` (um convite por e-mail por campanha). Colunas novas: `clients.email_verified_at`, `clients.language` e `users.email_confirmed_at` (preenchida com `created_at` nas contas que já existiam). `clients.email_verified` já existia e passou a ser usada.
 - Feature 011 (migration `InstagramEntryMethods`): coluna `campaign_entries.min_mentions` (`integer null`) e o ajuste de dados `UPDATE campaign_entries SET daily = false WHERE entry_type = 2 AND daily = true`. `campaign_entries.require_verification` já existia e fica sempre `false` nos tipos do Instagram.
+- Feature 014 (migration `Brands`): coluna `campaign_entries.use_brand_profile` (`boolean not null`, padrão `false`); com `true`, `target_url` fica nulo e o alvo vem da marca da campanha. A migration converteu as tarefas 2/52 que apontavam para o perfil copiado para a marca (veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#migração-dos-dados-existentes)).
 
 ### Arquivos principais
 
 | Camada | Arquivo |
 |---|---|
 | Catálogo e conjuntos (`LinkTypes`, `AnswerTypes`, `ModeratedTypes`, `OnceOnlyTypes`, `InstagramTypes`, `Enabled`) e `ClientEntryStatus` | `backend/Viralt.DTO/Campaign/EntryActionType.cs` |
+| Rede ↔ tipo de tarefa ↔ domínios (feature 014) | `backend/Viralt.DTO/Brand/BrandNetworks.cs` |
+| Regras da marca nas tarefas (`BelongsToBrand`, `ResolveTargetUrl`) | `backend/Viralt.Domain/Services/BrandUrlRules.cs` (aplicadas por `CampaignEntryService`) |
 | Códigos de recusa | `backend/Viralt.DTO/Campaign/EntryCompletionResult.cs` |
 | Regras de arquivo (10 MB, pasta `submissions/`) | `backend/Viralt.DTO/Storage/SubmissionFileRules.cs` |
 | Validação | `backend/Viralt.Domain/Validators/CampaignEntryValidator.cs`, `EntrySurveyValidators.cs` |

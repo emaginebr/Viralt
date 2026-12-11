@@ -21,6 +21,8 @@ import { resolveCampaignTimezone } from '../../../Services/entryMethodState';
 import { formatInstant } from '../../../Services/calendarLinks';
 import { parseUtcDate } from '../../../Services/apiHelpers';
 import type { EntryMethodFormItem } from '../../../types/campaignEntry';
+import type { EntryBrandState } from '../../../Services/brandTarget';
+import BrandTargetField, { contentLinkHint } from './BrandTargetField';
 
 /** Campaign data shown in the hints of the "Adicionar à agenda" fields. */
 export interface EntryStepCampaign {
@@ -47,6 +49,11 @@ export interface EntryKindFieldsProps {
   markTouched: (field: EntryMethodField) => void;
   /** Polite announcement of the step (survey editor: added, moved, removed). */
   announce?: (message: string) => void;
+  /**
+   * Feature 014: brand of the campaign. With it, the link of the tasks follows the brand
+   * ("Perfil da marca" × "Link de conteúdo", brands.md §9); without it, the free link as before.
+   */
+  brand?: EntryBrandState;
 }
 
 /** Number field: empty → `null` (no value), anything else → number (NaN when not a number). */
@@ -69,7 +76,7 @@ const FieldNote = ({ icon, children }: { icon: IconDefinition; children: ReactNo
  * 22 and 49). Each one has a label, a hint and its error.
  */
 const EntryKindFields = ({
-  item, campaign, fieldId, errorText, update, markTouched, announce,
+  item, campaign, fieldId, errorText, update, markTouched, announce, brand,
 }: EntryKindFieldsProps) => {
   const { t, i18n } = useTranslation();
   /** The secret code always starts hidden, also when editing a saved task (§28.2). */
@@ -78,13 +85,14 @@ const EntryKindFields = ({
   const kind = action?.kind ?? null;
   const p = 'campaignBuilder.entries.fields';
 
-  const urlInput = (optional: boolean) => {
+  const urlInput = (optional: boolean, brandHint: string | null = null) => {
     const isVisitPage = item.entryType === ENTRY_ACTION_TYPE.VISIT_PAGE;
     const cta = action?.ctaKey ? t(action.ctaKey) : '';
     const label = optional ? t(`${p}.optionalLink`) : isVisitPage ? t(`${p}.targetUrl`) : t(`${p}.link`);
-    const hint = optional
+    // Feature 014: with a brand, the hint says where the link must come from.
+    const hint = brandHint ?? (optional
       ? t(`${p}.optionalLinkHint`)
-      : isVisitPage ? t(`${p}.targetUrlHint`) : t(`${p}.linkHint`, { cta });
+      : isVisitPage ? t(`${p}.targetUrlHint`) : t(`${p}.linkHint`, { cta }));
     const placeholder = optional || isVisitPage || !action
       ? t(`${p}.targetUrlPlaceholder`)
       : t(`entryActions.${action.key}.urlPlaceholder`);
@@ -110,6 +118,18 @@ const EntryKindFields = ({
 
   switch (kind) {
     case 'link':
+      if (brand) {
+        return (
+          <BrandTargetField
+            item={item}
+            state={brand}
+            fieldId={fieldId}
+            errorText={errorText}
+            update={update}
+            renderContentInput={(hint) => urlInput(false, hint)}
+          />
+        );
+      }
       return urlInput(false);
 
     case 'custom':
@@ -129,7 +149,7 @@ const EntryKindFields = ({
             onChange={(e) => update({ instructions: e.target.value })}
             onBlur={() => markTouched('instructions')}
           />
-          {urlInput(true)}
+          {urlInput(true, brand ? contentLinkHint(t, item, brand) : null)}
         </>
       );
 
@@ -469,6 +489,7 @@ const EntryKindFields = ({
           update={update}
           markTouched={markTouched}
           announce={announce}
+          brand={brand}
         />
       );
 

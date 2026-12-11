@@ -15,8 +15,20 @@ namespace Viralt.GraphQL.Types;
 [ExtendObjectType(typeof(Campaign))]
 public class CampaignImageExtension
 {
-    public string? GetLogoImageUrl([Parent] Campaign campaign, [Service] IImageAppService images)
-        => ImageUrl.Resolve(images, campaign.LogoImage);
+    /// <summary>
+    /// Feature 014 (research R5): the legacy logo of the campaign when it has one, otherwise the logo of
+    /// its brand (always current); null when neither exists.
+    /// </summary>
+    public async Task<string?> GetLogoImageUrlAsync([Parent] Campaign campaign, [Service] IImageAppService images,
+        BrandByIdDataLoader brands, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(campaign.LogoImage))
+            return ImageUrl.Resolve(images, campaign.LogoImage);
+        if (campaign.BrandId is not long brandId)
+            return null;
+        var brand = await brands.LoadAsync(brandId, cancellationToken);
+        return string.IsNullOrWhiteSpace(brand?.LogoImage) ? null : ImageUrl.Resolve(images, brand.LogoImage);
+    }
 
     public string? GetTopImageUrl([Parent] Campaign campaign, [Service] IImageAppService images)
         => ImageUrl.Resolve(images, campaign.TopImage);

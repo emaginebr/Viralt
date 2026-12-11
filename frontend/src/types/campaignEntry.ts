@@ -93,6 +93,11 @@ export interface EntryMethod extends EntryMethodLevel3Fields {
   eventEndAt?: string | null;
   /** Organizer REST list only (feature 011): completions approved / pending / rejected */
   stats?: EntryStats | null;
+  /**
+   * Feature 014: the task points to the brand profile of its network (or the brand website, type 1);
+   * `targetUrl` then comes resolved. Always true for the Instagram 2/52 (forced by the API).
+   */
+  useBrandProfile?: boolean;
 }
 
 /** Fields of the answer (feature 008) and level 3 (feature 009) actions, sent with every insert/update. */
@@ -123,6 +128,11 @@ export interface EntryMethodInsertInfo extends EntryMethodAnswerFields {
   sortOrder: number;
   targetUrl: string | null;
   icon: string | null;
+  /**
+   * Feature 014: use the brand profile (or website, type 1); `targetUrl` is ignored by the API then.
+   * Missing profile → 400 `BRAND_PROFILE_MISSING`; content link outside the brand → 400 `URL_NOT_FROM_BRAND`.
+   */
+  useBrandProfile?: boolean;
 }
 
 /** Data required to update an entry action (REST `POST api/CampaignEntry/update`). */
@@ -190,6 +200,8 @@ export interface EntryMethodData extends EntryMethodLevel3Fields {
   eventStartAt?: string | null;
   /** Event end (49): UTC `timestamp without time zone` (no `Z`) */
   eventEndAt?: string | null;
+  /** Feature 014: `url` is the brand profile/website (already resolved by the API). */
+  useBrandProfile?: boolean;
 }
 
 /**
@@ -321,4 +333,9 @@ export interface EntryMethodFormItem extends EntryMethodLevel3Fields {
   eventEndAt?: string;
   /** Saved task only (feature 011): completions by status, from the organizer REST list */
   stats?: EntryStats | null;
+  /**
+   * Feature 014: "Perfil da marca" (true) × "Link de conteúdo" (false). Only meaningful for the
+   * types with a brand target (`supportsBrandProfile`); missing = false (legacy tasks).
+   */
+  useBrandProfile?: boolean;
 }

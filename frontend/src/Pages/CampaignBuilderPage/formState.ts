@@ -3,8 +3,9 @@ import { DEFAULT_ENTRY_TYPE, ENTRY_TYPE_DRAW } from '../../Components/CampaignSt
 import { hasEntryMethodErrors, needsTargetUrl } from '../../Services/entryMethodValidation';
 import {
   ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, INSTAGRAM_PROFILE_TYPES, getEntryActionKind, hasExtraField,
-  isInstagramEntryAction, isMandatoryForbiddenEntryAction, isOnceOnlyEntryAction,
+  isInstagramEntryAction, isMandatoryForbiddenEntryAction, isOnceOnlyEntryAction, usesBrandProfile,
 } from '../../Services/entryActionCatalog';
+import type { EntryBrandContext } from '../../Services/brandTarget';
 import {
   INSTAGRAM_MIN_MENTIONS_DEFAULT, instagramHandleLabel, normalizeHashtags, normalizeInstagramPost,
   normalizeInstagramProfile,
@@ -28,6 +29,8 @@ export type BuilderStepId = (typeof BUILDER_STEPS)[number];
 export const OPTIONAL_STEPS: ReadonlySet<string> = new Set<BuilderStepId>(['login', 'appearance', 'settings']);
 
 export const DEFAULT_BASIC: BuilderBasicValues = {
+  // Feature 014: chosen in the "Básico" step (auto-selected with one brand or `?brandId=`).
+  brandId: null,
   title: '',
   description: '',
   startTime: '',
@@ -92,21 +95,24 @@ export const DEFAULT_SETTINGS: BuilderSettingsValues = {
 /** Something that blocks publishing, with the step that fixes it (contracts/builder-ui.md §1). */
 export interface ReviewPending {
   /** i18n: `campaignBuilder.review.pending.<key>` */
-  key: 'title' | 'entriesMissing' | 'entriesInvalid' | 'prizesMissing';
+  key: 'brand' | 'title' | 'entriesMissing' | 'entriesInvalid' | 'prizesMissing';
   step: BuilderStepId;
 }
 
 /**
- * Pendencies that block publishing: empty title, no entry action, an invalid entry action and,
- * for a draw ("Sorteio"), no prize. Optional steps never add a pendency.
+ * Pendencies that block publishing: no brand (feature 014), empty title, no entry action, an
+ * invalid entry action (with the brand rules when `brand` is given) and, for a draw ("Sorteio"),
+ * no prize. Optional steps never add a pendency.
  */
 export const getReviewPendings = (
   form: Pick<CampaignBuilderFormState, 'basic' | 'entryItems' | 'prizeItems'>,
+  brand?: EntryBrandContext,
 ): ReviewPending[] => {
   const pendings: ReviewPending[] = [];
+  if (!form.basic.brandId) pendings.push({ key: 'brand', step: 'basic' });
   if (!form.basic.title.trim()) pendings.push({ key: 'title', step: 'basic' });
   if (form.entryItems.length === 0) pendings.push({ key: 'entriesMissing', step: 'entries' });
-  else if (hasEntryMethodErrors(form.entryItems, { campaignEndTime: form.basic.endTime })) pendings.push({ key: 'entriesInvalid', step: 'entries' });
+  else if (hasEntryMethodErrors(form.entryItems, { campaignEndTime: form.basic.endTime, brand })) pendings.push({ key: 'entriesInvalid', step: 'entries' });
   if (form.basic.entryType === ENTRY_TYPE_DRAW && form.prizeItems.length === 0) {
     pendings.push({ key: 'prizesMissing', step: 'prizes' });
   }
@@ -152,6 +158,8 @@ export const toEntryFormItem = (entry: EntryMethod, timezone: string | null): En
       ? (entry.minMentions ?? INSTAGRAM_MIN_MENTIONS_DEFAULT)
       : null,
     stats: entry.stats ?? null,
+    // Feature 014: legacy tasks (no flag) open in "Link de conteúdo" with the saved URL (R10).
+    useBrandProfile: entry.useBrandProfile ?? false,
   };
 };
 
@@ -186,7 +194,9 @@ export const toEntryPayload = (
 ): EntryMethodInsertInfo => {
   const mandatory = isMandatoryForbiddenEntryAction(item.entryType) ? false : item.mandatory;
   const isInstagram = isInstagramEntryAction(item.entryType);
-  const targetUrl = !needsTargetUrl(item.entryType)
+  // Feature 014: "Perfil da marca" sends no link (the API resolves it from the brand).
+  const byBrand = usesBrandProfile(item);
+  const targetUrl = !needsTargetUrl(item.entryType) || byBrand
     ? null
     : isInstagram ? instagramTargetUrl(item) : trimmedOrNull(item.targetUrl);
   // Hashtags (57) go with single spaces; the keyword (54) and the other labels trimmed.
@@ -220,6 +230,7 @@ export const toEntryPayload = (
     // Feature 011: `minMentions` only on 55 (null elsewhere, as the server stores it).
     minMentions: hasExtraField(item.entryType, 'minMentions') && Number.isFinite(item.minMentions)
       ? item.minMentions : null,
+    useBrandProfile: byBrand,
   };
 };
 

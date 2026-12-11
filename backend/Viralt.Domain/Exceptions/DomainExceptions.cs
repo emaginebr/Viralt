@@ -5,7 +5,13 @@ public class NotFoundException : Exception
 {
     public const string DEFAULT_MESSAGE = "Registro não encontrado";
 
-    public NotFoundException(string message = DEFAULT_MESSAGE) : base(message) { }
+    /// <summary>Optional machine-readable code returned with the 404 (e.g. <c>BRAND_NOT_FOUND</c>).</summary>
+    public string Code { get; }
+
+    public NotFoundException(string message = DEFAULT_MESSAGE, string code = null) : base(message)
+    {
+        Code = code;
+    }
 }
 
 /// <summary>Unique constraint violation, e.g. e-mail already registered (HTTP 409).</summary>

@@ -1,13 +1,13 @@
 {{#name}}¡Inscripción hecha, {{name}}!{{/name}}{{^name}}¡Inscripción hecha!{{/name}}
 
-Estás participando en {{campaignTitle}}.
+Estás participando en {{campaignTitle}}{{#brandName}}, de {{brandName}}{{/brandName}}.
 {{#confirmLink}}
 CONFIRMA TU CORREO PARA EMPEZAR A GANAR PUNTOS
 Esta campaña solo cuenta puntos de quien confirmó su correo. Abre el enlace:
 {{confirmLink}}
 El enlace vale por 24 horas y solo se puede usar una vez.
 {{/confirmLink}}
-Mensaje de quien organiza la campaña:
+{{#brandName}}Mensaje de {{brandName}}{{/brandName}}{{^brandName}}Mensaje de quien organiza la campaña{{/brandName}}:
 {{bodyText}}
 
 Tu enlace de referido

@@ -32,8 +32,10 @@ public class CampaignControllerEmailConfirmationTests
     {
         _campaignRepo.Setup(r => r.Insert(It.IsAny<Campaign>())).Returns<Campaign>(c => c);
         _campaignRepo.Setup(r => r.GetById(CampaignId))
-            .Returns(() => new Campaign { CampaignId = CampaignId, UserId = UserId, Title = "Campanha", Slug = "campanha" });
+            .Returns(() => new Campaign { CampaignId = CampaignId, UserId = UserId, Title = "Campanha", Slug = "campanha", BrandId = BrandId });
     }
+
+    private const long BrandId = 9;
 
     private CampaignController CreateSut(DateTime? emailConfirmedAt)
     {
@@ -41,7 +43,10 @@ public class CampaignControllerEmailConfirmationTests
             .ReturnsAsync(new User { UserId = UserId, Email = "ana@viralt.local", EmailConfirmedAt = emailConfirmedAt });
         var entryRepo = new Mock<ICampaignEntryRepository<CampaignEntry>>();
         entryRepo.Setup(r => r.ListEntries(It.IsAny<long>())).Returns(new List<CampaignEntry>());
-        var service = new CampaignService(_campaignRepo.Object, new Mock<IBrandRepository<Brand>>().Object, entryRepo.Object,
+        // Feature 014: every new campaign belongs to a brand of its owner.
+        var brandRepo = new Mock<IBrandRepository<Brand>>();
+        brandRepo.Setup(r => r.GetById(BrandId)).Returns(new Brand { BrandId = BrandId, UserId = UserId, Name = "Marca" });
+        var service = new CampaignService(_campaignRepo.Object, brandRepo.Object, entryRepo.Object,
             _userRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
         var identity = new ClaimsIdentity(new[] { new Claim("sub", UserId.ToString()) }, "Test");
         return new CampaignController(service, new Mock<IWinnerService>().Object)
@@ -86,7 +91,7 @@ public class CampaignControllerEmailConfirmationTests
     {
         var sut = CreateSut(emailConfirmedAt: new DateTime(2026, 12, 1));
 
-        Assert.IsType<OkObjectResult>(sut.Insert(new CampaignInfo { Title = "Nova" }));
+        Assert.IsType<OkObjectResult>(sut.Insert(new CampaignInfo { Title = "Nova", BrandId = BrandId }));
         Assert.IsType<OkObjectResult>(sut.Duplicate(CampaignId));
         _campaignRepo.Verify(r => r.Insert(It.IsAny<Campaign>()), Times.Exactly(2));
     }

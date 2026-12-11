@@ -3,6 +3,7 @@ using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
+using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
@@ -16,6 +17,8 @@ public class CampaignService : ICampaignService
     public const string INVALID_CAMPAIGN = "Campanha inválida";
     public const string EMAIL_NOT_CONFIRMED = "Confirme seu e-mail para criar campanhas.";
     public const string PUBLISH_CALENDAR_WITHOUT_END = "A ação \"Adicionar à agenda\" precisa do fim do evento ou da data de término da campanha.";
+    public const string BRAND_REQUIRED = "Escolha a marca da campanha.";
+    public const string BRAND_CHANGE_NOT_ALLOWED = "A marca não pode ser trocada: a campanha já foi publicada ou já tem participantes.";
 
     private readonly ICampaignRepository<Campaign> _repository;
     private readonly IBrandRepository<Brand> _brandRepository;
@@ -55,7 +58,10 @@ public class CampaignService : ICampaignService
         Validate(dto);
         if (validateImages)
             ValidateImages(dto, null, userId);
-        EnsureBrandOwned(dto.BrandId, userId);
+        // Feature 014 (FR-008): every new campaign belongs to a brand of its owner.
+        if (!dto.BrandId.HasValue || dto.BrandId.Value <= 0)
+            throw new DomainValidationException(BRAND_REQUIRED, new[] { BRAND_REQUIRED }, BrandCodes.BRAND_REQUIRED);
+        var brand = GetOwnedBrand(dto.BrandId.Value, userId);
         // A new campaign has no entry methods yet, so it can never be created already published.
         if (dto.IsPublished)
             throw new DomainValidationException(PUBLISH_WITHOUT_ENTRIES);
@@ -64,6 +70,9 @@ public class CampaignService : ICampaignService
         model.CampaignId = 0;
         // The owner always comes from the authenticated user, never from the body.
         model.UserId = userId;
+        // Research R5: the logo belongs to the brand. Only a duplicate keeps the legacy logo of its source.
+        if (validateImages)
+            model.LogoImage = null;
 
         if (!string.IsNullOrWhiteSpace(dto.Title) && string.IsNullOrWhiteSpace(dto.Slug))
         {
@@ -71,7 +80,7 @@ public class CampaignService : ICampaignService
         }
 
         var saved = _repository.Insert(model);
-        return MapToDto(saved);
+        return MapToDto(saved, brand, canChangeBrand: true);
     }
 
     public CampaignInfo Update(CampaignInfo dto, long userId)
@@ -80,8 +89,9 @@ public class CampaignService : ICampaignService
         Validate(dto);
         // Captured before the update: the repository overwrites the tracked entity.
         var previousImages = new[] { existing.LogoImage, existing.TopImage, existing.BgImage };
+        var legacyLogo = existing.LogoImage;
         ValidateImages(dto, existing, userId);
-        EnsureBrandOwned(dto.BrandId, userId);
+        var brand = ResolveBrandForUpdate(dto, existing, userId);
         // Only the transition to published requires an entry method: campaigns that are already
         // published (including legacy ones without entries) stay editable.
         if (dto.IsPublished && !existing.IsPublished && !_entryRepository.ListEntries(dto.CampaignId).Any())
@@ -95,24 +105,30 @@ public class CampaignService : ICampaignService
         var model = MapToModel(dto);
         // Ownership cannot be transferred through the body.
         model.UserId = userId;
+        model.BrandId = brand?.BrandId ?? existing.BrandId;
+        // Research R5: the logo belongs to the brand; the legacy logo of the campaign is kept as it is.
+        model.LogoImage = legacyLogo;
         var updated = _repository.Update(model);
 
         // Replaced or removed platform keys are deleted once the change is saved (best-effort).
         var currentImages = new[] { updated.LogoImage, updated.TopImage, updated.BgImage };
         _imageCleanup.DeleteUnreferenced(previousImages.Except(currentImages, StringComparer.Ordinal));
-        return MapToDto(updated);
+        return MapToDto(updated, brand, CanChangeBrand(updated));
     }
 
     public CampaignInfo GetById(long campaignId, long userId)
     {
-        return MapToDto(_repository.GetOwnedCampaign(campaignId, userId));
+        var model = _repository.GetOwnedCampaign(campaignId, userId);
+        return MapToDto(model, LoadBrand(model.BrandId), CanChangeBrand(model));
     }
 
     public CampaignInfo Duplicate(long campaignId, long userId)
     {
         // Checked before reading the source: an unconfirmed organizer gets the same 403 for any id.
         EnsureEmailConfirmed(userId);
-        var existing = MapToDto(_repository.GetOwnedCampaign(campaignId, userId));
+        var source = _repository.GetOwnedCampaign(campaignId, userId);
+        // The copy stays in the brand of the source (research R7) and keeps its legacy logo, if any.
+        var existing = MapToDto(source, null, false);
 
         existing.CampaignId = 0;
         existing.Title = existing.Title + " (Copy)";
@@ -130,12 +146,8 @@ public class CampaignService : ICampaignService
     /// database on every call (never from a token claim): the organizer may confirm after logging in.
     /// Editing, publishing and deleting existing campaigns are not affected.
     /// </summary>
-    private void EnsureEmailConfirmed(long userId)
-    {
-        var user = _userRepository.GetByIdAsync(userId).GetAwaiter().GetResult();
-        if (user == null || !user.EmailConfirmed)
-            throw new ForbiddenException(EMAIL_NOT_CONFIRMED, CampaignCodes.EMAIL_NOT_CONFIRMED);
-    }
+    private void EnsureEmailConfirmed(long userId) =>
+        AccountRules.EnsureEmailConfirmed(_userRepository, userId, EMAIL_NOT_CONFIRMED);
 
     public void Delete(long campaignId, long userId)
     {
@@ -148,13 +160,24 @@ public class CampaignService : ICampaignService
 
     public List<CampaignInfo> ListByUser(long userId)
     {
-        return _repository.ListByUser(userId).Select(MapToDto).ToList();
+        var campaigns = _repository.ListByUser(userId).ToList();
+        if (campaigns.Count == 0)
+            return new List<CampaignInfo>();
+
+        // One query per kind of data, not per campaign.
+        var brands = (_brandRepository.ListByUser(userId) ?? Enumerable.Empty<Brand>()).ToDictionary(b => b.BrandId);
+        var withParticipants = _repository.ListIdsWithParticipants(userId) ?? new HashSet<long>();
+        return campaigns
+            .Select(c => MapToDto(c,
+                c.BrandId.HasValue && brands.TryGetValue(c.BrandId.Value, out var brand) ? brand : null,
+                !c.IsPublished && !withParticipants.Contains(c.CampaignId)))
+            .ToList();
     }
 
     public CampaignInfo GetBySlug(string slug)
     {
         var model = _repository.GetBySlug(slug);
-        return MapToDto(model);
+        return model == null ? null : MapToDto(model, LoadBrand(model.BrandId), false);
     }
 
     public void IncrementViewCount(long campaignId)
@@ -172,25 +195,92 @@ public class CampaignService : ICampaignService
             throw new DomainValidationException(INVALID_CAMPAIGN, result.Errors.Select(e => e.ErrorMessage).Distinct());
     }
 
-    /// <summary>data-model §4 for logo, cover and background (400 "Imagem inválida: envie um arquivo").</summary>
+    /// <summary>
+    /// data-model §4 for cover and background (400 "Imagem inválida: envie um arquivo"). The logo is not
+    /// validated: it belongs to the brand and the value received is ignored (feature 014, research R5).
+    /// </summary>
     private static void ValidateImages(CampaignInfo dto, Campaign current, long userId)
     {
-        CampaignImageRules.ValidateIncoming(dto.LogoImage, current?.LogoImage, userId);
         CampaignImageRules.ValidateIncoming(dto.TopImage, current?.TopImage, userId);
         CampaignImageRules.ValidateIncoming(dto.BgImage, current?.BgImage, userId);
     }
 
-    private void EnsureBrandOwned(long? brandId, long userId)
+    /// <summary>Brand of the organizer (with profiles); another owner or missing → 404 <c>BRAND_NOT_FOUND</c>.</summary>
+    private Brand GetOwnedBrand(long brandId, long userId)
     {
-        if (!brandId.HasValue) return;
-        var brand = _brandRepository.GetById(brandId.Value);
+        var brand = _brandRepository.GetById(brandId);
         if (brand == null || brand.UserId != userId)
-            throw new NotFoundException(BRAND_NOT_FOUND);
+            throw new NotFoundException(BRAND_NOT_FOUND, BrandCodes.BRAND_NOT_FOUND);
+        return brand;
     }
 
-    private CampaignInfo MapToDto(Campaign model)
+    private Brand LoadBrand(long? brandId) =>
+        brandId.HasValue ? _brandRepository.GetById(brandId.Value) : null;
+
+    /// <summary>FR-010: the brand can change only while the campaign is not published and has no participants.</summary>
+    private bool CanChangeBrand(Campaign campaign) =>
+        campaign != null && !campaign.IsPublished && !_repository.HasParticipants(campaign.CampaignId);
+
+    /// <summary>
+    /// Brand kept or chosen by an update (research R7). No <c>brandId</c> keeps the current brand; a legacy
+    /// campaign without brand may get one at any time; changing it is allowed only while the campaign is
+    /// not published and has no participants (409 <c>BRAND_CHANGE_NOT_ALLOWED</c>), and the entries must
+    /// still resolve against the new brand (profiles used, content links).
+    /// </summary>
+    private Brand ResolveBrandForUpdate(CampaignInfo dto, Campaign existing, long userId)
+    {
+        var requested = dto.BrandId is > 0 ? dto.BrandId : null;
+        if (!requested.HasValue || requested == existing.BrandId)
+            return LoadBrand(existing.BrandId);
+
+        var brand = GetOwnedBrand(requested.Value, userId);
+        if (!existing.BrandId.HasValue)
+            return brand;
+
+        if (existing.IsPublished || _repository.HasParticipants(existing.CampaignId))
+            throw new ConflictException(BRAND_CHANGE_NOT_ALLOWED, BrandCodes.BRAND_CHANGE_NOT_ALLOWED);
+
+        EnsureEntriesFitBrand(existing.CampaignId, LoadBrand(existing.BrandId), brand);
+        return brand;
+    }
+
+    /// <summary>
+    /// Entries of the campaign checked against the new brand: a brand profile in use must exist there
+    /// (400 <c>BRAND_PROFILE_MISSING</c>) and a content link that belonged to the old brand must belong to
+    /// the new one (400 <c>URL_NOT_FROM_BRAND</c>).
+    /// </summary>
+    private void EnsureEntriesFitBrand(long campaignId, Brand current, Brand next)
+    {
+        foreach (var entry in _entryRepository.ListEntries(campaignId) ?? Enumerable.Empty<CampaignEntry>())
+        {
+            if (entry.UseBrandProfile)
+            {
+                if (BrandUrlRules.ResolveProfileUrl(entry.EntryType, next) == null)
+                    throw CampaignEntryService.ProfileMissing(entry.EntryType);
+            }
+            else if (!string.IsNullOrWhiteSpace(entry.TargetUrl)
+                     && BrandUrlRules.BelongsToBrand(entry.EntryType, entry.TargetUrl, current)
+                     && !BrandUrlRules.BelongsToBrand(entry.EntryType, entry.TargetUrl, next))
+            {
+                throw CampaignEntryService.UrlNotFromBrand();
+            }
+        }
+    }
+
+    /// <summary>Brand summary of the organizer reads; null for legacy campaigns without brand.</summary>
+    private CampaignBrandInfo MapBrand(Brand brand) => brand == null
+        ? null
+        : new CampaignBrandInfo
+        {
+            BrandId = brand.BrandId,
+            Name = brand.Name,
+            LogoImageUrl = ResolveImageUrl(brand.LogoImage)
+        };
+
+    private CampaignInfo MapToDto(Campaign model, Brand brand, bool canChangeBrand)
     {
         if (model == null) return null;
+        var brandInfo = MapBrand(brand);
         return new CampaignInfo
         {
             CampaignId = model.CampaignId,
@@ -240,15 +330,20 @@ public class CampaignService : ICampaignService
             Language = model.Language,
             BgImageMode = model.BgImageMode,
             BgOverlay = model.BgOverlay,
-            LogoImageUrl = ResolveImageUrl(model.LogoImage),
+            // Research R5: legacy campaign logo first, then the brand logo.
+            LogoImageUrl = ResolveImageUrl(model.LogoImage) ?? brandInfo?.LogoImageUrl,
             TopImageUrl = ResolveImageUrl(model.TopImage),
-            BgImageUrl = ResolveImageUrl(model.BgImage)
+            BgImageUrl = ResolveImageUrl(model.BgImage),
+            Brand = brandInfo,
+            CanChangeBrand = canChangeBrand
         };
     }
 
     /// <summary>Key or legacy link → public URL; empty → null (feature 007, research R3).</summary>
     private string ResolveImageUrl(string value)
     {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
         var url = _imageAppService.GetImageUrl(value);
         return string.IsNullOrEmpty(url) ? null : url;
     }

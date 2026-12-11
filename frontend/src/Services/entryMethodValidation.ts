@@ -5,9 +5,10 @@
  */
 import type { EntryMethodFormItem, EntrySurvey } from '../types/campaignEntry';
 import {
-  EMAIL_INVITE_LIMIT_MAX, EMAIL_INVITE_LIMIT_MIN, ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, getEntryAction,
-  getEntryActionKind, hasExtraField, isEntryActionAvailable,
+  EMAIL_INVITE_LIMIT_MAX, EMAIL_INVITE_LIMIT_MIN, ENTRY_ACTION_TYPE, INSTAGRAM_POST_TYPES, brandTargetMode,
+  entryTypeBrandNetwork, getEntryAction, getEntryActionKind, hasExtraField, isEntryActionAvailable, usesBrandProfile,
 } from './entryActionCatalog';
+import { brandProfileUrl, isContentUrlFromBrand, type EntryBrandContext } from './brandTarget';
 import {
   SURVEY_MAX_OPTIONS, SURVEY_MAX_QUESTIONS, SURVEY_MIN_OPTIONS, SURVEY_OPTION_MAX_LENGTH, SURVEY_QUESTION_MAX_LENGTH,
 } from './entrySurvey';
@@ -102,7 +103,11 @@ export type EntryMethodErrorCode =
   | 'igHashtagsTooLong'
   | 'igPublishRequirement'
   | 'igKeywordTooLong'
-  | 'igMinMentionsRange';
+  | 'igMinMentionsRange'
+  // Feature 014 (docs/design/brands.md §9): the brand target of the task
+  | 'brandProfileMissing'
+  | 'brandSiteMissing'
+  | 'urlNotFromBrand';
 
 /** Survey editor errors (i18n `campaignBuilder.entries.errors.<code>`). */
 export type SurveyErrorCode =
@@ -135,6 +140,11 @@ export type EntryMethodErrors = Partial<Record<EntryMethodField, EntryMethodErro
 export interface EntryValidationContext {
   /** Campaign end (`basic.endTime`); empty = no end */
   campaignEndTime?: string | null;
+  /**
+   * Feature 014: chosen brand and network catalog. Undefined = the brand rules are not checked
+   * (brand data unknown); `brand: null` = no brand chosen yet (the review reports it instead).
+   */
+  brand?: EntryBrandContext;
 }
 
 /**
@@ -182,9 +192,12 @@ export const validateEntryMethod = (item: EntryMethodFormItem, context: EntryVal
   const url = item.targetUrl.trim();
   const instructions = (item.instructions ?? '').trim();
   const label = (item.entryLabel ?? '').trim();
+  // Feature 014: "Perfil da marca" has no link to type (the API resolves it from the brand).
+  const byBrand = usesBrandProfile(item, context.brand?.networks);
 
   switch (getEntryActionKind(item.entryType)) {
     case 'link': {
+      if (byBrand) break;
       // VisitPage keeps its "URL da página" texts; the other link actions ask for "o link".
       if (!url) errors.targetUrl = item.entryType === ENTRY_ACTION_TYPE.VISIT_PAGE ? 'urlRequired' : 'linkRequired';
       else {
@@ -287,7 +300,44 @@ export const validateEntryMethod = (item: EntryMethodFormItem, context: EntryVal
     default:
       break;
   }
+
+  // Feature 014: the brand target (after the format checks, which win).
+  if (!errors.targetUrl) {
+    const brandError = brandTargetError(item, context.brand);
+    if (brandError) errors.targetUrl = brandError;
+  }
   return errors;
+};
+
+/**
+ * Brand rule of a task (docs/design/brands.md §9.2–§9.4), mirror of the server refusals:
+ * "Perfil da marca" without the profile/website → `brandProfileMissing`/`brandSiteMissing`; a
+ * network task (or an Instagram post) whose brand has no profile of the network →
+ * `brandProfileMissing` (the server asks for it also for content links); a content link outside the
+ * brand → `urlNotFromBrand`. Nothing is checked without the brand data.
+ */
+export const brandTargetError = (
+  item: EntryMethodFormItem,
+  context: EntryBrandContext | undefined,
+): EntryMethodErrorCode | null => {
+  const brand = context?.brand;
+  if (!context || !brand) return null;
+  const { networks } = context;
+  const mode = brandTargetMode(item.entryType, networks);
+  if (!mode) return null;
+  const network = entryTypeBrandNetwork(item.entryType, networks);
+
+  if (usesBrandProfile(item, networks)) {
+    if (mode === 'site') return brand.websiteUrl?.trim() ? null : 'brandSiteMissing';
+    return brandProfileUrl(brand, network) ? null : 'brandProfileMissing';
+  }
+  // Legacy Instagram 2/52 saved with a typed profile: kept as is until edited (R10).
+  if (mode === 'forcedProfile') return null;
+  if ((mode === 'network' || mode === 'instagramPost') && !brandProfileUrl(brand, network)) return 'brandProfileMissing';
+
+  const url = item.targetUrl.trim();
+  if (!url || !isHttpUrl(url)) return null;
+  return isContentUrlFromBrand(item.entryType, url, brand, networks) ? null : 'urlNotFromBrand';
 };
 
 /**
@@ -303,6 +353,8 @@ export const validateInstagramFields = (item: EntryMethodFormItem): EntryMethodE
   const label = normalizeHashtags(item.entryLabel);
 
   if (type === ENTRY_ACTION_TYPE.INSTAGRAM_FOLLOW || type === ENTRY_ACTION_TYPE.INSTAGRAM_VISIT_PROFILE) {
+    // Feature 014: with the brand profile there is nothing to type (the brand rule checks it).
+    if (usesBrandProfile(item)) return errors;
     const error = instagramProfileError(url);
     if (error) errors.targetUrl = error;
   } else if (INSTAGRAM_POST_TYPES.has(type)) {

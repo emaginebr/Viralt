@@ -17,6 +17,7 @@ import { CampaignStatusBadge } from '../../Components/CampaignStatusBadge';
 import LanguageSelect from '../../Components/LanguageSelect';
 import { brandLogoToneFor, campaignThemeAttributes } from '../../Components/campaignTheme';
 import { MadeWithBrand } from '../../Components/BrandLogo';
+import BrandPublicCard from '../../Components/CampaignPageView/BrandPublicCard';
 import { Alert, Button, Spinner, buttonClasses, cn, richContentClasses } from '../../Components/ui';
 
 const WidgetPage = () => {
@@ -260,6 +261,9 @@ const WidgetPage = () => {
               )}
             </section>
           )}
+
+          {/* Feature 014 (brands.md §10.3): who promotes, before the footer. */}
+          <BrandPublicCard brand={campaign.brand} variant="widget" />
 
           {/* Widget footer */}
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-2 px-4 py-1 text-xs text-muted-foreground">

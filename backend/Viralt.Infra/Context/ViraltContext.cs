@@ -25,6 +25,7 @@ public partial class ViraltContext : DbContext
     public virtual DbSet<Winner> Winners { get; set; }
     public virtual DbSet<CampaignView> CampaignViews { get; set; }
     public virtual DbSet<Brand> Brands { get; set; }
+    public virtual DbSet<BrandProfile> BrandProfiles { get; set; }
     public virtual DbSet<Referral> Referrals { get; set; }
     public virtual DbSet<Submission> Submissions { get; set; }
     public virtual DbSet<Vote> Votes { get; set; }
@@ -145,6 +146,8 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.MinPreviousCampaigns).HasColumnName("min_previous_campaigns");
             entity.Property(e => e.SurveyData).HasColumnType("jsonb").HasColumnName("survey_data");
             entity.Property(e => e.MinMentions).HasColumnName("min_mentions");
+            // Feature 014 (research R3): target resolved from the brand profile on read.
+            entity.Property(e => e.UseBrandProfile).HasDefaultValue(false).HasColumnName("use_brand_profile");
 
             entity.HasOne(d => d.Campaign).WithMany(p => p.CampaignEntries)
                 .HasForeignKey(d => d.CampaignId)
@@ -357,11 +360,43 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.PrimaryColor).HasMaxLength(7).HasColumnName("primary_color");
             entity.Property(e => e.CustomDomain).HasMaxLength(260).HasColumnName("custom_domain");
             entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            // Feature 014 (data-model): website, contact e-mail and profiles.
+            entity.Property(e => e.WebsiteUrl).HasMaxLength(500).HasColumnName("website_url");
+            entity.Property(e => e.ContactEmail).HasMaxLength(260).HasColumnName("contact_email");
+            entity.Property(e => e.ShowContactEmail).HasDefaultValue(false).HasColumnName("show_contact_email");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
+
+            entity.HasIndex(e => new { e.UserId, e.Slug }).IsUnique().HasDatabaseName("ux_brands_user_slug");
 
             entity.HasOne<User>().WithMany()
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_user_brand");
+        });
+
+        // Feature 014 (data-model, research R2/R4): one profile per network, up to 10 extra links (99).
+        modelBuilder.Entity<BrandProfile>(entity =>
+        {
+            entity.HasKey(e => e.BrandProfileId).HasName("brand_profiles_pkey");
+            entity.ToTable("brand_profiles");
+
+            entity.Property(e => e.BrandProfileId).HasColumnName("brand_profile_id");
+            entity.Property(e => e.BrandId).HasColumnName("brand_id");
+            entity.Property(e => e.Network).HasColumnName("network");
+            entity.Property(e => e.Url).IsRequired().HasMaxLength(500).HasColumnName("url");
+            entity.Property(e => e.Label).HasMaxLength(80).HasColumnName("label");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+
+            // Partial unique index: extra links (99) may repeat.
+            entity.HasIndex(e => new { e.BrandId, e.Network })
+                .IsUnique()
+                .HasFilter("network <> 99")
+                .HasDatabaseName("ux_brand_profiles_brand_network");
+
+            entity.HasOne<Brand>().WithMany(p => p.Profiles)
+                .HasForeignKey(d => d.BrandId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_brand_profile");
         });
 
         modelBuilder.Entity<Referral>(entity =>

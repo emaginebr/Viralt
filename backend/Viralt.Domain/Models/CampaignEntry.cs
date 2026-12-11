@@ -32,6 +32,11 @@ public class CampaignEntry
     public string SurveyData { get; set; }
     /// <summary>Instagram tag friends (55, feature 011): minimum friends to tag (1–5); null in every other type.</summary>
     public int? MinMentions { get; set; }
+    /// <summary>
+    /// Feature 014 (research R3): the target is the brand profile of the entry network (or the brand
+    /// website for VisitPage), resolved on read; <see cref="TargetUrl"/> stays null.
+    /// </summary>
+    public bool UseBrandProfile { get; set; }
 
     public virtual Campaign Campaign { get; set; }
     public virtual ICollection<CampaignEntryOption> CampaignEntryOptions { get; set; } = new List<CampaignEntryOption>();

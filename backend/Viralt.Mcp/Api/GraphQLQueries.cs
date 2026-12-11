@@ -8,7 +8,9 @@ namespace Viralt.Mcp.Api;
 /// schema hides <c>userId</c>, <c>password</c>, <c>geoCountries</c>, <c>welcomeEmailSubject</c> and
 /// <c>welcomeEmailBody</c> on <c>Campaign</c>, <c>couponCode</c> on <c>Prize</c>, <c>entryValue</c> on
 /// <c>CampaignEntry</c> and <c>email</c>/<c>phone</c>/<c>ipAddress</c>/<c>userAgent</c>/<c>birthday</c>/<c>token</c>
-/// on <c>Client</c>. <c>campaignById</c>/<c>campaignBySlug</c>/<c>clientById</c> return lists (first item
+/// on <c>Client</c>. Feature 014: <c>Campaign.brand</c> is the public brand (name, logo, website, profiles;
+/// <c>contactEmail</c> only when shown) and <c>CampaignEntry.targetUrl</c> comes resolved from the brand
+/// when <c>useBrandProfile</c> is true. <c>campaignById</c>/<c>campaignBySlug</c>/<c>clientById</c> return lists (first item
 /// or none). Offset lists (<c>campaigns</c>, <c>clientsByCampaign</c>) accept at most 50 items per call.
 /// </summary>
 public static class GraphQLQueries
@@ -53,6 +55,18 @@ public static class GraphQLQueries
         tiktokPixelId
         gtmId
         brandId
+        brand {
+          brandId
+          name
+          logoImageUrl
+          websiteUrl
+          contactEmail
+          profiles {
+            network
+            url
+            label
+          }
+        }
         language
         logoImageUrl
         topImageUrl
@@ -77,6 +91,11 @@ public static class GraphQLQueries
         totalEntries
         viewCount
         language
+        brandId
+        brand {
+          brandId
+          name
+        }
         """;
 
     public const string CAMPAIGN_ENTRY_FIELDS = """
@@ -90,6 +109,7 @@ public static class GraphQLQueries
         unlockAfterPoints
         sortOrder
         targetUrl
+        useBrandProfile
         icon
         entryLabel
         instructions

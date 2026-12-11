@@ -48,6 +48,11 @@ export interface DropdownMenuProps {
    * interaction. Use false when the page around stays focusable (axe `aria-hidden-focus`).
    */
   modal?: boolean;
+  /**
+   * Runs before the focus returns to the trigger. Calling `event.preventDefault()` keeps the focus
+   * where the caller put it (e.g. on a field created by the chosen item).
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 const itemClasses = cn(
@@ -57,12 +62,13 @@ const itemClasses = cn(
 
 /** Action menu over Radix DropdownMenu (docs/design/components.md §19). Not for filters: use Select. */
 export const DropdownMenu = ({
-  trigger, items, align = 'end', side = 'bottom', className, modal = true,
+  trigger, items, align = 'end', side = 'bottom', className, modal = true, onCloseAutoFocus,
 }: DropdownMenuProps) => (
   <DropdownPrimitive.Root modal={modal}>
     <DropdownPrimitive.Trigger asChild>{trigger}</DropdownPrimitive.Trigger>
     <DropdownPrimitive.Portal>
       <DropdownPrimitive.Content
+        onCloseAutoFocus={onCloseAutoFocus}
         align={align}
         side={side}
         sideOffset={6}

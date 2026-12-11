@@ -17,8 +17,8 @@ public sealed class ImageTools : ToolBase
     }
 
     [McpServerTool(Name = "image_upload_campaign", Title = "Upload campaign image", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Uploads an image (JPG, PNG, GIF or WEBP, up to 5 MB; the type is detected from the content, SVG is refused) for a campaign logo, cover, " +
-                 "background or prize. Returns { key, url }: save the key in logoImage/topImage/bgImage (campaign_update) or image (prize_create/prize_update). " +
+    [Description("Uploads an image (JPG, PNG, GIF or WEBP, up to 5 MB; the type is detected from the content, SVG is refused) for a brand logo, a campaign cover, " +
+                 "background or a prize. Returns { key, url }: save the key in logoImage (brand_create/brand_update: the logo belongs to the brand), topImage/bgImage (campaign_update) or image (prize_create/prize_update). " +
                  "External image links are not accepted: send the file content.")]
     public Task<CallToolResult> ImageUploadCampaign(
         [Description("File name with extension, e.g. \"cover.png\".")] string fileName,

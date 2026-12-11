@@ -44,6 +44,13 @@ public static class ToolRouteMap
             ["dashboard_get_analytics"] = new[] { ToolRoute.Query("dashboardAnalytics") },
             ["campaign_get_analytics"] = new[] { ToolRoute.Query("campaignAnalytics"), ToolRoute.Query("campaignById") },
 
+            // Brands (feature 014)
+            ["brand_list"] = new[] { ToolRoute.Get(Api.ApiRoutes.BRAND_LIST) },
+            ["brand_get"] = new[] { ToolRoute.Get(Api.ApiRoutes.BRAND_GET) },
+            ["brand_create"] = new[] { ToolRoute.Post(Api.ApiRoutes.BRAND_INSERT) },
+            ["brand_update"] = new[] { ToolRoute.Post(Api.ApiRoutes.BRAND_UPDATE), ToolRoute.Get(Api.ApiRoutes.BRAND_GET) },
+            ["brand_delete"] = new[] { ToolRoute.Delete(Api.ApiRoutes.BRAND_DELETE) },
+
             // Campaigns
             ["campaigns_list"] = new[] { ToolRoute.Query("campaigns") },
             ["campaign_get"] = new[] { ToolRoute.Query("campaignById"), ToolRoute.Query("campaignBySlug") },
@@ -116,7 +123,9 @@ public static class ToolRouteMap
         new ExcludedRoute("*", "api/External", "external verification by key"),
         new ExcludedRoute("*", "api/dev", "development routes"),
         new ExcludedRoute("*", "api/Original", "legacy controller (not compiled)"),
-        new ExcludedRoute("POST", "api/Image/uploadImageUser", "user image utility")
+        new ExcludedRoute("POST", "api/Image/uploadImageUser", "user image utility"),
+        new ExcludedRoute("GET", Api.ApiRoutes.BRAND_NETWORKS,
+            "static catalog of networks (feature 014): included in the descriptions of the brand and entry tools")
     };
 
     /// <summary>Every REST (method, route) pair called by some tool.</summary>

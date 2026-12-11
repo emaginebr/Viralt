@@ -29,6 +29,9 @@ data:
   # Mesmo host do Ingress: o path /mcp vai para o Service viralt-mcp (ingress-stream.yaml).
   Mcp__PublicUrl: https://viralt.site/mcp
 
+  # Limite de marcas por conta (feature 014). Opcional; padrão 10. Não é secret.
+  Brands__MaxPerUser: "10"
+
   # E-mail (MailerSend). O token é secret (VIRALT_MAILERSEND_API_TOKEN).
   MailerSend__FromEmail: noreply@viralt.site
   MailerSend__FromName: Viralt

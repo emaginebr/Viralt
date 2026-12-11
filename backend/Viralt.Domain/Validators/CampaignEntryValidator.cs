@@ -104,8 +104,9 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
             .Equal(0).WithMessage(MANDATORY_WITH_UNLOCK)
             .When(x => x.Mandatory && x.UnlockAfterPoints > 0);
 
-        // Level 1: every link action (VisitPage included) requires an absolute http(s) URL.
-        When(x => EntryActionTypes.IsLink(x.EntryType), () =>
+        // Level 1: every link action (VisitPage included) requires an absolute http(s) URL, unless it
+        // uses the brand profile (feature 014: resolved on read, the brand checks are in CampaignEntryService).
+        When(x => EntryActionTypes.IsLink(x.EntryType) && !x.UseBrandProfile, () =>
         {
             RuleFor(x => x.TargetUrl)
                 .Cascade(CascadeMode.Stop)
@@ -273,10 +274,10 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
             .Equal(false).WithMessage(INSTAGRAM_DAILY_NOT_ALLOWED)
             .When(x => EntryActionTypes.IsInstagram(x.EntryType) && EntryActionTypes.IsOnceOnly(x.EntryType));
 
-        // 2, 52: profile required.
+        // 2, 52: profile required (the brand profile, feature 014, when the campaign has a brand).
         RuleFor(x => x.TargetUrl)
             .Must(url => InstagramUrl.TryNormalizeProfile(url, out _)).WithMessage(INSTAGRAM_PROFILE_INVALID)
-            .When(x => EntryActionTypes.IsInstagramProfile(x.EntryType));
+            .When(x => EntryActionTypes.IsInstagramProfile(x.EntryType) && !x.UseBrandProfile);
 
         // 53–56: post or reel required.
         RuleFor(x => x.TargetUrl)
@@ -300,7 +301,7 @@ public class CampaignEntryValidator : AbstractValidator<CampaignEntryDefinitionI
         When(x => x.EntryType == (int)EntryActionType.InstagramPublishPost, () =>
         {
             RuleFor(x => x.EntryLabel)
-                .Must((dto, label) => !string.IsNullOrWhiteSpace(label) || !string.IsNullOrWhiteSpace(dto.TargetUrl))
+                .Must((dto, label) => !string.IsNullOrWhiteSpace(label) || !string.IsNullOrWhiteSpace(dto.TargetUrl) || dto.UseBrandProfile)
                 .WithMessage(INSTAGRAM_PUBLISH_TARGET_REQUIRED);
 
             RuleFor(x => x.EntryLabel)

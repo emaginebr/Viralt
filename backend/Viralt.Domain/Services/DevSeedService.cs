@@ -3,6 +3,7 @@ using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
 using Viralt.DTO.Auth;
+using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Client;
 using Viralt.Infra.Interfaces.Repository;
@@ -10,7 +11,8 @@ using Viralt.Infra.Interfaces.Repository;
 namespace Viralt.Domain.Services;
 
 /// <summary>
-/// Development seed (T040): demo organizer, a published campaign (slug <c>demo</c>) with 2 prizes
+/// Development seed (T040): demo organizer, the brand "Demo" (website and Instagram, feature 014), a
+/// published campaign (slug <c>demo</c>) of that brand with 2 prizes
 /// and 3 "Visitar página" entry methods (T1 mandatory, T2 daily, T3 unlocked after 4 points),
 /// 3 participants, 1 pending submission and 1 winner. Each part is created only when missing, so
 /// the seed is idempotent; entry methods of older seeds are replaced by the current ones. Only <c>Program --seed</c> calls it, and only in
@@ -22,6 +24,9 @@ public class DevSeedService : IDevSeedService
     public const string DEMO_PASSWORD = "Demo1234!";
     public const string DEMO_NAME = "Organizador Demo";
     public const string DEMO_SLUG = "demo";
+    public const string DEMO_BRAND_NAME = "Demo";
+    public const string DEMO_BRAND_WEBSITE = "https://example.com";
+    public const string DEMO_BRAND_INSTAGRAM = "https://www.instagram.com/viralt/";
 
     private static readonly (string Title, string Description, int Quantity)[] PRIZES =
     {
@@ -29,9 +34,10 @@ public class DevSeedService : IDevSeedService
         ("Vale-presente de R$ 100", "Vale-presente para usar na loja parceira.", 3)
     };
 
+    /// <summary>Url null = the entry uses the brand website (<c>useBrandProfile</c>, feature 014).</summary>
     private static readonly (string Title, int Entries, bool Mandatory, bool Daily, int UnlockAfterPoints, string Url)[] ENTRIES =
     {
-        ("Visite nosso site", 2, true, false, 0, "https://example.com"),
+        ("Visite nosso site", 2, true, false, 0, null),
         ("Confira a novidade do dia", 1, false, true, 0, "https://example.com/novidades"),
         ("Conheça nossa loja", 5, false, false, 4, "https://example.com/loja")
     };
@@ -52,6 +58,7 @@ public class DevSeedService : IDevSeedService
     private readonly IClientService _clientService;
     private readonly ISubmissionService _submissionService;
     private readonly IWinnerService _winnerService;
+    private readonly IBrandService _brandService;
 
     public DevSeedService(
         IAuthService authService,
@@ -62,8 +69,10 @@ public class DevSeedService : IDevSeedService
         ICampaignEntryService campaignEntryService,
         IClientService clientService,
         ISubmissionService submissionService,
-        IWinnerService winnerService)
+        IWinnerService winnerService,
+        IBrandService brandService)
     {
+        _brandService = brandService;
         _authService = authService;
         _userRepository = userRepository;
         _campaignService = campaignService;
@@ -78,7 +87,8 @@ public class DevSeedService : IDevSeedService
     public async Task<DevSeedResult> SeedAsync()
     {
         var userId = await EnsureUserAsync();
-        var campaign = EnsureCampaign(userId);
+        var brandId = EnsureBrand(userId);
+        var campaign = EnsureCampaign(userId, brandId);
         var campaignId = campaign.CampaignId;
 
         var prizes = _prizeService.ListByCampaign(campaignId, userId).ToList();
@@ -219,6 +229,7 @@ public class DevSeedService : IDevSeedService
                 Daily = definition.Daily,
                 UnlockAfterPoints = definition.UnlockAfterPoints,
                 TargetUrl = definition.Url,
+                UseBrandProfile = definition.Url == null,
                 SortOrder = i
             };
 
@@ -229,7 +240,52 @@ public class DevSeedService : IDevSeedService
         }
     }
 
-    private CampaignInfo EnsureCampaign(long userId)
+    /// <summary>
+    /// Brand of the demo campaign: the brand it already has (e.g. created by the Brands migration) or
+    /// the brand "Demo", created when missing. Either way it ends with the website and the Instagram
+    /// profile used by the demo entries.
+    /// </summary>
+    private long EnsureBrand(long userId)
+    {
+        var campaign = _campaignService.GetBySlug(DEMO_SLUG);
+        var brands = _brandService.List(userId).Brands;
+        var brand = campaign?.UserId == userId && campaign.BrandId.HasValue
+            ? brands.FirstOrDefault(b => b.BrandId == campaign.BrandId.Value)
+            : brands.FirstOrDefault(b => b.Name == DEMO_BRAND_NAME);
+
+        if (brand == null)
+        {
+            return _brandService.Insert(new BrandSaveInfo
+            {
+                Name = DEMO_BRAND_NAME,
+                WebsiteUrl = DEMO_BRAND_WEBSITE,
+                Profiles = new List<BrandProfileInfo>
+                {
+                    new() { Network = (int)BrandNetwork.Instagram, Url = DEMO_BRAND_INSTAGRAM }
+                }
+            }, userId).BrandId;
+        }
+
+        var hasInstagram = brand.Profiles.Any(p => p.Network == (int)BrandNetwork.Instagram);
+        if (!string.IsNullOrWhiteSpace(brand.WebsiteUrl) && hasInstagram)
+            return brand.BrandId;
+
+        var profiles = brand.Profiles.ToList();
+        if (!hasInstagram)
+            profiles.Add(new BrandProfileInfo { Network = (int)BrandNetwork.Instagram, Url = DEMO_BRAND_INSTAGRAM });
+        return _brandService.Update(new BrandSaveInfo
+        {
+            BrandId = brand.BrandId,
+            Name = brand.Name,
+            LogoImage = brand.LogoImage,
+            WebsiteUrl = string.IsNullOrWhiteSpace(brand.WebsiteUrl) ? DEMO_BRAND_WEBSITE : brand.WebsiteUrl,
+            ContactEmail = brand.ContactEmail,
+            ShowContactEmail = brand.ShowContactEmail,
+            Profiles = profiles
+        }, userId).BrandId;
+    }
+
+    private CampaignInfo EnsureCampaign(long userId, long brandId)
     {
         var existing = _campaignService.GetBySlug(DEMO_SLUG);
         if (existing != null)
@@ -237,6 +293,13 @@ public class DevSeedService : IDevSeedService
             if (existing.UserId != userId)
                 throw new ConflictException(
                     $"Já existe uma campanha com o slug '{DEMO_SLUG}' de outro organizador; remova-a antes de rodar o seed.");
+            // Campaigns of older seeds may have no brand: a legacy campaign can get one at any time.
+            if (existing.BrandId == null)
+            {
+                var current = _campaignService.GetById(existing.CampaignId, userId);
+                current.BrandId = brandId;
+                existing = _campaignService.Update(current, userId);
+            }
             return existing;
         }
 
@@ -254,7 +317,8 @@ public class DevSeedService : IDevSeedService
             EmailRequired = true,
             WinnerCount = 1,
             EntryType = "1",
-            Language = "pt"
+            Language = "pt",
+            BrandId = brandId
         }, userId);
     }
 }

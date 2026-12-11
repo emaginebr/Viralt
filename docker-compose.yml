@@ -41,6 +41,8 @@ services:
       Recaptcha__SecretKey: ${Recaptcha__SecretKey:-}
       # Endereço público do servidor MCP mostrado na tela "Tokens de acesso" (feature 013)
       Mcp__PublicUrl: ${MCP_PUBLIC_URL:-http://localhost:5100/mcp}
+      # Limite de marcas por conta (feature 014), opcional
+      Brands__MaxPerUser: ${BRANDS_MAX_PER_USER:-10}
     ports:
       - "${API_PORT:-5000}:8080"
     depends_on:

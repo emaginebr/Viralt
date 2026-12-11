@@ -15,6 +15,8 @@ public static class EmailTemplateSamples
     public const string ORGANIZER_NAME = "Marina Costa";
     public const string PARTICIPANT_NAME = "Ana Souza";
     public const string CAMPAIGN_TITLE = "Kit Verão & Praia";
+    /// <summary>Brand of the campaign (feature 014); empty in the alternative sample (legacy campaign without brand).</summary>
+    public const string BRAND_NAME = "Loja Sol & Mar";
     public const string ACCOUNT_CONFIRM_LINK = SITE_URL + "/account/confirm-email?code=Hk3pV9sQ1xL7bT2mW5zR8cN4dF6gJ0aYuE1iO3qP9tS";
     public const string RESET_LINK = SITE_URL + "/account/reset-password?token=Zr8tB2nM6vC1xL4kJ7hG0fD3sA9pQ5wE2rT8yU1iO6";
     public const string FORGOT_LINK = SITE_URL + "/account/recovery-password";
@@ -71,12 +73,14 @@ public static class EmailTemplateSamples
             {
                 ["name"] = PARTICIPANT_NAME,
                 ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["brandName"] = alternative ? string.Empty : BRAND_NAME,
                 ["confirmLink"] = PARTICIPANT_CONFIRM_LINK
             },
             EmailTemplateIds.PARTICIPANT_WELCOME => new Dictionary<string, string>
             {
                 ["name"] = PARTICIPANT_NAME,
                 ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["brandName"] = alternative ? string.Empty : BRAND_NAME,
                 ["subject"] = string.Empty,
                 ["body"] = HtmlText.EncodeWithLineBreaks(bodyText),
                 ["bodyText"] = bodyText,
@@ -87,12 +91,14 @@ public static class EmailTemplateSamples
             {
                 ["inviterName"] = alternative ? string.Empty : PARTICIPANT_NAME,
                 ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["brandName"] = alternative ? string.Empty : BRAND_NAME,
                 ["campaignLink"] = REFERRAL_LINK
             },
             EmailTemplateIds.WINNER_NOTIFICATION => new Dictionary<string, string>
             {
                 ["name"] = PARTICIPANT_NAME,
                 ["campaignTitle"] = CAMPAIGN_TITLE,
+                ["brandName"] = alternative ? string.Empty : BRAND_NAME,
                 ["prizeTitle"] = PRIZE_TITLE
             },
             EmailTemplateIds.ACCESS_TOKEN_EXPIRING => new Dictionary<string, string>

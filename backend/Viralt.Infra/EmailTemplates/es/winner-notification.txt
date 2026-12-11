@@ -1,9 +1,9 @@
 {{#name}}¡Felicidades, {{name}}!{{/name}}{{^name}}¡Felicidades!{{/name}}
 
-Estás entre los ganadores de la campaña {{campaignTitle}}.
+Estás entre los ganadores de la campaña {{campaignTitle}}{{#brandName}}, de {{brandName}}{{/brandName}}.
 
 Tu premio: {{prizeTitle}}
 
-Quien organiza la campaña se pondrá en contacto contigo con los datos de tu inscripción para coordinar la entrega. Revisa tu correo y el teléfono que informaste.
+{{#brandName}}El equipo de {{brandName}}{{/brandName}}{{^brandName}}Quien organiza la campaña{{/brandName}} se pondrá en contacto contigo con los datos de tu inscripción para coordinar la entrega. Revisa tu correo y el teléfono que informaste.
 
 Ni Viralt ni quien organiza la campaña piden pagos, contraseñas ni códigos para liberar un premio. Desconfía de mensajes así.

@@ -60,6 +60,12 @@ vi.mock('../hooks/useAuth', () => {
   };
   return { useAuth: () => auth, default: () => auth };
 });
+// Feature 014: one brand without logo (auto-selected on a new campaign), stable object.
+vi.mock('../hooks/useBrand', async () => {
+  const { createBrandHookMock } = await import('./brandHookMock');
+  const brand = createBrandHookMock();
+  return { useBrand: () => brand, default: () => brand };
+});
 
 const STEPS = ['basic', 'entries', 'prizes', 'login', 'appearance', 'settings', 'review'];
 const OPTIONAL = ['login', 'appearance', 'settings'];
@@ -180,12 +186,17 @@ describe('CampaignBuilderPage image fields', () => {
     mocks.upload.mockReset();
   });
 
-  it('Aparência: the logo is a file upload; there is no image URL field', async () => {
+  it('Aparência: the cover is a file upload, the logo comes from the brand; no image URL field', async () => {
     const user = userEvent.setup();
     const { container } = renderBuilder();
     await goTo(user, 'appearance');
 
-    expect(screen.getByLabelText('campaignBuilder.appearance.logo')).toHaveAttribute('type', 'file');
+    expect(screen.getByLabelText('campaignBuilder.appearance.cover')).toHaveAttribute('type', 'file');
+    // Feature 014 (brands.md §7): read-only logo of the brand, edited in the brand (new tab).
+    expect(screen.queryByLabelText('campaignBuilder.appearance.logo')).not.toBeInTheDocument();
+    expect(screen.getByText('campaignBuilder.appearance.brandLogoMissing')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /campaignBuilder\.appearance\.brandLogoAdd/ }))
+      .toHaveAttribute('href', '/brands/1?from=builder');
     expect(container.querySelectorAll('input[type="url"]')).toHaveLength(0);
   });
 
@@ -207,8 +218,8 @@ describe('CampaignBuilderPage image fields', () => {
     await goTo(user, 'appearance');
 
     await user.upload(
-      screen.getByLabelText('campaignBuilder.appearance.logo'),
-      new File(['png'], 'logo.png', { type: 'image/png' }),
+      screen.getByLabelText('campaignBuilder.appearance.cover'),
+      new File(['png'], 'cover.png', { type: 'image/png' }),
     );
     expect(mocks.upload).toHaveBeenCalledTimes(1);
 
@@ -230,7 +241,7 @@ describe('CampaignBuilderPage image fields', () => {
 
     await user.click(screen.getByRole('button', { name: 'campaignBuilder.nextStep' }));
     expect(selectedStep()).toBe('review');
-    // The review shows a thumbnail of the uploaded logo instead of the link text (FR-011).
+    // The review shows a thumbnail of the uploaded cover instead of the link text (FR-011).
     expect(screen.getByRole('img', { name: 'imageUpload.thumbAlt' })).toHaveAttribute('src', URL_OK);
   });
 });
@@ -262,16 +273,17 @@ describe('getReviewPendings', () => {
   };
   const prize: PrizeFormItem = { key: 1, title: 'Café', description: '', image: null, quantity: 1, prizeType: 0, couponCode: '', sortOrder: 1 };
 
-  it('blocks on empty title, no task, invalid task and (draw only) no prize', () => {
+  it('blocks on no brand, empty title, no task, invalid task and (draw only) no prize', () => {
     expect(getReviewPendings({ basic: DEFAULT_BASIC, entryItems: [], prizeItems: [] }).map((p) => p.key))
-      .toEqual(['title', 'entriesMissing', 'prizesMissing']);
+      .toEqual(['brand', 'title', 'entriesMissing', 'prizesMissing']);
     expect(getReviewPendings({
-      basic: { ...DEFAULT_BASIC, title: 'Café' },
+      basic: { ...DEFAULT_BASIC, brandId: 1, title: 'Café' },
       entryItems: [{ ...visitPage, targetUrl: 'nope' }],
       prizeItems: [prize],
     }).map((p) => p.key)).toEqual(['entriesInvalid']);
     // Leaderboard (2) does not need a prize.
-    expect(getReviewPendings({ basic: { ...DEFAULT_BASIC, title: 'Café', entryType: 2 }, entryItems: [visitPage], prizeItems: [] }))
-      .toEqual([]);
+    expect(getReviewPendings({
+      basic: { ...DEFAULT_BASIC, brandId: 1, title: 'Café', entryType: 2 }, entryItems: [visitPage], prizeItems: [],
+    })).toEqual([]);
   });
 });

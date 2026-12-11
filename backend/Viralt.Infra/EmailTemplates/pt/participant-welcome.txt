@@ -1,13 +1,13 @@
 {{#name}}Inscrição feita, {{name}}!{{/name}}{{^name}}Inscrição feita!{{/name}}
 
-Você está participando de {{campaignTitle}}.
+Você está participando de {{campaignTitle}}{{#brandName}}, de {{brandName}}{{/brandName}}.
 {{#confirmLink}}
 CONFIRME SEU E-MAIL PARA COMEÇAR A GANHAR PONTOS
 Esta campanha só conta pontos de quem confirmou o e-mail. Abra o link abaixo:
 {{confirmLink}}
 O link vale por 24 horas e só pode ser usado uma vez.
 {{/confirmLink}}
-Mensagem de quem organiza a campanha:
+{{#brandName}}Mensagem de {{brandName}}{{/brandName}}{{^brandName}}Mensagem de quem organiza a campanha{{/brandName}}:
 {{bodyText}}
 
 Seu link de indicação

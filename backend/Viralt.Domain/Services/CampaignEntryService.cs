@@ -4,6 +4,7 @@ using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 
@@ -20,19 +21,46 @@ public class CampaignEntryService : ICampaignEntryService
     /// <summary>Only one invite-by-e-mail entry per campaign (<see cref="EntryCompletionCodes.DUPLICATE_INVITE_ENTRY"/>).</summary>
     public const string DUPLICATE_INVITE_ENTRY = "entryType: a campanha já tem uma tarefa de convite por e-mail";
 
+    // Feature 014 (research R3): brand profile × content link.
+    public const string MSG_BRAND_PROFILE_MISSING = "A marca da campanha não tem perfil de {0}. Cadastre o perfil na marca para usar esta tarefa.";
+    public const string MSG_BRAND_WEBSITE_MISSING = "A marca da campanha não tem site cadastrado. Cadastre o site na marca para usar esta tarefa.";
+    public const string MSG_URL_NOT_FROM_BRAND = "O link precisa ser do site ou de um perfil/link cadastrado na marca da campanha.";
+    public const string URL_NOT_FROM_BRAND_ERROR = "targetUrl: o link não pertence à marca da campanha";
+
     private readonly ICampaignEntryRepository<CampaignEntry> _repository;
     private readonly ICampaignRepository<Campaign> _campaignRepository;
     private readonly IValidator<CampaignEntryDefinitionInfo> _validator;
+    private readonly IBrandRepository<Brand> _brandRepository;
 
+    /// <param name="brandRepository">
+    /// Brand of the campaign (feature 014). Without it (or for a legacy campaign without brand) the
+    /// entries keep the rules of before the brands: own <c>targetUrl</c>, no brand checks.
+    /// </param>
     public CampaignEntryService(
         ICampaignEntryRepository<CampaignEntry> repository,
         ICampaignRepository<Campaign> campaignRepository,
-        IValidator<CampaignEntryDefinitionInfo> validator)
+        IValidator<CampaignEntryDefinitionInfo> validator,
+        IBrandRepository<Brand> brandRepository = null)
     {
         _repository = repository;
         _campaignRepository = campaignRepository;
         _validator = validator;
+        _brandRepository = brandRepository;
     }
+
+    /// <summary>400 <c>BRAND_PROFILE_MISSING</c> naming the network (or the website, VisitPage) the brand lacks.</summary>
+    public static BrandProfileMissingException ProfileMissing(int entryType)
+    {
+        var network = BrandNetworks.NetworkForEntryType(entryType);
+        var message = network.HasValue
+            ? string.Format(MSG_BRAND_PROFILE_MISSING, BrandNetworks.NameOf((int)network.Value))
+            : MSG_BRAND_WEBSITE_MISSING;
+        return new BrandProfileMissingException(message, network.HasValue ? (int)network.Value : null);
+    }
+
+    /// <summary>400 <c>URL_NOT_FROM_BRAND</c>: content link outside the brand website, profiles and extra links.</summary>
+    public static DomainValidationException UrlNotFromBrand() =>
+        new(MSG_URL_NOT_FROM_BRAND, new[] { URL_NOT_FROM_BRAND_ERROR }, BrandCodes.URL_NOT_FROM_BRAND);
 
     public CampaignEntryDefinitionInfo Insert(CampaignEntryDefinitionInfo dto, long userId)
     {
@@ -40,11 +68,12 @@ public class CampaignEntryService : ICampaignEntryService
         var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
         // A new entry has no id yet (also keeps the single refer-a-friend check honest).
         dto.EntryId = 0;
-        Validate(dto, campaign);
+        var brand = LoadBrand(campaign);
+        Validate(dto, campaign, brand);
 
         var model = WithDefaultIcon(MapToModel(dto));
         model.EntryId = 0;
-        return MapToDto(_repository.Insert(model));
+        return MapToDto(_repository.Insert(model), brand);
     }
 
     public CampaignEntryDefinitionInfo Update(CampaignEntryDefinitionInfo dto, long userId)
@@ -52,9 +81,13 @@ public class CampaignEntryService : ICampaignEntryService
         GetOwnedEntry(dto.EntryId, userId);
         // The target campaign must be owned as well (an entry cannot be moved to another organizer).
         var campaign = _campaignRepository.GetOwnedCampaign(dto.CampaignId, userId);
-        Validate(dto, campaign);
-        return MapToDto(_repository.Update(WithDefaultIcon(MapToModel(dto))));
+        var brand = LoadBrand(campaign);
+        Validate(dto, campaign, brand);
+        return MapToDto(_repository.Update(WithDefaultIcon(MapToModel(dto))), brand);
     }
+
+    private Brand LoadBrand(Campaign campaign) =>
+        campaign?.BrandId is long brandId && _brandRepository != null ? _brandRepository.GetById(brandId) : null;
 
     private static CampaignEntry WithDefaultIcon(CampaignEntry model)
     {
@@ -69,13 +102,14 @@ public class CampaignEntryService : ICampaignEntryService
     /// (AddToCalendar end, single refer-a-friend entry). HTTP 400 on failure. <c>entryValue</c> is
     /// not trimmed: a secret code with surrounding spaces is refused by the validator.
     /// </summary>
-    private void Validate(CampaignEntryDefinitionInfo dto, Campaign campaign)
+    private void Validate(CampaignEntryDefinitionInfo dto, Campaign campaign, Brand brand)
     {
         dto.Title = dto.Title?.Trim();
         dto.TargetUrl = NullIfBlank(dto.TargetUrl);
         dto.EntryLabel = NullIfBlank(dto.EntryLabel);
         dto.Instructions = NullIfBlank(dto.Instructions);
         NormalizeLevel3Fields(dto);
+        NormalizeBrandProfile(dto, campaign);
         NormalizeInstagramFields(dto);
 
         var errors = _validator.Validate(dto).Errors.Select(e => e.ErrorMessage).ToList();
@@ -90,6 +124,52 @@ public class CampaignEntryService : ICampaignEntryService
 
         if (errors.Count > 0)
             throw new DomainValidationException(INVALID_ENTRY, errors.Distinct());
+
+        EnsureBelongsToBrand(dto, campaign, brand);
+    }
+
+    /// <summary>
+    /// Feature 014 (research R3): in a campaign with a brand, Instagram follow / visit profile (2, 52)
+    /// always use the brand profile; <c>useBrandProfile</c> is kept only for the types that can use it
+    /// (<see cref="BrandUrlRules.CanUseBrandProfile"/>) and then the own <c>targetUrl</c> is dropped
+    /// (resolved on read). Legacy campaigns without brand keep the previous rules.
+    /// </summary>
+    private static void NormalizeBrandProfile(CampaignEntryDefinitionInfo dto, Campaign campaign)
+    {
+        if (campaign?.BrandId == null)
+        {
+            dto.UseBrandProfile = false;
+            return;
+        }
+
+        if (BrandNetworks.ProfileOnlyTypes.Contains((EntryActionType)dto.EntryType))
+            dto.UseBrandProfile = true;
+        else if (!BrandUrlRules.CanUseBrandProfile(dto.EntryType))
+            dto.UseBrandProfile = false;
+
+        if (dto.UseBrandProfile)
+            dto.TargetUrl = null;
+    }
+
+    /// <summary>
+    /// Brand checks after the field validation (FR-014/FR-015): a brand profile in use must exist
+    /// (400 <c>BRAND_PROFILE_MISSING</c>); an own link (any type that takes one) must belong to the
+    /// brand (400 <c>URL_NOT_FROM_BRAND</c>). Skipped for legacy campaigns without brand.
+    /// </summary>
+    private static void EnsureBelongsToBrand(CampaignEntryDefinitionInfo dto, Campaign campaign, Brand brand)
+    {
+        if (campaign?.BrandId == null)
+            return;
+
+        if (dto.UseBrandProfile)
+        {
+            if (BrandUrlRules.ResolveProfileUrl(dto.EntryType, brand) == null)
+                throw ProfileMissing(dto.EntryType);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.TargetUrl) && !BrandUrlRules.BelongsToBrand(dto.EntryType, dto.TargetUrl, brand))
+            throw UrlNotFromBrand();
     }
 
     /// <summary>
@@ -176,7 +256,8 @@ public class CampaignEntryService : ICampaignEntryService
     /// </summary>
     public List<CampaignEntryDefinitionInfo> ListByCampaign(long campaignId, long userId)
     {
-        _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        var campaign = _campaignRepository.GetOwnedCampaign(campaignId, userId);
+        var brand = LoadBrand(campaign);
 
         // Feature 011 (research R9): approved / pending / rejected per entry, one grouped query.
         var counts = _repository.CountCompletionsByStatus(campaignId)
@@ -195,7 +276,7 @@ public class CampaignEntryService : ICampaignEntryService
             .ThenBy(e => e.EntryId)
             .Select(e =>
             {
-                var dto = MapToDto(e);
+                var dto = MapToDto(e, brand);
                 dto.Stats = stats.TryGetValue(e.EntryId, out var entryStats) ? entryStats : new EntryStatsInfo();
                 return dto;
             })
@@ -230,7 +311,8 @@ public class CampaignEntryService : ICampaignEntryService
         return entry;
     }
 
-    private static CampaignEntryDefinitionInfo MapToDto(CampaignEntry model)
+    /// <summary>Organizer DTO; <c>targetUrl</c> resolved from <paramref name="brand"/> when the entry uses the brand profile.</summary>
+    private static CampaignEntryDefinitionInfo MapToDto(CampaignEntry model, Brand brand)
     {
         if (model == null) return null;
         return new CampaignEntryDefinitionInfo
@@ -249,7 +331,8 @@ public class CampaignEntryService : ICampaignEntryService
             Icon = model.Icon,
             Instructions = model.Instructions,
             RequireVerification = model.RequireVerification,
-            TargetUrl = model.TargetUrl,
+            TargetUrl = BrandUrlRules.ResolveTargetUrl(model.EntryType, model.UseBrandProfile, model.TargetUrl, brand),
+            UseBrandProfile = model.UseBrandProfile,
             ExternalProvider = model.ExternalProvider,
             ExternalEntryId = model.ExternalEntryId,
             EventStartAt = model.EventStartAt,
@@ -277,7 +360,8 @@ public class CampaignEntryService : ICampaignEntryService
         Icon = dto.Icon,
         Instructions = dto.Instructions,
         RequireVerification = dto.RequireVerification,
-        TargetUrl = dto.TargetUrl,
+        TargetUrl = dto.UseBrandProfile ? null : dto.TargetUrl,
+        UseBrandProfile = dto.UseBrandProfile,
         ExternalProvider = dto.ExternalProvider,
         ExternalEntryId = dto.ExternalEntryId,
         EventStartAt = dto.EventStartAt.HasValue ? DbClock.ToDb(dto.EventStartAt.Value) : null,

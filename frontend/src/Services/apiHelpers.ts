@@ -141,6 +141,11 @@ export class ApiError extends Error {
    * body `retryAfterSeconds` or the `Retry-After` header; null when the answer has none.
    */
   readonly retryAfterSeconds: number | null;
+  /**
+   * Network of a brand refusal (feature 014: `BRAND_PROFILE_MISSING` carries the network whose
+   * profile is missing; null when the brand website is missing or the body has none).
+   */
+  readonly network: number | null;
 
   constructor(
     status: number,
@@ -148,6 +153,7 @@ export class ApiError extends Error {
     erros: string[] | null = null,
     code: string | null = null,
     retryAfterSeconds: number | null = null,
+    network: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -155,8 +161,13 @@ export class ApiError extends Error {
     this.erros = erros;
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.network = network;
   }
 }
+
+/** `network` of an error body: a positive integer, or null. */
+export const toErrorNetwork = (value: unknown): number | null =>
+  (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null);
 
 /** Positive whole seconds, or null. */
 const toRetrySeconds = (value: unknown): number | null => {
@@ -187,13 +198,20 @@ export const readApiError = async (response: Response): Promise<ApiError> => {
   const headerRetry = retryAfterHeader(response);
   if (text) {
     try {
-      const body = JSON.parse(text) as Partial<StatusResult> & { code?: unknown; retryAfterSeconds?: unknown };
+      const body = JSON.parse(text) as Partial<StatusResult> & { code?: unknown; retryAfterSeconds?: unknown; network?: unknown };
       if (body && typeof body === 'object' && (body.mensagem || body.erros || typeof body.code === 'string')) {
         const erros = Array.isArray(body.erros) ? body.erros : null;
         const code = typeof body.code === 'string' && body.code ? body.code : null;
         const message = body.mensagem || (erros && erros.length > 0 ? erros.join(' ') : '');
         const retry = toRetrySeconds(body.retryAfterSeconds) ?? headerRetry;
-        return new ApiError(response.status, message || response.statusText || 'Request failed', erros, code, retry);
+        return new ApiError(
+          response.status,
+          message || response.statusText || 'Request failed',
+          erros,
+          code,
+          retry,
+          toErrorNetwork(body.network),
+        );
       }
     } catch {
       /* plain-text body */

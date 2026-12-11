@@ -1,6 +1,6 @@
 Você recebeu um convite!
 
-{{#inviterName}}{{inviterName}} convidou você para participar da campanha {{campaignTitle}}, feita com o Viralt.{{/inviterName}}{{^inviterName}}Um participante convidou você para a campanha {{campaignTitle}}, feita com o Viralt.{{/inviterName}}
+{{#inviterName}}{{inviterName}} convidou você para participar da campanha {{campaignTitle}}{{#brandName}}, de {{brandName}}{{/brandName}}, feita com o Viralt.{{/inviterName}}{{^inviterName}}Um participante convidou você para a campanha {{campaignTitle}}{{#brandName}}, de {{brandName}}{{/brandName}}, feita com o Viralt.{{/inviterName}}
 
 Para participar, abra a campanha e faça sua inscrição. Link da campanha:
 {{campaignLink}}

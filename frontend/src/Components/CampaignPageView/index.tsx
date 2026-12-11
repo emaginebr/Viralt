@@ -28,6 +28,8 @@ import TaskList, { type TaskCardProps, type TaskListHandle } from './TaskList';
 import StickyBar from './StickyBar';
 import ClosedNotice from './ClosedNotice';
 import WinnerList from './WinnerList';
+import BrandPublicCard from './BrandPublicCard';
+import { hasBrandPublicDetails } from '../../Services/brandTarget';
 import { assignRef, focusFirstField, scrollAndFocus } from './pageFocus';
 
 export type CampaignPageViewMode = 'live' | 'preview';
@@ -216,7 +218,9 @@ const CampaignPageView = ({
   const totalUnits = prizes.reduce((sum, prize) => sum + (prize.quantity || 0), 0);
   // Ended campaign with a draw: the winners take the place of the ranking (§7). Never in preview.
   const showsWinners = !isPreview && closed && winners.length > 0;
-  const hasAside = prizes.length > 0 || leaderboard.length > 0 || showsWinners || !!campaign.termsUrl;
+  // Feature 014: "Quem promove" (brands.md §10.2), when the brand has public data.
+  const showsBrand = hasBrandPublicDetails(campaign.brand);
+  const hasAside = prizes.length > 0 || leaderboard.length > 0 || showsWinners || showsBrand || !!campaign.termsUrl;
 
   const cardCampaign = {
     title: campaign.title,
@@ -455,6 +459,14 @@ const CampaignPageView = ({
                   listId={id('lb-list')}
                 />
               </section>
+            )}
+
+            {showsBrand && (
+              <BrandPublicCard
+                brand={campaign.brand}
+                idPrefix={id('aside')}
+                className={hasBg ? 'shadow-md' : 'shadow-sm'}
+              />
             )}
 
             {campaign.termsUrl && (

@@ -13,6 +13,11 @@ public class CampaignPublicType : ObjectType<Campaign>
         descriptor.Ignore(c => c.WelcomeEmailBody);
         descriptor.Ignore(c => c.WelcomeEmailSubject);
         descriptor.Ignore(c => c.UserId);
+        // Feature 014 (research R8): the raw navigation would expose the owner, slug, custom domain and
+        // contact e-mail of the brand; "brand" comes from CampaignBrandExtension (public fields only).
+        descriptor.Ignore(c => c.Brand);
+        // Always projected: brand and logoImageUrl (brand logo fallback) resolve from it.
+        descriptor.Field(c => c.BrandId).IsProjected(true);
 
         // Always projected: logoImageUrl/topImageUrl/bgImageUrl (CampaignImageExtension) resolve
         // from these columns even when the raw fields are not selected.
