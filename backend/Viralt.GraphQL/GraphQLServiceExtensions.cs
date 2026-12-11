@@ -7,6 +7,12 @@ namespace Viralt.GraphQL;
 
 public static class GraphQLServiceExtensions
 {
+    /// <summary>Maximum field cost of an operation (HotChocolate default: 1000).</summary>
+    public const double MaxFieldCost = 5000;
+
+    /// <summary>Maximum type cost of an operation (HotChocolate default: 1000).</summary>
+    public const double MaxTypeCost = 5000;
+
     public static IServiceCollection AddViraltGraphQL(this IServiceCollection services)
     {
         services
@@ -37,6 +43,15 @@ public static class GraphQLServiceExtensions
                 opt.MaxPageSize = 50;
                 opt.DefaultPageSize = 10;
                 opt.IncludeTotalCount = true;
+            })
+            // Cost analysis (HC0047): the defaults (1000/1000) are exceeded by the real panel list
+            // (campaigns take 50 with brand + profiles ≈ 1071). The panel and public queries stay
+            // well below these limits (see Viralt.Tests/GraphQL/GraphQLCostTests).
+            .ModifyCostOptions(o =>
+            {
+                o.MaxFieldCost = MaxFieldCost;
+                o.MaxTypeCost = MaxTypeCost;
+                o.EnforceCostLimits = true;
             })
             .AddFiltering()
             .AddSorting()

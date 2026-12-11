@@ -169,6 +169,50 @@ describe('campaignService', () => {
     expect(result.totalCount).toBe(12);
   });
 
+  it('list asks only the brand summary (no profiles) and the fields the list page uses (HC0047)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      data: {
+        campaigns: {
+          items: [{
+            campaignId: 1, title: 'A', slug: 'a', status: 2, entryType: 1, startTime: null, endTime: '2026-12-31T00:00:00',
+            isPublished: true, totalEntries: 7, totalParticipants: 3, brandId: 4,
+            brand: { brandId: 4, name: 'Pontua', logoImageUrl: null },
+          }],
+          totalCount: 1,
+        },
+      },
+    }));
+
+    const result = await campaignService.list(50);
+
+    const body = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(body.query).toMatch(/brand\s*\{\s*brandId\s+name\s+logoImageUrl\s*\}/);
+    for (const field of ['profiles', 'network', 'websiteUrl', 'contactEmail', 'customCss', 'description', 'campaignEntries']) {
+      expect(body.query).not.toMatch(new RegExp(`\\b${field}\\b`));
+    }
+    for (const field of HIDDEN_FIELDS) expect(body.query).not.toMatch(new RegExp(`\\b${field}\\b`));
+    for (const field of ['campaignId', 'title', 'slug', 'status', 'entryType', 'endTime', 'totalEntries', 'totalParticipants']) {
+      expect(body.query).toMatch(new RegExp(`\\b${field}\\b`));
+    }
+
+    const [campaign] = result.campaigns;
+    expect(campaign.brand).toEqual({ brandId: 4, name: 'Pontua', logoImageUrl: null });
+    expect(campaign.brand).not.toHaveProperty('profiles');
+    expect(campaign.totalParticipants).toBe(3);
+    expect(campaign.description).toBe('');
+  });
+
+  it('getById keeps the full brand (profiles, site, e-mail)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ data: { campaignById: [] } }));
+
+    await campaignService.getById(5);
+
+    const body = JSON.parse(lastCall().init.body as string) as GraphQLBody;
+    expect(body.query).toMatch(/profiles\s*\{\s*network\s+url\s+label\s*\}/);
+    expect(body.query).toMatch(/\bwebsiteUrl\b/);
+    expect(body.query).toMatch(/\bcontactEmail\b/);
+  });
+
   it('insert sends entryType as a string and unwraps the CampaignInfo DTO', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ ...insertData(), campaignId: 10, entryType: '2', slug: 'summer' }));
 
