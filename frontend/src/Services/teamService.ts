@@ -6,6 +6,8 @@ import type {
   InvitePreviewResult,
   Membership,
   MembershipListResult,
+  PendingInviteListResult,
+  PendingTeamInvite,
   TeamBrand,
   TeamGetResult,
   TeamInvite,
@@ -63,6 +65,10 @@ interface PreviewBody extends StatusBody {
 interface AcceptBody extends StatusBody {
   ownerUserId?: number;
   ownerName?: string | null;
+}
+
+interface PendingBody extends StatusBody {
+  invites?: Array<Partial<PendingTeamInvite>> | null;
 }
 
 /** Invite as sent by the API: `kind`/`status` may come as names or as the numeric enum. */
@@ -135,6 +141,17 @@ export const toMembership = (value: Partial<Membership> | null | undefined): Mem
     ownerName: value.ownerName ?? '',
     joinedAt: value.joinedAt ?? '',
     writeBrandIds: toIds(value.writeBrandIds),
+  };
+};
+
+export const toPendingInvite = (value: Partial<PendingTeamInvite> | null | undefined): PendingTeamInvite | null => {
+  if (!value || typeof value.inviteId !== 'number' || value.inviteId <= 0) return null;
+  return {
+    inviteId: value.inviteId,
+    ownerUserId: typeof value.ownerUserId === 'number' ? value.ownerUserId : 0,
+    ownerName: value.ownerName ?? '',
+    expiresAt: value.expiresAt ?? '',
+    createdAt: value.createdAt ?? '',
   };
 };
 
@@ -258,6 +275,26 @@ class TeamService {
     const response = await fetch(`${INVITE_BASE}/accept`, {
       method: 'POST', headers: getHeaders(true), body: JSON.stringify({ token }),
     });
+    const body = await this.handleResponse<AcceptBody | null>(response);
+    const ownerUserId = typeof body?.ownerUserId === 'number' ? body.ownerUserId : 0;
+    return { ...status(body, ownerUserId > 0), ownerUserId, ownerName: body?.ownerName ?? '' };
+  }
+
+  /** E-mail invites pending for the account e-mail (`GET api/TeamInvite/pending`). */
+  async listPendingInvites(): Promise<PendingInviteListResult> {
+    const response = await fetch(`${INVITE_BASE}/pending`, { headers: getHeaders(true) });
+    const body = await this.handleResponse<PendingBody | null>(response);
+    const list = body?.invites;
+    const raw: Array<Partial<PendingTeamInvite>> = Array.isArray(list) ? list : [];
+    return { ...status(body), invites: raw.map(toPendingInvite).filter(notNull) };
+  }
+
+  /**
+   * Accepts a pending e-mail invite by id (`POST api/TeamInvite/accept-pending/{inviteId}`); same
+   * refusal codes as `acceptInvite` (`INVITE_INVALID`, `ALREADY_MEMBER`, `TEAM_FULL`…).
+   */
+  async acceptPendingInvite(inviteId: number): Promise<InviteAcceptResult> {
+    const response = await fetch(`${INVITE_BASE}/accept-pending/${inviteId}`, { method: 'POST', headers: getHeaders(true) });
     const body = await this.handleResponse<AcceptBody | null>(response);
     const ownerUserId = typeof body?.ownerUserId === 'number' ? body.ownerUserId : 0;
     return { ...status(body, ownerUserId > 0), ownerUserId, ownerName: body?.ownerName ?? '' };

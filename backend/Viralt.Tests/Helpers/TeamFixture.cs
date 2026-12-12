@@ -74,6 +74,14 @@ public sealed class TeamFixture
             .Returns((long owner, DateTime since) => Invites
                 .Where(i => i.OwnerUserId == owner && i.Status == (int)TeamInviteStatus.Pending && i.ExpiresAt >= since)
                 .OrderByDescending(i => i.CreatedAt).ToList());
+        // Same filter as TeamInviteRepository.ListPendingForEmail (covered by TeamInviteRepositoryTests).
+        InviteRepository.Setup(r => r.ListPendingForEmail(It.IsAny<string>(), It.IsAny<DateTime>()))
+            .Returns((string email, DateTime now) => Invites
+                .Where(i => i.Kind == (int)TeamInviteKind.Email && i.Status == (int)TeamInviteStatus.Pending
+                            && i.Email == email && i.ExpiresAt > now)
+                .OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.TeamInviteId)
+                .Select(i => { i.Owner = Users.GetValueOrDefault(i.OwnerUserId); return i; })
+                .ToList());
 
         MemberRepository.Setup(r => r.Insert(It.IsAny<TeamMember>()))
             .Returns((TeamMember m) => { m.TeamMemberId = ++_nextMemberId; Members.Add(m); return m; });

@@ -1,5 +1,6 @@
 import { createContext, useState, useCallback, type PropsWithChildren } from 'react';
 import { teamService } from '../Services/teamService';
+import { ApiError } from '../Services/apiHelpers';
 import {
   TEAM_DEFAULT_MAX_MEMBERS,
   type InviteAcceptResult,
@@ -8,6 +9,7 @@ import {
   type InvitePreviewResult,
   type Membership,
   type MembershipListResult,
+  type PendingTeamInvite,
   type TeamBrand,
   type TeamGetResult,
   type TeamInvite,
@@ -31,6 +33,9 @@ interface TeamContextType {
   // State — teams the user is a member of
   memberships: Membership[];
   membershipsLoaded: boolean;
+  // State — e-mail invites pending for the account e-mail (panel notice)
+  pendingInvites: PendingTeamInvite[];
+  pendingInvitesLoaded: boolean;
   loading: boolean;
   error: string | null;
   // API Methods (return the API result; errors are thrown as ApiError with `code`)
@@ -45,11 +50,19 @@ interface TeamContextType {
   /** Anonymous: does not touch the context error state. */
   getInvitePreview: (token: string) => Promise<InvitePreviewResult>;
   acceptInvite: (token: string) => Promise<InviteAcceptResult>;
+  /** Accepts a pending e-mail invite by id (same refusal codes as `acceptInvite`). */
+  acceptPendingInvite: (inviteId: number) => Promise<InviteAcceptResult>;
   // State Management
   loadTeam: () => Promise<void>;
   loadMemberships: () => Promise<void>;
+  /** Never throws and never sets `error` (an empty list on failure). */
+  loadPendingInvites: () => Promise<void>;
+  dismissPendingInvite: (inviteId: number) => void;
   clearError: () => void;
 }
+
+/** Refusals of `accept-pending` after which the invite can never be accepted. */
+const FINAL_PENDING_CODES = new Set<string>(['INVITE_INVALID', 'ALREADY_MEMBER', 'CANNOT_JOIN_OWN_TEAM', 'INVITE_EMAIL_MISMATCH']);
 
 export const TeamContext = createContext<TeamContextType | undefined>(undefined);
 
@@ -62,6 +75,8 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
   const [loaded, setLoaded] = useState<boolean>(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [membershipsLoaded, setMembershipsLoaded] = useState<boolean>(false);
+  const [pendingInvites, setPendingInvites] = useState<PendingTeamInvite[]>([]);
+  const [pendingInvitesLoaded, setPendingInvitesLoaded] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -186,7 +201,30 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
     } catch (err) { return handleError(err); }
   }, []);
 
+  const acceptPendingInvite = useCallback(async (inviteId: number): Promise<InviteAcceptResult> => {
+    try {
+      setError(null);
+      const result = await teamService.acceptPendingInvite(inviteId);
+      if (result.sucesso) {
+        setPendingInvites((prev) => prev.filter((item) => item.inviteId !== inviteId));
+        setMembershipsLoaded(false);
+      }
+      return result;
+    } catch (err) {
+      // Refusals that will never succeed leave the list (TEAM_FULL may change later).
+      if (err instanceof ApiError && err.code && FINAL_PENDING_CODES.has(err.code)) {
+        setPendingInvites((prev) => prev.filter((item) => item.inviteId !== inviteId));
+      }
+      return handleError(err);
+    }
+  }, []);
+
   // --- State Management ---
+
+  /** Hides one pending invite in this provider (the panel notice "Agora não"). */
+  const dismissPendingInvite = useCallback((inviteId: number): void => {
+    setPendingInvites((prev) => prev.filter((item) => item.inviteId !== inviteId));
+  }, []);
 
   const loadTeam = useCallback(async (): Promise<void> => {
     try {
@@ -211,13 +249,29 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
     finally { setLoading(false); }
   }, []);
 
+  /**
+   * Pending e-mail invites of the account (panel notice). Failures never reach `error` nor throw:
+   * the notice is optional and must not break the panel.
+   */
+  const loadPendingInvites = useCallback(async (): Promise<void> => {
+    try {
+      const result = await teamService.listPendingInvites();
+      setPendingInvites(result.sucesso ? result.invites : []);
+    } catch {
+      setPendingInvites([]);
+    } finally {
+      setPendingInvitesLoaded(true);
+    }
+  }, []);
+
   const clearError = useCallback(() => { setError(null); }, []);
 
   const value: TeamContextType = {
-    members, invites, brands, maxMembers, count, loaded, memberships, membershipsLoaded, loading, error,
+    members, invites, brands, maxMembers, count, loaded, memberships, membershipsLoaded, pendingInvites,
+    pendingInvitesLoaded, loading, error,
     getTeam, inviteEmail, inviteLink, revokeInvite, removeMember, setPermissions, listMemberships, leave,
-    getInvitePreview, acceptInvite,
-    loadTeam, loadMemberships, clearError,
+    getInvitePreview, acceptInvite, acceptPendingInvite,
+    loadTeam, loadMemberships, loadPendingInvites, dismissPendingInvite, clearError,
   };
 
   return <TeamContext.Provider value={value}>{children}</TeamContext.Provider>;

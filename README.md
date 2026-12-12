@@ -363,6 +363,8 @@ As demais rotas autenticadas (marcas, campanhas, ações, campos, prêmios, ganh
 | POST | `/api/Team/leave/{ownerUserId}` | Sai de um time | Sim |
 | GET | `/api/TeamInvite/{token}` | Prévia do convite (dono, tipo, situação) | Não |
 | POST | `/api/TeamInvite/accept` | Aceita o convite (`INVITE_INVALID`, `INVITE_EMAIL_MISMATCH`, `CANNOT_JOIN_OWN_TEAM`) | Sessão do painel |
+| GET | `/api/TeamInvite/pending` | Convites por e-mail pendentes para o e-mail da conta | Sim |
+| POST | `/api/TeamInvite/accept-pending/{inviteId}` | Aceita um convite pendente (mesmas regras do `accept`; `404` `INVITE_INVALID` se não for do e-mail da conta) | Sessão do painel |
 
 Detalhes e matriz de acesso em [`docs/TIMES.pt-BR.md`](docs/TIMES.pt-BR.md).
 

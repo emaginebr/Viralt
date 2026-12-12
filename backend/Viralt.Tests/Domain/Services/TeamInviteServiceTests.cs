@@ -1,3 +1,4 @@
+using Moq;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
@@ -520,6 +521,211 @@ public class TeamInviteServiceTests
 
         Assert.Equal(new[] { Owner, Bruno }, _f.Members.Where(m => m.MemberUserId == Ana).Select(m => m.OwnerUserId));
     }
+
+    // ---------- pending invites of the invited person (GET api/TeamInvite/pending) ----------
+
+    private long LastInviteId => _f.Invites[^1].TeamInviteId;
+
+    [Fact]
+    public async Task ListPending_ShouldListTheEmailInvitesOfTheUser_IgnoringCase_NewestFirst()
+    {
+        _f.Users[Ana].Email = "  Ana@Example.COM ";
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", configure: i => i.CreatedAt = _f.Now.AddDays(-2));
+        var older = LastInviteId;
+        _f.AddInvite(Bruno, TeamInviteKind.Email, "ana@example.com", expiresAt: _f.Now.AddDays(5));
+        var newer = LastInviteId;
+
+        var result = await _f.InviteService().ListPendingAsync(Ana);
+
+        Assert.True(result.Sucesso);
+        Assert.Equal(new[] { newer, older }, result.Invites.Select(i => i.InviteId));
+        var first = result.Invites[0];
+        Assert.Equal(Bruno, first.OwnerUserId);
+        Assert.Equal("Bruno", first.OwnerName);
+        Assert.Equal(_f.Now.AddDays(5), first.ExpiresAt);
+        Assert.Equal(_f.Now, first.CreatedAt);
+        Assert.Equal("Dona Marta", result.Invites[1].OwnerName);
+        _f.InviteRepository.Verify(r => r.ListPendingForEmail("ana@example.com", _f.Now), Times.Once);
+    }
+
+    [Fact]
+    public async Task ListPending_ShouldSkipLinksOtherEmailsExpiredRevokedAcceptedOwnTeamAndTeamsAlreadyJoined()
+    {
+        _f.AddUser(4, "carla@example.com", "Carla");
+        _f.AddUser(5, "davi@example.com", "Davi");
+        _f.AddInvite(Owner, TeamInviteKind.Link);
+        _f.AddInvite(Owner, TeamInviteKind.Email, "bruno@example.com");
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", expiresAt: _f.Now);
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", configure: i => i.Status = (int)TeamInviteStatus.Revoked);
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", configure: i => i.Status = (int)TeamInviteStatus.Accepted);
+        _f.AddInvite(Ana, TeamInviteKind.Email, "ana@example.com");                 // own team
+        _f.AddMember(4, Ana);
+        _f.AddInvite(4, TeamInviteKind.Email, "ana@example.com");                   // already a member
+        _f.AddInvite(5, TeamInviteKind.Email, "ana@example.com");
+        var valid = LastInviteId;
+
+        var result = await _f.InviteService().ListPendingAsync(Ana);
+
+        var only = Assert.Single(result.Invites);
+        Assert.Equal(valid, only.InviteId);
+        Assert.Equal("Davi", only.OwnerName);
+    }
+
+    [Fact]
+    public async Task ListPending_ShouldUseTheOwnerEmail_WhenTheOwnerHasNoName()
+    {
+        _f.Users[Owner].Name = " ";
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+
+        var result = await _f.InviteService().ListPendingAsync(Ana);
+
+        Assert.Equal("dono@example.com", Assert.Single(result.Invites).OwnerName);
+    }
+
+    [Fact]
+    public async Task ListPending_ShouldBeEmpty_WhenThereIsNothingForTheUser()
+    {
+        _f.AddInvite(Owner, TeamInviteKind.Email, "bruno@example.com");
+
+        var result = await _f.InviteService().ListPendingAsync(Ana);
+
+        Assert.True(result.Sucesso);
+        Assert.Empty(result.Invites);
+    }
+
+    [Fact]
+    public async Task ListPending_ShouldRefuseAnUnknownUser()
+    {
+        await Assert.ThrowsAsync<UnauthorizedException>(() => _f.InviteService().ListPendingAsync(99));
+    }
+
+    // ---------- accept a pending invite (POST api/TeamInvite/accept-pending/{inviteId}) ----------
+
+    [Fact]
+    public async Task AcceptPending_ShouldJoinTheTeam_AndMarkTheInviteAccepted()
+    {
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+        var inviteId = LastInviteId;
+
+        var result = await _f.InviteService().AcceptPendingAsync(Ana, inviteId);
+
+        Assert.True(result.Sucesso);
+        Assert.Equal(Owner, result.OwnerUserId);
+        Assert.Equal("Dona Marta", result.OwnerName);
+        var member = Assert.Single(_f.Members);
+        Assert.Equal(Owner, member.OwnerUserId);
+        Assert.Equal(Ana, member.MemberUserId);
+        Assert.Equal(inviteId, member.InviteId);
+        Assert.Equal(_f.Now, member.CreatedAt);
+        var invite = _f.Invites[0];
+        Assert.Equal((int)TeamInviteStatus.Accepted, invite.Status);
+        Assert.Equal(_f.Now, invite.AcceptedAt);
+        Assert.Equal(1, invite.UseCount);
+        Assert.Empty(_f.Permissions);
+        Assert.Empty((await _f.InviteService().ListPendingAsync(Ana)).Invites);
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldMatchTheEmailIgnoringCase()
+    {
+        _f.Users[Ana].Email = "ANA@example.com ";
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+
+        Assert.True((await _f.InviteService().AcceptPendingAsync(Ana, LastInviteId)).Sucesso);
+    }
+
+    public static IEnumerable<object[]> HiddenInvites() => new[]
+    {
+        new object[] { "unknown" }, new object[] { "link" }, new object[] { "other-email" }
+    };
+
+    [Theory]
+    [MemberData(nameof(HiddenInvites))]
+    public async Task AcceptPending_ShouldAnswerNotFound_ForUnknownLinkOrAnotherEmail(string scenario)
+    {
+        long inviteId = scenario switch
+        {
+            "link" => Id(_f.AddInvite(Owner, TeamInviteKind.Link)),
+            "other-email" => Id(_f.AddInvite(Owner, TeamInviteKind.Email, "bruno@example.com")),
+            _ => 999
+        };
+
+        var ex = await Assert.ThrowsAsync<NotFoundException>(() => _f.InviteService().AcceptPendingAsync(Ana, inviteId));
+
+        Assert.Equal(TeamCodes.INVITE_INVALID, ex.Code);
+        Assert.Empty(_f.Members);
+        Assert.All(_f.Invites, i => Assert.Equal(0, i.UseCount));
+        Assert.All(_f.Invites, i => Assert.Equal((int)TeamInviteStatus.Pending, i.Status));
+    }
+
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("revoked")]
+    [InlineData("accepted")]
+    public async Task AcceptPending_ShouldRefuseInviteInvalid_WhenTheEmailMatchesButTheInviteIsNotUsable(string scenario)
+    {
+        switch (scenario)
+        {
+            case "expired": _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", expiresAt: _f.Now); break;
+            case "revoked": _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", configure: i => i.Status = (int)TeamInviteStatus.Revoked); break;
+            default: _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com", configure: i => i.Status = (int)TeamInviteStatus.Accepted); break;
+        }
+
+        var ex = await Assert.ThrowsAsync<DomainValidationException>(() => _f.InviteService().AcceptPendingAsync(Ana, LastInviteId));
+
+        Assert.Equal(TeamCodes.INVITE_INVALID, ex.Code);
+        Assert.Empty(_f.Members);
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldRefuseTheOwnTeam()
+    {
+        _f.AddInvite(Ana, TeamInviteKind.Email, "ana@example.com");
+
+        var ex = await Assert.ThrowsAsync<DomainValidationException>(() => _f.InviteService().AcceptPendingAsync(Ana, LastInviteId));
+
+        Assert.Equal(TeamCodes.CANNOT_JOIN_OWN_TEAM, ex.Code);
+        Assert.Empty(_f.Members);
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldRefuseAnExistingMember_WithConflict_KeepingTheInvitePending()
+    {
+        _f.AddMember(Owner, Ana);
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+
+        var ex = await Assert.ThrowsAsync<ConflictException>(() => _f.InviteService().AcceptPendingAsync(Ana, LastInviteId));
+
+        Assert.Equal(TeamCodes.ALREADY_MEMBER, ex.Code);
+        Assert.Single(_f.Members);
+        Assert.Equal((int)TeamInviteStatus.Pending, _f.Invites[0].Status);
+        Assert.Equal(0, _f.Invites[0].UseCount);
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldRefuseWhenTheTeamIsFull()
+    {
+        _f.Settings.MaxMembers = 1;
+        _f.AddMember(Owner, Bruno);
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+
+        var ex = await Assert.ThrowsAsync<DomainValidationException>(() => _f.InviteService().AcceptPendingAsync(Ana, LastInviteId));
+
+        Assert.Equal(TeamCodes.TEAM_FULL, ex.Code);
+        Assert.Single(_f.Members);
+        Assert.Equal((int)TeamInviteStatus.Pending, _f.Invites[0].Status);
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldRefuseAnUnknownUser()
+    {
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+
+        await Assert.ThrowsAsync<UnauthorizedException>(() => _f.InviteService().AcceptPendingAsync(99, LastInviteId));
+        Assert.Empty(_f.Members);
+    }
+
+    private long Id(string token) => _f.Invites.Single(i => i.TokenHash == TeamInvite.HashValue(token)).TeamInviteId;
 
     private static string TokenOf(Viralt.DTO.MailerSend.MailerInfo mail)
     {

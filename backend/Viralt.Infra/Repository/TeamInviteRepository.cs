@@ -35,6 +35,17 @@ public class TeamInviteRepository : ITeamInviteRepository<TeamInvite>
                                                  && i.Status == (int)TeamInviteStatus.Pending
                                                  && i.Email == email);
 
+    public IList<TeamInvite> ListPendingForEmail(string email, DateTime now) =>
+        _context.TeamInvites
+            .Include(i => i.Owner)
+            .Where(i => i.Kind == (int)TeamInviteKind.Email
+                        && i.Status == (int)TeamInviteStatus.Pending
+                        && i.Email == email
+                        && i.ExpiresAt > now)
+            .OrderByDescending(i => i.CreatedAt)
+            .ThenByDescending(i => i.TeamInviteId)
+            .ToList();
+
     public int CountEmailInvitesSince(long ownerUserId, DateTime since) =>
         _context.TeamInvites.Count(i => i.OwnerUserId == ownerUserId
                                         && i.Kind == (int)TeamInviteKind.Email

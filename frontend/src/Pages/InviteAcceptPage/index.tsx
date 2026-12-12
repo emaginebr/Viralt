@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../../hooks/useAuth';
 import { useTeam } from '../../hooks/useTeam';
 import { ApiError, LOGIN_PATH } from '../../Services/apiHelpers';
+import { clearPendingInvite, savePendingInvite } from '../../Services/pendingInvite';
 import {
   Alert, Avatar, Button, Card, CardContent, PageContainer, Skeleton, SkeletonGroup, buttonClasses, cn, textLinkClasses,
 } from '../../Components/ui';
@@ -24,6 +25,9 @@ type PreviewState =
 type AcceptError = 'INVITE_EMAIL_MISMATCH' | 'ALREADY_MEMBER' | 'CANNOT_JOIN_OWN_TEAM' | 'TEAM_FULL' | 'INVITE_INVALID' | 'generic';
 
 const ACCEPT_ERRORS = new Set<string>(['INVITE_EMAIL_MISMATCH', 'ALREADY_MEMBER', 'CANNOT_JOIN_OWN_TEAM', 'TEAM_FULL', 'INVITE_INVALID']);
+
+/** Refusals after which the invite kept in this browser (`viralt:pendingInvite`) is dropped. */
+const CLEAR_PENDING_ERRORS = new Set<string>(['ALREADY_MEMBER', 'CANNOT_JOIN_OWN_TEAM', 'INVITE_INVALID']);
 
 /**
  * `/invite/:token` (feature 016, docs/design/teams.md §3): public preview of a team invite. Signed
@@ -75,6 +79,22 @@ const InviteAcceptPage = () => {
 
   const preview = state.kind === 'ready' ? state.preview : null;
   const owner = preview?.ownerName ?? '';
+  const previewStatus = preview?.status ?? null;
+
+  // Keep the invite in this browser while it cannot be accepted yet (signed out / e-mail not
+  // confirmed) so that login and the e-mail confirmation bring the user back here; drop it when
+  // the invite can no longer be accepted.
+  useEffect(() => {
+    if (state.kind === 'invalid') { clearPendingInvite(token); return; }
+    if (!previewStatus) return;
+    if (previewStatus !== 'pending') { clearPendingInvite(token); return; }
+    if (!isAuthenticated || !emailConfirmed) savePendingInvite(token);
+  }, [state.kind, previewStatus, isAuthenticated, emailConfirmed, token]);
+
+  const dismiss = (): void => {
+    clearPendingInvite(token);
+    navigate(isAuthenticated ? '/campaigns' : '/', { replace: true });
+  };
 
   const accept = async (): Promise<void> => {
     if (accepting) return;
@@ -87,6 +107,7 @@ const InviteAcceptPage = () => {
         setAcceptError('generic');
         return;
       }
+      clearPendingInvite();
       toast.success(t('invite.accepted', { owner: result.ownerName || owner }));
       navigate('/brands', { replace: true });
     } catch (err) {
@@ -94,6 +115,7 @@ const InviteAcceptPage = () => {
       const code = err instanceof ApiError ? err.code : null;
       // EMAIL_NOT_CONFIRMED: the session turns unconfirmed and the page shows that state.
       if (code === 'EMAIL_NOT_CONFIRMED') return;
+      if (code && CLEAR_PENDING_ERRORS.has(code)) clearPendingInvite(token);
       setAcceptError(code && ACCEPT_ERRORS.has(code) ? (code as AcceptError) : 'generic');
     }
   };
@@ -283,6 +305,9 @@ const InviteAcceptPage = () => {
           )}
         </div>
         {pendingContent()}
+        <button type="button" className={cn(textLinkClasses, 'inline-flex min-h-11 items-center self-center text-sm')} onClick={dismiss}>
+          {t('invite.dismiss')}
+        </button>
       </div>
     );
   }

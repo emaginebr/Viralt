@@ -2340,6 +2340,17 @@
     "accept": "Aceptar invitación",
     "accepting": "Entrando al equipo…",
     "notYou": "¿No eres tú? Salir",
+    "dismiss": "Ahora no, descartar esta invitación",
+    "pending": {
+      "region": "Invitaciones a equipos",
+      "title": "{{owner}} te invitó al equipo",
+      "text": "Podrás ver las marcas y campañas del equipo. La invitación vale hasta el {{date}}.",
+      "accept": "Aceptar invitación",
+      "accepting": "Entrando al equipo…",
+      "later": "Ahora no",
+      "laterLabel": "Ahora no, ocultar la invitación de {{owner}}",
+      "failed": "No se pudo aceptar la invitación. Inténtalo de nuevo."
+    },
     "accepted": "Ahora formas parte del equipo de {{owner}}.",
     "goHome": "Ir a Viralt",
     "goBrands": "Ir a las marcas",

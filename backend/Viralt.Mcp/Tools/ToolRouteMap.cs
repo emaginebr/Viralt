@@ -132,6 +132,8 @@ public static class ToolRouteMap
         new ExcludedRoute("POST", "api/auth/resend-confirmation", "e-mail confirmation"),
         new ExcludedRoute("*", "api/AccessToken", "token management (interactive session only)"),
         new ExcludedRoute("POST", "api/TeamInvite/accept", "accepting a team invite (interactive session only, feature 016)"),
+        new ExcludedRoute("GET", "api/TeamInvite/pending", "pending invites of the invited person (invitee side, accepted only in an interactive session, feature 016)"),
+        new ExcludedRoute("POST", "api/TeamInvite/accept-pending", "accepting a team invite (interactive session only, feature 016)"),
         new ExcludedRoute("*", "api/Public", "participant actions"),
         new ExcludedRoute("*", "api/External", "external verification by key"),
         new ExcludedRoute("*", "api/dev", "development routes"),

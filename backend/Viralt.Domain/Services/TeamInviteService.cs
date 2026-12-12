@@ -181,6 +181,58 @@ public class TeamInviteService : ITeamInviteService
         if (invite.IsEmailInvite && User.NormalizeEmail(user.Email) != invite.Email)
             throw new DomainValidationException(MSG_EMAIL_MISMATCH, new[] { MSG_EMAIL_MISMATCH }, TeamCodes.INVITE_EMAIL_MISMATCH);
 
+        return await JoinAsync(userId, invite, now);
+    }
+
+    public async Task<PendingInviteListResult> ListPendingAsync(long userId)
+    {
+        var user = await _userRepository.GetByIdAsync(userId) ?? throw new UnauthorizedException();
+        var email = User.NormalizeEmail(user.Email);
+        var result = new PendingInviteListResult { Sucesso = true };
+        if (string.IsNullOrEmpty(email))
+            return result;
+
+        var memberOf = _memberRepository.ListByMember(userId).Select(m => m.OwnerUserId).ToHashSet();
+        var now = Now();
+        foreach (var invite in _inviteRepository.ListPendingForEmail(email, now))
+        {
+            if (invite.OwnerUserId == userId || memberOf.Contains(invite.OwnerUserId) || !invite.IsUsable(now))
+                continue;
+            var owner = invite.Owner ?? await _userRepository.GetByIdAsync(invite.OwnerUserId);
+            result.Invites.Add(new PendingInviteInfo
+            {
+                InviteId = invite.TeamInviteId,
+                OwnerUserId = invite.OwnerUserId,
+                OwnerName = OwnerName(owner),
+                ExpiresAt = invite.ExpiresAt,
+                CreatedAt = invite.CreatedAt
+            });
+        }
+        return result;
+    }
+
+    public async Task<AcceptInviteResult> AcceptPendingAsync(long userId, long inviteId)
+    {
+        var invite = _inviteRepository.GetById(inviteId);
+        var user = await _userRepository.GetByIdAsync(userId) ?? throw new UnauthorizedException();
+        // Only e-mail invites addressed to the user exist for this route; anything else is "not found".
+        if (invite == null || !invite.IsEmailInvite || User.NormalizeEmail(user.Email) != invite.Email)
+            throw new NotFoundException(MSG_INVITE_INVALID, TeamCodes.INVITE_INVALID);
+
+        var now = Now();
+        if (!invite.IsUsable(now))
+            throw new DomainValidationException(MSG_INVITE_INVALID, new[] { MSG_INVITE_INVALID }, TeamCodes.INVITE_INVALID);
+
+        if (invite.OwnerUserId == userId)
+            throw new DomainValidationException(MSG_CANNOT_JOIN_OWN_TEAM, new[] { MSG_CANNOT_JOIN_OWN_TEAM }, TeamCodes.CANNOT_JOIN_OWN_TEAM);
+
+        return await JoinAsync(userId, invite, now);
+    }
+
+    /// <summary>Shared tail of both accept routes: membership, team size, member insert and invite update.</summary>
+    private async Task<AcceptInviteResult> JoinAsync(long userId, TeamInvite invite, DateTime now)
+    {
+
         if (_memberRepository.Exists(invite.OwnerUserId, userId))
             throw new ConflictException(MSG_ALREADY_MEMBER, TeamCodes.ALREADY_MEMBER);
 

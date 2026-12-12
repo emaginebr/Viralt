@@ -26,4 +26,17 @@ public interface ITeamInviteService
     /// <c>ALREADY_MEMBER</c>, <c>TEAM_FULL</c>.
     /// </summary>
     Task<AcceptInviteResult> AcceptAsync(long userId, AcceptInviteInput input);
+
+    /// <summary>
+    /// Pending, not expired e-mail invites addressed to the current e-mail of the user, excluding teams the
+    /// user already belongs to and the user's own team.
+    /// </summary>
+    Task<PendingInviteListResult> ListPendingAsync(long userId);
+
+    /// <summary>
+    /// Joins the team of a pending e-mail invite by id, with the same rules as <see cref="AcceptAsync"/>.
+    /// Missing, link invite or addressed to another e-mail → <c>NotFoundException(INVITE_INVALID)</c>
+    /// (does not reveal invites of others); expired/revoked → <c>INVITE_INVALID</c>.
+    /// </summary>
+    Task<AcceptInviteResult> AcceptPendingAsync(long userId, long inviteId);
 }

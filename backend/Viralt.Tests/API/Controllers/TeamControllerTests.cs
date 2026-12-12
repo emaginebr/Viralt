@@ -252,4 +252,94 @@ public class TeamControllerTests
         _f.Settings.MaxMembers = 1;
         AssertCoded(await _f.TeamInviteController(Bruno).Accept(new AcceptInviteInput { Token = link }), 400, TeamCodes.TEAM_FULL);
     }
+
+    // ---------- pending invites of the invited person ----------
+
+    [Fact]
+    public void TeamInviteController_PendingShouldNeedAuthentication_AcceptPendingShouldNeedAnInteractiveSession()
+    {
+        var pending = typeof(TeamInviteController).GetMethod(nameof(TeamInviteController.Pending))!;
+        Assert.Equal("pending", pending.GetCustomAttribute<HttpGetAttribute>()!.Template);
+        var authorize = pending.GetCustomAttribute<AuthorizeAttribute>();
+        Assert.NotNull(authorize);
+        Assert.Null(authorize!.Policy); // JWT or personal access token
+        Assert.Null(pending.GetCustomAttribute<AllowAnonymousAttribute>());
+        Assert.Null(pending.GetCustomAttribute<AllowUnconfirmedEmailAttribute>());
+
+        var acceptPending = typeof(TeamInviteController).GetMethod(nameof(TeamInviteController.AcceptPending))!;
+        Assert.Equal("accept-pending/{inviteId:long}", acceptPending.GetCustomAttribute<HttpPostAttribute>()!.Template);
+        Assert.Equal(PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY, acceptPending.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
+        Assert.Null(acceptPending.GetCustomAttribute<AllowAnonymousAttribute>());
+        Assert.Null(acceptPending.GetCustomAttribute<AllowUnconfirmedEmailAttribute>());
+    }
+
+    [Fact]
+    public async Task Pending_ShouldAnswer200WithTheContractShape()
+    {
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+        _f.AddInvite(Owner, TeamInviteKind.Email, "bruno@example.com");
+
+        var result = await _f.TeamInviteController(Ana).Pending();
+
+        var body = Assert.IsType<PendingInviteListResult>(Assert.IsType<OkObjectResult>(result).Value);
+        var invite = Assert.Single(body.Invites);
+        Assert.Equal(_f.Invites[0].TeamInviteId, invite.InviteId);
+        var json = Json(result);
+        foreach (var key in new[] { "\"sucesso\":true", "\"invites\"", "\"inviteId\"", $"\"ownerUserId\":{Owner}", "\"ownerName\":\"Dona Marta\"", "\"expiresAt\"", "\"createdAt\"" })
+            Assert.Contains(key, json);
+        Assert.DoesNotContain("token", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ana@example.com", json);
+    }
+
+    [Fact]
+    public async Task Pending_ShouldAnswer200WithAnEmptyList()
+    {
+        var body = Assert.IsType<PendingInviteListResult>(Assert.IsType<OkObjectResult>(await _f.TeamInviteController(Bruno).Pending()).Value);
+
+        Assert.Empty(body.Invites);
+        Assert.Contains("\"invites\":[]", JsonSerializer.Serialize(body));
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldAnswer200WithTheOwner()
+    {
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+
+        var result = await _f.TeamInviteController(Ana).AcceptPending(_f.Invites[0].TeamInviteId);
+
+        var body = Assert.IsType<AcceptInviteResult>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal(Owner, body.OwnerUserId);
+        Assert.Equal("Dona Marta", body.OwnerName);
+        Assert.Contains(_f.Members, m => m.OwnerUserId == Owner && m.MemberUserId == Ana);
+    }
+
+    [Fact]
+    public async Task AcceptPending_ShouldAnswerTheCodesOfTheRules()
+    {
+        _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+        var forAna = _f.Invites[^1].TeamInviteId;
+        _f.AddInvite(Owner, TeamInviteKind.Link);
+        var link = _f.Invites[^1].TeamInviteId;
+        _f.AddInvite(Owner, TeamInviteKind.Email, "bruno@example.com", expiresAt: _f.Now.AddDays(-1));
+        var expiredForBruno = _f.Invites[^1].TeamInviteId;
+        _f.AddInvite(Owner, TeamInviteKind.Email, "bruno@example.com", configure: i => i.Status = (int)TeamInviteStatus.Revoked);
+        var revokedForBruno = _f.Invites[^1].TeamInviteId;
+        _f.AddInvite(Ana, TeamInviteKind.Email, "ana@example.com");
+        var ownTeam = _f.Invites[^1].TeamInviteId;
+
+        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(999), 404, TeamCodes.INVITE_INVALID);
+        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(link), 404, TeamCodes.INVITE_INVALID);
+        AssertCoded(await _f.TeamInviteController(Bruno).AcceptPending(forAna), 404, TeamCodes.INVITE_INVALID);
+        AssertCoded(await _f.TeamInviteController(Bruno).AcceptPending(expiredForBruno), 400, TeamCodes.INVITE_INVALID);
+        AssertCoded(await _f.TeamInviteController(Bruno).AcceptPending(revokedForBruno), 400, TeamCodes.INVITE_INVALID);
+        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(ownTeam), 400, TeamCodes.CANNOT_JOIN_OWN_TEAM);
+
+        _f.AddMember(Owner, Ana);
+        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(forAna), 409, TeamCodes.ALREADY_MEMBER);
+
+        _f.Members.Clear();
+        _f.Settings.MaxMembers = 1;
+        _f.AddMember(Owner, Bruno);
+        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(forAna), 400, TeamCodes.TEAM_FULL);
+    }
 }
