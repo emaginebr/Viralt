@@ -2340,6 +2340,17 @@
     "accept": "Aceitar convite",
     "accepting": "Entrando no time…",
     "notYou": "Não é você? Sair",
+    "dismiss": "Agora não, descartar este convite",
+    "pending": {
+      "region": "Convites para times",
+      "title": "{{owner}} convidou você para o time",
+      "text": "Você poderá ver as marcas e campanhas do time. O convite vale até {{date}}.",
+      "accept": "Aceitar convite",
+      "accepting": "Entrando no time…",
+      "later": "Agora não",
+      "laterLabel": "Agora não, ocultar o convite de {{owner}}",
+      "failed": "Não foi possível aceitar o convite. Tente de novo."
+    },
     "accepted": "Você agora faz parte do time de {{owner}}.",
     "goHome": "Ir para o Viralt",
     "goBrands": "Ir para as marcas",

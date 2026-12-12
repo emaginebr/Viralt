@@ -14,6 +14,12 @@ public interface ITeamInviteRepository<TModel> where TModel : class
     /// <summary>Stored-pending e-mail invite of the owner for <paramref name="email"/> (normalized), or null.</summary>
     TModel GetPendingByEmail(long ownerUserId, string email);
 
+    /// <summary>
+    /// Stored-pending, not expired e-mail invites addressed to <paramref name="email"/> (normalized), of any
+    /// owner, with the owner loaded, newest first.
+    /// </summary>
+    IList<TModel> ListPendingForEmail(string email, DateTime now);
+
     /// <summary>E-mail invites created by the owner since <paramref name="since"/> (anti-abuse limit).</summary>
     int CountEmailInvitesSince(long ownerUserId, DateTime since);
 

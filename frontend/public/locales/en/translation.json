@@ -2340,6 +2340,17 @@
     "accept": "Accept invite",
     "accepting": "Joining the team…",
     "notYou": "Not you? Sign out",
+    "dismiss": "Not now, discard this invite",
+    "pending": {
+      "region": "Team invites",
+      "title": "{{owner}} invited you to the team",
+      "text": "You will see the team's brands and campaigns. The invite is valid until {{date}}.",
+      "accept": "Accept invite",
+      "accepting": "Joining the team…",
+      "later": "Not now",
+      "laterLabel": "Not now, hide {{owner}}'s invite",
+      "failed": "Could not accept the invite. Try again."
+    },
     "accepted": "You are now part of {{owner}}'s team.",
     "goHome": "Go to Viralt",
     "goBrands": "Go to brands",

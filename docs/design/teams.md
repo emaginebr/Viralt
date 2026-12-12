@@ -283,6 +283,9 @@ está no título.
 - **Atenção ao front**: `UserPage` (cadastro) hoje não trata `returnUrl`/`email`; precisa repassar
   `returnUrl` ao login/confirmação. Após confirmar o e-mail vindo de convite, o link de confirmação
   deve devolver a `/invite/{token}` (ou o convite é aceito pelo servidor; ver spec, edge case).
+  Implementado: o token fica em `localStorage` `viralt:pendingInvite` (30 dias) e o login/confirmação
+  voltam ao convite; em outro aparelho, o painel mostra o aviso de convites pendentes
+  (`GET api/TeamInvite/pending` + `POST api/TeamInvite/accept-pending/{inviteId}`).
 - Sucesso do aceite: `toast.success("Você agora faz parte do time de {dono}.")` e navegar para
   `/brands`.
 - Erros do aceite: `Alert danger` dentro do cartão (foco no alerta, `role="alert"`), botão some

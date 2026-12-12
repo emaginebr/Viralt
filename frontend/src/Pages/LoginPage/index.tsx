@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEnvelope, faKey, faSignInAlt, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from "../../hooks/useAuth";
+import { afterAuthPath } from "../../Services/pendingInvite";
 import PasswordInput from "../../Components/PasswordInput";
 import BrandLogo from "../../Components/BrandLogo";
 import { EMAIL_PATTERN, authErrorMessage, safeReturnUrl } from "../../Components/accountMessages";
@@ -56,7 +57,8 @@ const LoginPage = () => {
         setFieldErrors({});
         const result = await login({ email: trimmedEmail, password });
         if (result.sucesso) {
-            navigate(returnUrl, { replace: true });
+            // A team invite kept by /invite/:token in this browser wins over the default target.
+            navigate(afterAuthPath(returnUrl), { replace: true });
         } else {
             // Any login failure answers 401 with the same generic message (FR-010).
             setServerError(authErrorMessage(t, result, { 401: 'account.errors.invalidCredentials' }));
@@ -66,7 +68,7 @@ const LoginPage = () => {
     };
 
     if (isAuthenticated && !loading) {
-        return <Navigate to={returnUrl} replace />;
+        return <Navigate to={afterAuthPath(returnUrl)} replace />;
     }
 
     return (

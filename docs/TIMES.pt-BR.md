@@ -93,6 +93,9 @@ Só o dono convida. Quem aceita precisa ter **conta com e-mail confirmado** e en
 - **Aceite** (`POST api/TeamInvite/accept`): exige a **sessão do painel** (JWT do login; token pessoal → `403` `INTERACTIVE_SESSION_REQUIRED`) e e-mail confirmado. Por isso não existe ferramenta MCP de aceite.
 - **Prévia** (`GET api/TeamInvite/{token}`): anônima, policy `auth` (10/min por IP), devolve o nome do dono, o tipo, a dica do e-mail (`a***@exemplo.com`, convites por e-mail) e a situação. Token desconhecido → `404` `INVITE_INVALID`.
 - Pessoa **sem conta**: a página do convite leva ao cadastro (com retorno para `/invite/{token}`); depois de confirmar o e-mail, ela volta ao link e aceita.
+- **Convites pendentes** (correção da feature 016): antes, quem criava a conta pelo convite e confirmava o e-mail pelo link caía no painel e o convite ficava pendente. Agora:
+  - **Mesmo navegador**: o token visitado em `/invite/:token` fica guardado em `localStorage` (`viralt:pendingInvite`, 30 dias); depois de confirmar o e-mail ou entrar, a pessoa volta direto ao convite. O token é descartado ao aceitar, numa recusa definitiva ou quando a pessoa dispensa.
+  - **Qualquer aparelho**: `GET api/TeamInvite/pending` lista os convites por e-mail pendentes e não vencidos para o e-mail da conta (sem o próprio time nem times de que já é membro), e o painel mostra o aviso "{dono} convidou você para o time" com "Aceitar convite" (`POST api/TeamInvite/accept-pending/{inviteId}`) e "Agora não" (oculta na sessão do navegador).
 - **Sair e remover**: o membro sai com `POST api/Team/leave/{ownerUserId}`; o dono remove com `DELETE api/Team/member/{id}`. Nos dois casos as permissões de gravação daquele membro nas marcas do dono são apagadas na mesma transação e o acesso termina na hora. Campanhas que o membro criou continuam do dono.
 
 ```mermaid
@@ -204,6 +207,7 @@ Detalhes dos e-mails de confirmação em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#e-m
 |---|---|
 | `/team` (item "Time" no menu da conta) | Contador `{n}/{max}` membros; "Convidar por e-mail"; "Gerar link de convite" (validade e limite de usos; a URL aparece só uma vez, com "Copiar"); tabela de membros com "Permissões" (grade de marcas com "Pode editar") e "Remover"; tabela de convites com "Revogar"; seção "Times de que você participa" com "Sair do time" |
 | `/invite/:token` (pública) | "{dono} convidou você para o time", estado do convite, "Entrar para aceitar" / "Criar conta" sem sessão, aviso de confirmação com sessão não confirmada e "Aceitar convite" com sessão confirmada; erros com texto claro |
+| Aviso de convites pendentes (todo o painel) | Com sessão confirmada e convites por e-mail pendentes para o e-mail da conta: "{dono} convidou você para o time" com "Aceitar convite" e "Agora não" |
 | `/account/confirm-email` | Com `?code=`, confirma o e-mail (como antes); sem código e com sessão não confirmada, é a tela de bloqueio |
 
 - Listas de marcas e campanhas mostram o selo **"Time de {dono}"** nos itens de outros donos; a lista de campanhas ganha o filtro **"Time"** quando o usuário participa de algum time.
@@ -243,6 +247,8 @@ Respostas com `sucesso`/`mensagem`/`erros` e `code` nos erros de regra. Todas ex
 |---|---|---|---|
 | GET | `api/TeamInvite/{token}` | Anônimo (policy `auth`) | `{ ownerName, kind, emailHint, status }`; `404` `INVITE_INVALID` |
 | POST | `api/TeamInvite/accept` | Sessão do painel + e-mail confirmado | `{ token }` → `{ ownerUserId, ownerName }` |
+| GET | `api/TeamInvite/pending` | Autenticado + e-mail confirmado | `{ invites: [{ inviteId, ownerUserId, ownerName, expiresAt, createdAt }] }` (convites por e-mail pendentes e não vencidos para o e-mail da conta, sem o próprio time nem times de que já é membro) |
+| POST | `api/TeamInvite/accept-pending/{inviteId}` | Sessão do painel + e-mail confirmado | `{ ownerUserId, ownerName }`; mesmas regras e códigos do `accept`; inexistente, por link ou de outro e-mail → `404` `INVITE_INVALID`; vencido ou revogado → `400` `INVITE_INVALID` |
 
 ### Mudanças em endpoints existentes
 
@@ -270,7 +276,7 @@ Respostas com `sucesso`/`mensagem`/`erros` e `code` nos erros de regra. Todas ex
 | `CANNOT_INVITE_SELF` | 400 | Convidar o próprio e-mail |
 | `TEAM_FULL` | 400 | Time com o máximo de membros (convidar ou aceitar) |
 | `TEAM_INVITE_LIMIT` | 400 | Mais de 30 convites por e-mail no dia |
-| `INVITE_INVALID` | 400 no aceite / 404 na prévia | Convite inexistente, expirado, revogado ou esgotado |
+| `INVITE_INVALID` | 400 no aceite / 404 na prévia e no `accept-pending` | Convite inexistente, expirado, revogado ou esgotado (no `accept-pending`: 404 se inexistente, por link ou de outro e-mail; 400 se vencido ou revogado) |
 | `INVITE_EMAIL_MISMATCH` | 400 | Convite por e-mail aceito por conta de outro e-mail |
 | `CANNOT_JOIN_OWN_TEAM` | 400 | Dono tenta aceitar convite do próprio time |
 | `INVALID_INVITE_LINK` | 400 | Parâmetros inválidos ao gerar o link (validade ou limite de usos fora da faixa) |
@@ -295,7 +301,7 @@ O servidor MCP passou a ter **56 ferramentas**, com 8 de time (veja [`MCP.pt-BR.
 | `team_leave` | Destrutiva | `POST api/Team/leave/{ownerUserId}` |
 
 - O token pessoal de um membro tem **exatamente as permissões do membro**.
-- Aceitar convite fica fora do MCP (exige sessão do painel; em `ToolRouteMap.Excluded`). A prévia é anônima.
+- Aceitar convite fica fora do MCP (exige sessão do painel; em `ToolRouteMap.Excluded`): `accept`, `pending` e `accept-pending`. A prévia é anônima.
 - As listas de marcas e campanhas incluem as do time, com `owner` e `access`; `image_upload_campaign` aceita `brandId`.
 - Conta não confirmada recebe `EMAIL_NOT_CONFIRMED` em **todas** as ferramentas.
 

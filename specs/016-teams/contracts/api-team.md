@@ -27,6 +27,8 @@ e-mail confirmado, salvo indicação.
 |---|---|---|---|
 | GET | `api/TeamInvite/{token}` | anônimo (rate limit `auth`) | `{ ownerName, kind: "email"\|"link", emailHint (a***@exemplo.com, kind 1), status: "pending"\|"expired"\|"revoked"\|"accepted" }`; token inválido → 404 `INVITE_INVALID` |
 | POST | `api/TeamInvite/accept` | JWT interativo (`InteractiveSession`) + e-mail confirmado | `{ token }` → 200 `{ ownerUserId, ownerName }`; `INVITE_INVALID` (inexistente/expirado/revogado/esgotado), `INVITE_EMAIL_MISMATCH`, `ALREADY_MEMBER`, `CANNOT_JOIN_OWN_TEAM`, `TEAM_FULL` |
+| GET | `api/TeamInvite/pending` | JWT ou PAT + e-mail confirmado | 200 `{ invites: [{ inviteId, ownerUserId, ownerName, expiresAt, createdAt }] }` — convites `kind = email` pendentes e não expirados para o e-mail atual do usuário (normalizado, sem diferenciar maiúsculas), excluindo times de que já é membro e o próprio time; fora do MCP (lado do convidado) |
+| POST | `api/TeamInvite/accept-pending/{inviteId}` | JWT interativo (`InteractiveSession`) + e-mail confirmado | 200 `{ ownerUserId, ownerName }`, mesmas regras do `accept`; inexistente, convite por link ou para outro e-mail → 404 `INVITE_INVALID` (não revela convites alheios); expirado/revogado → `INVITE_INVALID`; `ALREADY_MEMBER`, `CANNOT_JOIN_OWN_TEAM`, `TEAM_FULL`; fora do MCP |
 
 ## Mudanças nos contratos existentes
 

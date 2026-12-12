@@ -28,6 +28,25 @@ public class TeamInviteController : ViraltControllerBase
     }
 
     /// <summary>
+    /// Pending e-mail invites addressed to the current e-mail of the logged user (not expired, excluding teams
+    /// the user already belongs to and the own team). JWT or personal access token; confirmed e-mail.
+    /// </summary>
+    [HttpGet("pending")]
+    [Authorize]
+    [ProducesResponseType(typeof(PendingInviteListResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Pending()
+    {
+        try
+        {
+            return Ok(await _inviteService.ListPendingAsync(CurrentUserId));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
+    /// <summary>
     /// Owner name, kind, masked e-mail and status (<c>pending</c>, <c>expired</c>, <c>revoked</c>,
     /// <c>accepted</c>) of an invite. Anonymous; unknown token → 404 <c>INVITE_INVALID</c>.
     /// </summary>
@@ -64,6 +83,30 @@ public class TeamInviteController : ViraltControllerBase
         try
         {
             return Ok(await _inviteService.AcceptAsync(CurrentUserId, input));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
+    /// <summary>
+    /// Joins the team of a pending e-mail invite listed by <c>GET api/TeamInvite/pending</c>, same rules as
+    /// <c>accept</c>. 404 <c>INVITE_INVALID</c> when the invite does not exist or is not addressed to the
+    /// user's e-mail; 400 <c>INVITE_INVALID</c> (expired/revoked), <c>CANNOT_JOIN_OWN_TEAM</c>, <c>TEAM_FULL</c>;
+    /// 409 <c>ALREADY_MEMBER</c>. Interactive session only; confirmed e-mail.
+    /// </summary>
+    [HttpPost("accept-pending/{inviteId:long}")]
+    [Authorize(Policy = PersonalAccessTokenDefaults.INTERACTIVE_SESSION_POLICY)]
+    [ProducesResponseType(typeof(AcceptInviteResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CodedStatusResult), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(CodedStatusResult), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(CodedStatusResult), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcceptPending(long inviteId)
+    {
+        try
+        {
+            return Ok(await _inviteService.AcceptPendingAsync(CurrentUserId, inviteId));
         }
         catch (Exception ex)
         {

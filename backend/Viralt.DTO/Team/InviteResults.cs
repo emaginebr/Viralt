@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace Viralt.DTO.Team;
@@ -69,4 +71,33 @@ public class AcceptInviteResult
 
     [JsonPropertyName("ownerName")]
     public string OwnerName { get; set; }
+}
+
+/// <summary>E-mail invite addressed to the logged user, still pending (<c>GET api/TeamInvite/pending</c>).</summary>
+public class PendingInviteInfo
+{
+    [JsonPropertyName("inviteId")]
+    public long InviteId { get; set; }
+
+    [JsonPropertyName("ownerUserId")]
+    public long OwnerUserId { get; set; }
+
+    [JsonPropertyName("ownerName")]
+    public string OwnerName { get; set; }
+
+    [JsonPropertyName("expiresAt")]
+    public DateTime ExpiresAt { get; set; }
+
+    [JsonPropertyName("createdAt")]
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Answer of <c>GET api/TeamInvite/pending</c>.</summary>
+public class PendingInviteListResult
+{
+    [JsonPropertyName("sucesso")]
+    public bool Sucesso { get; set; } = true;
+
+    [JsonPropertyName("invites")]
+    public IList<PendingInviteInfo> Invites { get; set; } = new List<PendingInviteInfo>();
 }

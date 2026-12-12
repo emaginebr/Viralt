@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header, { type HeaderVariant } from './Header';
 import RouteFallback from './RouteFallback';
+import PendingTeamInvites from './PendingTeamInvites';
 import { cn } from './ui/cn';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
@@ -58,6 +59,7 @@ const Layout = () => {
           Feature 016: the panel "Confirme seu e-mail" banner is gone. An unconfirmed account cannot
           open panel routes at all (RequireAuth → /account/confirm-email).
         */}
+        {variant === 'panel' && <PendingTeamInvites />}
         <Suspense fallback={<RouteFallback inline />}>
           <Outlet />
           <RouteFocus pathname={pathname} />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { pendingInvitePath } from '../../Services/pendingInvite';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -34,6 +35,7 @@ const ConfirmAccountEmailPage = () => {
   const [searchParams] = useSearchParams();
   const code = (searchParams.get('code') ?? '').trim();
   const { isAuthenticated, confirmEmail, resendConfirmation } = useAuth();
+  const navigate = useNavigate();
 
   const [outcome, setOutcome] = useState<ConfirmationOutcome>(code ? 'loading' : 'invalid');
   const [requesting, setRequesting] = useState(false);
@@ -75,6 +77,13 @@ const ConfirmAccountEmailPage = () => {
   useEffect(() => {
     if (outcome !== 'loading') titleRef.current?.focus();
   }, [outcome]);
+
+  // Confirmed with a session and a team invite kept in this browser: straight back to the invite.
+  useEffect(() => {
+    if (!isAuthenticated || (outcome !== 'success' && outcome !== 'used')) return;
+    const invite = pendingInvitePath();
+    if (invite) navigate(invite, { replace: true });
+  }, [isAuthenticated, outcome, navigate]);
 
   const title = (() => {
     switch (outcome) {

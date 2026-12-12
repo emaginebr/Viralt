@@ -149,7 +149,25 @@ export interface InvitePreviewResult {
   preview: InvitePreview | null;
 }
 
-/** Answer of `POST api/TeamInvite/accept`. */
+/** E-mail invite pending for the account e-mail (`GET api/TeamInvite/pending`); no token. */
+export interface PendingTeamInvite {
+  inviteId: number;
+  ownerUserId: number;
+  ownerName: string;
+  /** UTC, without zone designator. */
+  expiresAt: string;
+  createdAt: string;
+}
+
+/** Answer of `GET api/TeamInvite/pending`. */
+export interface PendingInviteListResult {
+  sucesso: boolean;
+  mensagem: string | null;
+  erros: string[] | null;
+  invites: PendingTeamInvite[];
+}
+
+/** Answer of `POST api/TeamInvite/accept` and `POST api/TeamInvite/accept-pending/{inviteId}`. */
 export interface InviteAcceptResult {
   sucesso: boolean;
   mensagem: string | null;

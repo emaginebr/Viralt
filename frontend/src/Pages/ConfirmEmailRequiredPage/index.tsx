@@ -9,6 +9,7 @@ import { RESEND_WAIT_SECONDS, useResendCountdown } from '../../hooks/useResendCo
 import { BOLD_MARK, withBoldValue } from '../../Components/EmailConfirmationBanner';
 import { safeReturnUrl } from '../../Components/accountMessages';
 import { LOGIN_PATH } from '../../Services/apiHelpers';
+import { afterAuthPath } from '../../Services/pendingInvite';
 import { Alert, Button, Card, CardContent, PageContainer, cn, textLinkClasses } from '../../Components/ui';
 
 type ResendLine = { variant: 'success' | 'warning' | 'danger'; text: string } | null;
@@ -57,7 +58,8 @@ const ConfirmEmailRequiredPage = () => {
     if (!isAuthenticated || !emailConfirmed || confirmedRef.current) return;
     confirmedRef.current = true;
     if (checked) toast.success(t('confirmGate.confirmed'));
-    navigate(returnUrl, { replace: true });
+    // A team invite kept by /invite/:token in this browser wins over the panel target.
+    navigate(afterAuthPath(returnUrl), { replace: true });
   }, [isAuthenticated, emailConfirmed, checked, navigate, returnUrl, t]);
 
   // Back to the tab (after opening the e-mail): ask the server again, no polling.
