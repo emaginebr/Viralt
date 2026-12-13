@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faReceipt } from '@fortawesome/free-solid-svg-icons';
 import type { BillingOrder } from '../../types/billing';
 import { useBilling } from '../../hooks/useBilling';
-import { Alert, Badge, Button, Card, CardContent, Table, type TableColumn } from '../../Components/ui';
+import { Alert, Badge, Button, Card, Skeleton, SkeletonGroup, Table, type TableColumn } from '../../Components/ui';
 import { formatBrl, planName } from '../../Components/billing/planFormat';
 import { formatBillingDate, orderStatusBadge, paymentMethodLabel } from '../../Components/billing/billingFormat';
+import { badgeIcon, blockTitleClasses } from './planPageUtils';
 
 export const ORDERS_PAGE_SIZE = 10;
 
@@ -15,7 +18,13 @@ export interface OrderHistoryProps {
   reloadKey?: number;
 }
 
-/** "Histórico de pagamentos" (docs/design/pricing.md §3.8): paged with "Carregar mais". */
+const canViewPayment = (order: BillingOrder): boolean =>
+  order.status === 'pending' && order.paymentMethod !== 'credit_card';
+
+/**
+ * "Histórico de pagamentos" (docs/design/account-plan.md §4.6): table from 768 px, list below
+ * (only one is displayed), empty state and "Carregar mais".
+ */
 export const OrderHistory = ({ onViewPayment, reloadKey = 0 }: OrderHistoryProps) => {
   const { t, i18n } = useTranslation();
   const { listOrders } = useBilling();
@@ -51,55 +60,112 @@ export const OrderHistory = ({ onViewPayment, reloadKey = 0 }: OrderHistoryProps
     }
   };
 
+  const dateOf = (order: BillingOrder) => formatBillingDate(order.paidAt ?? order.createdAt, i18n.language);
+  const descriptionOf = (order: BillingOrder) => t(`billing.history.kind.${order.kind}`, { plan: planName(t, order.planKey) });
+  const statusOf = (order: BillingOrder) => {
+    const variant = orderStatusBadge[order.status];
+    return <Badge variant={variant} icon={badgeIcon(variant)}>{t(`billing.status.${order.status}`)}</Badge>;
+  };
+  const viewButton = (order: BillingOrder, className?: string) => (
+    <Button variant="outline" size="sm" className={className} onClick={() => onViewPayment(order.orderId)}>
+      {t('billing.history.viewPayment')}
+    </Button>
+  );
+
   const columns: TableColumn<BillingOrder>[] = [
-    { key: 'date', header: t('billing.history.date'), rowHeader: true, accessor: (order) => formatBillingDate(order.paidAt ?? order.createdAt, i18n.language) },
+    {
+      key: 'date', header: t('billing.history.date'), rowHeader: true,
+      accessor: (order) => <span className="font-normal text-muted-foreground tabular-nums">{dateOf(order)}</span>,
+    },
     {
       key: 'description', header: t('billing.history.description'),
-      accessor: (order) => t(`billing.history.kind.${order.kind}`, { plan: planName(t, order.planKey) }),
+      accessor: (order) => <span className="font-semibold">{descriptionOf(order)}</span>,
     },
     { key: 'method', header: t('billing.history.method'), accessor: (order) => paymentMethodLabel(t, order.paymentMethod) || '—' },
-    { key: 'amount', header: t('billing.history.amount'), numeric: true, accessor: (order) => formatBrl(order.amount) },
     {
-      key: 'status', header: t('billing.history.status'),
-      accessor: (order) => <Badge variant={orderStatusBadge[order.status]}>{t(`billing.status.${order.status}`)}</Badge>,
+      key: 'amount', header: t('billing.history.amount'), numeric: true,
+      accessor: (order) => <span className="font-semibold">{formatBrl(order.amount)}</span>,
     },
+    { key: 'status', header: t('billing.history.status'), accessor: statusOf },
     {
-      key: 'actions', header: t('billing.history.actions'), actions: true,
-      accessor: (order) => (order.status === 'pending' && order.paymentMethod !== 'credit_card' ? (
-        <Button variant="outline" size="sm" onClick={() => onViewPayment(order.orderId)}>
-          {t('billing.history.viewPayment')}
-        </Button>
-      ) : null),
+      key: 'actions', header: <span className="sr-only">{t('billing.history.actions')}</span>, actions: true,
+      accessor: (order) => (canViewPayment(order) ? viewButton(order) : null),
     },
   ];
 
+  const emptyBlock = (
+    <div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
+      <span className="grid size-14 place-items-center rounded-full bg-surface-2 text-xl text-muted-foreground" aria-hidden="true">
+        <FontAwesomeIcon icon={faReceipt} />
+      </span>
+      <h3 className="font-semibold text-foreground">{t('billing.history.emptyTitle')}</h3>
+      <p className="max-w-sm text-sm text-muted-foreground">{t('billing.history.emptyText')}</p>
+    </div>
+  );
+
   return (
-    <Card as="section" aria-labelledby="order-history-title">
-      <CardContent className="flex flex-col gap-4">
-        <h2 id="order-history-title" className="font-display text-xl font-semibold">{t('billing.history.title')}</h2>
-        {state === 'failed' ? (
+    <Card as="section" aria-labelledby="order-history-title" className="overflow-hidden lg:col-span-12">
+      <div className="px-5 pb-3 pt-5 md:px-6 md:pt-6">
+        <h2 id="order-history-title" className={blockTitleClasses}>{t('billing.history.title')}</h2>
+      </div>
+
+      {state === 'failed' ? (
+        <div className="px-5 pb-5 md:px-6 md:pb-6">
           <Alert
             variant="danger"
             title={t('billing.history.loadFailed')}
             action={<Button variant="outline" size="sm" onClick={() => { void loadFirst(); }}>{t('billing.tryAgain')}</Button>}
           />
-        ) : (
-          <Table
-            columns={columns}
-            rows={orders}
-            rowKey={(order) => order.orderId}
-            caption={t('billing.history.title')}
-            empty={t('billing.history.empty')}
-            loading={state === 'loading'}
-            loadingRows={3}
-          />
-        )}
-        {hasMore && state === 'ready' && (
-          <div>
-            <Button variant="outline" loading={loadingMore} onClick={() => { void loadMore(); }}>{t('billing.history.loadMore')}</Button>
+        </div>
+      ) : (
+        <>
+          <div className="hidden px-6 pb-6 md:block">
+            <Table
+              columns={columns}
+              rows={orders}
+              rowKey={(order) => order.orderId}
+              caption={t('billing.history.title')}
+              empty={emptyBlock}
+              loading={state === 'loading'}
+              loadingRows={3}
+            />
           </div>
-        )}
-      </CardContent>
+
+          {state === 'loading' ? (
+            <SkeletonGroup label={t('billing.history.title')} className="flex flex-col gap-3 px-5 pb-5 md:hidden">
+              {Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-16" />)}
+            </SkeletonGroup>
+          ) : orders.length === 0 ? (
+            <div className="md:hidden">{emptyBlock}</div>
+          ) : (
+            <ul className="flex flex-col border-t border-border md:hidden" aria-label={t('billing.history.title')} data-testid="order-list">
+              {orders.map((order) => (
+                <li key={order.orderId} className="flex flex-col gap-2 border-b border-border px-5 py-4 last:border-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-semibold">{descriptionOf(order)}</p>
+                    <p className="font-semibold tabular-nums">{formatBrl(order.amount)}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground tabular-nums">
+                      {dateOf(order)}{order.paymentMethod ? ` · ${paymentMethodLabel(t, order.paymentMethod)}` : ''}
+                    </p>
+                    {statusOf(order)}
+                  </div>
+                  {canViewPayment(order) && viewButton(order, 'w-full')}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {hasMore && state === 'ready' && (
+        <div className="border-t border-border p-4 md:px-6">
+          <Button variant="outline" size="sm" className="w-full md:w-auto" loading={loadingMore} onClick={() => { void loadMore(); }}>
+            {t('billing.history.loadMore')}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 };

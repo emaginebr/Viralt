@@ -140,6 +140,10 @@ plano vale até o fim do período pago. No Gratuito, as tarefas de redes sociais
 
 ## 3. `/account/plan` — Plano e pagamentos
 
+> **Layout revisado:** a estrutura, a grade e a apresentação desta página estão em
+> [`account-plan.md`](./account-plan.md) (mockup [`mockups/account-plan.html`](./mockups/account-plan.html)),
+> que substitui §3.1 e o visual de §3.2–§3.8. As regras, textos de erro e chamadas abaixo continuam valendo.
+
 Rota em `RequireAuth`. Título: `Plano e pagamentos | {site}`. `PageContainer` (`default`) +
 `py-6 lg:py-8`. Dados: `GET api/Billing/subscription`, `saved-card`, `profile`, `orders`.
 

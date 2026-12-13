@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { PLAN_KEYS, type PlanInfo, type PlanKey } from '../../types/billing';
+import { PLAN_KEYS, type PlanInfo, type PlanKey, type PlanLimits } from '../../types/billing';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -37,6 +37,25 @@ export const planCardState = (
   if (!signedIn) return 'visitor';
   return planRank(plan.key) > planRank(current) ? 'upgrade' : 'downgrade';
 };
+
+/** Price of a plan in the catalog (null when unknown). */
+export const priceOf = (plans: readonly { key: PlanKey; price: number }[], key: PlanKey): number | null =>
+  plans.find((plan) => plan.key === key)?.price ?? null;
+
+/**
+ * One-line summary of the limits of a plan (docs/design/account-plan.md §4.8), e.g.
+ * "10 campanhas · 3 marcas · time" or "Campanhas ilimitadas · 10 marcas · time · MCP".
+ */
+export const planShortLine = (t: TFunction, limits: PlanLimits): string =>
+  [
+    limits.campaigns === null ? t('plans.feature.campaignsUnlimited') : t('plans.feature.campaigns', { count: limits.campaigns }),
+    limits.brands === null ? t('plans.feature.brandsUnlimited') : t('plans.feature.brands', { count: limits.brands }),
+    limits.team ? t('billing.change.shortTeam') : null,
+    limits.mcp ? t('billing.change.shortMcp') : null,
+  ].filter((part): part is string => Boolean(part)).join(' · ');
+
+/** First plan above `key` in the fixed order (null on the top plan). */
+export const nextPlanKey = (key: PlanKey): PlanKey | null => PLAN_KEYS[planRank(key) + 1] ?? null;
 
 /** Internal URL of the checkout of a plan. */
 export const checkoutUrl = (key: PlanKey): string => `/account/plan/checkout?plan=${key}`;
