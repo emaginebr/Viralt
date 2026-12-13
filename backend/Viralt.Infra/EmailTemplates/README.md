@@ -32,6 +32,11 @@ EmailTemplates/
 | `winner-notification` | ganhador | pt, en, es | `name`, `campaignTitle`, `prizeTitle`, `brandName` (bloco opcional) | aviso ao ganhador pelo painel |
 | `access-token-expiring` | organizador | pt, en, es (enviado em pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` | 7 dias antes de um token de acesso pessoal expirar (feature 013, `AccessTokenExpiryNoticeService`) |
 | `team-invite` | pessoa convidada para o time | pt | `ownerName`, `inviteLink`, `expiresAt` | convite por e-mail para o time (feature 016, `TeamInviteService`; link `{Frontend:BaseUrl}/invite/{token}`, 7 dias) |
+| `payment-confirmed` | organizador | pt | `name`, `planName`, `amount`, `paymentMethod`, `paidAt`, `renewsAt` (bloco opcional), `planUrl` | pagamento confirmado: 1ª cobrança, upgrade ou renovação (feature 017, `PaymentApplyService`) |
+| `payment-pending` | organizador | pt | `name`, `planName`, `amount`, `paymentMethod`, `dueDate` (bloco opcional), `payUrl` | cobrança de renovação por PIX/boleto gerada (feature 017; o link abre a página do plano no Viralt) |
+| `payment-overdue` | organizador | pt | `name`, `planName`, `amount`, `graceUntil` (bloco opcional), `reminder` (bloco: 2º aviso), `payUrl` | renovação vencida sem pagamento + lembrete após `Payments:OverdueSecondNoticeDays` (feature 017) |
+| `plan-downgraded` | organizador | pt | `name`, `previousPlanName`, `planUrl` | conta voltou ao Gratuito no fim da cobertura paga (feature 017, `PaymentReconciliationService`) |
+| `subscription-canceled` | organizador | pt | `name`, `planName`, `endsAt` (bloco opcional), `planUrl` | assinatura cancelada pelo dono (feature 017, `DELETE api/Billing/subscription`) |
 
 Os ids estão em `EmailTemplateIds` (`Viralt.Infra.Interfaces/AppServices/IEmailTemplateService.cs`) e os
 campos são montados pelo `EmailNotificationService` (`Viralt.Domain/Services`).
@@ -76,6 +81,7 @@ campos são montados pelo `EmailNotificationService` (`Viralt.Domain/Services`).
 | `friend-invite` | sem texto livre do participante; `campaignLink` = link de indicação de quem convidou |
 | `winner-notification` | sem link; `prizeTitle` pode vir vazio |
 | `access-token-expiring` | `manageUrl` = `{Frontend__BaseUrl}/account/access-tokens`; `expiresAt` no formato de `changedAt`; `days` = dias até expirar; nunca o valor do token |
+| `payment-*`, `plan-downgraded`, `subscription-canceled` | `planUrl`/`payUrl` = `{Frontend__BaseUrl}/account/plan` (nunca uma página do provedor de pagamento); `amount` "R$ 99,90"; datas `dd/MM/yyyy` (Brasília), `paidAt` no formato de `changedAt`; `paymentMethod` = "PIX", "boleto" ou "cartão de crédito"; nunca o nome do provedor, ids de cobrança, número do cartão ou CPF/CNPJ |
 
 ## 5. Dados de exemplo
 
@@ -92,6 +98,7 @@ O título com `&` testa o escape: no assunto sai `Kit Verão & Praia`; no HTML, 
 | `participant-welcome` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `subject` "" (padrão); `bodyText` "Oi! Que bom ter você com a gente.⏎O sorteio será no dia 20/12, ao vivo no nosso Instagram.⏎Boa sorte & até lá!"; `body` = o mesmo escapado com `<br>`; `referralLink` `https://viralt.site/c/kit-verao?ref=K7P2QX`; `confirmLink` o mesmo do modelo anterior (variante `alt`: vazio) |
 | `friend-invite` | `inviterName` "Ana Souza" (variante `alt`: vazio); `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `campaignLink` `https://viralt.site/c/kit-verao?ref=K7P2QX` |
 | `winner-notification` | `name` "Ana Souza"; `campaignTitle` "Kit Verão & Praia"; `brandName` "Loja Sol & Mar" (variante `alt`: vazio); `prizeTitle` "Kit Verão completo (cadeira, guarda-sol e bolsa térmica)" |
+| `payment-confirmed`, `payment-pending`, `payment-overdue`, `plan-downgraded`, `subscription-canceled` | `name` "Marina Costa" (variante `alt`: vazio); `planName`/`previousPlanName` "Business"; `amount` "R$ 99,90" (confirmado `alt`: "R$ 74,92", upgrade com crédito); datas "06/01/2027" (variante `alt`: vazio, sem bloco); `reminder` só na variante `alt`; `planUrl`/`payUrl` `https://viralt.site/account/plan` |
 
 en/es usam os mesmos valores, com `bodyText` en "Hi! Great to have you with us.⏎The draw is on Dec 20,
 live on our Instagram.⏎Good luck & see you there!" e es "¡Hola! Qué bueno tenerte con nosotros.⏎El

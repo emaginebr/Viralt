@@ -22,7 +22,10 @@ public class EmailTemplateServiceTests
         EmailTemplateIds.ACCOUNT_WELCOME, EmailTemplateIds.ACCOUNT_CONFIRM_EMAIL,
         EmailTemplateIds.PASSWORD_RESET, EmailTemplateIds.PASSWORD_CHANGED,
         // Feature 016: invite to a team (pt only, like the organizer e-mails).
-        EmailTemplateIds.TEAM_INVITE
+        EmailTemplateIds.TEAM_INVITE,
+        // Feature 017: plan and payment e-mails (pt only).
+        EmailTemplateIds.PAYMENT_CONFIRMED, EmailTemplateIds.PAYMENT_PENDING, EmailTemplateIds.PAYMENT_OVERDUE,
+        EmailTemplateIds.PLAN_DOWNGRADED, EmailTemplateIds.SUBSCRIPTION_CANCELED
     };
 
     private static readonly string[] ParticipantTemplates =
@@ -59,10 +62,11 @@ public class EmailTemplateServiceTests
     // ---------- every template × language ----------
 
     [Fact]
-    public void All_ShouldListTheEightTemplatesOfTheDataModel()
+    public void All_ShouldListTheFifteenTemplatesOfTheDataModel()
     {
-        // 8 of feature 010 + access-token-expiring (feature 013) + team-invite (feature 016).
-        Assert.Equal(10, EmailTemplateIds.ALL.Count);
+        // 8 of feature 010 + access-token-expiring (feature 013) + team-invite (feature 016)
+        // + 5 plan/payment e-mails (feature 017).
+        Assert.Equal(15, EmailTemplateIds.ALL.Count);
         Assert.Equal(OrganizerTemplates.Concat(ParticipantTemplates).Append(EmailTemplateIds.ACCESS_TOKEN_EXPIRING).OrderBy(x => x),
             EmailTemplateIds.ALL.OrderBy(x => x));
     }
@@ -126,6 +130,11 @@ public class EmailTemplateServiceTests
     [InlineData(EmailTemplateIds.PARTICIPANT_WELCOME, "Inscrição feita na campanha Kit Verão & Praia")]
     [InlineData(EmailTemplateIds.FRIEND_INVITE, "Ana Souza convidou você para Kit Verão & Praia")]
     [InlineData(EmailTemplateIds.WINNER_NOTIFICATION, "Você ganhou na campanha Kit Verão & Praia!")]
+    [InlineData(EmailTemplateIds.PAYMENT_CONFIRMED, "Pagamento confirmado: plano Business ativo")]
+    [InlineData(EmailTemplateIds.PAYMENT_PENDING, "Sua renovação do plano Business está disponível para pagamento")]
+    [InlineData(EmailTemplateIds.PAYMENT_OVERDUE, "o pagamento do plano Business está em atraso")]
+    [InlineData(EmailTemplateIds.PLAN_DOWNGRADED, "Sua conta voltou para o plano Gratuito")]
+    [InlineData(EmailTemplateIds.SUBSCRIPTION_CANCELED, "Assinatura do plano Business cancelada")]
     public void Render_ShouldUseTheDocumentedPortugueseSubject(string id, string expected)
     {
         Assert.Equal(expected, RenderSample(id, "pt").Subject);
@@ -400,6 +409,11 @@ public class EmailTemplateServiceTests
     [InlineData(EmailTemplateIds.ACCOUNT_CONFIRM_EMAIL)]
     [InlineData(EmailTemplateIds.PASSWORD_RESET)]
     [InlineData(EmailTemplateIds.PASSWORD_CHANGED)]
+    [InlineData(EmailTemplateIds.PAYMENT_CONFIRMED)]
+    [InlineData(EmailTemplateIds.PAYMENT_PENDING)]
+    [InlineData(EmailTemplateIds.PAYMENT_OVERDUE)]
+    [InlineData(EmailTemplateIds.PLAN_DOWNGRADED)]
+    [InlineData(EmailTemplateIds.SUBSCRIPTION_CANCELED)]
     public void Render_ShouldUsePortuguese_ForOrganizerTemplatesInAnyLanguage(string id)
     {
         var pt = RenderSample(id, "pt");

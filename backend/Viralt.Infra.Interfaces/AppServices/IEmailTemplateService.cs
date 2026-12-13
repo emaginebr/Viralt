@@ -68,11 +68,31 @@ public static class EmailTemplateIds
     public const string ACCESS_TOKEN_EXPIRING = "access-token-expiring";
     /// <summary>Invited person, pt (feature 016): <c>ownerName</c>, <c>inviteLink</c>, <c>expiresAt</c>.</summary>
     public const string TEAM_INVITE = "team-invite";
+    /// <summary>
+    /// Organizer, pt (feature 017): <c>name</c>, <c>planName</c>, <c>amount</c>, <c>paymentMethod</c>,
+    /// <c>paidAt</c>, <c>renewsAt</c> (optional), <c>planUrl</c>.
+    /// </summary>
+    public const string PAYMENT_CONFIRMED = "payment-confirmed";
+    /// <summary>
+    /// Organizer, pt (feature 017, PIX/boleto renewal): <c>name</c>, <c>planName</c>, <c>amount</c>,
+    /// <c>paymentMethod</c>, <c>dueDate</c> (optional), <c>payUrl</c> (plan page of the Viralt).
+    /// </summary>
+    public const string PAYMENT_PENDING = "payment-pending";
+    /// <summary>
+    /// Organizer, pt (feature 017): <c>name</c>, <c>planName</c>, <c>amount</c>, <c>graceUntil</c>
+    /// (optional), <c>reminder</c> (block: second notice), <c>payUrl</c>.
+    /// </summary>
+    public const string PAYMENT_OVERDUE = "payment-overdue";
+    /// <summary>Organizer, pt (feature 017): <c>name</c>, <c>previousPlanName</c>, <c>planUrl</c>.</summary>
+    public const string PLAN_DOWNGRADED = "plan-downgraded";
+    /// <summary>Organizer, pt (feature 017): <c>name</c>, <c>planName</c>, <c>endsAt</c> (optional), <c>planUrl</c>.</summary>
+    public const string SUBSCRIPTION_CANCELED = "subscription-canceled";
 
     public static readonly IReadOnlyList<string> ALL = new[]
     {
         ACCOUNT_WELCOME, ACCOUNT_CONFIRM_EMAIL, PASSWORD_RESET, PASSWORD_CHANGED,
         PARTICIPANT_CONFIRM_EMAIL, PARTICIPANT_WELCOME, FRIEND_INVITE, WINNER_NOTIFICATION,
-        ACCESS_TOKEN_EXPIRING, TEAM_INVITE
+        ACCESS_TOKEN_EXPIRING, TEAM_INVITE,
+        PAYMENT_CONFIRMED, PAYMENT_PENDING, PAYMENT_OVERDUE, PLAN_DOWNGRADED, SUBSCRIPTION_CANCELED
     };
 }

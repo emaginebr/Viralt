@@ -66,7 +66,7 @@ public class EntryBrandProfileTests
         };
         _brandRepo.Setup(r => r.GetById(BrandId)).Returns(_brand);
 
-        _sut = new CampaignEntryService(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator(), _brandRepo.Object);
+        _sut = new CampaignEntryService(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator(), TestPlans.Unlimited(), _brandRepo.Object);
     }
 
     private static BrandProfile Profile(BrandNetwork network, string url, string label = null) =>

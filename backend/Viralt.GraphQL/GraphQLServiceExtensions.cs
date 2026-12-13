@@ -41,6 +41,9 @@ public static class GraphQLServiceExtensions
             .AddTypeExtension<CampaignAccessExtension>()
             .AddDataLoader<CampaignAccessDataLoader>()
             .AddDataLoader<BrandByCampaignDataLoader>()
+            // Feature 017: "Feito com Viralt" badge from the plan of the campaign owner (public and admin).
+            .AddTypeExtension<CampaignBadgeExtension>()
+            .AddDataLoader<ViraltBadgeByCampaignDataLoader>()
             .ModifyPagingOptions(opt =>
             {
                 opt.MaxPageSize = 50;

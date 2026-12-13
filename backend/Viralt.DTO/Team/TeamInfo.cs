@@ -21,8 +21,13 @@ public class TeamInfo
     [JsonPropertyName("brands")]
     public IList<TeamBrandInfo> Brands { get; set; } = new List<TeamBrandInfo>();
 
+    /// <summary>Feature 017: <c>null</c> = unlimited (paid plans); the free plan has no team (<see cref="TeamIncluded"/>).</summary>
     [JsonPropertyName("maxMembers")]
-    public int MaxMembers { get; set; }
+    public int? MaxMembers { get; set; }
+
+    /// <summary>Feature 017: the effective plan of the owner includes a team (invites allowed, members active).</summary>
+    [JsonPropertyName("teamIncluded")]
+    public bool TeamIncluded { get; set; }
 
     /// <summary>Current number of members.</summary>
     [JsonPropertyName("count")]

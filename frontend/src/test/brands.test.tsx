@@ -180,7 +180,10 @@ describe('BrandListPage', () => {
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).not.toBeDisabled();
     expect(button).toHaveAttribute('aria-describedby', 'brand-limit-note');
-    expect(document.getElementById('brand-limit-note')).toHaveTextContent('Você chegou ao limite de 10 marcas.');
+    // Feature 017: the limit is the plan's — "Limite de marcas" notice with "Ver planos".
+    const note = document.getElementById('brand-limit-note');
+    expect(note).toHaveTextContent('Seu plano permite 10 marcas. Faça upgrade para criar mais.');
+    expect(within(note as HTMLElement).getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/account/plan');
     expect(screen.queryByRole('link', { name: 'Nova marca' })).not.toBeInTheDocument();
   });
 
@@ -397,7 +400,8 @@ describe('BrandFormPage', () => {
     serviceMock.list.mockResolvedValue(listResult(brands, 10, 10));
     renderAt('/brands/new');
 
-    expect(await screen.findByText('Você chegou ao limite de 10 marcas.')).toBeInTheDocument();
+    expect(await screen.findByText('Seu plano permite 10 marcas. Faça upgrade para criar mais.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/account/plan');
     expect(screen.queryByRole('button', { name: 'Salvar marca' })).not.toBeInTheDocument();
   });
 
@@ -453,6 +457,7 @@ describe('brandService', () => {
 
     const result = await new BrandService().list();
 
-    expect(result).toMatchObject({ sucesso: true, brands: [], count: 0, max: 10 });
+    // Feature 017: without `max` nothing is assumed about the plan limit (null).
+    expect(result).toMatchObject({ sucesso: true, brands: [], count: 0, max: null });
   });
 });

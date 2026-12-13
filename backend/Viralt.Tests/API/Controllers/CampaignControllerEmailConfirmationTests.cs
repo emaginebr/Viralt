@@ -13,6 +13,8 @@ using Viralt.DTO.Domain;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 
+using Viralt.Tests.Helpers;
+
 namespace Viralt.Tests.API.Controllers;
 
 /// <summary>
@@ -47,7 +49,7 @@ public class CampaignControllerEmailConfirmationTests
         var brandRepo = new Mock<IBrandRepository<Brand>>();
         brandRepo.Setup(r => r.GetById(BrandId)).Returns(new Brand { BrandId = BrandId, UserId = UserId, Name = "Marca" });
         var service = new CampaignService(_campaignRepo.Object, brandRepo.Object, entryRepo.Object,
-            _userRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
+            _userRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator(), TestPlans.Unlimited());
         var identity = new ClaimsIdentity(new[] { new Claim("sub", UserId.ToString()) }, "Test");
         return new CampaignController(service, new Mock<IWinnerService>().Object, new Mock<ICampaignPerformanceService>().Object)
         {

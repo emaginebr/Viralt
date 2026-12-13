@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Viralt: planos, assinatura e pagamentos (mockup feature 017)</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+</style>
+</head>
+<body class="bg-background text-foreground">
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-3">Pular para o conteúdo</a>
+
+<!-- Índice do mockup (não faz parte do produto) -->
+<nav aria-label="Telas do mockup" class="border-b border-border bg-surface-2">
+  <ul class="mx-auto flex w-full max-w-6xl flex-wrap gap-x-4 px-4 py-2 text-sm sm:px-6 lg:px-8">
+    <li><a class="inline-flex min-h-11 items-center text-link underline" href="#f-home">1. Home #planos</a></li>
+    <li><a class="inline-flex min-h-11 items-center text-link underline" href="#f-plan">2. Plano e pagamentos</a></li>
+    <li><a class="inline-flex min-h-11 items-center text-link underline" href="#f-checkout">3. Checkout</a></li>
+    <li><a class="inline-flex min-h-11 items-center text-link underline" href="#f-limits">4. Limites no painel</a></li>
+  </ul>
+</nav>
+
+<main id="main" tabindex="-1">
+
+<!-- ====================================================================== -->
+<!-- 1. HOME — cabeçalho público + seção #planos (visitante)                -->
+<!-- ====================================================================== -->
+<div id="f-home">
+<header class="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
+  <div class="mx-auto flex h-16 w-full max-w-6xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+    <a href="#" class="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><img src="../brand/viralt-logo.png" srcset="../brand/viralt-logo@2x.png 2x" width="120" height="36" alt="Viralt" class="h-9 w-auto"></a>
+    <nav aria-label="Principal" class="ml-6 hidden items-center gap-1 lg:flex">
+      <a href="#" class="inline-flex min-h-11 items-center px-3 text-sm font-medium text-muted-foreground hover:text-foreground">Como funciona</a>
+      <a href="#" class="inline-flex min-h-11 items-center px-3 text-sm font-medium text-muted-foreground hover:text-foreground">Recursos</a>
+      <a href="#planos" class="inline-flex min-h-11 items-center px-3 text-sm font-medium text-muted-foreground hover:text-foreground">Planos</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <a href="auth.html" class="hidden min-h-11 items-center rounded-md border border-input px-4 text-sm font-semibold hover:bg-surface-2 sm:inline-flex">Entrar</a>
+      <a href="#" class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">Criar campanha</a>
+    </div>
+  </div>
+</header>
+
+<section id="planos" aria-labelledby="plans-title" class="scroll-mt-20 border-t border-border">
+  <div class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+    <h2 id="plans-title" class="font-display text-3xl font-bold">Planos</h2>
+    <p class="mt-2 max-w-prose text-lg text-muted-foreground">Comece grátis e mude de plano quando sua marca crescer.</p>
+
+    <ul role="list" class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <!-- Gratuito -->
+      <li>
+        <article aria-labelledby="p-free" class="flex h-full flex-col rounded-lg border border-border bg-surface p-6">
+          <h3 id="p-free" class="font-display text-xl font-semibold">Gratuito</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Para testar com uma campanha.</p>
+          <p class="mt-4 font-display text-4xl font-bold tabular-nums">R$ 0<span class="ml-1 text-base font-normal text-muted-foreground">para sempre</span></p>
+          <div class="my-5 h-px bg-border" aria-hidden="true"></div>
+          <ul class="flex flex-col gap-3 text-sm">
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>1 campanha</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>1 marca</span></li>
+            <li class="flex gap-2.5 text-muted-foreground"><i class="fa-solid fa-minus mt-0.5 w-4 shrink-0" aria-hidden="true"></i><span><span class="sr-only">Não incluído: </span>Sem time (só você)</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Redes sociais: só "visitar"</span></li>
+            <li class="flex gap-2.5 text-muted-foreground"><i class="fa-solid fa-minus mt-0.5 w-4 shrink-0" aria-hidden="true"></i><span><span class="sr-only">Não incluído: </span>Sem MCP</span></li>
+            <li class="flex gap-2.5 text-muted-foreground"><i class="fa-solid fa-minus mt-0.5 w-4 shrink-0" aria-hidden="true"></i><span><span class="sr-only">Não incluído: </span>Selo "Feito com Viralt" nas páginas</span></li>
+          </ul>
+          <div class="mt-auto pt-6"><a href="#" class="inline-flex min-h-12 w-full items-center justify-center rounded-md border border-input font-semibold hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Começar grátis</a></div>
+        </article>
+      </li>
+      <!-- Basic -->
+      <li>
+        <article aria-labelledby="p-basic" class="flex h-full flex-col rounded-lg border border-border bg-surface p-6">
+          <h3 id="p-basic" class="font-display text-xl font-semibold">Basic</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Para quem faz campanhas todo mês.</p>
+          <p class="mt-4 font-display text-4xl font-bold tabular-nums">R$ 49,90<span class="text-base font-normal text-muted-foreground" aria-hidden="true">/mês</span><span class="sr-only"> por mês</span></p>
+          <div class="my-5 h-px bg-border" aria-hidden="true"></div>
+          <ul class="flex flex-col gap-3 text-sm">
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>10 campanhas</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>3 marcas</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Time ilimitado</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Todas as ações de redes sociais</span></li>
+            <li class="flex gap-2.5 text-muted-foreground"><i class="fa-solid fa-minus mt-0.5 w-4 shrink-0" aria-hidden="true"></i><span><span class="sr-only">Não incluído: </span>Sem MCP</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Sem o selo "Feito com Viralt"</span></li>
+          </ul>
+          <div class="mt-auto pt-6"><a href="#" class="inline-flex min-h-12 w-full items-center justify-center rounded-md border border-input font-semibold hover:bg-surface-2">Assinar o Basic</a></div>
+        </article>
+      </li>
+      <!-- Business (recomendado) -->
+      <li>
+        <article aria-labelledby="p-business" class="brand-edge flex h-full flex-col rounded-lg p-6 shadow-pop">
+          <div class="flex items-center justify-between gap-2">
+            <h3 id="p-business" class="font-display text-xl font-semibold">Business</h3>
+            <span class="rounded-full bg-accent px-2.5 py-1 font-display text-xs font-semibold text-accent-foreground">Recomendado</span>
+          </div>
+          <p class="mt-1 text-sm text-muted-foreground">Para marcas e times que automatizam.</p>
+          <p class="mt-4 font-display text-4xl font-bold tabular-nums">R$ 99,90<span class="text-base font-normal text-muted-foreground" aria-hidden="true">/mês</span><span class="sr-only"> por mês</span></p>
+          <div class="my-5 h-px bg-border" aria-hidden="true"></div>
+          <ul class="flex flex-col gap-3 text-sm">
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Campanhas ilimitadas</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>10 marcas</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Time ilimitado</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Todas as ações de redes sociais</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>MCP para assistentes de IA</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Sem o selo "Feito com Viralt"</span></li>
+          </ul>
+          <div class="mt-auto pt-6"><a href="#" class="inline-flex min-h-12 w-full items-center justify-center rounded-md bg-primary font-semibold text-primary-foreground hover:bg-primary-hover">Assinar o Business</a></div>
+        </article>
+      </li>
+      <!-- Enterprise -->
+      <li>
+        <article aria-labelledby="p-ent" class="flex h-full flex-col rounded-lg border border-border bg-surface p-6">
+          <h3 id="p-ent" class="font-display text-xl font-semibold">Enterprise</h3>
+          <p class="mt-1 text-sm text-muted-foreground">Para agências com muitas marcas.</p>
+          <p class="mt-4 font-display text-4xl font-bold tabular-nums">R$ 199,90<span class="text-base font-normal text-muted-foreground" aria-hidden="true">/mês</span><span class="sr-only"> por mês</span></p>
+          <div class="my-5 h-px bg-border" aria-hidden="true"></div>
+          <ul class="flex flex-col gap-3 text-sm">
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Campanhas ilimitadas</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Marcas ilimitadas</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Time ilimitado</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Todas as ações de redes sociais</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>MCP para assistentes de IA</span></li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 shrink-0 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Sem o selo "Feito com Viralt"</span></li>
+          </ul>
+          <div class="mt-auto pt-6"><a href="#" class="inline-flex min-h-12 w-full items-center justify-center rounded-md border border-input font-semibold hover:bg-surface-2">Assinar o Enterprise</a></div>
+        </article>
+      </li>
+    </ul>
+    <p class="mt-6 max-w-3xl text-sm text-muted-foreground">Cobrança mensal por PIX, boleto ou cartão de crédito, sem sair do Viralt. Cancele quando quiser: o plano vale até o fim do período pago. No Gratuito, as tarefas de redes sociais usam só "visitar" (no Instagram, "Visitar perfil").</p>
+
+    <!-- Variações dos rodapés de cartão (logado no Business / pagamento indisponível) -->
+    <h3 class="mt-12 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Variações do rodapé do cartão</h3>
+    <div class="mt-4 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-lg border border-border bg-surface p-4">
+        <p class="mb-3 text-xs text-muted-foreground">Logado no Business · cartão Gratuito</p>
+        <p class="text-center text-sm text-muted-foreground">Para voltar ao Gratuito, cancele em Plano e pagamentos.</p>
+      </div>
+      <div class="rounded-lg border border-border bg-surface p-4">
+        <p class="mb-3 text-xs text-muted-foreground">Logado no Business · cartão Basic</p>
+        <a href="#" class="inline-flex min-h-12 w-full items-center justify-center rounded-md border border-input font-semibold hover:bg-surface-2">Mudar para o Basic</a>
+      </div>
+      <div class="rounded-lg p-4 ring-2 ring-secondary ring-offset-2 ring-offset-background bg-surface">
+        <p class="mb-3 flex items-center justify-between text-xs text-muted-foreground">Plano atual (anel + selo) <span class="rounded-full bg-info-subtle px-2 py-0.5 font-semibold text-info">Seu plano</span></p>
+        <div class="flex min-h-12 items-center justify-center gap-2 rounded-md bg-surface-2 font-semibold"><i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i>Seu plano atual</div>
+      </div>
+      <div class="rounded-lg border border-border bg-surface p-4">
+        <p class="mb-3 text-xs text-muted-foreground">payments.enabled = false</p>
+        <button type="button" disabled aria-describedby="unav" class="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground">Fazer upgrade</button>
+        <p id="unav" class="mt-2 text-center text-sm text-muted-foreground">Pagamento indisponível no momento</p>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- ====================================================================== -->
+<!-- 2. /account/plan — Plano e pagamentos                                   -->
+<!-- ====================================================================== -->
+<section id="f-plan" aria-labelledby="plan-h" class="border-t-4 border-border">
+  <div class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <h1 id="plan-h" class="font-display text-3xl font-bold">Plano e pagamentos</h1>
+    <p class="mt-1 text-muted-foreground">Seu plano, a próxima cobrança e o histórico.</p>
+
+    <!-- Alertas de situação (só um por vez; aqui os 3 principais em sequência) -->
+    <div class="mt-6 flex flex-col gap-3">
+      <div role="alert" class="flex flex-col gap-3 rounded-lg border border-danger bg-danger-subtle p-4 sm:flex-row sm:items-center">
+        <i class="fa-solid fa-circle-exclamation text-danger" aria-hidden="true"></i>
+        <p class="flex-1 text-sm"><strong>Pagamento em atraso.</strong> Pague até 15/01/2027 para continuar no Business. Depois disso a conta volta ao Gratuito, sem apagar nada.</p>
+        <button class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover">Pagar agora</button>
+      </div>
+      <div class="flex flex-col gap-3 rounded-lg border border-warning bg-warning-subtle p-4 sm:flex-row sm:items-center">
+        <i class="fa-solid fa-triangle-exclamation text-warning" aria-hidden="true"></i>
+        <p class="flex-1 text-sm"><strong>Sua conta voltou ao plano Gratuito em 15/01/2027.</strong> Nada foi apagado; só fica bloqueado criar acima dos limites e o time está sem acesso.</p>
+        <a href="#" class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">Ver planos</a>
+      </div>
+      <div class="flex flex-col gap-3 rounded-lg border border-info bg-info-subtle p-4 sm:flex-row sm:items-center">
+        <i class="fa-solid fa-circle-info text-info" aria-hidden="true"></i>
+        <p class="flex-1 text-sm"><strong>Muda para o Basic em 08/01/2027.</strong> Até lá você continua no Business.</p>
+        <button class="inline-flex min-h-11 items-center rounded-md border border-input bg-surface px-4 text-sm font-semibold hover:bg-surface-2">Desfazer</button>
+      </div>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <!-- Seu plano -->
+      <article aria-labelledby="cur-h" class="rounded-lg border border-border bg-surface p-6">
+        <p class="text-sm font-semibold text-muted-foreground">Seu plano</p>
+        <div class="mt-1 flex flex-wrap items-center gap-3">
+          <h2 id="cur-h" class="font-display text-3xl font-bold">Business</h2>
+          <span class="rounded-full bg-success-subtle px-2.5 py-0.5 text-xs font-semibold text-success">Ativo</span>
+        </div>
+        <p class="mt-1 tabular-nums text-muted-foreground">R$ 99,90/mês · renova em 08/01/2027</p>
+
+        <h3 class="mt-6 text-sm font-semibold">Uso do plano</h3>
+        <dl class="mt-3 grid gap-5 sm:grid-cols-2">
+          <div>
+            <div class="flex justify-between text-sm"><dt>Campanhas</dt><dd class="tabular-nums">7 · ilimitado</dd></div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between gap-2 text-sm"><dt>Marcas</dt><dd class="flex items-center gap-2 tabular-nums"><span class="rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-semibold text-warning">No limite</span>10 de 10</dd></div>
+            <div role="meter" aria-label="Marcas: 10 de 10" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10" class="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div class="h-full w-full rounded-full bg-danger"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm"><dt>Membros do time</dt><dd class="tabular-nums">4 · ilimitado</dd></div>
+          </div>
+          <div>
+            <p class="mb-2 text-xs text-muted-foreground">Exemplo no Basic</p>
+            <div class="flex justify-between text-sm"><dt>Campanhas</dt><dd class="tabular-nums">3 de 10</dd></div>
+            <div role="meter" aria-label="Campanhas: 3 de 10" aria-valuemin="0" aria-valuemax="10" aria-valuenow="3" class="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div class="h-full w-[30%] rounded-full bg-secondary"></div></div>
+          </div>
+        </dl>
+        <ul class="mt-5 flex flex-col gap-2 text-sm">
+          <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Todas as ações de redes sociais</span></li>
+          <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>MCP para assistentes de IA</span></li>
+          <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 text-success" aria-hidden="true"></i><span><span class="sr-only">Incluído: </span>Sem o selo "Feito com Viralt"</span></li>
+        </ul>
+        <div class="mt-6 flex flex-wrap gap-3 border-t border-border pt-4">
+          <button class="inline-flex min-h-11 items-center rounded-md bg-secondary px-4 font-semibold text-secondary-foreground hover:bg-secondary-hover">Trocar de plano</button>
+          <button class="inline-flex min-h-11 items-center rounded-md px-4 font-semibold text-danger hover:bg-danger-subtle">Cancelar assinatura</button>
+        </div>
+      </article>
+
+      <div class="flex flex-col gap-6">
+        <article aria-labelledby="bill-h" class="rounded-lg border border-border bg-surface p-6">
+          <h2 id="bill-h" class="font-display text-lg font-semibold">Cobrança</h2>
+          <dl class="mt-2 text-sm">
+            <div class="flex justify-between gap-4 border-b border-border py-3"><dt class="text-muted-foreground">Próxima cobrança</dt><dd class="text-right font-semibold tabular-nums">R$ 99,90 em 08/01/2027</dd></div>
+            <div class="flex justify-between gap-4 py-3"><dt class="text-muted-foreground">Forma de pagamento</dt><dd class="font-semibold">Cartão de crédito</dd></div>
+          </dl>
+        </article>
+        <article aria-labelledby="card-h" class="rounded-lg border border-border bg-surface p-6">
+          <h2 id="card-h" class="font-display text-lg font-semibold">Cartão salvo</h2>
+          <div class="mt-3 flex items-center gap-3">
+            <i class="fa-brands fa-cc-visa text-3xl text-secondary" aria-hidden="true"></i>
+            <div><p class="font-semibold"><span aria-hidden="true">Visa •••• 4242</span><span class="sr-only">Visa terminado em 4242</span></p><p class="text-sm text-muted-foreground">Salvo em 12/12/2026</p></div>
+          </div>
+          <div class="mt-4 flex gap-2">
+            <button class="inline-flex min-h-11 items-center rounded-md border border-input px-3 text-sm font-semibold hover:bg-surface-2">Trocar cartão</button>
+            <button class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold hover:bg-surface-2">Remover</button>
+          </div>
+          <!-- Estado de confirmação inline -->
+          <div class="mt-4 rounded-md bg-danger-subtle p-3">
+            <p class="text-sm" tabindex="-1">Remover o cartão salvo? As assinaturas já ativas continuam cobrando no cartão delas.</p>
+            <div class="mt-3 flex gap-2"><button class="inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-semibold text-danger-foreground">Remover cartão</button><button class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold hover:bg-surface-2">Manter</button></div>
+          </div>
+          <p class="mt-4 flex gap-2 text-xs text-muted-foreground"><i class="fa-solid fa-lock mt-0.5" aria-hidden="true"></i>Guardamos só uma referência segura do cartão, a bandeira e o final. O número e o código de segurança não ficam guardados.</p>
+        </article>
+        <article aria-labelledby="prof-h" class="rounded-lg border border-border bg-surface p-6">
+          <div class="flex items-center justify-between"><h2 id="prof-h" class="font-display text-lg font-semibold">Dados de cobrança</h2><button class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold hover:bg-surface-2">Editar</button></div>
+          <p class="mt-1 text-sm">Maria Souza</p><p class="text-sm tabular-nums text-muted-foreground">CPF ***.456.789-**</p>
+        </article>
+      </div>
+    </div>
+
+    <!-- Modal Trocar de plano (estático) -->
+    <div class="mt-8 rounded-xl border border-border bg-overlay/70 p-4 sm:p-8">
+      <div role="dialog" aria-modal="true" aria-labelledby="chg-h" class="mx-auto max-w-2xl rounded-lg bg-surface p-6 shadow-lg">
+        <div class="flex items-start justify-between"><h2 id="chg-h" class="font-display text-xl font-semibold">Trocar de plano</h2><button aria-label="Fechar" class="grid size-11 place-items-center rounded-md hover:bg-surface-2"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+        <fieldset class="mt-4">
+          <legend class="text-sm font-semibold">Escolha o plano</legend>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <label class="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pl" class="mt-1 size-4 accent-primary"><span><span class="block font-semibold">Gratuito · R$ 0</span><span class="text-sm text-muted-foreground">1 campanha · 1 marca</span></span></label>
+            <label class="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pl" class="mt-1 size-4 accent-primary"><span><span class="block font-semibold tabular-nums">Basic · R$ 49,90/mês</span><span class="text-sm text-muted-foreground">10 campanhas · 3 marcas</span></span></label>
+            <label class="flex min-h-16 cursor-not-allowed items-start gap-3 rounded-lg border border-border bg-surface-2 p-4"><input type="radio" name="pl" disabled class="mt-1 size-4"><span><span class="block font-semibold tabular-nums">Business · R$ 99,90/mês</span><span class="text-sm text-muted-foreground">Plano atual</span></span></label>
+            <label class="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pl" checked class="mt-1 size-4 accent-primary"><span><span class="block font-semibold tabular-nums">Enterprise · R$ 199,90/mês</span><span class="text-sm text-muted-foreground">Marcas ilimitadas</span></span></label>
+          </div>
+        </fieldset>
+        <div aria-live="polite" class="mt-5 rounded-lg bg-surface-2 p-4">
+          <dl class="text-sm tabular-nums">
+            <div class="flex justify-between py-1"><dt>Enterprise (mensal)</dt><dd>R$ 199,90</dd></div>
+            <div class="flex justify-between py-1"><dt>Crédito de 18 dias do Business</dt><dd>−R$ 59,94</dd></div>
+            <div class="mt-2 flex justify-between border-t border-border pt-3 text-lg font-bold"><dt>Total hoje</dt><dd>R$ 139,96</dd></div>
+          </dl>
+          <p class="mt-2 text-sm text-muted-foreground">Depois, R$ 199,90 todo mês a partir de 08/01/2027.</p>
+        </div>
+        <!-- variação downgrade -->
+        <div class="mt-4 rounded-lg border border-dashed border-border p-4">
+          <p class="text-xs text-muted-foreground">Variação: Basic selecionado (downgrade)</p>
+          <p class="mt-2 text-sm">Sem cobrança agora. Você continua no Business até 08/01/2027 e depois passa para o Basic (R$ 49,90/mês).</p>
+          <div class="mt-3 flex gap-2 rounded-md border border-warning bg-warning-subtle p-3 text-sm"><i class="fa-solid fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i><p>Você tem 7 marcas e o Basic permite 3. Nada é apagado, mas criar novas fica bloqueado até ficar abaixo do limite.</p></div>
+        </div>
+        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button class="inline-flex min-h-11 items-center justify-center rounded-md px-4 font-semibold hover:bg-surface-2">Cancelar</button>
+          <button class="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary-hover">Continuar para o pagamento</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Histórico -->
+    <article aria-labelledby="hist-h" class="mt-8 rounded-lg border border-border bg-surface">
+      <h2 id="hist-h" class="p-6 pb-3 font-display text-lg font-semibold">Histórico de pagamentos</h2>
+      <div class="hidden md:block">
+        <table class="w-full text-sm">
+          <thead class="bg-muted text-left text-muted-foreground"><tr><th scope="col" class="px-6 py-3 font-semibold">Data</th><th scope="col" class="px-3 py-3 font-semibold">Descrição</th><th scope="col" class="px-3 py-3 font-semibold">Forma</th><th scope="col" class="px-3 py-3 text-right font-semibold">Valor</th><th scope="col" class="px-3 py-3 font-semibold">Situação</th><th scope="col" class="px-6 py-3"><span class="sr-only">Ações</span></th></tr></thead>
+          <tbody class="divide-y divide-border">
+            <tr><td class="px-6 py-3 tabular-nums">12/12/2026</td><td class="px-3 py-3">Upgrade para o Enterprise</td><td class="px-3 py-3">PIX</td><td class="px-3 py-3 text-right tabular-nums">R$ 139,96</td><td class="px-3 py-3"><span class="rounded-full bg-info-subtle px-2 py-0.5 text-xs font-semibold text-info">Aguardando pagamento</span></td><td class="px-6 py-2 text-right"><button class="inline-flex min-h-11 items-center rounded-md border border-input px-3 font-semibold hover:bg-surface-2">Ver PIX</button> <button class="inline-flex min-h-11 items-center rounded-md px-3 font-semibold hover:bg-surface-2">Cancelar</button></td></tr>
+            <tr><td class="px-6 py-3 tabular-nums">08/12/2026</td><td class="px-3 py-3">Renovação do Business</td><td class="px-3 py-3">Cartão •••• 4242</td><td class="px-3 py-3 text-right tabular-nums">R$ 99,90</td><td class="px-3 py-3"><span class="rounded-full bg-success-subtle px-2 py-0.5 text-xs font-semibold text-success">Paga</span></td><td></td></tr>
+            <tr><td class="px-6 py-3 tabular-nums">08/11/2026</td><td class="px-3 py-3">Contratação do Business</td><td class="px-3 py-3">Cartão •••• 1881</td><td class="px-3 py-3 text-right tabular-nums">R$ 99,90</td><td class="px-3 py-3"><span class="rounded-full bg-danger-subtle px-2 py-0.5 text-xs font-semibold text-danger">Recusada</span></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="divide-y divide-border md:hidden">
+        <li class="px-6 py-4"><div class="flex items-center justify-between gap-2"><span class="font-semibold">Upgrade para o Enterprise</span><span class="rounded-full bg-info-subtle px-2 py-0.5 text-xs font-semibold text-info">Aguardando pagamento</span></div><p class="mt-1 text-sm tabular-nums text-muted-foreground">12/12/2026 · PIX · R$ 139,96</p><div class="mt-2 flex gap-2"><button class="inline-flex min-h-11 items-center rounded-md border border-input px-3 text-sm font-semibold">Ver PIX</button><button class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold">Cancelar</button></div></li>
+      </ul>
+      <div class="p-4 text-center"><button class="inline-flex min-h-11 items-center rounded-md border border-input px-4 font-semibold hover:bg-surface-2">Carregar mais</button></div>
+    </article>
+
+    <!-- Times de que participa -->
+    <article aria-labelledby="mem-h" class="mt-8 rounded-lg border border-border bg-surface p-6">
+      <h2 id="mem-h" class="font-display text-lg font-semibold">Times de que você participa</h2>
+      <ul class="mt-3 divide-y divide-border">
+        <li class="flex flex-wrap items-center gap-2 py-3"><span class="font-semibold">Ana Lima</span><span class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">Plano Business</span></li>
+        <li class="py-3"><div class="flex flex-wrap items-center gap-2"><span class="font-semibold">Carlos Dias</span><span class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">Plano Gratuito</span><span class="rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-semibold text-warning">Acesso suspenso</span></div><p class="mt-1 text-sm text-muted-foreground">O plano de Carlos Dias não inclui time no momento. Seu acesso volta quando ele assinar um plano pago.</p></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- ====================================================================== -->
+<!-- 3. /account/plan/checkout?plan=business                                 -->
+<!-- ====================================================================== -->
+<section id="f-checkout" aria-labelledby="co-h" class="border-t-4 border-border">
+  <div class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <h1 id="co-h" class="font-display text-3xl font-bold">Assinar o Business</h1>
+    <ol aria-label="Etapas do pagamento" class="mt-4 flex flex-wrap items-center gap-3 text-sm">
+      <li class="flex items-center gap-2"><span class="grid size-8 place-items-center rounded-full bg-secondary text-secondary-foreground"><i class="fa-solid fa-check" aria-hidden="true"></i></span><span>Seus dados</span></li>
+      <li aria-hidden="true" class="h-px w-6 bg-border"></li>
+      <li aria-current="step" class="flex items-center gap-2 font-semibold"><span class="grid size-8 place-items-center rounded-full bg-secondary font-display text-secondary-foreground">2</span><span>Pagamento</span></li>
+      <li aria-hidden="true" class="h-px w-6 bg-border"></li>
+      <li class="flex items-center gap-2 text-muted-foreground"><span class="grid size-8 place-items-center rounded-full bg-muted font-display">3</span><span>Confirmação</span></li>
+    </ol>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <!-- Resumo (DOM primeiro) -->
+      <aside aria-labelledby="sum-h" class="h-fit rounded-lg border border-border bg-surface p-4 lg:col-start-2 lg:row-start-1 lg:p-6">
+        <h2 id="sum-h" class="font-display text-lg font-semibold">Business <span class="text-sm font-normal text-muted-foreground">· Mensal</span></h2>
+        <dl class="mt-3 text-sm tabular-nums">
+          <div class="flex justify-between py-1"><dt class="text-muted-foreground">Preço do plano</dt><dd>R$ 99,90</dd></div>
+          <div class="mt-2 flex items-baseline justify-between border-t border-border pt-3"><dt class="font-semibold">Total hoje</dt><dd class="font-display text-2xl font-bold">R$ 99,90</dd></div>
+        </dl>
+        <p class="mt-2 text-sm text-muted-foreground">Próxima cobrança: R$ 99,90 em 12/01/2027</p>
+        <p class="mt-4 flex gap-2 border-t border-border pt-4 text-xs text-muted-foreground"><i class="fa-solid fa-lock mt-0.5" aria-hidden="true"></i>Pagamento no próprio Viralt. Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS.</p>
+      </aside>
+
+      <!-- Etapa 2 -->
+      <div class="flex flex-col gap-6 lg:col-start-1 lg:row-start-1">
+        <div class="rounded-lg border border-border bg-surface p-6">
+          <h2 tabindex="-1" class="font-display text-xl font-semibold">Pagamento</h2>
+          <p class="mt-1 text-sm text-muted-foreground">Maria Souza · CPF ***.456.789-** <button class="ml-1 inline-flex min-h-11 items-center px-2 font-semibold text-link underline">Alterar</button></p>
+
+          <div role="alert" tabindex="-1" class="mt-4 flex gap-3 rounded-lg border border-danger bg-danger-subtle p-4 text-sm"><i class="fa-solid fa-circle-exclamation mt-0.5 text-danger" aria-hidden="true"></i><p><strong>Pagamento recusado.</strong> Confira os dados ou use outro cartão.</p></div>
+
+          <fieldset class="mt-5">
+            <legend class="text-sm font-semibold">Forma de pagamento</legend>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pm" class="size-4 accent-primary"><i class="fa-brands fa-cc-visa text-2xl text-secondary" aria-hidden="true"></i><span><span class="block font-semibold">Visa •••• 4242</span><span class="text-sm text-muted-foreground">Cartão salvo</span></span></label>
+              <label class="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pm" checked class="size-4 accent-primary"><i class="fa-solid fa-credit-card text-xl" aria-hidden="true"></i><span class="font-semibold">Cartão de crédito</span></label>
+              <label class="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pm" class="size-4 accent-primary"><i class="fa-brands fa-pix text-xl" aria-hidden="true"></i><span><span class="block font-semibold">PIX</span><span class="text-sm text-muted-foreground">Aprovação em instantes</span></span></label>
+              <label class="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-input p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle"><input type="radio" name="pm" class="size-4 accent-primary"><i class="fa-solid fa-barcode text-xl" aria-hidden="true"></i><span><span class="block font-semibold">Boleto</span><span class="text-sm text-muted-foreground">Compensação em até 3 dias úteis</span></span></label>
+            </div>
+          </fieldset>
+
+          <!-- CreditCardForm -->
+          <form class="mt-6 grid gap-4 sm:grid-cols-2" onsubmit="return false">
+            <div class="sm:col-span-2"><label for="cc-n" class="text-sm font-semibold">Número do cartão</label><input id="cc-n" autocomplete="cc-number" inputmode="numeric" placeholder="0000 0000 0000 0000" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3 font-mono tabular-nums focus-visible:outline-2 focus-visible:outline-ring"></div>
+            <div class="sm:col-span-2"><label for="cc-nm" class="text-sm font-semibold">Nome impresso no cartão</label><input id="cc-nm" autocomplete="cc-name" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3"></div>
+            <div><label for="cc-e" class="text-sm font-semibold">Validade</label><input id="cc-e" autocomplete="cc-exp" inputmode="numeric" placeholder="MM/AA" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3"></div>
+            <div><label for="cc-c" class="text-sm font-semibold">Código de segurança</label><input id="cc-c" autocomplete="cc-csc" inputmode="numeric" aria-describedby="cc-c-h" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3"><p id="cc-c-h" class="mt-1 text-xs text-muted-foreground">3 ou 4 dígitos no verso</p></div>
+            <p class="text-sm font-semibold sm:col-span-2">Dados do titular</p>
+            <div><label for="cc-z" class="text-sm font-semibold">CEP</label><input id="cc-z" autocomplete="postal-code" inputmode="numeric" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3"></div>
+            <div><label for="cc-an" class="text-sm font-semibold">Número do endereço</label><input id="cc-an" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3"></div>
+            <div class="sm:col-span-2"><label for="cc-p" class="text-sm font-semibold">Celular</label><input id="cc-p" autocomplete="tel" inputmode="tel" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface px-3"></div>
+            <label class="flex min-h-11 items-center gap-3 sm:col-span-2"><input type="checkbox" checked class="size-5 accent-primary">O titular é o mesmo pagador</label>
+            <div class="sm:col-span-2">
+              <label class="flex min-h-11 items-center gap-3"><input type="checkbox" class="size-5 accent-primary" aria-describedby="save-h">Salvar este cartão para as próximas compras</label>
+              <p id="save-h" class="ml-8 text-xs text-muted-foreground">Este cartão vai substituir o Visa •••• 4242 salvo.</p>
+            </div>
+            <button class="inline-flex min-h-13 items-center justify-center gap-2 rounded-md bg-primary px-6 text-lg font-semibold text-primary-foreground hover:bg-primary-hover sm:col-span-2"><i class="fa-solid fa-lock" aria-hidden="true"></i>Pagar R$ 99,90</button>
+          </form>
+        </div>
+
+        <!-- Cartão salvo selecionado -->
+        <div class="rounded-lg border border-dashed border-border bg-surface p-6">
+          <p class="text-xs text-muted-foreground">Variação: cartão salvo selecionado</p>
+          <p class="mt-2">Vamos cobrar no Visa •••• 4242. <button class="inline-flex min-h-11 items-center px-1 font-semibold text-link underline">Usar outro cartão</button></p>
+          <button class="mt-3 inline-flex min-h-13 w-full items-center justify-center rounded-md bg-primary px-6 text-lg font-semibold text-primary-foreground">Pagar R$ 99,90 com Visa •••• 4242</button>
+        </div>
+
+        <!-- Pagamento indisponível -->
+        <div class="flex flex-col gap-3 rounded-lg border border-warning bg-warning-subtle p-4 sm:flex-row sm:items-center">
+          <i class="fa-solid fa-triangle-exclamation text-warning" aria-hidden="true"></i>
+          <p class="flex-1 text-sm"><strong>Pagamento indisponível no momento.</strong> Tente de novo mais tarde; seu plano atual continua igual.</p>
+          <a href="#f-plan" class="inline-flex min-h-11 items-center rounded-md border border-input bg-surface px-4 text-sm font-semibold">Voltar para Plano e pagamentos</a>
+        </div>
+
+        <!-- PIX -->
+        <div class="rounded-lg border border-border bg-surface p-6">
+          <h2 tabindex="-1" class="font-display text-xl font-semibold">Pague com PIX</h2>
+          <div class="mt-4 flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-left">
+            <div class="grid size-56 shrink-0 place-items-center rounded-lg border border-border bg-surface p-2" role="img" aria-label="QR Code do PIX de R$ 99,90"><div class="size-full bg-[repeating-conic-gradient(var(--color-foreground)_0_25%,transparent_0_50%)] bg-[length:16px_16px]"></div></div>
+            <div class="w-full">
+              <p class="font-display text-3xl font-bold tabular-nums">R$ 99,90</p>
+              <p class="text-sm text-muted-foreground">Válido até 12/12/2026 às 23:59</p>
+              <label for="pix-c" class="mt-4 block text-sm font-semibold">PIX copia e cola</label>
+              <textarea id="pix-c" readonly rows="3" class="mt-1 block w-full break-all rounded-md border border-input bg-surface-2 p-3 font-mono text-xs">00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef12345678905204000053039865406099.905802BR5906VIRALT6009SAO PAULO62070503***6304ABCD</textarea>
+              <button class="mt-3 inline-flex min-h-11 items-center gap-2 rounded-md bg-secondary px-4 font-semibold text-secondary-foreground"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copiar código PIX</button>
+              <p class="mt-3 text-sm text-muted-foreground">Abra o app do seu banco, escolha PIX e pague com QR Code ou copia e cola.</p>
+            </div>
+          </div>
+          <div role="status" aria-live="polite" class="mt-6 flex gap-3 rounded-lg bg-info-subtle p-4">
+            <span class="mt-0.5 size-5 shrink-0 rounded-full border-2 border-info border-t-transparent motion-safe:animate-spin" aria-hidden="true"></span>
+            <div class="text-sm"><p class="font-semibold">Aguardando a confirmação do pagamento… Esta página se atualiza sozinha.</p><p class="mt-1">Pode fechar esta página: o plano muda assim que o pagamento for confirmado e avisamos por e-mail.</p></div>
+          </div>
+          <button class="mt-3 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold hover:bg-surface-2">Cancelar este pagamento</button>
+        </div>
+
+        <!-- Boleto -->
+        <div class="rounded-lg border border-border bg-surface p-6">
+          <h2 class="font-display text-xl font-semibold">Pague com boleto</h2>
+          <p class="mt-3 text-sm font-semibold" id="lin-l">Linha digitável</p>
+          <p aria-labelledby="lin-l" class="mt-1 break-all rounded-md bg-surface-2 p-3 font-mono text-sm tabular-nums">23793.38128 60000.000003 00000.000400 1 98760000009990</p>
+          <p class="mt-2 text-sm">Vencimento: 15/12/2026</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button class="inline-flex min-h-11 items-center gap-2 rounded-md bg-secondary px-4 font-semibold text-secondary-foreground"><i class="fa-solid fa-copy" aria-hidden="true"></i>Copiar linha digitável</button>
+            <button class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input px-4 font-semibold hover:bg-surface-2"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i>Baixar boleto (PDF)</button>
+          </div>
+          <p class="mt-3 text-sm text-muted-foreground">A compensação pode levar até 3 dias úteis. O plano muda assim que o pagamento for confirmado.</p>
+        </div>
+
+        <!-- Sucesso -->
+        <div class="flex flex-col items-center rounded-lg border border-border bg-surface p-8 text-center">
+          <span class="grid size-16 place-items-center rounded-full bg-success-subtle"><i class="fa-solid fa-circle-check text-3xl text-success" aria-hidden="true"></i></span>
+          <h2 tabindex="-1" class="mt-4 font-display text-2xl font-bold">Pagamento confirmado</h2>
+          <p class="mt-1 text-muted-foreground">Sua conta agora está no Business.</p>
+          <ul class="mt-4 flex flex-col gap-2 text-left text-sm">
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 text-success" aria-hidden="true"></i>Campanhas ilimitadas</li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 text-success" aria-hidden="true"></i>MCP para assistentes de IA</li>
+            <li class="flex gap-2.5"><i class="fa-solid fa-check mt-0.5 w-4 text-success" aria-hidden="true"></i>Sem o selo "Feito com Viralt"</li>
+          </ul>
+          <div class="mt-6 flex flex-wrap justify-center gap-3">
+            <a href="#f-plan" class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground">Ir para Plano e pagamentos</a>
+            <a href="#" class="inline-flex min-h-11 items-center rounded-md border border-input px-4 font-semibold hover:bg-surface-2">Criar campanha</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================================================================== -->
+<!-- 4. Limites no painel                                                    -->
+<!-- ====================================================================== -->
+<section id="f-limits" aria-labelledby="lim-h" class="border-t-4 border-border">
+  <div class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <h1 id="lim-h" class="font-display text-3xl font-bold">Limites no painel</h1>
+
+    <!-- /campaigns no limite -->
+    <div class="mt-6 rounded-lg border border-border bg-surface p-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 class="font-display text-2xl font-bold">Campanhas</h2>
+        <div class="ml-auto flex items-center gap-3">
+          <span aria-label="1 de 1 campanhas do seu plano" class="rounded-full bg-warning-subtle px-2.5 py-1 text-xs font-semibold tabular-nums text-warning">1 de 1</span>
+          <button aria-disabled="true" aria-describedby="lim-camp" class="inline-flex min-h-11 cursor-not-allowed items-center gap-2 rounded-md bg-muted px-4 font-semibold text-muted-foreground"><i class="fa-solid fa-plus" aria-hidden="true"></i>Nova campanha</button>
+        </div>
+      </div>
+      <div id="lim-camp" class="mt-4 flex flex-col gap-3 rounded-lg border border-warning bg-warning-subtle p-4 sm:flex-row sm:items-center">
+        <i class="fa-solid fa-triangle-exclamation text-warning" aria-hidden="true"></i>
+        <p class="flex-1 text-sm"><strong>Limite de campanhas.</strong> Seu plano permite 1 campanha. Faça upgrade para criar mais.</p>
+        <a href="#f-plan" class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">Ver planos</a>
+      </div>
+    </div>
+
+    <!-- Toast PLAN_LIMIT_REACHED -->
+    <div class="mt-6 flex justify-end">
+      <div role="status" class="flex w-full max-w-sm items-start gap-3 rounded-lg border border-border bg-surface p-4 shadow-lg">
+        <i class="fa-solid fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i>
+        <p class="flex-1 text-sm">Seu plano permite 1 marca. Faça upgrade para criar mais.</p>
+        <a href="#f-plan" class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-link underline">Ver planos</a>
+      </div>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <!-- /team no Gratuito -->
+      <div class="flex flex-col items-center rounded-lg border border-border bg-surface p-8 text-center">
+        <span class="grid size-14 place-items-center rounded-full bg-muted"><i class="fa-solid fa-user-group text-xl" aria-hidden="true"></i></span>
+        <h2 class="mt-4 font-display text-xl font-semibold">Time é dos planos pagos</h2>
+        <p class="mt-2 max-w-sm text-sm text-muted-foreground">No Gratuito só você acessa a conta. A partir do Basic, convide quantas pessoas quiser e escolha em quais marcas cada uma pode editar.</p>
+        <a href="#planos" class="mt-5 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground">Ver planos</a>
+      </div>
+
+      <!-- /account/access-tokens sem MCP -->
+      <div class="rounded-lg border border-border bg-surface p-6">
+        <h2 class="font-display text-xl font-semibold">Tokens de acesso</h2>
+        <div id="mcp-n" class="mt-4 flex flex-col gap-3 rounded-lg border border-info bg-info-subtle p-4 text-sm">
+          <p><strong>O MCP está disponível nos planos Business e Enterprise.</strong> Seus tokens ficam guardados e voltam a funcionar no upgrade, se ainda estiverem válidos.</p>
+          <a href="#planos" class="inline-flex min-h-11 w-fit items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground">Ver planos</a>
+        </div>
+        <fieldset disabled class="mt-4">
+          <label for="tk" class="text-sm font-semibold">Nome do token</label>
+          <input id="tk" class="mt-1 block min-h-11 w-full rounded-md border border-input bg-surface-2 px-3">
+          <button aria-describedby="mcp-n" class="mt-3 inline-flex min-h-11 cursor-not-allowed items-center rounded-md bg-muted px-4 font-semibold text-muted-foreground">Criar token</button>
+        </fieldset>
+        <div class="mt-4 flex items-center justify-between border-t border-border pt-3 text-sm"><span>Claude Desktop · <span class="font-mono">vrt_pat_a1b2…</span></span><span class="rounded-full bg-warning-subtle px-2 py-0.5 text-xs font-semibold text-warning">Inativo no seu plano</span></div>
+      </div>
+    </div>
+
+    <!-- Construtor: tarefas Instagram -->
+    <div class="mt-6 rounded-lg border border-border bg-surface p-6">
+      <h2 class="font-display text-xl font-semibold">Construtor · Instagram</h2>
+      <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-info bg-info-subtle p-3 text-sm">
+        <i class="fa-solid fa-circle-info text-info" aria-hidden="true"></i>
+        <p>No Gratuito, use "Visitar perfil" no Instagram. Seguir, curtir, comentar, marcar amigos, compartilhar e publicar estão nos planos pagos.</p>
+        <a href="#planos" class="inline-flex min-h-11 items-center font-semibold text-link underline">Ver planos</a>
+      </div>
+      <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <li><button class="flex min-h-16 w-full items-center gap-3 rounded-lg border border-input p-4 text-left hover:bg-surface-2"><i class="fa-brands fa-instagram text-xl text-platform-instagram" aria-hidden="true"></i><span class="font-semibold">Visitar perfil</span></button></li>
+        <li><button aria-disabled="true" class="flex min-h-16 w-full cursor-not-allowed items-center gap-3 rounded-lg border border-border bg-surface-2 p-4 text-left"><i class="fa-brands fa-instagram text-xl text-platform-instagram" aria-hidden="true"></i><span class="flex-1 font-semibold">Seguir perfil</span><span class="inline-flex items-center gap-1 rounded-full bg-info-subtle px-2 py-0.5 text-xs font-semibold text-info"><i class="fa-solid fa-lock" aria-hidden="true"></i>Plano pago</span></button></li>
+        <li><button aria-disabled="true" class="flex min-h-16 w-full cursor-not-allowed items-center gap-3 rounded-lg border border-border bg-surface-2 p-4 text-left"><i class="fa-brands fa-instagram text-xl text-platform-instagram" aria-hidden="true"></i><span class="flex-1 font-semibold">Curtir post</span><span class="inline-flex items-center gap-1 rounded-full bg-info-subtle px-2 py-0.5 text-xs font-semibold text-info"><i class="fa-solid fa-lock" aria-hidden="true"></i>Plano pago</span></button></li>
+      </ul>
+    </div>
+
+    <!-- Menu da conta -->
+    <div class="mt-6 max-w-xs rounded-lg border border-border bg-surface p-2 shadow-lg" role="menu" aria-label="Minha conta">
+      <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Minha conta</p>
+      <a role="menuitem" href="#" class="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-surface-2"><i class="fa-solid fa-user w-4" aria-hidden="true"></i>Editar conta</a>
+      <a role="menuitem" href="#f-plan" class="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-surface-2"><i class="fa-solid fa-gem w-4" aria-hidden="true"></i><span class="flex-1">Plano</span><span class="text-xs text-muted-foreground">Gratuito</span></a>
+      <a role="menuitem" href="#" class="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-surface-2"><i class="fa-solid fa-key w-4" aria-hidden="true"></i>Alterar senha</a>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

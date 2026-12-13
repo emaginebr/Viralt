@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Viralt.API.Extensions;
 using Viralt.Domain.Exceptions;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Brand;
 using Viralt.DTO.Domain;
 using Viralt.DTO.Storage;
@@ -32,6 +33,8 @@ public abstract class ViraltControllerBase : ControllerBase
         }),
         NotFoundException => NotFound(Fail(ex.Message)),
         UnauthorizedException => Unauthorized(Fail(ex.Message)),
+        // Feature 017: 403 PLAN_LIMIT_REACHED with the limit, the usage and the plan that unlocks it.
+        PlanLimitException planLimit => StatusCode(StatusCodes.Status403Forbidden, PlanLimitResult(planLimit)),
         ForbiddenException forbidden => StatusCode(StatusCodes.Status403Forbidden, new CodedStatusResult
         {
             Sucesso = false,
@@ -82,6 +85,20 @@ public abstract class ViraltControllerBase : ControllerBase
         InvalidImageException => BadRequest(Fail(ex.Message)),
         S3StorageException => StatusCode(StatusCodes.Status502BadGateway, Fail(STORAGE_UNAVAILABLE)),
         _ => StatusCode(500, ex.Message)
+    };
+
+    /// <summary>Body of the 403 <c>PLAN_LIMIT_REACHED</c> (feature 017, contracts/api-billing.md).</summary>
+    public static PlanLimitResult PlanLimitResult(PlanLimitException ex) => new()
+    {
+        Sucesso = false,
+        Mensagem = ex.Message,
+        Code = ex.Code,
+        // Also as text, so clients that only read "erros" (MCP) see the reason.
+        Erros = new[] { ex.Message },
+        Limit = ex.Limit,
+        Current = ex.Current,
+        Max = ex.Max,
+        RequiredPlan = ex.RequiredPlan
     };
 
     protected static StatusResult Fail(string message) => new()

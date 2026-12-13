@@ -27,7 +27,7 @@ public class BrandController : ViraltControllerBase
         _brandService = brandService;
     }
 
-    /// <summary>Brands of the organizer with <c>campaignCount</c>, plus <c>count</c> and <c>max</c> (<c>Brands:MaxPerUser</c>).</summary>
+    /// <summary>Brands of the organizer with <c>campaignCount</c>, plus <c>count</c> and <c>max</c> (limit of the plan, <c>null</c> = unlimited).</summary>
     [HttpGet("list")]
     [ProducesResponseType(typeof(BrandListResult), StatusCodes.Status200OK)]
     public IActionResult List()
@@ -59,8 +59,8 @@ public class BrandController : ViraltControllerBase
     }
 
     /// <summary>
-    /// Creates a brand. 400 validation, <c>INVALID_BRAND_PROFILE</c> or <c>BRAND_LIMIT_REACHED</c>;
-    /// 403 <c>EMAIL_NOT_CONFIRMED</c>.
+    /// Creates a brand. 400 validation or <c>INVALID_BRAND_PROFILE</c>; 403 <c>EMAIL_NOT_CONFIRMED</c> or
+    /// <c>PLAN_LIMIT_REACHED</c> (<c>limit: brands</c>, feature 017).
     /// </summary>
     [HttpPost("insert")]
     [ProducesResponseType(typeof(BrandResult), StatusCodes.Status200OK)]

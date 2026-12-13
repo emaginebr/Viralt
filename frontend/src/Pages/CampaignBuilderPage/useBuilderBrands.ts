@@ -18,7 +18,8 @@ export interface BuilderBrands {
    */
   writableBrands: BrandInfo[];
   count: number;
-  max: number;
+  /** Feature 017: brand limit of the plan; null = unlimited. */
+  max: number | null;
   status: BuilderBrandsStatus;
   networks: BrandNetworkInfo[];
   /** Manual or automatic reload running (the list stays on screen). */

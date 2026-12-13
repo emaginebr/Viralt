@@ -24,7 +24,7 @@ import { McpClientTabs } from './McpHowTo';
 
 const FORM_ID = 'create-token-form';
 
-type FormAlert = 'TOO_MANY_TOKENS' | 'INTERACTIVE_SESSION_REQUIRED' | 'generic';
+type FormAlert = 'TOO_MANY_TOKENS' | 'INTERACTIVE_SESSION_REQUIRED' | 'PLAN_LIMIT_REACHED' | 'generic';
 
 interface FieldErrors {
   name?: string;
@@ -46,12 +46,14 @@ export interface CreateTokenModalProps {
   mcpUrl: string;
   /** The API refused with TOO_MANY_TOKENS: the page reloads the list behind the modal. */
   onLimitReached: () => void;
+  /** Feature 017: the API refused with PLAN_LIMIT_REACHED (`limit: mcp`). */
+  onPlanLimit?: () => void;
   /** Lets the page move the focus elsewhere when the opener became disabled. */
   onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** "Criar token" modal (design §6): step 1 form, step 2 "Copie seu token" with the filled blocks. */
-const CreateTokenModal = ({ open, onClose, mcpUrl, onLimitReached, onCloseAutoFocus }: CreateTokenModalProps) => {
+const CreateTokenModal = ({ open, onClose, mcpUrl, onLimitReached, onPlanLimit, onCloseAutoFocus }: CreateTokenModalProps) => {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.resolvedLanguage || i18n.language);
   const { insertToken } = useAccessToken();
@@ -163,6 +165,11 @@ const CreateTokenModal = ({ open, onClose, mcpUrl, onLimitReached, onCloseAutoFo
           return;
         case 'INTERACTIVE_SESSION_REQUIRED':
           setFormAlert('INTERACTIVE_SESSION_REQUIRED');
+          return;
+        case 'PLAN_LIMIT_REACHED':
+          // Feature 017: the plan has no MCP (limit: mcp); the page shows the plan notice.
+          setFormAlert('PLAN_LIMIT_REACHED');
+          onPlanLimit?.();
           return;
         default:
           setFormAlert('generic');

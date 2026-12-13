@@ -29,7 +29,9 @@ public class CampaignService : ICampaignService
     private readonly ICampaignImageCleanupService _imageCleanup;
     private readonly IValidator<CampaignInfo> _validator;
     private readonly IAccessService _access;
+    private readonly IPlanLimitService _planLimits;
 
+    /// <param name="planLimits">Feature 017: campaign limit of the plan of the brand owner.</param>
     /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public CampaignService(
         ICampaignRepository<Campaign> repository,
@@ -39,6 +41,7 @@ public class CampaignService : ICampaignService
         IImageAppService imageAppService,
         ICampaignImageCleanupService imageCleanup,
         IValidator<CampaignInfo> validator,
+        IPlanLimitService planLimits,
         IAccessService access = null)
     {
         _repository = repository;
@@ -48,6 +51,7 @@ public class CampaignService : ICampaignService
         _imageAppService = imageAppService;
         _imageCleanup = imageCleanup;
         _validator = validator;
+        _planLimits = planLimits ?? throw new ArgumentNullException(nameof(planLimits));
         _access = access ?? AccessService.OwnerOnly(repository, brandRepository);
     }
 
@@ -66,6 +70,9 @@ public class CampaignService : ICampaignService
         if (!dto.BrandId.HasValue || dto.BrandId.Value <= 0)
             throw new DomainValidationException(BRAND_REQUIRED, new[] { BRAND_REQUIRED }, BrandCodes.BRAND_REQUIRED);
         var brand = GetWritableBrand(dto.BrandId.Value, userId);
+        // Feature 017 (research R4): the campaign counts for the brand owner (covers Duplicate and a team
+        // member creating in the owner's brand) â†’ 403 PLAN_LIMIT_REACHED (limit: campaigns).
+        _planLimits.EnsureCanCreateCampaign(brand.UserId);
         // Image keys live in the folder of the brand owner (research R4).
         if (validateImages)
             ValidateImages(dto, null, brand.UserId);

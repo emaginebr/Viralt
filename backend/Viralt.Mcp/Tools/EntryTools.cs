@@ -17,7 +17,7 @@ public sealed class EntryTools : ToolBase
 
     [McpServerTool(Name = "entry_types_catalog", Title = "Entry method types catalog", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the entry method (task) types that can be created: id, name, category, required and optional fields, " +
-                 "and whether each type is once only, can be daily or mandatory, is moderated or has listed answers. Call it before entry_create.")]
+                 "and whether each type is once only, can be daily or mandatory, is moderated or has listed answers, and whether it requires a paid plan (requiresPaidPlan: refused on the free plan with PLAN_LIMIT_REACHED). Call it before entry_create.")]
     public Task<CallToolResult> EntryTypesCatalogTool() => Run(() =>
     {
         var catalog = EntryTypesCatalog.Build();

@@ -5,7 +5,11 @@ import {
   fa1, faArrowDown, faArrowUp, faAsterisk, faChevronUp, faCircleCheck, faCircleExclamation, faCircleXmark,
   faHourglassHalf, faListCheck, faLock, faPen, faPlus, faRotate, faTrash, faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { PLAN_PAGE_URL } from '../../../Components/PlanLimitNotice';
+import { useOptionalBilling } from '../../../hooks/useBilling';
+import { PAID_ONLY_ENTRY_TYPES } from '../../../types/billing';
 import { Alert, Badge, Button, Checkbox, Input, cn, focusRing, textLinkClasses, useConfirm } from '../../../Components/ui';
 import EntryActionPicker from '../../../Components/EntryActionPicker';
 import InstagramBadge from '../../../Components/InstagramBadge';
@@ -113,6 +117,11 @@ const numberValue = (value: number): number | string => (Number.isFinite(value) 
 /** "Métodos de pontuar" step of the campaign builder (docs/design/entry-methods.md §1). */
 const EntriesStep = ({ items, onChange, showAllErrors = false, campaign, brand, serverErrors }: EntriesStepProps) => {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  // Feature 017 (pricing.md §5.5): Free plan → Instagram 2, 53–57 are paid only in the picker.
+  // Unknown plan (subscription not loaded) → nothing blocked here; the API still refuses (`social`).
+  const subscription = useOptionalBilling()?.subscription ?? null;
+  const paidOnlyTypes: readonly number[] = subscription && !subscription.limits.allSocialActions ? PAID_ONLY_ENTRY_TYPES : [];
   const context: EntryValidationContext = {
     ...(campaign ? { campaignEndTime: campaign.endTime } : {}),
     brand: toEntryBrandContext(brand),
@@ -279,7 +288,15 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign, brand, 
     pendingFocusRef.current = willOpen ? fieldId(key, 'title') : fieldId(key, 'edit');
   };
 
+  /** Feature 017: a paid-only action chosen on the Free plan → same toast as the API `social` refusal. */
+  const notifyPaidOnly = () => {
+    toast.warning(t('planLimit.social.body'), {
+      action: { label: t('planLimit.seePlans'), onClick: () => navigate(PLAN_PAGE_URL) },
+    });
+  };
+
   const handleSelect = (type: number) => {
+    if (paidOnlyTypes.includes(type)) { notifyPaidOnly(); return; }
     const action = getEntryAction(type);
     if (!action?.available) return;
     if (singleTypesAdded.includes(type)) return;
@@ -808,6 +825,11 @@ const EntriesStep = ({ items, onChange, showAllErrors = false, campaign, brand, 
         onSelect={handleSelect}
         onCloseAutoFocus={handlePickerCloseAutoFocus}
         alreadyAddedTypes={singleTypesAdded}
+        paidOnlyTypes={paidOnlyTypes}
+        onPaidOnlySelect={notifyPaidOnly}
+        paidPlanAction={(
+          <Link to={PLAN_PAGE_URL} className={textLinkClasses}>{t('planLimit.seePlans')}</Link>
+        )}
       />
     </div>
   );

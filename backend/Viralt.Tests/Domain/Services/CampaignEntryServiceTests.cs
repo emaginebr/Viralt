@@ -6,6 +6,8 @@ using Viralt.Domain.Validators;
 using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.Repository;
 
+using Viralt.Tests.Helpers;
+
 namespace Viralt.Tests.Domain.Services;
 
 /// <summary>
@@ -31,7 +33,7 @@ public class CampaignEntryServiceTests
         _entryRepo.Setup(r => r.Update(It.IsAny<CampaignEntry>())).Returns<CampaignEntry>(e => e);
         _entryRepo.Setup(r => r.GetById(EntryId))
             .Returns(new CampaignEntry { EntryId = EntryId, CampaignId = CampaignId, EntryType = (int)EntryActionType.AddToCalendar });
-        _sut = new CampaignEntryService(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator());
+        _sut = new CampaignEntryService(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator(), TestPlans.Unlimited());
     }
 
     private void GivenCampaign(DateTime? endTime) =>

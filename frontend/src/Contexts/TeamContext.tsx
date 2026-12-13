@@ -2,7 +2,6 @@ import { createContext, useState, useCallback, type PropsWithChildren } from 're
 import { teamService } from '../Services/teamService';
 import { ApiError } from '../Services/apiHelpers';
 import {
-  TEAM_DEFAULT_MAX_MEMBERS,
   type InviteAcceptResult,
   type InviteLinkInfo,
   type InviteLinkResult,
@@ -25,9 +24,11 @@ interface TeamContextType {
   invites: TeamInvite[];
   /** Brands of the owner (to grant write permissions). */
   brands: TeamBrand[];
-  /** `Teams:MaxMembers`; never hard-coded in the screens. */
-  maxMembers: number;
+  /** Feature 017: member limit; null = unlimited (paid plans). */
+  maxMembers: number | null;
   count: number;
+  /** Feature 017: false when the owner's plan has no team (Free): empty state, members suspended. */
+  teamIncluded: boolean;
   /** True once `loadTeam` answered at least once. */
   loaded: boolean;
   // State — teams the user is a member of
@@ -70,8 +71,9 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invites, setInvites] = useState<TeamInvite[]>([]);
   const [brands, setBrands] = useState<TeamBrand[]>([]);
-  const [maxMembers, setMaxMembers] = useState<number>(TEAM_DEFAULT_MAX_MEMBERS);
+  const [maxMembers, setMaxMembers] = useState<number | null>(null);
   const [count, setCount] = useState<number>(0);
+  const [teamIncluded, setTeamIncluded] = useState<boolean>(true);
   const [loaded, setLoaded] = useState<boolean>(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [membershipsLoaded, setMembershipsLoaded] = useState<boolean>(false);
@@ -92,6 +94,7 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
     setBrands(result.brands);
     setMaxMembers(result.maxMembers);
     setCount(result.count);
+    setTeamIncluded(result.teamIncluded !== false);
     setLoaded(true);
   };
 
@@ -211,7 +214,7 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
       }
       return result;
     } catch (err) {
-      // Refusals that will never succeed leave the list (TEAM_FULL may change later).
+      // Refusals that will never succeed leave the list (PLAN_LIMIT_REACHED may change once the owner upgrades).
       if (err instanceof ApiError && err.code && FINAL_PENDING_CODES.has(err.code)) {
         setPendingInvites((prev) => prev.filter((item) => item.inviteId !== inviteId));
       }
@@ -267,7 +270,7 @@ export const TeamProvider = ({ children }: PropsWithChildren) => {
   const clearError = useCallback(() => { setError(null); }, []);
 
   const value: TeamContextType = {
-    members, invites, brands, maxMembers, count, loaded, memberships, membershipsLoaded, pendingInvites,
+    members, invites, brands, maxMembers, count, teamIncluded, loaded, memberships, membershipsLoaded, pendingInvites,
     pendingInvitesLoaded, loading, error,
     getTeam, inviteEmail, inviteLink, revokeInvite, removeMember, setPermissions, listMemberships, leave,
     getInvitePreview, acceptInvite, acceptPendingInvite,

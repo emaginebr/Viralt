@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRightFromBracket } from '@fortawesome/free-solid-svg-icons';
 import {
-  Alert, Avatar, Button, Card, CardContent, CardHeader, CardTitle, textLinkClasses, useConfirm,
+  Alert, Avatar, Badge, Button, Card, CardContent, CardHeader, CardTitle, textLinkClasses, useConfirm,
 } from '../../Components/ui';
+import { planName } from '../../Components/billing/planFormat';
 import { ApiError } from '../../Services/apiHelpers';
 import { useTeam } from '../../hooks/useTeam';
 import type { Membership } from '../../types/team';
@@ -85,14 +86,29 @@ const MembershipsSection = ({ memberships, failed, onRetry, onReload }: Membersh
             <li key={membership.ownerUserId} className="flex flex-wrap items-center gap-3 py-3">
               <Avatar name={membership.ownerName} size="sm" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="break-words font-medium">{t('team.memberships.teamOf', { name: membership.ownerName })}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="break-words font-medium">{t('team.memberships.teamOf', { name: membership.ownerName })}</span>
+                  {membership.ownerPlan && (
+                    <Badge variant="neutral">{t('team.memberships.ownerPlan', { plan: planName(t, membership.ownerPlan) })}</Badge>
+                  )}
+                  {membership.suspended && (
+                    <Badge variant="warning">{t('team.memberships.suspended')}</Badge>
+                  )}
+                </span>
+                {membership.suspended && (
+                  <span className="text-sm text-foreground">
+                    {t('team.memberships.suspendedText', { name: membership.ownerName })}
+                  </span>
+                )}
                 <span className="text-sm text-muted-foreground">
                   {t('team.memberships.since')}{' '}
                   <time dateTime={toIsoUtc(membership.joinedAt)}>{formatShortDate(membership.joinedAt, locale)}</time>
                   {' · '}
                   {access(membership)}
                 </span>
-                <Link to="/brands" className={textLinkClasses}>{t('team.memberships.viewBrands')}</Link>
+                {!membership.suspended && (
+                  <Link to="/brands" className={textLinkClasses}>{t('team.memberships.viewBrands')}</Link>
+                )}
               </div>
               <Button
                 variant="outline"

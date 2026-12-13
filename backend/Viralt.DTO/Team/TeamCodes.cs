@@ -12,8 +12,6 @@ public static class TeamCodes
     /// <summary>409: the person is already a member of the team.</summary>
     public const string ALREADY_MEMBER = "ALREADY_MEMBER";
 
-    /// <summary>400: the team already has <c>Teams:MaxMembers</c> members.</summary>
-    public const string TEAM_FULL = "TEAM_FULL";
 
     /// <summary>400: the owner already sent <c>Teams:MaxEmailInvitesPerDay</c> e-mail invites today.</summary>
     public const string TEAM_INVITE_LIMIT = "TEAM_INVITE_LIMIT";

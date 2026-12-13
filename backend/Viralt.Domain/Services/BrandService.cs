@@ -1,5 +1,4 @@
 using FluentValidation;
-using Microsoft.Extensions.Options;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
@@ -7,7 +6,6 @@ using Viralt.Domain.Utils;
 using Viralt.Domain.Validators;
 using Viralt.DTO.Access;
 using Viralt.DTO.Brand;
-using Viralt.DTO.Settings;
 using Viralt.Infra.Interfaces;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
@@ -20,7 +18,7 @@ public class BrandService : IBrandService
     public const string MSG_BRAND_NOT_FOUND = "Marca não encontrada";
     public const string MSG_INVALID_BRAND = "Marca inválida";
     public const string MSG_EMAIL_NOT_CONFIRMED = "Confirme seu e-mail para criar marcas.";
-    public const string MSG_LIMIT_REACHED = "Você atingiu o limite de {0} marcas. Exclua uma marca sem campanhas para criar outra.";
+
     public const string MSG_HAS_CAMPAIGNS = "Esta marca tem campanhas vinculadas e não pode ser excluída.";
     public const string MSG_PROFILE_IN_USE = "Este perfil, link ou site é usado por tarefas de campanhas desta marca. Altere essas tarefas antes de removê-lo.";
 
@@ -34,10 +32,11 @@ public class BrandService : IBrandService
     private readonly ICampaignImageCleanupService _imageCleanup;
     private readonly IValidator<BrandSaveInfo> _validator;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly BrandSettings _settings;
+    private readonly IPlanLimitService _planLimits;
     private readonly IAccessService _access;
     private readonly IBrandWritePermissionRepository<BrandWritePermission> _permissionRepository;
 
+    /// <param name="planLimits">Feature 017: brand limit of the plan of the account.</param>
     /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     /// <param name="permissionRepository">Write permissions removed with the brand (feature 016).</param>
     public BrandService(
@@ -47,7 +46,7 @@ public class BrandService : IBrandService
         IImageAppService imageAppService,
         ICampaignImageCleanupService imageCleanup,
         IValidator<BrandSaveInfo> validator,
-        IOptions<BrandSettings> settings = null,
+        IPlanLimitService planLimits,
         IUnitOfWork unitOfWork = null,
         IAccessService access = null,
         IBrandWritePermissionRepository<BrandWritePermission> permissionRepository = null)
@@ -58,18 +57,17 @@ public class BrandService : IBrandService
         _imageAppService = imageAppService;
         _imageCleanup = imageCleanup;
         _validator = validator;
-        _settings = settings?.Value ?? new BrandSettings();
+        _planLimits = planLimits ?? throw new ArgumentNullException(nameof(planLimits));
         _unitOfWork = unitOfWork;
         _access = access ?? AccessService.OwnerOnly(null, repository);
         _permissionRepository = permissionRepository;
     }
 
-    /// <summary><c>Brands:MaxPerUser</c>; values ≤ 0 fall back to the default (10).</summary>
-    public int MaxPerUser => _settings.MaxPerUser > 0 ? _settings.MaxPerUser : BrandSettings.DEFAULT_MAX_PER_USER;
 
     /// <summary>
     /// Own brands first, then the brands of the teams the user belongs to (feature 016), each with
-    /// <c>owner</c>/<c>access</c>. <c>count</c>/<c>max</c> are about the own brands only.
+    /// <c>owner</c>/<c>access</c>. <c>count</c>/<c>max</c> are about the own brands only; <c>max</c> is the
+    /// limit of the plan (feature 017, <c>null</c> = unlimited).
     /// </summary>
     public BrandListResult List(long userId)
     {
@@ -91,7 +89,7 @@ public class BrandService : IBrandService
             Sucesso = true,
             Brands = result,
             Count = ownCount,
-            Max = MaxPerUser
+            Max = _planLimits.MaxBrands(userId)
         };
     }
 
@@ -106,12 +104,9 @@ public class BrandService : IBrandService
         AccountRules.EnsureEmailConfirmed(_userRepository, userId, MSG_EMAIL_NOT_CONFIRMED);
         Validate(dto);
 
-        // The existing brands keep working above the limit (e.g. limit reduced); only new ones are refused.
-        if (_repository.CountByUser(userId) >= MaxPerUser)
-        {
-            var message = string.Format(MSG_LIMIT_REACHED, MaxPerUser);
-            throw new DomainValidationException(message, new[] { message }, BrandCodes.BRAND_LIMIT_REACHED);
-        }
+        // Feature 017: limit of the plan → 403 PLAN_LIMIT_REACHED (limit: brands). The existing brands keep
+        // working above the limit (e.g. downgrade); only new ones are refused.
+        _planLimits.EnsureCanCreateBrand(userId);
 
         var logo = NullIfBlank(dto.LogoImage);
         CampaignImageRules.ValidateIncoming(logo, null, userId);

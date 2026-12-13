@@ -1,22 +1,22 @@
-using Microsoft.Extensions.Options;
 using Moq;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
-using Viralt.DTO.Settings;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
+using Viralt.Tests.Helpers;
 
 namespace Viralt.Tests.Domain.Services;
 
 /// <summary>
 /// T016 (feature 014, research R6/R7, contracts/api-brands.md) — <see cref="BrandService"/> over mocked
 /// repositories and the real <see cref="BrandValidator"/>: ownership (another owner → 404
-/// <c>BRAND_NOT_FOUND</c>), limit (default 10, configurable, <c>BRAND_LIMIT_REACHED</c>),
+/// <c>BRAND_NOT_FOUND</c>), limit of the plan (feature 017, 403 <c>PLAN_LIMIT_REACHED</c>, <c>limit: brands</c>),
 /// <c>EMAIL_NOT_CONFIRMED</c>, validation, profiles replaced, <c>BRAND_PROFILE_IN_USE</c>,
 /// <c>BRAND_HAS_CAMPAIGNS</c>, unique/regenerated slug and logo of another account refused.
 /// </summary>
@@ -48,9 +48,9 @@ public class BrandServiceTests
         _image.Setup(i => i.GetImageUrl(It.IsAny<string>())).Returns((string key) => $"https://cdn.example/viralt/{key}");
     }
 
-    private BrandService Sut(BrandSettings settings = null) => new(
+    private BrandService Sut(PlanDefinition plan = null) => new(
         _repo.Object, _profileRepo.Object, _userRepo.Object, _image.Object, _cleanup.Object, new BrandValidator(),
-        settings == null ? null : Options.Create(settings));
+        TestPlans.Limits(plan ?? PlanCatalog.Enterprise, new Mock<ICampaignRepository<Campaign>>().Object, _repo.Object));
 
     private static BrandSaveInfo Save(string name = "Marca Legal", long brandId = 0, params BrandProfileInfo[] profiles) => new()
     {
@@ -145,11 +145,11 @@ public class BrandServiceTests
         });
         _repo.Setup(r => r.CountCampaignsByUser(UserA)).Returns(new Dictionary<long, int> { [2] = 4 });
 
-        var result = Sut().List(UserA);
+        var result = Sut(PlanCatalog.Business).List(UserA);
 
         Assert.True(result.Sucesso);
         Assert.Equal(2, result.Count);
-        Assert.Equal(BrandSettings.DEFAULT_MAX_PER_USER, result.Max);
+        Assert.Equal(PlanCatalog.Business.MaxBrands, result.Max);
         Assert.Equal(new[] { 0, 4 }, result.Brands.Select(b => b.CampaignCount));
         _repo.Verify(r => r.ListByUser(UserA), Times.Once);
     }
@@ -179,68 +179,71 @@ public class BrandServiceTests
     }
 
     [Theory]
-    [InlineData(10, true)]
-    [InlineData(11, true)]
-    [InlineData(9, false)]
-    public void Insert_ShouldApplyDefaultLimitOf10(int existing, bool refused)
+    [InlineData(PlanCatalog.FREE, 1, true, PlanCatalog.BASIC)]
+    [InlineData(PlanCatalog.FREE, 0, false, null)]
+    [InlineData(PlanCatalog.BASIC, 3, true, PlanCatalog.BUSINESS)]
+    [InlineData(PlanCatalog.BASIC, 2, false, null)]
+    [InlineData(PlanCatalog.BUSINESS, 10, true, PlanCatalog.ENTERPRISE)]
+    [InlineData(PlanCatalog.BUSINESS, 9, false, null)]
+    [InlineData(PlanCatalog.ENTERPRISE, 500, false, null)]
+    public void Insert_ShouldApplyBrandLimitOfThePlan(string planKey, int existing, bool refused, string requiredPlan)
     {
+        var plan = PlanCatalog.Get(planKey);
         _repo.Setup(r => r.CountByUser(UserA)).Returns(existing);
 
         if (refused)
         {
-            var ex = Assert.Throws<DomainValidationException>(() => Sut().Insert(Save(), UserA));
-            Assert.Equal(BrandCodes.BRAND_LIMIT_REACHED, ex.Code);
-            Assert.Contains("10", ex.Message);
-            Assert.Contains(ex.Message, ex.Errors);
+            var ex = Assert.Throws<PlanLimitException>(() => Sut(plan).Insert(Save(), UserA));
+            Assert.Equal(BillingCodes.PLAN_LIMIT_REACHED, ex.Code);
+            Assert.Equal(PlanLimitKinds.BRANDS, ex.Limit);
+            Assert.Equal(existing, ex.Current);
+            Assert.Equal(plan.MaxBrands, ex.Max);
+            Assert.Equal(requiredPlan, ex.RequiredPlan);
+            Assert.Contains(plan.MaxBrands.ToString(), ex.Message);
             _repo.Verify(r => r.Insert(It.IsAny<Brand>()), Times.Never);
         }
         else
         {
-            Assert.Equal(100, Sut().Insert(Save(), UserA).BrandId);
+            Assert.Equal(100, Sut(plan).Insert(Save(), UserA).BrandId);
         }
-    }
-
-    [Theory]
-    [InlineData(3, 3, true)]
-    [InlineData(3, 2, false)]
-    [InlineData(25, 24, false)]
-    [InlineData(25, 25, true)]
-    public void Insert_ShouldApplyConfiguredLimit(int max, int existing, bool refused)
-    {
-        _repo.Setup(r => r.CountByUser(UserA)).Returns(existing);
-        var sut = Sut(new BrandSettings { MaxPerUser = max });
-
-        Assert.Equal(max, sut.MaxPerUser);
-        if (refused)
-        {
-            var ex = Assert.Throws<DomainValidationException>(() => sut.Insert(Save(), UserA));
-            Assert.Equal(BrandCodes.BRAND_LIMIT_REACHED, ex.Code);
-            Assert.Contains(max.ToString(), ex.Message);
-        }
-        else
-        {
-            sut.Insert(Save(), UserA);
-            _repo.Verify(r => r.Insert(It.IsAny<Brand>()), Times.Once);
-        }
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-5)]
-    public void MaxPerUser_ShouldFallBackToDefault_WhenConfiguredValueIsNotPositive(int configured)
-    {
-        var sut = Sut(new BrandSettings { MaxPerUser = configured });
-
-        Assert.Equal(BrandSettings.DEFAULT_MAX_PER_USER, sut.MaxPerUser);
-        Assert.Equal(BrandSettings.DEFAULT_MAX_PER_USER, sut.List(UserA).Max);
     }
 
     [Fact]
-    public void List_ShouldReportConfiguredMax()
+    public void Insert_ShouldCheckEmailBeforeThePlanLimit()
+    {
+        _userRepo.Setup(r => r.GetByIdAsync(UserA)).ReturnsAsync(new User { UserId = UserA, EmailConfirmedAt = null });
+        _repo.Setup(r => r.CountByUser(UserA)).Returns(5);
+
+        var ex = Assert.Throws<ForbiddenException>(() => Sut(PlanCatalog.Free).Insert(Save(), UserA));
+
+        Assert.IsNotType<PlanLimitException>(ex);
+        Assert.Equal(CampaignCodes.EMAIL_NOT_CONFIRMED, ex.Code);
+    }
+
+    [Fact]
+    public void Update_ShouldBeAllowed_WhenAccountIsAboveThePlanLimit()
+    {
+        var brand = new Brand { BrandId = 10, UserId = UserA, Name = "Marca", Slug = "marca" };
+        _repo.Setup(r => r.GetByIdAndUser(10, UserA)).Returns(brand);
+        _repo.Setup(r => r.GetById(10)).Returns(brand);
+        _repo.Setup(r => r.CountByUser(UserA)).Returns(4);
+
+        var result = Sut(PlanCatalog.Free).Update(Save(brandId: 10), UserA);
+
+        Assert.Equal(10, result.BrandId);
+        _repo.Verify(r => r.Update(It.IsAny<Brand>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(PlanCatalog.FREE, 1)]
+    [InlineData(PlanCatalog.BASIC, 3)]
+    [InlineData(PlanCatalog.BUSINESS, 10)]
+    [InlineData(PlanCatalog.ENTERPRISE, null)]
+    public void List_ShouldReportMaxOfThePlan(string planKey, int? max)
     {
         _repo.Setup(r => r.ListByUser(UserA)).Returns(Array.Empty<Brand>());
 
-        Assert.Equal(4, Sut(new BrandSettings { MaxPerUser = 4 }).List(UserA).Max);
+        Assert.Equal(max, Sut(PlanCatalog.Get(planKey)).List(UserA).Max);
     }
 
     // ---------------------------------------------------------------- insert: happy path, owner, profiles

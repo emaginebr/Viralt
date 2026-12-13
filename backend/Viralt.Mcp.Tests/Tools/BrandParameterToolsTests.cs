@@ -262,6 +262,7 @@ public class BrandParameterToolsTests
     public void ServerInstructions_ShouldMentionBrandsAndTheLimit()
     {
         McpServerVersion.INSTRUCTIONS.Should()
-            .Contain("brand_list").And.Contain("brand_create").And.Contain("BRAND_LIMIT_REACHED");
+            .Contain("brand_list").And.Contain("brand_create").And.Contain("PLAN_LIMIT_REACHED")
+            .And.Contain("billing_plans_list").And.NotContain("BRAND_LIMIT_REACHED");
     }
 }

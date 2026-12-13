@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Checkbox, Input, Modal, ModalClose, Select } from '../../Components/ui';
-import { ApiError } from '../../Services/apiHelpers';
+import { ApiError, isPlanLimitError } from '../../Services/apiHelpers';
 import { useTeam } from '../../hooks/useTeam';
 import { TEAM_LINK_DEFAULT_DAYS, TEAM_LINK_MAX_USES, TEAM_LINK_MIN_USES } from '../../types/team';
 import { CopyButton, LiveRegion, selectContents, useLiveAnnouncer } from '../AccessTokenPage/CopyButton';
@@ -20,11 +20,12 @@ export interface InviteLinkModalProps {
   open: boolean;
   /** `created`: a link was generated (the page reloads the invites). */
   onClose: (created: boolean) => void;
-  onTeamFull: () => void;
+  /** Feature 017: 403 PLAN_LIMIT_REACHED (the plan of the account has no team). */
+  onPlanLimit: (error: ApiError) => void;
 }
 
 /** "Gerar link de convite" in two steps (docs/design/teams.md §2.4): data, then the URL shown once. */
-const InviteLinkModal = ({ open, onClose, onTeamFull }: InviteLinkModalProps) => {
+const InviteLinkModal = ({ open, onClose, onPlanLimit }: InviteLinkModalProps) => {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.resolvedLanguage || i18n.language);
   const { inviteLink } = useTeam();
@@ -93,9 +94,10 @@ const InviteLinkModal = ({ open, onClose, onTeamFull }: InviteLinkModalProps) =>
       setCreated({ url: result.url, expiresAt: result.invite.expiresAt, maxUses: result.invite.maxUses });
     } catch (err) {
       setSubmitting(false);
-      if (err instanceof ApiError && err.code === 'TEAM_FULL') {
-        setFormError(t('team.errors.TEAM_FULL'));
-        onTeamFull();
+      if (isPlanLimitError(err)) {
+        // Feature 017: the plan has no team (limit: team) → toast with "Ver planos" (by the page).
+        reset();
+        onPlanLimit(err);
         return;
       }
       setFormError(t('team.errors.generic'));

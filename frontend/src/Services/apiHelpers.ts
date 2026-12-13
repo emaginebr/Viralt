@@ -1,5 +1,6 @@
 import i18next from 'i18next';
 import type { AuthSession, StatusResult } from '../types/auth';
+import type { PlanLimitInfo, PlanLimitKind } from '../types/billing';
 
 /** Organizer session in localStorage (data-model §5): `{ token, expiresAt, user }`. */
 export const AUTH_STORAGE_KEY = 'viralt:auth';
@@ -147,6 +148,8 @@ export class ApiError extends Error {
    * profile is missing; null when the brand website is missing or the body has none).
    */
   readonly network: number | null;
+  /** Feature 017: details of a 403 `PLAN_LIMIT_REACHED` (`limit`, `current`, `max`, `requiredPlan`). */
+  readonly planLimit: PlanLimitInfo | null;
 
   constructor(
     status: number,
@@ -155,6 +158,7 @@ export class ApiError extends Error {
     code: string | null = null,
     retryAfterSeconds: number | null = null,
     network: number | null = null,
+    planLimit: PlanLimitInfo | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -163,8 +167,53 @@ export class ApiError extends Error {
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
     this.network = network;
+    this.planLimit = planLimit;
   }
 }
+
+/** Feature 017: code of the plan limit refusal (403). */
+export const PLAN_LIMIT_REACHED_CODE = 'PLAN_LIMIT_REACHED';
+
+/**
+ * Fired on `window` (detail = `PlanLimitEventDetail`) when a panel call answers 403
+ * `PLAN_LIMIT_REACHED`: the BillingProvider refreshes the subscription (usage). The toast with
+ * "Ver planos" is shown by the caller (`usePlanLimitToast`), which knows the action.
+ */
+export const PLAN_LIMIT_EVENT = 'viralt:plan-limit';
+
+/** Detail of `PLAN_LIMIT_EVENT`. */
+export interface PlanLimitEventDetail {
+  message: string;
+  planLimit: PlanLimitInfo;
+}
+
+const PLAN_LIMIT_KINDS: readonly PlanLimitKind[] = ['campaigns', 'brands', 'team', 'mcp', 'social'];
+
+/** `limit`/`current`/`max`/`requiredPlan` of a `PLAN_LIMIT_REACHED` body, or null. */
+export const toPlanLimitInfo = (body: Record<string, unknown> | null | undefined): PlanLimitInfo | null => {
+  if (!body || body.code !== PLAN_LIMIT_REACHED_CODE) return null;
+  const limit = typeof body.limit === 'string' ? body.limit.toLowerCase() as PlanLimitKind : null;
+  const toCount = (value: unknown): number | null =>
+    (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
+  return {
+    limit: limit && PLAN_LIMIT_KINDS.includes(limit) ? limit : null,
+    current: toCount(body.current),
+    max: toCount(body.max),
+    requiredPlan: typeof body.requiredPlan === 'string' && body.requiredPlan ? body.requiredPlan : null,
+  };
+};
+
+/** True for a 403 `PLAN_LIMIT_REACHED` (feature 017). */
+export const isPlanLimitError = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.status === 403 && error.code === PLAN_LIMIT_REACHED_CODE;
+
+/** Notifies `PLAN_LIMIT_EVENT` listeners (BillingProvider). */
+export const notifyPlanLimit = (error: ApiError): void => {
+  if (typeof window === 'undefined') return;
+  const planLimit = error.planLimit ?? { limit: null, current: null, max: null, requiredPlan: null };
+  const detail: PlanLimitEventDetail = { message: error.message, planLimit };
+  window.dispatchEvent(new CustomEvent<PlanLimitEventDetail>(PLAN_LIMIT_EVENT, { detail }));
+};
 
 /**
  * Fired on `window` when a panel (Bearer) call answers 403 `EMAIL_NOT_CONFIRMED` (feature 016): the
@@ -192,6 +241,7 @@ export const notifyEmailNotConfirmed = (): void => {
  */
 export const panelError = <E>(error: E): E => {
   if (isEmailNotConfirmedError(error)) notifyEmailNotConfirmed();
+  if (isPlanLimitError(error)) notifyPlanLimit(error);
   if (isAccessDeniedError(error)) return toAccessDeniedError(error) as unknown as E;
   return error;
 };
@@ -256,7 +306,9 @@ export const readApiError = async (response: Response): Promise<ApiError> => {
   const headerRetry = retryAfterHeader(response);
   if (text) {
     try {
-      const body = JSON.parse(text) as Partial<StatusResult> & { code?: unknown; retryAfterSeconds?: unknown; network?: unknown };
+      const body = JSON.parse(text) as Partial<StatusResult> & {
+        code?: unknown; retryAfterSeconds?: unknown; network?: unknown; limit?: unknown; current?: unknown; max?: unknown; requiredPlan?: unknown;
+      };
       if (body && typeof body === 'object' && (body.mensagem || body.erros || typeof body.code === 'string')) {
         const erros = Array.isArray(body.erros) ? body.erros : null;
         const code = typeof body.code === 'string' && body.code ? body.code : null;
@@ -269,6 +321,7 @@ export const readApiError = async (response: Response): Promise<ApiError> => {
           code,
           retry,
           toErrorNetwork(body.network),
+          toPlanLimitInfo(body as Record<string, unknown>),
         );
       }
     } catch {

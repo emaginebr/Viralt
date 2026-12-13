@@ -9,7 +9,7 @@ namespace Viralt.Mcp.Tools;
 
 /// <summary>
 /// Brand tools (feature 014, specs/014-brands/contracts/mcp-tools.md): list, get, create, update (patch),
-/// delete. Every campaign belongs to a brand and the account has a brand limit (<c>Brands:MaxPerUser</c>).
+/// delete. Every campaign belongs to a brand and the account has the brand limit of its plan (feature 017).
 /// The network catalog (<c>GET api/Brand/networks</c>) is static and described in <see cref="NETWORKS"/>.
 /// </summary>
 [McpServerToolType]
@@ -32,7 +32,7 @@ public sealed class BrandTools : ToolBase
 
     [McpServerTool(Name = "brand_list", Title = "List brands", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the brands of the account and of the teams it belongs to (brandId, name, logo, websiteUrl, contactEmail, profiles, campaignCount, " +
-                 "owner { userId, name }, access { role, canWrite, canViewPersonalData }) plus count and max (brand limit; only the own brands count). Every campaign belongs to one brand: use the brandId when creating campaigns. " +
+                 "owner { userId, name }, access { role, canWrite, canViewPersonalData }) plus count and max (brand limit of the plan, null = unlimited; only the own brands count). Every campaign belongs to one brand: use the brandId when creating campaigns. " +
                  NETWORKS)]
     public Task<CallToolResult> BrandList(CancellationToken cancellationToken = default) => Run(async () =>
     {
@@ -43,7 +43,10 @@ public sealed class BrandTools : ToolBase
             ["count"] = result["count"]?.DeepClone(),
             ["max"] = result["max"]?.DeepClone()
         };
-        return ToolResults.Ok(page, $"{result["count"]} of {result["max"]} brands used.");
+        var max = result["max"];
+        return ToolResults.Ok(page, max == null
+            ? $"{result["count"]} brands (unlimited on this plan)."
+            : $"{result["count"]} of {max} brands used.");
     });
 
     [McpServerTool(Name = "brand_get", Title = "Get brand", ReadOnly = true, Idempotent = true, OpenWorld = false)]
@@ -60,7 +63,7 @@ public sealed class BrandTools : ToolBase
 
     [McpServerTool(Name = "brand_create", Title = "Create brand", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates a brand (company/product) of the account itself (team members cannot create brands for a team). Requires a confirmed account e-mail (EMAIL_NOT_CONFIRMED) and is refused " +
-                 "above the account limit (BRAND_LIMIT_REACHED; see max in brand_list). For a logo, upload it first with image_upload_campaign " +
+                 "above the brand limit of the plan (403 PLAN_LIMIT_REACHED with limit=brands and requiredPlan; see count and max in brand_list, max null = unlimited). For a logo, upload it first with image_upload_campaign " +
                  "and pass the returned key. Invalid profiles → INVALID_BRAND_PROFILE. " + NETWORKS)]
     public Task<CallToolResult> BrandCreate(
         [Description("Brand name, 1-120 characters, e.g. \"Pontua\".")] string name,

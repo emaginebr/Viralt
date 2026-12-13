@@ -1,9 +1,9 @@
 # Servidor MCP e tokens de acesso
 
-> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 56 ferramentas (inclusive as de marcas, de time e o desempenho da campanha), limites, erros, logs e a regra de manutenção.
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 59 ferramentas (inclusive as de marcas, de time, de plano e o desempenho da campanha), o MCP como recurso dos planos Business e Enterprise, limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-13
 
 ---
 
@@ -30,6 +30,7 @@ O **servidor MCP** (Model Context Protocol) deixa o organizador operar a própri
 - Toda ferramenta age **em nome do dono do token**, com as mesmas regras, validações, códigos de erro e limites do painel. Registro de outro organizador fora dos times da conta responde "não encontrado".
 - **Times (feature 016)**: o token de um membro de time tem exatamente as permissões do membro: lê as marcas e campanhas do time e grava só nas marcas liberadas pelo dono (senão, `ACCESS_WRITE_REQUIRED`). Veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md).
 - **E-mail confirmado (feature 016)**: com o e-mail da conta não confirmado, **todas** as ferramentas recebem `EMAIL_NOT_CONFIRMED`.
+- **Plano (feature 017)**: o MCP faz parte dos planos **Business** e **Enterprise**. Em conta no Gratuito ou no Basic, criar token é recusado e todo token existente recebe `403` `PLAN_LIMIT_REACHED` (`limit: "mcp"`, `requiredPlan: "business"`) em qualquer requisição. Os tokens não são revogados: voltam a funcionar quando a conta volta a um plano com MCP. Veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#mcp).
 - O MCP é só para o **organizador**. Ações do participante (inscrever-se, cumprir tarefas, votar, convidar), cadastro, login, senha, confirmação de e-mail e gestão de tokens ficam de fora.
 - A tela "Tokens de acesso" tem a seção **Como usar**, com o endereço do servidor e os blocos de configuração prontos para copiar.
 
@@ -89,13 +90,15 @@ No cluster, `/mcp` fica num Ingress separado (`deploy/k8s/viralt/ingress-stream.
 | Troca de senha | Os tokens continuam válidos (são independentes da senha) |
 | Conta removida ou inativa | Todos os tokens deixam de funcionar |
 
-Erros da criação (`400`, com `code`): `NAME_REQUIRED`, `NAME_TOO_LONG`, `EXPIRES_AT_INVALID`, `TOO_MANY_TOKENS`.
+Erros da criação (`400`, com `code`): `NAME_REQUIRED`, `NAME_TOO_LONG`, `EXPIRES_AT_INVALID`, `TOO_MANY_TOKENS`. Em conta sem MCP no plano (Gratuito ou Basic), a criação responde `403` `PLAN_LIMIT_REACHED` (`limit: "mcp"`).
 
 ### Autenticação na API
 
 A API tem um esquema `PersonalAccessToken` ao lado do JWT do painel. Um policy scheme escolhe pelo cabeçalho: `Bearer vrt_pat_…` vai para o token pessoal; o resto, para o JWT. O token gera as **mesmas claims** do JWT (`sub`, `email`, `name`, mais `auth_method = pat` e `pat_id`), então `User.GetUserId()`, `[Authorize]`, o GraphQL e o escopo por dono funcionam sem mudança.
 
 Token inválido, expirado, revogado ou de usuário inexistente recebe sempre a mesma resposta: `401` com `WWW-Authenticate: Bearer error="invalid_token"` e `code: TOKEN_INVALID` ("Token inválido, expirado ou revogado. Crie um novo em Conta > Tokens de acesso.").
+
+Token válido de uma conta cujo plano efetivo não inclui o MCP (feature 017) recebe `403` com `code: PLAN_LIMIT_REACHED`, `limit: "mcp"`, `requiredPlan: "business"` e a mensagem "O MCP está disponível nos planos Business e Enterprise." (o handler do esquema `PersonalAccessToken` responde direto, antes do controller). O plano efetivo é lido com cache de 30 s, invalidado quando o plano muda.
 
 ### Rotas que exigem a sessão do painel
 
@@ -107,6 +110,11 @@ Estas rotas usam a política `InteractiveSession` (só JWT do login). Chamadas c
 | POST | `api/auth/change-password` |
 | POST | `api/auth/resend-confirmation` |
 | * | `api/AccessToken/*` (`settings`, `list`, `insert`, `revoke/{patId}`) |
+| POST / DELETE | `api/Billing/subscription` (contratar, upgrade, cancelar) |
+| PUT | `api/Billing/plan`, `api/Billing/subscription/card` |
+| GET / PUT | `api/Billing/profile` |
+| GET / DELETE | `api/Billing/saved-card` |
+| POST | `api/Billing/orders/{orderId}/cancel` |
 
 Um token, portanto, nunca cria, lista nem revoga tokens. `GET api/auth/me` aceita token (ferramenta `account_get_profile`).
 
@@ -196,7 +204,7 @@ Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
 
 ## Ferramentas
 
-São **56 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015 e as 8 de time da feature 016). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+São **59 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015, as 8 de time da feature 016 e as 3 de plano da feature 017). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
 
 Convenções:
 
@@ -216,15 +224,27 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 | `campaign_get_analytics` | L | Números de uma campanha: participantes, pontos, visualizações, conversão e indicações | GraphQL `campaignAnalytics` (+ `campaignById`) |
 | `campaign_get_performance` | L | Desempenho de uma campanha (`campaignId`): participantes novos por dia no fuso da campanha (dias zerados incluídos, até 366 dias) e, para cada tarefa, conclusões aprovadas, pontos e participantes distintos, da melhor para a pior. Desqualificados e envios pendentes/recusados não contam. Veja [`DESEMPENHO.pt-BR.md`](DESEMPENHO.pt-BR.md) | `GET api/Campaign/performance/{campaignId}` |
 
+### Plano e pagamentos
+
+Só leitura (feature 017, veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md)). Contratar, trocar, cancelar, pagar e mexer em CPF/CNPJ ou cartão ficam **só no painel** (`/account/plan`): essas rotas exigem a sessão do painel e estão em `ToolRouteMap.Excluded`, assim como o PDF do boleto e o webhook.
+
+| Ferramenta | Tipo | O que faz | Chamada na API |
+|---|---|---|---|
+| `billing_plans_list` | L | Catálogo de planos (`key` free/basic/business/enterprise, `name`, `price` em BRL, `highlight`, `limits { campaigns, brands, team, allSocialActions, mcp, viraltBadge }`, `null` = ilimitado) e `payments { enabled, methods, minimumChargeBrl }`. Use para dizer qual plano libera um limite após `PLAN_LIMIT_REACHED` | `GET api/Billing/plans` |
+| `billing_subscription_get` | L | Plano efetivo e assinatura: `planKey`, `planName`, `planRenewsAt`, `status` (`null`, `pending`, `active`, `overdue`, `canceled`), `nextDueDate`, `nextChargeAmount`, `paymentMethod`, `card { brand, last4 }`, `scheduledPlanKey`, `cancelAtPeriodEnd`, `overdue`, `pendingOrderId`, `usage { campaigns, brands, members }`, `limits` | `GET api/Billing/subscription` |
+| `billing_orders_list` | L | Histórico de pagamentos, mais recente primeiro (`orderId`, `kind` subscription/upgrade/renewal, `planKey`, `amount`, `paymentMethod`, `status`, `dueDate`, `paidAt`, `createdAt`). Paginado com `skip`/`take` (padrão 20, máximo 100) | `GET api/Billing/orders` |
+
+Como o MCP só funciona nos planos Business e Enterprise, essas ferramentas respondem `PLAN_LIMIT_REACHED` (`limit: "mcp"`) em conta no Gratuito ou no Basic, como todas as outras.
+
 ### Marcas
 
-Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)). Antes de `campaign_create`, pegue o `brandId` com `brand_list` ou crie a marca com `brand_create`. A conta tem um limite de marcas (`count` e `max` em `brand_list`; padrão 10, `Brands__MaxPerUser`); campanhas são ilimitadas.
+Toda campanha pertence a uma marca (feature 014, veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)). Antes de `campaign_create`, pegue o `brandId` com `brand_list` ou crie a marca com `brand_create`. Desde a feature 017, os limites de marcas e de campanhas vêm do **plano** do dono (`count` e `max` em `brand_list`; `max: null` = ilimitado). Acima do limite, `brand_create`, `campaign_create` e `campaign_duplicate` recebem `403` `PLAN_LIMIT_REACHED` com `limit` (`brands` ou `campaigns`), `current`, `max` e `requiredPlan`; veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#limites).
 
 | Ferramenta | Tipo | O que faz | Chamada na API |
 |---|---|---|---|
 | `brand_list` | L | Marcas da conta (logo, site, e-mail de contato, perfis, `campaignCount`), mais `count` e `max`. A descrição traz o catálogo de redes | `GET api/Brand/list` |
 | `brand_get` | L | Marca completa por `brandId` | `GET api/Brand/get/{id}` |
-| `brand_create` | E | Cria uma marca (`name` obrigatório; `logoImage`, `websiteUrl`, `contactEmail`, `showContactEmail`, `profiles [{ network, url, label }]` opcionais). Exige e-mail da conta confirmado; recusa acima do limite (`BRAND_LIMIT_REACHED`) | `POST api/Brand/insert` |
+| `brand_create` | E | Cria uma marca (`name` obrigatório; `logoImage`, `websiteUrl`, `contactEmail`, `showContactEmail`, `profiles [{ network, url, label }]` opcionais). Exige e-mail da conta confirmado; recusa acima do limite do plano (`PLAN_LIMIT_REACHED`, `limit: "brands"`) | `POST api/Brand/insert` |
 | `brand_update` | E | Altera a marca (patch: lê a marca, mescla e salva inteira). `profiles`, quando enviado, **substitui** a lista (inclua os que ficam). A mudança vale para todas as campanhas da marca | `GET api/Brand/get/{id}` + `POST api/Brand/update` |
 | `brand_delete` | D | Exclui uma marca **sem campanhas** (e o logo), liberando a vaga do limite. Com campanhas → `BRAND_HAS_CAMPAIGNS` | `DELETE api/Brand/delete/{id}` |
 
@@ -239,8 +259,8 @@ Cada conta tem o próprio time (feature 016, veja [`TIMES.pt-BR.md`](TIMES.pt-BR
 
 | Ferramenta | Tipo | O que faz | Chamada na API |
 |---|---|---|---|
-| `team_get` | L | Membros (`writeBrandIds`), convites pendentes, marcas do dono, `maxMembers` e `count` | `GET api/Team` |
-| `team_memberships_list` | L | Times de outros donos de que a conta é membro, com as marcas em que pode gravar | `GET api/Team/memberships` |
+| `team_get` | L | Membros (`writeBrandIds`), convites pendentes, marcas do dono, `maxMembers` (`null` = ilimitado), `teamIncluded` e `count` | `GET api/Team` |
+| `team_memberships_list` | L | Times de outros donos de que a conta é membro, com as marcas em que pode gravar, `ownerPlan` e `suspended` (dono no Gratuito) | `GET api/Team/memberships` |
 | `team_invite_email` | E (envia e-mail) | Convida um e-mail (link de 7 dias, só aquele e-mail aceita, uso único). Reenviar para um e-mail pendente revoga o anterior. Até 30 por dia (`TEAM_INVITE_LIMIT`) | `POST api/Team/invite-email` |
 | `team_invite_link_create` | E | Gera link de convite (`expiresInDays` 1–30, padrão 7; `maxUses` 1–100 ou ilimitado). A URL volta **uma única vez** | `POST api/Team/invite-link` |
 | `team_invite_revoke` | D | Revoga um convite pendente | `DELETE api/Team/invite/{inviteId}` |
@@ -249,7 +269,7 @@ Cada conta tem o próprio time (feature 016, veja [`TIMES.pt-BR.md`](TIMES.pt-BR
 | `team_leave` | D | A conta sai do time de outro dono e perde o acesso na hora | `POST api/Team/leave/{ownerUserId}` |
 
 - **Aceitar convite** não tem ferramenta: `POST api/TeamInvite/accept` exige a sessão do painel (`INTERACTIVE_SESSION_REQUIRED` com token) e fica em `ToolRouteMap.Excluded`. A prévia `GET api/TeamInvite/{token}` é anônima.
-- Códigos que passam sem mudança: `ALREADY_MEMBER`, `CANNOT_INVITE_SELF`, `INVALID_EMAIL`, `TEAM_FULL`, `TEAM_INVITE_LIMIT`, `INVALID_INVITE_LINK`, `ACCESS_OWNER_REQUIRED`; `INVITE_NOT_FOUND` e `MEMBER_NOT_FOUND` chegam como `NOT_FOUND`.
+- Códigos que passam sem mudança: `ALREADY_MEMBER`, `CANNOT_INVITE_SELF`, `INVALID_EMAIL`, `TEAM_INVITE_LIMIT`, `INVALID_INVITE_LINK`, `ACCESS_OWNER_REQUIRED`, `PLAN_LIMIT_REACHED` (`limit: "team"`: o plano da conta não inclui time); `INVITE_NOT_FOUND` e `MEMBER_NOT_FOUND` chegam como `NOT_FOUND`. O time é ilimitado nos planos pagos (feature 017); `TEAM_FULL` deixou de existir.
 
 ### Campanhas
 
@@ -264,6 +284,8 @@ Cada conta tem o próprio time (feature 016, veja [`TIMES.pt-BR.md`](TIMES.pt-BR
 | `campaign_delete` | D | Exclui a campanha e as imagens dela | `DELETE api/Campaign/delete/{id}` |
 
 **Times nas campanhas (feature 016).** `campaigns_list` e `campaign_get` incluem as campanhas das marcas do time, com `owner`, `access` e `createdByUserId`. Criar, editar, publicar, duplicar e excluir exigem gravação na marca (`ACCESS_WRITE_REQUIRED`); a campanha criada por um membro pertence ao dono da marca. Trocar a marca exige gravação na origem e no destino, do mesmo dono.
+
+**Limite de campanhas (feature 017).** `campaign_create` e `campaign_duplicate` contam as campanhas do **dono da marca** contra o plano dele (Gratuito 1, Basic 10, Business e Enterprise ilimitadas); acima disso, `PLAN_LIMIT_REACHED` (`limit: "campaigns"`). Nada é apagado nem despublicado quando a conta cai de plano. Criar uma tarefa (ou trocar o tipo dela) com as ações de Instagram 2 e 53–57 exige plano pago (`limit: "social"`; `entry_types_catalog` marca `requiresPaidPlan`); tarefas que já existem continuam funcionando e podem ser editadas sem trocar o tipo.
 
 **E-mail confirmado obrigatório.** Desde a feature 016, se o e-mail da conta dona do token não estiver confirmado (`users.email_confirmed_at` nulo), **toda ferramenta** falha com `EMAIL_NOT_CONFIRMED` (`403` da API), inclusive as leituras. A API confere a confirmação no banco (cache de 30 s invalidado ao confirmar), então tudo volta a funcionar logo depois que o organizador abre o link, sem trocar de token. Trocar o e-mail da conta zera a confirmação. O MCP não reenvia o link: `resend-confirmation` exige a sessão do painel (veja [Rotas que exigem a sessão do painel](#rotas-que-exigem-a-sessão-do-painel)). Detalhes em [`EMAILS.pt-BR.md`](EMAILS.pt-BR.md#e-mail-confirmado-obrigatório).
 
@@ -349,7 +371,7 @@ As duas são escopadas ao dono: registro de outro organizador ou inexistente res
 
 ### Fora do MCP
 
-`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `GET api/Brand/networks` (catálogo estático, já descrito nas ferramentas), `api/TeamInvite/*` (prévia anônima e aceite com sessão do painel), `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
+`api/auth/*` (exceto `GET api/auth/me`), `api/AccessToken/*`, `GET api/Brand/networks` (catálogo estático, já descrito nas ferramentas), `api/TeamInvite/*` (prévia anônima e aceite com sessão do painel), as rotas de cobrança que pagam, trocam o plano ou mostram dados do pagador (`POST`/`DELETE api/Billing/subscription`, `PUT api/Billing/plan`, `PUT api/Billing/subscription/card`, `api/Billing/profile`, `api/Billing/saved-card`, `GET api/Billing/plan/preview`, `GET api/Billing/orders/{orderId}/payment`, `GET api/Billing/orders/{orderId}/boleto.pdf`, `POST api/Billing/orders/{orderId}/cancel`), o webhook `POST api/webhooks/payments`, `api/Public/*`, `api/External/*`, `api/dev/*`, `api/Original/*`, `POST api/Image/uploadImageUser` e as consultas do GraphQL público.
 
 ---
 
@@ -382,9 +404,10 @@ Toda falha volta como resultado com `isError: true`, texto `"{code}: {mensagem}"
 | `EMAIL_NOT_CONFIRMED` | `403` da API em qualquer ferramenta (feature 016): o e-mail da conta ainda não foi confirmado. O organizador precisa abrir o link de confirmação (reenvio pelo painel) e tentar de novo, sem trocar de token |
 | `ACCESS_WRITE_REQUIRED` | `403`: membro de time sem gravação na marca tentou gravar ou ler dados pessoais (exportações, respostas, envios, sorteio) |
 | `ACCESS_OWNER_REQUIRED` | `403`: membro de time tentou ação exclusiva do dono (excluir marca) |
-| Códigos de time da API | `ALREADY_MEMBER`, `CANNOT_INVITE_SELF`, `INVALID_EMAIL`, `TEAM_FULL`, `TEAM_INVITE_LIMIT`, `INVALID_INVITE_LINK`. Veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md#códigos-de-erro) |
+| `PLAN_LIMIT_REACHED` | `403` da API (feature 017): ação acima do limite do plano do dono, ou token de conta sem MCP no plano (Gratuito/Basic) em qualquer ferramenta. Mensagem da API sem mudança; `erros` traz `limit: {campaigns\|brands\|team\|mcp\|social}`, `usage: {current} of {max\|unlimited}` e `requiredPlan: {key}`. O assistente deve orientar o upgrade no painel (`billing_plans_list` mostra os planos). Veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#limites) |
+| Códigos de time da API | `ALREADY_MEMBER`, `CANNOT_INVITE_SELF`, `INVALID_EMAIL`, `TEAM_INVITE_LIMIT`, `INVALID_INVITE_LINK`. Veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md#códigos-de-erro) |
 | `BRAND_REQUIRED` | `campaign_create` sem `brandId` (recusado no próprio MCP) |
-| Códigos de marca da API | `BRAND_LIMIT_REACHED`, `INVALID_BRAND_PROFILE`, `BRAND_HAS_CAMPAIGNS`, `BRAND_PROFILE_IN_USE` (com as campanhas em `erros`), `BRAND_CHANGE_NOT_ALLOWED`, `BRAND_PROFILE_MISSING`, `URL_NOT_FROM_BRAND`. Veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#códigos-de-erro) |
+| Códigos de marca da API | `INVALID_BRAND_PROFILE`, `BRAND_HAS_CAMPAIGNS`, `BRAND_PROFILE_IN_USE` (com as campanhas em `erros`), `BRAND_CHANGE_NOT_ALLOWED`, `BRAND_PROFILE_MISSING`, `URL_NOT_FROM_BRAND`. Veja [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md#códigos-de-erro) |
 | Códigos da API | Passam sem mudança: os mesmos do painel, por exemplo os do validador de tarefas, `SUBMISSION_PENDING`, `INVALID_SURVEY`, `EXPIRES_AT_INVALID` |
 
 ---
@@ -463,4 +486,6 @@ O serviço `viralt-mcp` do `docker-compose.yml` publica `${MCP_PORT:-5100}:8080`
 | Container e cluster | `backend/Viralt.Mcp/Dockerfile`, `docker-compose.yml`, `deploy/k8s/viralt/ingress-stream.yaml` |
 | Ferramentas de marca | `backend/Viralt.Mcp/Tools/BrandTools.cs` (feature 014, [`MARCAS.pt-BR.md`](MARCAS.pt-BR.md)) |
 | Ferramentas de time | `backend/Viralt.Mcp/Tools/TeamTools.cs` (feature 016, [`TIMES.pt-BR.md`](TIMES.pt-BR.md)) |
-| Especificação | `specs/013-mcp-server/`; deltas em `specs/014-brands/contracts/mcp-tools.md` e `specs/016-teams/contracts/mcp-tools.md` |
+| Ferramentas de plano | `backend/Viralt.Mcp/Tools/BillingTools.cs` (feature 017, [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md)) |
+| MCP como recurso do plano | `backend/Viralt.Domain/Services/PlanLimitService.cs` (`EnsureMcpAllowed`), `backend/Viralt.API/Auth/PersonalAccessTokenHandler.cs` |
+| Especificação | `specs/013-mcp-server/`; deltas em `specs/014-brands/contracts/mcp-tools.md`, `specs/016-teams/contracts/mcp-tools.md` e `specs/017-asaas-plans/contracts/mcp-tools.md` |

@@ -46,7 +46,7 @@ public class CampaignBackgroundTests
             : v.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? v
             : "https://cdn.example.com/viralt/" + v);
         _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), _image.Object,
-            new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
+            new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator(), TestPlans.Unlimited());
     }
 
     private void GivenStoredCampaign(int mode, int overlay, string bg = null) =>

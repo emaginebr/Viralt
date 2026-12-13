@@ -31,6 +31,8 @@ import { DropdownMenu, type DropdownMenuItem } from "../../Components/ui/Dropdow
 import TeamOwnerBadge from "../../Components/TeamOwnerBadge";
 import { useTeam } from "../../hooks/useTeam";
 import { useCurrentUserId } from "../../hooks/useCurrentUserId";
+import { useOptionalBilling } from "../../hooks/useBilling";
+import { PlanLimitNotice, UsageCounter } from "../../Components/PlanLimitNotice";
 import { accessOf, isTeamItem } from "../../types/access";
 import { useConfirm } from "../../Components/ui/ConfirmModal";
 import { cn, focusRing } from "../../Components/ui/cn";
@@ -83,6 +85,16 @@ const CampaignSearchPage = () => {
     const { brands, loadBrands } = useBrand();
     const { memberships, loadMemberships } = useTeam();
     const userId = useCurrentUserId();
+    const billing = useOptionalBilling();
+    const subscription = billing?.subscription ?? null;
+    // Feature 017: own campaigns against the plan limit; hidden when unknown or unlimited.
+    const campaignUsage = subscription && subscription.limits.campaigns !== null
+        ? { current: subscription.usage.campaigns, max: subscription.limits.campaigns }
+        : null;
+    const loadSubscription = billing?.loadSubscription;
+    useEffect(() => {
+        if (loadSubscription) void loadSubscription();
+    }, [loadSubscription]);
 
     // Feature 015 (R6): the filters live in the URL (`?q=&status=&brand=`, feature 016 `&team=`),
     // so going back to the list keeps them.
@@ -388,14 +400,24 @@ const CampaignSearchPage = () => {
                 title={t('campaignSearch.title')}
                 description={t('campaignSearch.description')}
                 actions={
-                    <Button
-                        asChild
-                        leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
-                    >
-                        <Link to="/campaigns/new">{t('layout.nav.newCampaign')}</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {campaignUsage && (
+                            <UsageCounter current={campaignUsage.current} max={campaignUsage.max} item={t('planLimit.items.campaigns')} />
+                        )}
+                        <Button
+                            asChild
+                            leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
+                        >
+                            <Link to="/campaigns/new">{t('layout.nav.newCampaign')}</Link>
+                        </Button>
+                    </div>
                 }
             />
+
+            {/* Feature 017 (pricing.md §5.2): campaign limit of the plan (only when known). */}
+            {campaignUsage && campaignUsage.current >= campaignUsage.max && (
+                <PlanLimitNotice limit="campaigns" max={campaignUsage.max} className="mb-6" />
+            )}
 
             {(error || deleteError) && (
                 <Alert

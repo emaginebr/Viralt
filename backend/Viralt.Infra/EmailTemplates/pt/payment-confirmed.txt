@@ -1,0 +1,13 @@
+Pagamento confirmado
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} Recebemos seu pagamento e o plano {{planName}} já está valendo na sua conta.
+
+Valor: {{amount}}
+Forma de pagamento: {{paymentMethod}}
+Pago em: {{paidAt}}{{#renewsAt}}
+Plano válido até: {{renewsAt}}{{/renewsAt}}
+
+Veja seu plano e o histórico de pagamentos em:
+{{planUrl}}
+
+O Viralt nunca pede a senha nem os dados completos do seu cartão por e-mail.

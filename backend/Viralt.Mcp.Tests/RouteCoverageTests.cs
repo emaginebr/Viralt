@@ -11,14 +11,20 @@ namespace Viralt.Mcp.Tests;
 /// <summary>
 /// T042 — route coverage (FR-026): every route of an <c>[Authorize]</c> controller of <c>Viralt.API</c>
 /// (class route + verb template) must be called by an MCP tool (<see cref="ToolRouteMap.RestRoutes"/>) or
-/// be listed in <see cref="ToolRouteMap.Excluded"/>; the tools must be exactly the 56 of the contracts (013 + 014 + 015 + 016).
+/// be listed in <see cref="ToolRouteMap.Excluded"/>; the tools must be exactly the 59 of the contracts (013 + 014 + 015 + 016 +
+/// the 3 billing tools of 017). A tool may also call an anonymous organizer-facing route (<c>GET api/Billing/plans</c>).
 /// </summary>
 public class RouteCoverageTests
 {
     private sealed record ApiRoute(string HttpMethod, string Route, string Action);
 
     /// <summary>Organizer routes: actions of <c>[Authorize]</c> controllers (or actions with <c>[Authorize]</c>) that are not <c>[AllowAnonymous]</c>.</summary>
-    private static List<ApiRoute> AuthorizedApiRoutes()
+    private static List<ApiRoute> AuthorizedApiRoutes() => ApiRoutes(includeAnonymous: false);
+
+    /// <summary>Every route of the API controllers, authorized or anonymous.</summary>
+    private static List<ApiRoute> AllApiRoutes() => ApiRoutes(includeAnonymous: true);
+
+    private static List<ApiRoute> ApiRoutes(bool includeAnonymous)
     {
         var routes = new List<ApiRoute>();
         var controllers = typeof(CampaignController).Assembly.GetTypes()
@@ -38,7 +44,7 @@ public class RouteCoverageTests
                     continue;
                 var authorized = (classAuthorized || action.GetCustomAttributes<AuthorizeAttribute>().Any())
                                  && !classAnonymous && action.GetCustomAttribute<AllowAnonymousAttribute>() == null;
-                if (!authorized)
+                if (!authorized && !includeAnonymous)
                     continue;
 
                 foreach (var verb in action.GetCustomAttributes<HttpMethodAttribute>())
@@ -82,7 +88,8 @@ public class RouteCoverageTests
     [Fact]
     public void EveryRestRouteCalledByATool_ShouldExistInTheApi()
     {
-        var api = AuthorizedApiRoutes();
+        // Feature 017: billing_plans_list reads the anonymous plan catalog, so anonymous routes count as existing.
+        var api = AllApiRoutes();
 
         var unknown = ToolRouteMap.RestRoutes
             .Where(t => !api.Any(r => string.Equals(r.HttpMethod, t.HttpMethod, StringComparison.OrdinalIgnoreCase)
@@ -94,12 +101,12 @@ public class RouteCoverageTests
     }
 
     [Fact]
-    public void Tools_ShouldBeExactlyThe55OfTheContract()
+    public void Tools_ShouldBeExactlyThe59OfTheContract()
     {
         var declared = ToolAnnotationsTests.Attributes().Keys.ToHashSet(StringComparer.Ordinal);
         var contract = ContractTools.All.ToHashSet(StringComparer.Ordinal);
 
-        contract.Should().HaveCount(56);
+        contract.Should().HaveCount(59);
         contract.Except(declared).Should().BeEmpty("every tool of contracts/mcp-tools.md must exist with the exact name ([McpServerTool(Name = ...)])");
         declared.Except(contract).Should().BeEmpty("no tool may exist outside contracts/mcp-tools.md");
     }
@@ -111,6 +118,15 @@ public class RouteCoverageTests
 
         ToolRouteMap.Tools.Keys.Should().BeEquivalentTo(declared);
         ToolRouteMap.Tools.Values.Should().OnlyContain(routes => routes.Count > 0);
+    }
+
+    [Fact]
+    public void BillingPlansList_ShouldCallTheAnonymousPlanCatalog()
+    {
+        AllApiRoutes().Should().Contain(new ApiRoute("GET", "api/Billing/plans", "BillingController.Plans"));
+        AuthorizedApiRoutes().Should().NotContain(r => r.Route == "api/Billing/plans", "the catalog is anonymous (landing page)");
+        ToolRouteMap.Tools["billing_plans_list"].Should().ContainSingle()
+            .Which.Should().Match<ToolRoute>(r => r.HttpMethod == "GET" && r.Target == "api/Billing/plans");
     }
 
     [Fact]

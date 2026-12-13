@@ -22,6 +22,7 @@ using Viralt.Domain.Services;
 using Viralt.Domain.Validators;
 using Viralt.DTO.AccessToken;
 using Viralt.DTO.Auth;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Settings;
 using Viralt.DTO.Users;
 using Viralt.Infra.AppServices;
@@ -37,6 +38,9 @@ namespace Viralt.Tests.API.Auth;
 /// <c>UseRejectInvalidPersonalAccessToken</c> → <c>UseAuthorization</c>, the real
 /// <see cref="AccessTokenController"/> / <see cref="AuthController"/> and the real
 /// <see cref="AccessTokenService"/> over mocked repositories.
+/// T015 (feature 017, FR-013): a valid token of an account whose plan has no MCP gets 403
+/// <c>PLAN_LIMIT_REACHED</c> (<c>limit: mcp</c>) on every request (challenge and reject middleware), never 401,
+/// and works again as soon as the plan has MCP.
 /// </summary>
 public class PersonalAccessTokenHandlerTests : IAsyncLifetime
 {
@@ -49,6 +53,7 @@ public class PersonalAccessTokenHandlerTests : IAsyncLifetime
     private readonly Mock<IAuthService> _authService = new();
     private readonly ListLoggerProvider _logs = new();
     private readonly FixedTimeProvider _clock = new(DateTimeOffset.UtcNow);
+    private PlanDefinition _plan = PlanCatalog.Enterprise;
     private IHost _host;
     private HttpClient _client;
 
@@ -80,7 +85,7 @@ public class PersonalAccessTokenHandlerTests : IAsyncLifetime
                     services.AddControllers().AddApplicationPart(typeof(AccessTokenController).Assembly);
                     services.AddScoped(_ => _authService.Object);
                     services.AddScoped<IAccessTokenService>(_ => new AccessTokenService(
-                        _tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock),
+                        _tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock), TestPlans.Limits(_plan),
                         Options.Create(new McpSettings()), _clock));
                 })
                 .Configure(app =>
@@ -427,5 +432,93 @@ public class PersonalAccessTokenHandlerTests : IAsyncLifetime
 
         Assert.Equal(expected, PersonalAccessTokenDefaults.GetPersonalAccessToken(context.Request));
         Assert.Equal(expected != null, PersonalAccessTokenDefaults.HasPersonalAccessToken(context.Request));
+    }
+
+    // ---------------------------------------------------------------- feature 017: plan without MCP
+
+    private static async Task AssertPlanLimitMcpAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(response.Headers.WwwAuthenticate);
+        var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.False(json.GetProperty("sucesso").GetBoolean());
+        Assert.Equal(BillingCodes.PLAN_LIMIT_REACHED, json.GetProperty("code").GetString());
+        Assert.Equal(PlanLimitKinds.MCP, json.GetProperty("limit").GetString());
+        Assert.Equal(PlanCatalog.BUSINESS, json.GetProperty("requiredPlan").GetString());
+        Assert.Equal(PlanLimitService.MSG_MCP, json.GetProperty("mensagem").GetString());
+    }
+
+    [Theory]
+    [InlineData(PlanCatalog.FREE)]
+    [InlineData(PlanCatalog.BASIC)]
+    public async Task Authenticate_ShouldAnswer403PlanLimitMcp_OnAProtectedRoute_WhenThePlanHasNoMcp(string planKey)
+    {
+        _plan = PlanCatalog.Get(planKey);
+        var value = PersonalAccessToken.GenerateValue();
+        SetupToken(value);
+
+        var response = await SendAsync(HttpMethod.Get, "/test/claims", value);
+
+        await AssertPlanLimitMcpAsync(response);
+        _tokenRepo.Verify(r => r.TouchLastUsedAsync(It.IsAny<long>(), It.IsAny<DateTime>(), It.IsAny<TimeSpan>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RejectMiddleware_ShouldAnswer403PlanLimitMcp_EvenOnAnAnonymousRoute()
+    {
+        _plan = PlanCatalog.Free;
+        var value = PersonalAccessToken.GenerateValue();
+        SetupToken(value);
+
+        var response = await SendAsync(HttpMethod.Get, "/test/anonymous", value);
+
+        await AssertPlanLimitMcpAsync(response);
+    }
+
+    [Fact]
+    public async Task Authenticate_ShouldWorkAgain_AfterTheUpgrade()
+    {
+        var value = PersonalAccessToken.GenerateValue();
+        SetupToken(value);
+        _plan = PlanCatalog.Basic;
+        await AssertPlanLimitMcpAsync(await SendAsync(HttpMethod.Get, "/test/claims", value));
+
+        _plan = PlanCatalog.Business;
+        var response = await SendAsync(HttpMethod.Get, "/test/claims", value);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(OwnerId.ToString(), (await ClaimsOf(response))[PersonalAccessTokenDefaults.USER_ID_CLAIM]);
+    }
+
+    [Fact]
+    public async Task Authenticate_ShouldStillAnswer401_ForAnInvalidToken_WhenThePlanHasNoMcp()
+    {
+        _plan = PlanCatalog.Free;
+
+        var response = await SendAsync(HttpMethod.Get, "/test/claims", PersonalAccessToken.GenerateValue());
+
+        await AssertTokenInvalidAsync(response);
+    }
+
+    [Fact]
+    public async Task Jwt_ShouldNotBeAffectedByTheMcpOfThePlan()
+    {
+        _plan = PlanCatalog.Free;
+
+        var response = await SendAsync(HttpMethod.Get, "/test/claims", Jwt());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Insert_ShouldAnswer403PlanLimitMcp_WhenTheJwtAccountHasNoMcp()
+    {
+        _plan = PlanCatalog.Basic;
+
+        var response = await SendAsync(HttpMethod.Post, "/api/AccessToken/insert", Jwt(),
+            new { name = "Claude", expiresAt = DateTime.UtcNow.AddDays(30) });
+
+        await AssertPlanLimitMcpAsync(response);
+        _tokenRepo.Verify(r => r.InsertAsync(It.IsAny<PersonalAccessToken>()), Times.Never);
     }
 }

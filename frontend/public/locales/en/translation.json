@@ -25,7 +25,9 @@
       "campaigns": "Campaigns",
       "newCampaign": "New campaign",
       "team": "Team",
-      "accessTokens": "Access tokens"
+      "accessTokens": "Access tokens",
+      "plan": "Plan",
+      "plans": "Plans"
     }
   },
   "footer": {
@@ -559,6 +561,8 @@
         "description": "Choose what the participant does to earn points. The actions marked “Coming soon” are not available yet.",
         "soon": "Coming soon",
         "soonNote": "This action is not available yet.",
+        "paidPlan": "Paid plan",
+        "paidPlanNote": "On Free, use \"Visit profile\" on Instagram. Follow, like, comment, tag friends, share and post are on the paid plans.",
         "searchLabel": "Search action",
         "searchPlaceholder": "Search action (e.g. Instagram, newsletter…)",
         "noResults": "No action found for “{{term}}”.",
@@ -1992,7 +1996,6 @@
       "checkFailed": "We couldn't check right now. Check your connection and try again."
     },
     "errors": {
-      "BRAND_LIMIT_REACHED": "You have reached the limit of {{max}} brands. Delete a brand with no campaigns to add another one.",
       "INVALID_BRAND_PROFILE": "One of the profiles is not valid. Check that each address belongs to the chosen network.",
       "BRAND_PROFILE_IN_USE": "This profile is in use. Tasks of these campaigns use the profile you removed:",
       "BRAND_HAS_CAMPAIGNS": "This brand has campaigns and can't be deleted.",
@@ -2085,12 +2088,17 @@
       "submitting": "Creating…",
       "cancel": "Cancel"
     },
+    "plan": {
+      "title": "MCP is available on the Business and Enterprise plans.",
+      "body": "Your tokens are kept and work again after the upgrade, if they are still valid."
+    },
     "errors": {
       "NAME_REQUIRED": "Enter a name for the token.",
       "NAME_TOO_LONG": "The name can have at most 60 characters.",
       "EXPIRES_AT_INVALID": "Choose an expiration date between tomorrow and 1 year from now.",
       "TOO_MANY_TOKENS": "You already have 10 active tokens. Revoke one to create another.",
       "INTERACTIVE_SESSION_REQUIRED": "This action can only be done in the dashboard with a regular sign-in.",
+      "PLAN_LIMIT_REACHED": "MCP is available on the Business and Enterprise plans.",
       "generic": "The token could not be created. Please try again."
     },
     "created": {
@@ -2195,9 +2203,15 @@
     "pageTitle": "Team",
     "title": "Your team",
     "subtitle": "Members see all your brands. You choose which brands each one can edit.",
-    "usageMembers": "members",
-    "limitTitle": "Your team reached the limit of {{max}} members.",
-    "limitText": "Remove a member or revoke invites to invite someone else.",
+    "usageCount_one": "{{count}} member",
+    "usageCount_other": "{{count}} members",
+    "plan": {
+      "emptyTitle": "Teams are part of the paid plans",
+      "emptyText": "On Free only you can access the account. From Basic on, invite as many people as you want and choose which brands each one can edit.",
+      "suspendedTitle_one": "Your member has no access while the account is on Free.",
+      "suspendedTitle_other": "Your {{count}} members have no access while the account is on Free.",
+      "suspendedText": "Memberships and permissions are kept and come back with the upgrade."
+    },
     "loadFailed": "We couldn't load your team.",
     "retry": "Try again",
     "inviteEmail": {
@@ -2302,6 +2316,9 @@
     "memberships": {
       "title": "Teams you belong to",
       "teamOf": "{{name}}'s team",
+      "ownerPlan": "{{plan}} plan",
+      "suspended": "Access suspended",
+      "suspendedText": "{{name}}'s plan does not include a team right now. Your access comes back when they subscribe to a paid plan.",
       "since": "Since",
       "writeCount": "Can edit {{count}} brands",
       "writeOne": "Can edit 1 brand",
@@ -2318,7 +2335,6 @@
       "INVALID_EMAIL": "Enter a valid email.",
       "CANNOT_INVITE_SELF": "This is your email. Invite someone else.",
       "ALREADY_MEMBER": "This person is already on your team.",
-      "TEAM_FULL": "Your team is full. Remove a member to invite someone else.",
       "TEAM_INVITE_LIMIT": "You sent too many invites just now. Try again in a few minutes.",
       "INVITE_NOT_FOUND": "This invite was not found. The list was refreshed.",
       "MEMBER_NOT_FOUND": "This person is no longer on the team. The list was refreshed.",
@@ -2382,7 +2398,7 @@
       },
       "ALREADY_MEMBER": { "title": "You are already on this team" },
       "CANNOT_JOIN_OWN_TEAM": { "title": "This is your own team", "text": "You already own it." },
-      "TEAM_FULL": { "title": "The team is full", "text": "Ask {{owner}} to free a spot." }
+      "TEAM_NOT_INCLUDED": { "title": "This team's plan does not include a team", "text": "The invite is still valid. Ask {{owner}} to subscribe to a paid plan and try again." }
     }
   },
   "confirmGate": {
@@ -2416,6 +2432,408 @@
     "errors": {
       "ACCESS_WRITE_REQUIRED": "You no longer have permission to edit this brand.",
       "ACCESS_OWNER_REQUIRED": "Only the team owner can do this."
+    }
+  },
+  "plans": {
+    "title": "Plans",
+    "subtitle": "Start for free and change plans as your brand grows.",
+    "loading": "Loading plans",
+    "recommended": "Recommended",
+    "yourPlan": "Your plan",
+    "currentPlan": "Your current plan",
+    "perMonth": "/month",
+    "perMonthSr": "per month",
+    "forever": "forever",
+    "name": {
+      "free": "Free",
+      "basic": "Basic",
+      "business": "Business",
+      "enterprise": "Enterprise"
+    },
+    "tagline": {
+      "free": "To try it with one campaign.",
+      "basic": "For those who run campaigns every month.",
+      "business": "For brands and teams that automate.",
+      "enterprise": "For agencies with many brands."
+    },
+    "included": "Included:",
+    "notIncluded": "Not included:",
+    "feature": {
+      "campaigns_one": "{{count}} campaign",
+      "campaigns_other": "{{count}} campaigns",
+      "campaignsUnlimited": "Unlimited campaigns",
+      "brands_one": "{{count}} brand",
+      "brands_other": "{{count}} brands",
+      "brandsUnlimited": "Unlimited brands",
+      "teamNone": "No team (just you)",
+      "teamUnlimited": "Unlimited team",
+      "socialVisitOnly": "Social networks: \"visit\" only",
+      "socialAll": "All social network actions",
+      "mcpNone": "No MCP",
+      "mcp": "MCP for AI assistants",
+      "badgeShown": "\"Made with Viralt\" badge on the pages",
+      "badgeHidden": "No \"Made with Viralt\" badge"
+    },
+    "cta": {
+      "startFree": "Start for free",
+      "subscribe": "Subscribe to {{plan}}",
+      "upgrade": "Upgrade",
+      "changeTo": "Switch to {{plan}}",
+      "downgradeFreeHint": "To go back to Free, cancel in Plan and payments."
+    },
+    "paymentsUnavailable": "Payment unavailable right now",
+    "note": "Monthly billing by PIX, boleto or credit card, without leaving Viralt. Cancel anytime: the plan lasts until the end of the paid period. On Free, social network tasks use \"visit\" only (on Instagram, \"Visit profile\")."
+  },
+  "planLimit": {
+    "seePlans": "See plans",
+    "counter": "{{current}} of {{max}}",
+    "counterSr": "{{current}} of {{max}} {{item}} of your plan",
+    "items": {
+      "campaigns": "campaigns",
+      "brands": "brands"
+    },
+    "campaigns": {
+      "title": "Campaign limit",
+      "body_one": "Your plan allows {{count}} campaign. Upgrade to create more.",
+      "body_other": "Your plan allows {{count}} campaigns. Upgrade to create more."
+    },
+    "brands": {
+      "title": "Brand limit",
+      "body_one": "Your plan allows {{count}} brand. Upgrade to create more.",
+      "body_other": "Your plan allows {{count}} brands. Upgrade to create more."
+    },
+    "team": {
+      "title": "Team not included",
+      "body": "The Free plan does not include a team. Subscribe to a paid plan to invite people."
+    },
+    "mcp": {
+      "title": "MCP not included",
+      "body": "MCP is available on the Business and Enterprise plans."
+    },
+    "social": {
+      "title": "Social network action not included",
+      "body": "On the Free plan, use only \"Visit profile\" on Instagram. The other actions are on the paid plans."
+    }
+  },
+  "billing": {
+    "menu": "Plan",
+    "title": "Plan and payments",
+    "subtitle": "Your plan, the next charge and the history.",
+    "continue": "Continue",
+    "save": "Save",
+    "tryAgain": "Try again",
+    "goToPlan": "Go to Plan and payments",
+    "methods": {
+      "pix": "PIX",
+      "boleto": "Boleto",
+      "credit_card": "Credit card"
+    },
+    "status": {
+      "not_charged": "Not charged",
+      "pending": "Awaiting payment",
+      "paid": "Paid",
+      "refused": "Declined",
+      "expired": "Expired",
+      "canceled": "Canceled",
+      "refunded": "Refunded",
+      "review": "Under review"
+    },
+    "finalStatus": {
+      "not_charged": {
+        "title": "Nothing to charge",
+        "text": "This order did not generate a charge."
+      },
+      "paid": {
+        "title": "Payment confirmed",
+        "text": "The payment was confirmed."
+      },
+      "refused": {
+        "title": "Payment declined.",
+        "text": "Check the details or use another card."
+      },
+      "expired": {
+        "title": "Payment expired",
+        "text": "The payment window has ended. Generate a new payment to continue."
+      },
+      "canceled": {
+        "title": "Payment canceled",
+        "text": "This payment was canceled. Your current plan stays the same."
+      },
+      "refunded": {
+        "title": "Payment refunded",
+        "text": "The amount of this payment was returned."
+      },
+      "review": {
+        "title": "Payment under review",
+        "text": "The payment is being reviewed. We will let you know by e-mail as soon as it is done."
+      }
+    },
+    "card": {
+      "genericBrand": "Card",
+      "srLabel": "{{brand}} ending in {{last4}}",
+      "securityNote": "We only keep a secure reference to the card, its brand and last digits. The number and the security code are never stored.",
+      "saved": "Card saved for future purchases.",
+      "notSaved": "We could not save the card, but the payment went through normally.",
+      "notSavedChange": "The card for the next charges was changed, but we could not save it for other purchases."
+    },
+    "cardForm": {
+      "legend": "Card details",
+      "number": "Card number",
+      "holderName": "Name on card",
+      "expiry": "Expiry date",
+      "expiryPlaceholder": "MM/YY",
+      "ccv": "Security code",
+      "ccvHint": "3 or 4 digits on the back",
+      "holderLegend": "Cardholder details",
+      "sameAsPayer": "The cardholder is the payer",
+      "ownerName": "Cardholder name",
+      "ownerEmail": "Cardholder e-mail",
+      "ownerCpfCnpj": "Cardholder CPF or CNPJ",
+      "payerCpfCnpj": "CPF or CNPJ",
+      "postalCode": "Postal code (CEP)",
+      "addressNumber": "Address number",
+      "phone": "Mobile phone",
+      "saveCard": "Save this card for future purchases",
+      "replacesCard": "This card will replace the saved {{card}}.",
+      "errors": {
+        "number": "Check the card number.",
+        "holderName": "Enter the name printed on the card.",
+        "expiry": "Enter an MM/YY expiry date that has not passed.",
+        "ccv": "Enter the security code (3 or 4 digits).",
+        "ownerName": "Enter the cardholder name.",
+        "ownerEmail": "Enter a valid e-mail.",
+        "postalCode": "Enter an 8-digit postal code.",
+        "addressNumber": "Enter the address number.",
+        "phone": "Enter a mobile phone with area code."
+      }
+    },
+    "savedCard": {
+      "chargeOn": "We will charge {{card}}.",
+      "useAnother": "Use another card",
+      "payWith": "Pay {{amount}} with {{card}}"
+    },
+    "payer": {
+      "intro": "We only use these details to issue the charge.",
+      "name": "Full name",
+      "document": "CPF or CNPJ",
+      "documentHint": "Digits only or with punctuation.",
+      "summary": "{{name}} · {{document}}",
+      "change": "Change",
+      "removesCard": "Changing the CPF/CNPJ removes the saved card.",
+      "errors": {
+        "name": "Enter your full name."
+      }
+    },
+    "errors": {
+      "cpfCnpj": "Enter a valid CPF or CNPJ.",
+      "refusedTitle": "Payment declined.",
+      "refusedText": "Check the details or use another card.",
+      "savedCardTitle": "Saved card unavailable",
+      "savedCardText": "The saved card is no longer available. Use another card.",
+      "paymentRequiredTitle": "Payment required",
+      "paymentRequiredText": "This change requires a payment. Continue to payment.",
+      "unavailableTitle": "Payment unavailable right now",
+      "unavailableText": "Try again later; your current plan stays the same.",
+      "validationTitle": "Check the details",
+      "genericTitle": "Could not complete",
+      "genericText": "Could not reach the server. Try again.",
+      "ownerOnly": "Only the account owner can manage the plan and payments.",
+      "profileRequiredTitle": "Payer details missing",
+      "profileRequiredText": "To pay with PIX or boleto, enter the payer's name and CPF/CNPJ and try again. For cards, the cardholder details are enough.",
+      "paymentPendingTitle": "There is already an open payment",
+      "paymentPendingText": "You already generated a payment for this plan. Use the payment below or cancel it to choose another method.",
+      "subscriptionPendingTitle": "An order is in progress",
+      "subscriptionPendingText": "Another plan order is waiting for payment. Complete or cancel that payment before starting a new one.",
+      "viewPendingPayment": "View pending payment",
+      "rateLimitedTitle": "Too many attempts in a row",
+      "rateLimitedText": "Wait a minute and try again.",
+      "rateLimitedWait": "Wait about {{minutes}} min and try again."
+    },
+    "checkout": {
+      "pageTitle": "Subscribe to {{plan}}",
+      "title": "Subscribe to {{plan}}",
+      "breadcrumb": "Payment",
+      "stepsLabel": "Payment steps",
+      "stepDone": "done",
+      "steps": {
+        "payer": "Your details",
+        "payment": "Payment",
+        "confirm": "Confirmation"
+      },
+      "summaryTitle": "{{plan}}",
+      "monthly": "Monthly",
+      "listPrice": "Plan price",
+      "prorationCredit_one": "Prorated credit ({{count}} day)",
+      "prorationCredit_other": "Prorated credit ({{count}} days)",
+      "totalToday": "Total today",
+      "nextCharge": "Next charge: {{amount}} on {{date}}",
+      "minimumApplied": "We applied the minimum charge amount.",
+      "secureNote": "Payment right inside Viralt. Payments processed by a partner payment institution with PCI-DSS certification.",
+      "loadFailedTitle": "Could not load the payment",
+      "loadFailedText": "Try again in a moment.",
+      "methodLegend": "Payment method",
+      "methodHints": {
+        "saved": "Saved card",
+        "credit_card": "Instant approval",
+        "pix": "Approved in moments",
+        "boleto": "Clears in up to 3 business days"
+      },
+      "pixIntro": "We generate a QR code and a copy-and-paste code. Your plan changes as soon as the payment is confirmed.",
+      "boletoIntro": "We generate the boleto with the barcode line and the PDF. Clearing can take up to 3 business days.",
+      "generatePix": "Generate PIX",
+      "generateBoleto": "Generate boleto",
+      "payAmount": "Pay {{amount}}",
+      "processing": "Processing…",
+      "paymentCanceled": "Payment canceled.",
+      "successTitle": "Payment confirmed"
+    },
+    "pix": {
+      "title": "Pay with PIX",
+      "qrAlt": "PIX QR code for {{amount}}",
+      "expiresAt": "Valid until {{date}}",
+      "copyPasteLabel": "PIX copy and paste",
+      "copy": "Copy PIX code",
+      "copied": "Copied",
+      "copiedToast": "PIX code copied.",
+      "copyFailed": "Could not copy. Select the code and copy it manually.",
+      "steps": "Open your bank app, choose PIX and pay with the QR code or copy and paste.",
+      "expired": "This PIX has expired.",
+      "regenerate": "Generate new PIX"
+    },
+    "boleto": {
+      "title": "Boleto",
+      "amount": "Amount",
+      "dueDate": "Due date",
+      "lineLabel": "Barcode line",
+      "copy": "Copy barcode line",
+      "copied": "Copied",
+      "download": "Download boleto (PDF)",
+      "downloadFailed": "Could not download the boleto. Try again.",
+      "hint": "Clearing can take up to 3 business days. Your plan changes as soon as the payment is confirmed.",
+      "regenerate": "Generate new boleto"
+    },
+    "waiting": {
+      "title": "Waiting for the payment confirmation… This page updates by itself.",
+      "text": "You can close this page: your plan changes as soon as the payment is confirmed and we will let you know by e-mail.",
+      "cancel": "Cancel this payment",
+      "timeoutTitle": "We have not received the confirmation yet.",
+      "timeoutText": "You can follow it in Plan and payments.",
+      "checkAgain": "Check again"
+    },
+    "success": {
+      "title": "Payment confirmed",
+      "text": "Your account is now on {{plan}}.",
+      "amount": "Amount paid: {{amount}}"
+    },
+    "paymentModal": {
+      "title": "Payment"
+    },
+    "account": {
+      "currentPlan": "Your plan",
+      "freeLine": "No charge",
+      "pricePerMonth": "{{price}}/month",
+      "renewsOn": "renews on {{date}}",
+      "validUntil": "valid until {{date}}",
+      "changePlan": "Change plan",
+      "cancel": "Cancel subscription",
+      "loadFailed": "Could not load your plan.",
+      "status": {
+        "active": "Active",
+        "overdue": "Overdue",
+        "canceled": "Canceled",
+        "pending": "Awaiting payment"
+      },
+      "usage": {
+        "title": "Plan usage",
+        "campaigns": "Campaigns",
+        "brands": "Brands",
+        "members": "Team members",
+        "of": "{{current}} of {{max}}",
+        "unlimited": "{{current}} · unlimited",
+        "notIncluded": "Not included",
+        "atLimit": "At the limit"
+      },
+      "alerts": {
+        "overdueTitle": "Payment overdue.",
+        "overdueText": "Pay by {{date}} to stay on {{plan}}. After that the account goes back to Free, without deleting anything.",
+        "payNow": "Pay now",
+        "pendingTitle": "Awaiting payment.",
+        "pendingText": "The plan changes as soon as the payment is confirmed.",
+        "canceledTitle": "Subscription canceled.",
+        "canceledText": "{{plan}} is valid until {{date}}; after that the account moves to Free.",
+        "keep": "Keep subscription",
+        "scheduledTitle": "Changes to {{plan}} on {{date}}.",
+        "scheduledText": "Until then you stay on {{plan}}.",
+        "undo": "Undo"
+      },
+      "cancelTitle": "Cancel the subscription?",
+      "cancelBody": "You stay on {{plan}} until {{date}}. After that the account moves to Free: nothing is deleted, but creating above the limits is blocked, the team loses access and the \"Made with Viralt\" badge returns to the pages.",
+      "cancelConfirm": "Cancel subscription",
+      "cancelKeep": "Keep plan",
+      "canceled": "Subscription canceled.",
+      "kept": "Done, your plan stays as it was.",
+      "billingTitle": "Billing",
+      "nextCharge": "Next charge",
+      "nextChargeValue": "{{amount}} on {{date}}",
+      "noNextCharge": "None",
+      "paymentMethod": "Payment method",
+      "pixBoletoHint": "The charge shows up here and arrives by e-mail before the due date.",
+      "savedCardTitle": "Saved card",
+      "noSavedCard": "No saved card. You can save a card when paying by credit card.",
+      "changeCard": "Change card",
+      "changeCardTitle": "Change card",
+      "changeCardSubmit": "Save card",
+      "cardChanged": "Card changed.",
+      "removeCard": "Remove",
+      "removeCardTitle": "Remove the saved card?",
+      "removeCardBody": "To pay by card again you will need to type the details.",
+      "removeCardBodyRenewal": "Subscriptions already active keep charging their own card.",
+      "removeCardConfirm": "Remove card",
+      "cardRemoved": "Card removed.",
+      "payerTitle": "Billing details",
+      "noPayer": "We ask for your name and CPF/CNPJ on the first payment.",
+      "editPayer": "Edit",
+      "editPayerTitle": "Billing details",
+      "cpfChangeRemovesCard": "Changing the CPF/CNPJ removes the saved card.",
+      "profileSaved": "Billing details saved."
+    },
+    "change": {
+      "title": "Change plan",
+      "legend": "Choose the plan",
+      "freeDescription": "No charge",
+      "previewFailed": "Could not calculate the change. Try again.",
+      "upgradeText": "Total today: {{total}}. Then {{next}} every month on {{plan}} from {{date}}.",
+      "prorationText": "Includes a {{credit}} credit for the {{days}} remaining days of the current plan.",
+      "continueToPayment": "Continue to payment",
+      "downgradeText": "No charge now. You stay on {{current}} until {{date}} and then move to {{plan}} ({{price}}).",
+      "overTitle": "Above the new plan limit",
+      "overCampaigns_one": "You have {{count}} campaign and the new plan allows {{max}}. Nothing is deleted, but creating new ones is blocked until you are below the limit.",
+      "overCampaigns_other": "You have {{count}} campaigns and the new plan allows {{max}}. Nothing is deleted, but creating new ones is blocked until you are below the limit.",
+      "overBrands_one": "You have {{count}} brand and the new plan allows {{max}}. Nothing is deleted, but creating new ones is blocked until you are below the limit.",
+      "overBrands_other": "You have {{count}} brands and the new plan allows {{max}}. Nothing is deleted, but creating new ones is blocked until you are below the limit.",
+      "overTeam_one": "Your {{count}} member loses access while the account is on Free; the membership is kept.",
+      "overTeam_other": "Your {{count}} members lose access while the account is on Free; the memberships are kept.",
+      "schedule": "Schedule change to {{plan}}",
+      "scheduled": "Change to {{plan}} scheduled for {{date}}.",
+      "close": "Close"
+    },
+    "history": {
+      "title": "Payment history",
+      "date": "Date",
+      "description": "Description",
+      "method": "Method",
+      "amount": "Amount",
+      "status": "Status",
+      "actions": "Actions",
+      "empty": "No payments yet.",
+      "loadMore": "Load more",
+      "loadFailed": "Could not load the history.",
+      "viewPayment": "View payment",
+      "kind": {
+        "subscription": "{{plan}} subscription",
+        "renewal": "{{plan}} renewal",
+        "upgrade": "Upgrade to {{plan}}"
+      }
     }
   }
 }

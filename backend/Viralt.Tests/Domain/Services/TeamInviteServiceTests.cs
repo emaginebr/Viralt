@@ -1,4 +1,5 @@
 using Moq;
+using Viralt.DTO.Billing;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
@@ -10,11 +11,11 @@ namespace Viralt.Tests.Domain.Services;
 
 /// <summary>
 /// T017 (feature 016, US1, contracts/api-team.md, research R7) — <see cref="TeamInviteService"/>: invite by
-/// e-mail (validation, self, already member, team full, daily limit, resend revokes the previous, send failure
+/// e-mail (validation, self, already member, owner plan without team, daily limit, resend revokes the previous, send failure
 /// keeps the invite, rendered <c>team-invite</c> e-mail with the link), invite link (validation, url only in the
 /// answer, token stored as hash), revocation, anonymous preview (masked e-mail, statuses, 404
 /// <c>INVITE_INVALID</c>) and acceptance (invalid / expired / revoked / exhausted, e-mail mismatch, own team,
-/// already member, team full; link usable by many until <c>maxUses</c>). Real services over <see cref="TeamFixture"/>.
+/// already member, owner plan without team (feature 017, PLAN_LIMIT_REACHED); link usable by many until <c>maxUses</c>). Real services over <see cref="TeamFixture"/>.
 /// </summary>
 public class TeamInviteServiceTests
 {
@@ -124,15 +125,33 @@ public class TeamInviteServiceTests
     }
 
     [Fact]
-    public async Task InviteByEmail_ShouldRefuseWhenTheTeamIsFull()
+    public async Task InviteByEmail_ShouldRefuseWithPlanLimit_WhenTheOwnerPlanHasNoTeam()
     {
-        _f.Settings.MaxMembers = 1;
-        _f.AddMember(Owner, Bruno);
+        _f.Plans[Owner] = PlanCatalog.Free;
 
-        var ex = await Assert.ThrowsAsync<DomainValidationException>(() => _f.InviteService().InviteByEmailAsync(Owner, Email("ana@example.com")));
+        var ex = await Assert.ThrowsAsync<PlanLimitException>(() => _f.InviteService().InviteByEmailAsync(Owner, Email("ana@example.com")));
 
-        Assert.Equal(TeamCodes.TEAM_FULL, ex.Code);
-        Assert.Contains("1", ex.Message);
+        Assert.Equal(BillingCodes.PLAN_LIMIT_REACHED, ex.Code);
+        Assert.Equal(PlanLimitKinds.TEAM, ex.Limit);
+        Assert.Equal(PlanCatalog.BASIC, ex.RequiredPlan);
+        Assert.Equal(PlanLimitService.MSG_TEAM, ex.Message);
+        Assert.Empty(_f.Invites);
+        Assert.Empty(_f.Sent);
+    }
+
+    [Theory]
+    [InlineData(PlanCatalog.BASIC)]
+    [InlineData(PlanCatalog.BUSINESS)]
+    [InlineData(PlanCatalog.ENTERPRISE)]
+    public async Task InviteByEmail_ShouldHaveNoMemberLimit_OnPaidPlans(string planKey)
+    {
+        _f.Plans[Owner] = PlanCatalog.Get(planKey);
+        for (var i = 0; i < 25; i++)
+            _f.AddMember(Owner, 1000 + i);
+
+        var result = await _f.InviteService().InviteByEmailAsync(Owner, Email("ana@example.com"));
+
+        Assert.True(result.Sucesso);
     }
 
     [Fact]
@@ -245,13 +264,14 @@ public class TeamInviteServiceTests
     }
 
     [Fact]
-    public void CreateLink_ShouldRefuseWhenTheTeamIsFull()
+    public void CreateLink_ShouldRefuseWithPlanLimit_WhenTheOwnerPlanHasNoTeam()
     {
-        _f.Settings.MaxMembers = 1;
-        _f.AddMember(Owner, Bruno);
+        _f.Plans[Owner] = PlanCatalog.Free;
 
-        Assert.Equal(TeamCodes.TEAM_FULL,
-            Assert.Throws<DomainValidationException>(() => _f.InviteService().CreateLink(Owner, new InviteLinkInput())).Code);
+        var ex = Assert.Throws<PlanLimitException>(() => _f.InviteService().CreateLink(Owner, new InviteLinkInput()));
+
+        Assert.Equal(PlanLimitKinds.TEAM, ex.Limit);
+        Assert.Empty(_f.Invites);
     }
 
     [Fact]
@@ -497,15 +517,29 @@ public class TeamInviteServiceTests
     }
 
     [Fact]
-    public async Task Accept_ShouldRefuseWhenTheTeamIsFull()
+    public async Task Accept_ShouldRefuseWithPlanLimit_WhenTheOwnerWasDowngradedAfterTheInvite()
     {
-        _f.Settings.MaxMembers = 1;
-        _f.AddMember(Owner, Bruno);
         var token = _f.AddInvite(Owner, TeamInviteKind.Link);
+        _f.Plans[Owner] = PlanCatalog.Free;
 
-        var ex = await Assert.ThrowsAsync<DomainValidationException>(() => _f.InviteService().AcceptAsync(Ana, new AcceptInviteInput { Token = token }));
+        var ex = await Assert.ThrowsAsync<PlanLimitException>(() => _f.InviteService().AcceptAsync(Ana, new AcceptInviteInput { Token = token }));
 
-        Assert.Equal(TeamCodes.TEAM_FULL, ex.Code);
+        Assert.Equal(BillingCodes.PLAN_LIMIT_REACHED, ex.Code);
+        Assert.Equal(PlanLimitKinds.TEAM, ex.Limit);
+        Assert.Equal(PlanLimitService.MSG_TEAM_OWNER, ex.Message);
+        Assert.Empty(_f.Members);
+        Assert.Equal(0, _f.Invites[0].UseCount);
+    }
+
+    [Fact]
+    public async Task Accept_ShouldUseTheOwnerPlan_NotTheMemberPlan()
+    {
+        var token = _f.AddInvite(Owner, TeamInviteKind.Link);
+        _f.Plans[Owner] = PlanCatalog.Basic;
+        _f.Plans[Ana] = PlanCatalog.Free;
+
+        await _f.InviteService().AcceptAsync(Ana, new AcceptInviteInput { Token = token });
+
         Assert.Single(_f.Members);
     }
 
@@ -703,16 +737,15 @@ public class TeamInviteServiceTests
     }
 
     [Fact]
-    public async Task AcceptPending_ShouldRefuseWhenTheTeamIsFull()
+    public async Task AcceptPending_ShouldRefuseWithPlanLimit_WhenTheOwnerPlanHasNoTeam()
     {
-        _f.Settings.MaxMembers = 1;
-        _f.AddMember(Owner, Bruno);
         _f.AddInvite(Owner, TeamInviteKind.Email, "ana@example.com");
+        _f.Plans[Owner] = PlanCatalog.Free;
 
-        var ex = await Assert.ThrowsAsync<DomainValidationException>(() => _f.InviteService().AcceptPendingAsync(Ana, LastInviteId));
+        var ex = await Assert.ThrowsAsync<PlanLimitException>(() => _f.InviteService().AcceptPendingAsync(Ana, LastInviteId));
 
-        Assert.Equal(TeamCodes.TEAM_FULL, ex.Code);
-        Assert.Single(_f.Members);
+        Assert.Equal(PlanLimitKinds.TEAM, ex.Limit);
+        Assert.Empty(_f.Members);
         Assert.Equal((int)TeamInviteStatus.Pending, _f.Invites[0].Status);
     }
 

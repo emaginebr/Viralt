@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -6,7 +6,7 @@ import {
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { faInstagram } from '@fortawesome/free-brands-svg-icons';
-import { Badge, Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
+import { Alert, Badge, Button, Input, Modal, ModalClose, cn, focusRing } from '../ui';
 import { ENTRY_ACTION_CATALOG, entryActionTileStyle, groupByCategory } from '../../Services/entryActionCatalog';
 import type { EntryActionCategory, EntryActionDefinition } from '../../types/entryAction';
 import InstagramBadge from '../InstagramBadge';
@@ -52,9 +52,18 @@ export interface EntryActionPickerProps {
    * "Já adicionada" and cannot be chosen (docs/design/entry-methods.md §10.7).
    */
   alreadyAddedTypes?: readonly number[];
+  /**
+   * Feature 017 (docs/design/pricing.md §5.5): actions outside the account plan (Instagram 2, 53–57
+   * on the Free plan). They show "Plano pago" and are not added; choosing one calls `onPaidOnlySelect`.
+   */
+  paidOnlyTypes?: readonly number[];
+  onPaidOnlySelect?: (type: number) => void;
+  /** "Ver planos" shown in the Instagram group note when some action is paid only. */
+  paidPlanAction?: ReactNode;
 }
 
 const SOON_NOTE_ID = 'picker-soon-note';
+const PAID_NOTE_ID = 'picker-paid-note';
 const ADDED_NOTE_ID = 'picker-added-note';
 const RESULTS_ID = 'picker-results';
 
@@ -83,7 +92,8 @@ const ActionTile = ({ action, available, added = false }: { action: EntryActionD
 
 /** "Escolher ação" modal: the entry action catalog, colored by brand (docs/design/entry-picker-redesign.md). */
 const EntryActionPicker = ({
-  open, onOpenChange, onSelect, onCloseAutoFocus, alreadyAddedTypes = [],
+  open, onOpenChange, onSelect, onCloseAutoFocus, alreadyAddedTypes = [], paidOnlyTypes = [], onPaidOnlySelect,
+  paidPlanAction,
 }: EntryActionPickerProps) => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -111,8 +121,9 @@ const EntryActionPicker = ({
 
   const totalResults = groups.reduce((sum, group) => sum + group.actions.length, 0);
   const added = new Set(alreadyAddedTypes);
+  const paidOnly = new Set(paidOnlyTypes);
   const firstAvailableType = groups.flatMap((group) => group.actions)
-    .find((action) => action.available && !added.has(action.type))?.type;
+    .find((action) => action.available && !added.has(action.type) && !paidOnly.has(action.type))?.type;
 
   // Reset the search each time the picker opens; focus starts on the available action (not the search).
   useEffect(() => {
@@ -125,7 +136,7 @@ const EntryActionPicker = ({
   }, [open]);
 
   const choose = (action: EntryActionDefinition) => {
-    if (!action.available || added.has(action.type)) return;
+    if (!action.available || added.has(action.type) || paidOnly.has(action.type)) return;
     onSelect(action.type);
     onOpenChange(false);
   };
@@ -186,10 +197,39 @@ const EntryActionPicker = ({
                     <span className="tabular-nums"> · {group.actions.length}</span>
                   </span>
                 </h3>
+                {group.category === 'instagram' && group.actions.some((action) => paidOnly.has(action.type)) && (
+                  <Alert
+                    variant="info"
+                    className="mb-3"
+                    action={paidPlanAction}
+                  >
+                    {t('campaignBuilder.entries.picker.paidPlanNote')}
+                  </Alert>
+                )}
                 <ul role="list" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {group.actions.map((action) => (
                     <li key={action.type}>
-                      {action.available && added.has(action.type) ? (
+                      {action.available && paidOnly.has(action.type) ? (
+                        // Feature 017 (pricing.md §5.5): not in the plan — normal contrast, "Plano pago".
+                        <button
+                          type="button"
+                          aria-disabled="true"
+                          aria-describedby={PAID_NOTE_ID}
+                          onClick={() => { onPaidOnlySelect?.(action.type); }}
+                          className={cn(
+                            'flex min-h-16 w-full cursor-not-allowed items-center gap-3 rounded-md border border-border bg-surface-2 p-3 text-left',
+                            focusRing,
+                          )}
+                        >
+                          <ActionTile action={action} available />
+                          <span className="flex min-w-0 flex-col items-start gap-1">
+                            <span className="break-words text-sm font-semibold text-foreground">{actionName(action)}</span>
+                            <Badge variant="info" icon={<FontAwesomeIcon icon={faLock} />}>
+                              {t('campaignBuilder.entries.picker.paidPlan')}
+                            </Badge>
+                          </span>
+                        </button>
+                      ) : action.available && added.has(action.type) ? (
                         <button
                           type="button"
                           aria-disabled="true"
@@ -247,6 +287,7 @@ const EntryActionPicker = ({
         )}
       </div>
       <p id={SOON_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.soonNote')}</p>
+      <p id={PAID_NOTE_ID} className="sr-only">{t('campaignBuilder.entries.picker.paidPlanNote')}</p>
       {/* One note per single-per-campaign type (referral, confirm e-mail, e-mail invite; §11.4). */}
       {[...added].map((type) => (
         <p key={type} id={`${ADDED_NOTE_ID}-${type}`} className="sr-only">

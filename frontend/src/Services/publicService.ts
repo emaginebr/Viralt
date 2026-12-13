@@ -62,6 +62,7 @@ const CAMPAIGN_FIELDS = `
   bgImageUrl
   bgImageMode
   bgOverlay
+  showViraltBadge
   brand {
     ${CAMPAIGN_BRAND_FIELDS}
   }

@@ -11,6 +11,7 @@ import {
     faBullhorn,
     faChevronDown,
     faGaugeHigh,
+    faGem,
     faHouse,
     faImage,
     faKey,
@@ -19,11 +20,14 @@ import {
     faPlus,
     faRightFromBracket,
     faRightToBracket,
+    faTags,
     faUserGroup,
     faXmark,
     type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import { useAuth } from "../hooks/useAuth";
+import { useOptionalBilling } from "../hooks/useBilling";
+import { planName } from "./billing/planFormat";
 import { useImage } from "../hooks/useImage";
 import { PANEL_SIDEBAR_ID } from "../hooks/useSidebarCollapsed";
 import { ImageModal, ImageTypeEnum } from "./ImageModal";
@@ -54,6 +58,8 @@ interface NavItem {
     icon: IconDefinition;
     /** Active-state matcher; defaults to an exact match. */
     match?: (path: string) => boolean;
+    /** Feature 017: shows the name of the account plan at the right (when known). */
+    showPlan?: boolean;
 }
 
 interface NavGroup {
@@ -108,6 +114,14 @@ const PANEL_NAV: NavGroup[] = [
                 icon: faKey,
                 match: startsWith('/account/access-tokens'),
             },
+            // Feature 017 (docs/design/pricing.md §5.6): plan and payments, with the plan name.
+            {
+                to: '/account/plan',
+                labelKey: 'layout.nav.plan',
+                icon: faGem,
+                match: startsWith('/account/plan'),
+                showPlan: true,
+            },
         ],
     },
 ];
@@ -115,6 +129,8 @@ const PANEL_NAV: NavGroup[] = [
 const PUBLIC_NAV: NavItem[] = [
     { to: '/', labelKey: 'layout.nav.home', icon: faHouse },
     { to: '/campaigns', labelKey: 'layout.nav.myCampaigns', icon: faBullhorn, match: startsWith('/campaigns') },
+    // Feature 017 (docs/design/pricing.md §2.6): pricing table of the home.
+    { to: '/#planos', labelKey: 'layout.nav.plans', icon: faTags, match: () => false },
 ];
 
 const isActive = (item: NavItem, path: string) => (item.match ? item.match(path) : path === item.to);
@@ -177,6 +193,7 @@ interface PanelNavProps {
 /** Sidebar navigation (also reused inside the mobile drawer). */
 const PanelNav = ({ label, idPrefix, path, onNavigate, collapsed = false }: PanelNavProps) => {
     const { t } = useTranslation();
+    const currentPlanKey = useOptionalBilling()?.currentPlanKey ?? null;
     return (
         <nav aria-label={label} className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
             {PANEL_NAV.map((group, index) => {
@@ -214,6 +231,12 @@ const PanelNav = ({ label, idPrefix, path, onNavigate, collapsed = false }: Pane
                                             <span className={collapsed ? 'sr-only' : 'truncate'}>
                                                 {t(item.labelKey)}
                                             </span>
+                                            {item.showPlan && currentPlanKey && !collapsed && (
+                                                <span className="ml-auto truncate pl-2 text-xs font-normal text-muted-foreground">
+                                                    <span className="sr-only">: </span>
+                                                    {planName(t, currentPlanKey)}
+                                                </span>
+                                            )}
                                         </Link>
                                     </li>
                                 );
@@ -290,6 +313,7 @@ const Header = ({ variant = 'panel', sidebarCollapsed = false, onToggleSidebar }
     const location = useLocation();
     const { user: session, logout } = useAuth();
     const { userImage } = useImage();
+    const currentPlanKey = useOptionalBilling()?.currentPlanKey ?? null;
 
     const [showImageModal, setShowImageModal] = useState<boolean>(false);
     const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
@@ -328,6 +352,12 @@ const Header = ({ variant = 'panel', sidebarCollapsed = false, onToggleSidebar }
             label: t('access_tokens.menu'),
             icon: <FontAwesomeIcon icon={faKey} className="w-4 text-muted-foreground" />,
             onSelect: () => navigate("/account/access-tokens"),
+        },
+        {
+            // Feature 017: plan and payments (with the plan name when known).
+            label: currentPlanKey ? `${t('billing.menu')} · ${planName(t, currentPlanKey)}` : t('billing.menu'),
+            icon: <FontAwesomeIcon icon={faGem} className="w-4 text-muted-foreground" />,
+            onSelect: () => navigate("/account/plan"),
         },
         { type: 'separator' },
         {

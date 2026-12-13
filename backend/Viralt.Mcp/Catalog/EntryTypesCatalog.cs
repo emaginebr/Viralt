@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Campaign;
 
 namespace Viralt.Mcp.Catalog;
@@ -44,6 +45,9 @@ public static class EntryTypesCatalog
                 "Publishing a campaign requires at least one entry method.",
                 "Answers of answerListed types are read with answers_list; files of moderated types with entry_submissions_list / entry_submission_get_file and approved/rejected with entry_submission_approve / entry_submission_reject (points only on approval).",
                 "Instagram types are honor system: points are credited immediately and nothing is verified automatically (requireVerification is always saved false).",
+                "Plans (feature 017): types with requiresPaidPlan = true (Instagram follow, like, comment, tag friends, share and publish) are refused on the free plan " +
+                "of the campaign owner with 403 PLAN_LIMIT_REACHED (limit: social); existing tasks keep working and can be edited without changing the type. " +
+                "Use 52 (visit Instagram profile) or the visit link types instead, or ask the user to upgrade (billing_plans_list).",
                 "minMentions must be empty for every type except 55.",
                 "Brand rules (feature 014): a targetUrl is accepted only when it belongs to the campaign brand — on the brand website domain (or a subdomain), starting with a brand extra link, " +
                 "or on the network of a profile registered in the brand (for X, TikTok, Threads, Twitch, Telegram, Reddit and similar, inside the registered profile). " +
@@ -71,6 +75,7 @@ public static class EntryTypesCatalog
             ["moderated"] = EntryActionTypes.IsModerated(id),
             ["answerListed"] = EntryActionTypes.IsAnswer(id),
             ["honorSystem"] = EntryActionTypes.IsLink(id) || EntryActionTypes.IsInstagram(id),
+            ["requiresPaidPlan"] = PlanCatalog.RequiresPaidPlan(id),
             ["notes"] = notes
         };
     }

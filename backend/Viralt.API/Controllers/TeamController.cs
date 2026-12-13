@@ -49,8 +49,8 @@ public class TeamController : ViraltControllerBase
 
     /// <summary>
     /// Invites an e-mail (link valid for 7 days). 400 <c>INVALID_EMAIL</c>, <c>CANNOT_INVITE_SELF</c>,
-    /// <c>TEAM_FULL</c>, <c>TEAM_INVITE_LIMIT</c>; 409 <c>ALREADY_MEMBER</c>. A pending invite of the same
-    /// address is replaced.
+    /// <c>TEAM_INVITE_LIMIT</c>; 403 <c>PLAN_LIMIT_REACHED</c> (<c>limit: team</c>) when the plan of the owner has
+    /// no team; 409 <c>ALREADY_MEMBER</c>. A pending invite of the same address is replaced.
     /// </summary>
     [HttpPost("invite-email")]
     [EmailRateLimit]
@@ -69,7 +69,7 @@ public class TeamController : ViraltControllerBase
         }
     }
 
-    /// <summary>Creates an invite link; <c>url</c> exists only in this answer. 400 <c>INVALID_INVITE_LINK</c>, <c>TEAM_FULL</c>.</summary>
+    /// <summary>Creates an invite link; <c>url</c> exists only in this answer. 400 <c>INVALID_INVITE_LINK</c>; 403 <c>PLAN_LIMIT_REACHED</c> (<c>limit: team</c>).</summary>
     [HttpPost("invite-link")]
     [ProducesResponseType(typeof(InviteLinkResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(CodedStatusResult), StatusCodes.Status400BadRequest)]

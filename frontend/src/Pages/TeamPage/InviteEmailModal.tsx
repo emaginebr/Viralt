@@ -2,14 +2,13 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Alert, Button, Input, Modal, ModalClose } from '../../Components/ui';
-import { ApiError } from '../../Services/apiHelpers';
+import { ApiError, isPlanLimitError } from '../../Services/apiHelpers';
 import { useTeam } from '../../hooks/useTeam';
 import type { TeamInvite } from '../../types/team';
 import { EMAIL_FORMAT } from './teamFormat';
 
 const FORM_ID = 'team-invite-email-form';
 const FIELD_CODES = new Set(['INVALID_EMAIL', 'CANNOT_INVITE_SELF', 'ALREADY_MEMBER']);
-const TEAM_CODES = new Set(['TEAM_FULL', 'TEAM_INVITE_LIMIT']);
 
 export interface InviteEmailModalProps {
   open: boolean;
@@ -18,11 +17,12 @@ export interface InviteEmailModalProps {
   onClose: () => void;
   /** Invite sent: the page focuses its row. */
   onSent: (invite: TeamInvite) => void;
-  onTeamFull: () => void;
+  /** Feature 017: 403 PLAN_LIMIT_REACHED (the plan of the account has no team). */
+  onPlanLimit: (error: ApiError) => void;
 }
 
 /** "Convidar por e-mail" (docs/design/teams.md §2.3). */
-const InviteEmailModal = ({ open, pendingEmails, onClose, onSent, onTeamFull }: InviteEmailModalProps) => {
+const InviteEmailModal = ({ open, pendingEmails, onClose, onSent, onPlanLimit }: InviteEmailModalProps) => {
   const { t } = useTranslation();
   const { inviteEmail } = useTeam();
   const [email, setEmail] = useState('');
@@ -79,10 +79,14 @@ const InviteEmailModal = ({ open, pendingEmails, onClose, onSent, onTeamFull }: 
         failField(t(`team.errors.${code}`));
         return;
       }
-      if ((code && TEAM_CODES.has(code)) || (err instanceof ApiError && err.status === 429)) {
-        const key = code === 'TEAM_FULL' ? 'TEAM_FULL' : 'TEAM_INVITE_LIMIT';
-        setTeamError(t(`team.errors.${key}`));
-        if (key === 'TEAM_FULL') onTeamFull();
+      if (isPlanLimitError(err)) {
+        // Feature 017: the plan has no team (limit: team) → toast with "Ver planos" (by the page).
+        reset();
+        onPlanLimit(err);
+        return;
+      }
+      if (code === 'TEAM_INVITE_LIMIT' || (err instanceof ApiError && err.status === 429)) {
+        setTeamError(t('team.errors.TEAM_INVITE_LIMIT'));
         return;
       }
       setTeamError(t('team.errors.generic'));

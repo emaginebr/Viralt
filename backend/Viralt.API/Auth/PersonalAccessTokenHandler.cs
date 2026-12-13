@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using Viralt.API.Controllers;
 using Viralt.Domain.Interfaces.Services;
+using Viralt.Domain.Services;
 using Viralt.DTO.AccessToken;
 
 namespace Viralt.API.Auth;
@@ -25,6 +27,13 @@ namespace Viralt.API.Auth;
 public class PersonalAccessTokenHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private const string FAILURE = "Personal access token refused.";
+    private const string PLAN_FAILURE = "Personal access token refused by the plan.";
+
+    /// <summary>
+    /// <c>HttpContext.Items</c> key set when a valid token was refused because the plan of the account has
+    /// no MCP (feature 017): the challenge and the reject middleware answer 403 <c>PLAN_LIMIT_REACHED</c>.
+    /// </summary>
+    public const string PLAN_REFUSED_ITEM = "viralt:pat-plan-refused";
 
     public PersonalAccessTokenHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -46,6 +55,13 @@ public class PersonalAccessTokenHandler : AuthenticationHandler<AuthenticationSc
         {
             Logger.LogInformation("Token de acesso pessoal recusado (inválido, expirado, revogado ou usuário inativo).");
             return AuthenticateResult.Fail(FAILURE);
+        }
+
+        if (!validation.McpAllowed)
+        {
+            Logger.LogInformation("Token de acesso {PatId} recusado: o plano da conta não inclui MCP.", validation.PatId);
+            Context.Items[PLAN_REFUSED_ITEM] = true;
+            return AuthenticateResult.Fail(PLAN_FAILURE);
         }
 
         try
@@ -72,8 +88,25 @@ public class PersonalAccessTokenHandler : AuthenticationHandler<AuthenticationSc
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
     }
 
-    /// <summary>401 with <c>WWW-Authenticate: Bearer error="invalid_token"</c> and the contract body.</summary>
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties) => WriteTokenInvalidAsync(Response);
+    /// <summary>
+    /// 401 with <c>WWW-Authenticate: Bearer error="invalid_token"</c> and the contract body; a token refused
+    /// by the plan gets the 403 <c>PLAN_LIMIT_REACHED</c> (feature 017).
+    /// </summary>
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties) =>
+        IsPlanRefused(Context) ? WritePlanLimitAsync(Response) : WriteTokenInvalidAsync(Response);
+
+    /// <summary>True when the token of this request was valid but refused by the plan (no MCP).</summary>
+    public static bool IsPlanRefused(HttpContext context) =>
+        context.Items.TryGetValue(PLAN_REFUSED_ITEM, out var value) && value is true;
+
+    /// <summary>403 <c>PLAN_LIMIT_REACHED</c> (<c>limit: mcp</c>) with the same body as the controllers.</summary>
+    public static async Task WritePlanLimitAsync(HttpResponse response)
+    {
+        if (response.HasStarted)
+            return;
+        response.StatusCode = StatusCodes.Status403Forbidden;
+        await response.WriteAsJsonAsync(ViraltControllerBase.PlanLimitResult(PlanLimitService.McpException()));
+    }
 
     public static async Task WriteTokenInvalidAsync(HttpResponse response)
     {

@@ -1,10 +1,11 @@
 namespace Viralt.Mcp.Tests;
 
 /// <summary>
-/// The 56 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
+/// The 59 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
 /// specs/014-brands/contracts/mcp-tools.md, <c>campaign_get_performance</c> of
 /// specs/015-campaign-insights/contracts/mcp-tools.md and the 8 team tools of
-/// specs/016-teams/contracts/mcp-tools.md, and their kind.
+/// specs/016-teams/contracts/mcp-tools.md and the 3 billing tools of
+/// specs/017-asaas-plans/contracts/mcp-tools.md, and their kind.
 /// </summary>
 public static class ContractTools
 {
@@ -14,7 +15,8 @@ public static class ContractTools
         "entry_types_catalog", "entries_list", "prizes_list",
         "participants_list", "participant_get", "participants_leaderboard", "participants_export", "answers_list", "newsletter_export",
         "entry_submissions_list", "entry_submission_get_file", "gallery_submissions_list", "winners_list",
-        "team_get", "team_memberships_list"
+        "team_get", "team_memberships_list",
+        "billing_plans_list", "billing_subscription_get", "billing_orders_list"
     };
 
     /// <summary>Marked <b>D</b> in the contract.</summary>

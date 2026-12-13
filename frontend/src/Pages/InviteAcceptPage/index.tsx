@@ -8,7 +8,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from '../../hooks/useAuth';
 import { useTeam } from '../../hooks/useTeam';
-import { ApiError, LOGIN_PATH } from '../../Services/apiHelpers';
+import { ApiError, LOGIN_PATH, isPlanLimitError } from '../../Services/apiHelpers';
 import { clearPendingInvite, savePendingInvite } from '../../Services/pendingInvite';
 import {
   Alert, Avatar, Button, Card, CardContent, PageContainer, Skeleton, SkeletonGroup, buttonClasses, cn, textLinkClasses,
@@ -22,9 +22,9 @@ type PreviewState =
   | { kind: 'ready'; preview: InvitePreview };
 
 /** Refusals of the accept with their own text (docs/design/teams.md §3.2). */
-type AcceptError = 'INVITE_EMAIL_MISMATCH' | 'ALREADY_MEMBER' | 'CANNOT_JOIN_OWN_TEAM' | 'TEAM_FULL' | 'INVITE_INVALID' | 'generic';
+type AcceptError = 'INVITE_EMAIL_MISMATCH' | 'ALREADY_MEMBER' | 'CANNOT_JOIN_OWN_TEAM' | 'TEAM_NOT_INCLUDED' | 'INVITE_INVALID' | 'generic';
 
-const ACCEPT_ERRORS = new Set<string>(['INVITE_EMAIL_MISMATCH', 'ALREADY_MEMBER', 'CANNOT_JOIN_OWN_TEAM', 'TEAM_FULL', 'INVITE_INVALID']);
+const ACCEPT_ERRORS = new Set<string>(['INVITE_EMAIL_MISMATCH', 'ALREADY_MEMBER', 'CANNOT_JOIN_OWN_TEAM', 'INVITE_INVALID']);
 
 /** Refusals after which the invite kept in this browser (`viralt:pendingInvite`) is dropped. */
 const CLEAR_PENDING_ERRORS = new Set<string>(['ALREADY_MEMBER', 'CANNOT_JOIN_OWN_TEAM', 'INVITE_INVALID']);
@@ -116,6 +116,8 @@ const InviteAcceptPage = () => {
       // EMAIL_NOT_CONFIRMED: the session turns unconfirmed and the page shows that state.
       if (code === 'EMAIL_NOT_CONFIRMED') return;
       if (code && CLEAR_PENDING_ERRORS.has(code)) clearPendingInvite(token);
+      // Feature 017: the owner's plan has no team → 403 PLAN_LIMIT_REACHED (limit: team).
+      if (isPlanLimitError(err)) { setAcceptError('TEAM_NOT_INCLUDED'); return; }
       setAcceptError(code && ACCEPT_ERRORS.has(code) ? (code as AcceptError) : 'generic');
     }
   };
@@ -183,9 +185,9 @@ const InviteAcceptPage = () => {
         text = t('invite.errors.CANNOT_JOIN_OWN_TEAM.text');
         action = <Link to="/team" className={textLinkClasses}>{t('invite.goTeam')}</Link>;
         break;
-      case 'TEAM_FULL':
-        title = t('invite.errors.TEAM_FULL.title');
-        text = t('invite.errors.TEAM_FULL.text', { owner });
+      case 'TEAM_NOT_INCLUDED':
+        title = t('invite.errors.TEAM_NOT_INCLUDED.title');
+        text = t('invite.errors.TEAM_NOT_INCLUDED.text', { owner });
         break;
       case 'INVITE_INVALID':
         title = t('invite.state.invalidTitle');

@@ -21,4 +21,7 @@ public interface ICampaignRepository<TModel> where TModel : class
 
     /// <summary>Ids of the campaigns of the organizer that have at least one participant (one query).</summary>
     IReadOnlySet<long> ListIdsWithParticipants(long userId);
+
+    /// <summary>Campaigns owned by <paramref name="userId"/> (<c>campaigns.user_id</c>, any status; feature 017 plan limit).</summary>
+    int CountByUser(long userId);
 }

@@ -269,8 +269,11 @@ const WidgetPage = () => {
           {/* Widget footer */}
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-2 px-4 py-1 text-xs text-muted-foreground">
             <LanguageSelect variant="footer" />
-            {/* Inside the card (surface), so the logo follows the card's set, not the outer background. */}
-            <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} className="px-1" />
+            {/* Inside the card (surface), so the logo follows the card's set, not the outer background.
+                Feature 017: only on the plans that show it (`showViraltBadge`). */}
+            {campaign.showViraltBadge === true && (
+              <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} className="px-1" />
+            )}
           </footer>
         </main>
       )}

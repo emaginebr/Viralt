@@ -1,0 +1,8 @@
+Assinatura cancelada
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} A assinatura do plano {{planName}} foi cancelada e nada mais será cobrado.{{#endsAt}} Os recursos do plano continuam liberados até {{endsAt}}; depois a conta volta para o plano Gratuito.{{/endsAt}}{{^endsAt}} A conta segue no plano Gratuito.{{/endsAt}}
+
+Veja seu plano em:
+{{planUrl}}
+
+Mudou de ideia? Até o fim do período você pode manter a assinatura pela página do seu plano. Não foi você? Troque sua senha e fale com a gente.

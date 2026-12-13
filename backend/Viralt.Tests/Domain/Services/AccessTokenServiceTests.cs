@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Viralt.DTO.Billing;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
@@ -18,6 +19,8 @@ namespace Viralt.Tests.Domain.Services;
 /// <see cref="IPersonalAccessTokenRepository{TModel}"/> (the real one uses <c>ExecuteUpdateAsync</c>,
 /// which EF InMemory does not support): value format, hash, 10-active limit, listing scoped to the
 /// owner, idempotent revocation, validation and last-use throttling.
+/// T015 (feature 017, FR-013): tokens are created only on plans with MCP (Business/Enterprise; 403
+/// <c>PLAN_LIMIT_REACHED</c>, <c>limit: mcp</c>) and the validation tells the handler whether the plan still has MCP.
 /// </summary>
 public class AccessTokenServiceTests
 {
@@ -37,9 +40,9 @@ public class AccessTokenServiceTests
         _sut = CreateSut(" https://viralt.example.com/mcp ");
     }
 
-    private AccessTokenService CreateSut(string mcpUrl) => new(
+    private AccessTokenService CreateSut(string mcpUrl, PlanDefinition plan = null) => new(
         _tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock),
-        Options.Create(new McpSettings { PublicUrl = mcpUrl }), _clock);
+        TestPlans.Limits(plan ?? PlanCatalog.Business), Options.Create(new McpSettings { PublicUrl = mcpUrl }), _clock);
 
     private DateTime Now => _clock.NowUnspecified;
 
@@ -309,8 +312,73 @@ public class AccessTokenServiceTests
     [Fact]
     public void GetSettings_ShouldReturnEmptyMcpUrl_WhenNotConfigured()
     {
-        var sut = new AccessTokenService(_tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock));
+        var sut = new AccessTokenService(_tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock), TestPlans.Unlimited());
 
         Assert.Equal(string.Empty, sut.GetSettings().McpUrl);
+    }
+
+    // ---------------------------------------------------------------- feature 017: MCP of the plan
+
+    [Theory]
+    [InlineData(PlanCatalog.FREE)]
+    [InlineData(PlanCatalog.BASIC)]
+    public async Task CreateAsync_ShouldThrowPlanLimit_WhenThePlanHasNoMcp(string planKey)
+    {
+        var sut = CreateSut("https://viralt.example.com/mcp", PlanCatalog.Get(planKey));
+
+        var ex = await Assert.ThrowsAsync<PlanLimitException>(() => sut.CreateAsync(UserA, Info()));
+
+        Assert.Equal(BillingCodes.PLAN_LIMIT_REACHED, ex.Code);
+        Assert.Equal(PlanLimitKinds.MCP, ex.Limit);
+        Assert.Equal(PlanCatalog.BUSINESS, ex.RequiredPlan);
+        Assert.Equal(PlanLimitService.MSG_MCP, ex.Message);
+        _tokenRepo.Verify(r => r.InsertAsync(It.IsAny<PersonalAccessToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldCheckThePlanBeforeTheInput()
+    {
+        var sut = CreateSut("https://viralt.example.com/mcp", PlanCatalog.Free);
+
+        await Assert.ThrowsAsync<PlanLimitException>(() => sut.CreateAsync(UserA, null));
+    }
+
+    [Theory]
+    [InlineData(PlanCatalog.BUSINESS)]
+    [InlineData(PlanCatalog.ENTERPRISE)]
+    public async Task CreateAsync_ShouldCreate_WhenThePlanHasMcp(string planKey)
+    {
+        var sut = CreateSut("https://viralt.example.com/mcp", PlanCatalog.Get(planKey));
+
+        var result = await sut.CreateAsync(UserA, Info());
+
+        Assert.True(result.Sucesso);
+        _tokenRepo.Verify(r => r.InsertAsync(It.IsAny<PersonalAccessToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(PlanCatalog.FREE, false)]
+    [InlineData(PlanCatalog.BASIC, false)]
+    [InlineData(PlanCatalog.BUSINESS, true)]
+    [InlineData(PlanCatalog.ENTERPRISE, true)]
+    public async Task ValidateAsync_ShouldReportMcpAllowed_FromThePlanOfTheOwner(string planKey, bool allowed)
+    {
+        var value = PersonalAccessToken.GenerateValue();
+        var token = Token(9, UserA, t => t.TokenHash = PersonalAccessToken.HashValue(value));
+        _tokenRepo.Setup(r => r.GetByHashAsync(token.TokenHash)).ReturnsAsync(token);
+        _userRepo.Setup(r => r.GetByIdAsync(UserA)).ReturnsAsync(new User { UserId = UserA, IsActive = true, Email = "a@example.com" });
+
+        var result = await CreateSut("https://viralt.example.com/mcp", PlanCatalog.Get(planKey)).ValidateAsync(value);
+
+        // The token stays valid (not null → never 401); only McpAllowed changes, so it works again after an upgrade.
+        Assert.NotNull(result);
+        Assert.Equal(allowed, result.McpAllowed);
+        _tokenRepo.Verify(r => r.RevokeAsync(It.IsAny<long>(), It.IsAny<long>(), It.IsAny<DateTime>()), Times.Never);
+    }
+
+    [Fact]
+    public void AccessTokenValidation_ShouldAllowMcpByDefault()
+    {
+        Assert.True(new Viralt.Domain.Interfaces.Services.AccessTokenValidation().McpAllowed);
     }
 }

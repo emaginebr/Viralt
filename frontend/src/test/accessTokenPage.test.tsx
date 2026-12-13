@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { toast } from 'sonner';
 import pt from '../../public/locales/pt/translation.json';
 import en from '../../public/locales/en/translation.json';
@@ -80,11 +81,13 @@ const listResult = (tokens: AccessTokenInfo[], activeCount: number): AccessToken
 
 const renderPage = () =>
   render(
-    <AccessTokenProvider>
-      <ConfirmProvider>
-        <AccessTokenPage />
-      </ConfirmProvider>
-    </AccessTokenProvider>,
+    <MemoryRouter>
+      <AccessTokenProvider>
+        <ConfirmProvider>
+          <AccessTokenPage />
+        </ConfirmProvider>
+      </AccessTokenProvider>
+    </MemoryRouter>,
   );
 
 /** Header "Criar token" button, once the list answered. */
@@ -272,6 +275,27 @@ describe('AccessTokenPage — creation', () => {
     expect(alert).toHaveTextContent('Você já tem 10 tokens ativos. Revogue um token para criar outro.');
     expect(within(dialog).getByRole('button', { name: 'Criar token' })).toBeDisabled();
     await waitFor(() => expect(serviceMock.list).toHaveBeenCalledTimes(2));
+  });
+
+  it('403 PLAN_LIMIT_REACHED (no MCP in the plan) shows the plan notice and disables "Criar token"', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const dialog = await openModal(user);
+    await user.type(within(dialog).getByLabelText(/Nome do token/), 'Notebook');
+
+    serviceMock.insert.mockRejectedValue(new ApiError(
+      403, 'x', null, 'PLAN_LIMIT_REACHED', null, null, { limit: 'mcp', current: null, max: null, requiredPlan: 'business' },
+    ));
+    await user.click(within(dialog).getByRole('button', { name: 'Criar token' }));
+
+    expect(await within(dialog).findByText('O MCP está disponível nos planos Business e Enterprise.')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Seus tokens ficam guardados e voltam a funcionar no upgrade, se ainda estiverem válidos.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/account/plan');
+    const create = screen.getAllByRole('button', { name: 'Criar token' })[0];
+    expect(create).toBeDisabled();
+    expect(create).toHaveAttribute('aria-describedby', 'tokens-plan-note');
   });
 
   it('an unknown failure shows the generic message', async () => {

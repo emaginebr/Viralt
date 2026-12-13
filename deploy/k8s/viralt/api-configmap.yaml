@@ -29,14 +29,26 @@ data:
   # Mesmo host do Ingress: o path /mcp vai para o Service viralt-mcp (ingress-stream.yaml).
   Mcp__PublicUrl: https://viralt.site/mcp
 
-  # Limite de marcas por conta (feature 014). Opcional; padrão 10. Não é secret.
-  Brands__MaxPerUser: "10"
-
-  # Limites de equipes (feature 016). Opcionais; padrões abaixo. Não são secrets.
-  Teams__MaxMembers: "20"
+  # Limites de convite das equipes (feature 016). Opcionais; padrões abaixo. Não são secrets.
+  # Marcas, campanhas e membros vêm do plano da conta (feature 017, PlanCatalog).
   Teams__EmailInviteDays: "7"
   Teams__MaxEmailInvitesPerDay: "30"
   Teams__LinkInviteMaxDays: "30"
+
+  # Pagamentos (feature 017). Asaas__Environment fica no Secret viralt-api-secrets: a pipeline o
+  # deriva da chave (Production para $aact_prod_, Sandbox para $aact_hmlg_ — cobranças de teste).
+  # Secrets (Asaas__ApiKey, Asaas__WebhookToken, Security__SecretEncryptionKey) ficam no Secret
+  # viralt-api-secrets, criado pela pipeline a partir de VIRALT_PAYMENT_API_KEY,
+  # VIRALT_PAYMENT_WEBHOOK_TOKEN e VIRALT_SECRET_ENCRYPTION_KEY. Sem a chave, pagamento desligado.
+  # Asaas__ApiUrl omitido: a API usa o endereço padrão do ambiente.
+  Asaas__UserAgent: Viralt
+  Asaas__TimeoutSeconds: "30"
+  Payments__PixExpirationHours: "24"
+  Payments__BoletoDueDays: "3"
+  Payments__PlanPeriodDays: "30"
+  Payments__GraceDays: "7"
+  Payments__OverdueSecondNoticeDays: "3"
+  Payments__MinimumChargeBrl: "5.00"
 
   # E-mail (MailerSend). O token é secret (VIRALT_MAILERSEND_API_TOKEN).
   MailerSend__FromEmail: noreply@viralt.site

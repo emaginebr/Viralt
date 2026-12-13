@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import EntryMethodCard, { type EntryMethodCardProps } from '../Components/EntryMethodCard';
 import EntriesStep from '../Pages/CampaignBuilderPage/steps/EntriesStep';
 import { ConfirmProvider } from '../Components/ui/ConfirmModal';
@@ -174,9 +175,11 @@ describe('referral in the builder', () => {
   const Harness = ({ initial }: { initial: EntryMethodFormItem[] }) => {
     const [items, setItems] = useState(initial);
     return (
-      <ConfirmProvider>
-        <EntriesStep items={items} onChange={setItems} />
-      </ConfirmProvider>
+      <MemoryRouter>
+        <ConfirmProvider>
+          <EntriesStep items={items} onChange={setItems} />
+        </ConfirmProvider>
+      </MemoryRouter>
     );
   };
 

@@ -67,8 +67,8 @@ public class OwnershipTests
         _submissionRepo.Setup(r => r.GetById(SubmissionOfA)).Returns(new Submission { SubmissionId = SubmissionOfA, CampaignId = CampaignOfA });
     }
 
-    private CampaignService CampaignService() => new(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
-    private CampaignEntryService EntryService() => new(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator());
+    private CampaignService CampaignService() => new(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(), new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator(), TestPlans.Unlimited());
+    private CampaignEntryService EntryService() => new(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator(), TestPlans.Unlimited());
     private CampaignFieldService FieldService() => new(_fieldRepo.Object, _campaignRepo.Object);
     private PrizeService PrizeService() => new(_prizeRepo.Object, _campaignRepo.Object, new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object);
     private WinnerService WinnerService() => new(_winnerRepo.Object, _clientRepo.Object, _campaignRepo.Object, _prizeRepo.Object,

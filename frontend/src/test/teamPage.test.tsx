@@ -22,8 +22,15 @@ vi.mock('react-i18next', async () => {
     );
     return typeof value === 'string' ? value : key;
   };
+  const plural = (key: string, options?: Record<string, unknown>): string => {
+    if (options && typeof options.count === 'number') {
+      const form = lookup(`${key}_${options.count === 1 ? 'one' : 'other'}`);
+      if (!form.endsWith(options.count === 1 ? '_one' : '_other')) return form;
+    }
+    return lookup(key);
+  };
   const t = (key: string, options?: Record<string, unknown>): string =>
-    lookup(key).replace(/\{\{(\w+)\}\}/g, (match: string, name: string) =>
+    plural(key, options).replace(/\{\{(\w+)\}\}/g, (match: string, name: string) =>
       (options && name in options ? String(options[name]) : match));
   const i18n = { language: 'pt', resolvedLanguage: 'pt' };
   return {
@@ -69,8 +76,9 @@ const team = (overrides: Partial<TeamGetResult> = {}): TeamGetResult => ({
   members: [member()],
   invites: [invite(), invite({ inviteId: 4, kind: 'link', email: null, tokenPrefix: 'vrt_inv_wxyz', maxUses: 5, useCount: 2, status: 'expired' })],
   brands: [{ brandId: 4, name: 'Loja X', logoImageUrl: null }, { brandId: 5, name: 'Padaria Sol', logoImageUrl: null }],
-  maxMembers: 20,
+  maxMembers: null,
   count: 1,
+  teamIncluded: true,
   ...overrides,
 });
 
@@ -99,7 +107,9 @@ describe('TeamPage — lists', () => {
     expect(await screen.findByRole('heading', { name: 'Bia Souza' })).toBeInTheDocument();
     expect(screen.getByText('bia@example.com')).toBeInTheDocument();
     expect(screen.getByText('1 de 2 marcas')).toBeInTheDocument();
-    expect(document.getElementById('team-usage')).toHaveTextContent('1/20 membros');
+    // Feature 017: no member limit on paid plans — "{n} membros", without a maximum.
+    expect(document.getElementById('team-usage')).toHaveTextContent('1 membro');
+    expect(document.getElementById('team-usage')).not.toHaveTextContent('/');
 
     const table = screen.getByRole('table');
     const rows = within(table).getAllByRole('row');
@@ -114,11 +124,24 @@ describe('TeamPage — lists', () => {
 
   it('hides "Times de que você participa" without memberships and lists them otherwise', async () => {
     serviceMock.listMemberships.mockResolvedValue(memberships([
-      { ownerUserId: 12, ownerName: 'Carla Mendes', joinedAt: '2026-11-02T12:00:00', writeBrandIds: [1, 2] },
+      { ownerUserId: 12, ownerName: 'Carla Mendes', joinedAt: '2026-11-02T12:00:00', writeBrandIds: [1, 2], ownerPlan: 'business', suspended: false },
     ]));
     renderPage();
     expect(await screen.findByText('Time de Carla Mendes')).toBeInTheDocument();
     expect(screen.getByText(/Pode editar em 2 marcas/)).toBeInTheDocument();
+    expect(screen.getByText('Plano Business')).toBeInTheDocument();
+    expect(screen.queryByText('Acesso suspenso')).not.toBeInTheDocument();
+  });
+
+  it('highlights a suspended membership (owner back on Free) and hides "Ver marcas"', async () => {
+    serviceMock.listMemberships.mockResolvedValue(memberships([
+      { ownerUserId: 12, ownerName: 'Carla Mendes', joinedAt: '2026-11-02T12:00:00', writeBrandIds: [], ownerPlan: 'free', suspended: true },
+    ]));
+    renderPage();
+    expect(await screen.findByText('Acesso suspenso')).toBeInTheDocument();
+    expect(screen.getByText('Plano Gratuito')).toBeInTheDocument();
+    expect(screen.getByText(/O plano de Carla Mendes não inclui time no momento/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ver marcas' })).not.toBeInTheDocument();
   });
 
   it('a failed team load shows the retry and hides the invite buttons', async () => {
@@ -132,16 +155,22 @@ describe('TeamPage — lists', () => {
     expect(await screen.findByRole('heading', { name: 'Bia Souza' })).toBeInTheDocument();
   });
 
-  it('at the limit the invite buttons are aria-disabled and explained', async () => {
-    serviceMock.getTeam.mockResolvedValue(team({ count: 20, maxMembers: 20 }));
-    const user = userEvent.setup();
+  it('Free plan without members: empty state with "Ver planos" and no invite buttons', async () => {
+    serviceMock.getTeam.mockResolvedValue(team({ members: [], invites: [], count: 0, teamIncluded: false }));
     renderPage();
-    const button = (await screen.findAllByRole('button', { name: 'Convidar por e-mail' }))[0];
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAttribute('aria-describedby', 'team-limit-note');
-    expect(screen.getByText('Seu time chegou ao limite de 20 membros.')).toBeInTheDocument();
-    await user.click(button);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByText('Time é dos planos pagos')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Ver planos' })[0]).toHaveAttribute('href', '/account/plan');
+    expect(screen.queryByRole('button', { name: 'Convidar por e-mail' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gerar link de convite' })).not.toBeInTheDocument();
+  });
+
+  it('Free plan with members (back to Free): warning, members kept, no invite buttons', async () => {
+    serviceMock.getTeam.mockResolvedValue(team({ teamIncluded: false }));
+    renderPage();
+    expect(await screen.findByText('Seu membro está sem acesso enquanto a conta estiver no Gratuito.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bia Souza' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/account/plan');
+    expect(screen.queryByRole('button', { name: 'Convidar por e-mail' })).not.toBeInTheDocument();
   });
 });
 
@@ -179,6 +208,24 @@ describe('TeamPage — invites', () => {
     await user.type(field, 'bia@example.com');
     await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }));
     expect(await within(dialog).findByText('Esta pessoa já faz parte do seu time.')).toBeInTheDocument();
+  });
+
+  it('403 PLAN_LIMIT_REACHED (limit: team) closes the modal and shows the plan toast', async () => {
+    const user = userEvent.setup();
+    serviceMock.inviteEmail.mockRejectedValue(new ApiError(
+      403, 'O plano Gratuito não inclui time.', null, 'PLAN_LIMIT_REACHED', null, null,
+      { limit: 'team', current: null, max: null, requiredPlan: 'basic' },
+    ));
+    renderPage();
+    await user.click((await screen.findAllByRole('button', { name: 'Convidar por e-mail' }))[0]);
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/E-mail/), 'novo@example.com');
+    await user.click(within(dialog).getByRole('button', { name: 'Enviar convite' }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(
+      'O plano Gratuito não inclui time.',
+      expect.objectContaining({ action: expect.objectContaining({ label: 'Ver planos' }) }),
+    ));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('TEAM_INVITE_LIMIT shows the team alert in the modal', async () => {

@@ -21,17 +21,22 @@ public sealed class TeamTools : ToolBase
     [McpServerTool(Name = "team_get", Title = "Get team", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Team owned by the account: members [{ userId, name, email, joinedAt, writeBrandIds }], pending invites " +
                  "[{ inviteId, kind (email|link), email, tokenPrefix, status, expiresAt, maxUses, useCount }], the account brands, " +
-                 "count (members) and maxMembers. Members read every brand and campaign of the account; writeBrandIds are the brands each can edit.")]
+                 "count (members), maxMembers (null = unlimited) and teamIncluded (false on the free plan: no invites and the members have no access until " +
+                 "the account moves to a paid plan). Members read every brand and campaign of the account; writeBrandIds are the brands each can edit.")]
     public Task<CallToolResult> TeamGet(CancellationToken cancellationToken = default) => Run(async () =>
     {
         var team = await Api.GetJsonAsync(ApiRoutes.TEAM_GET, cancellationToken) as JsonObject ?? new JsonObject();
         var invites = (team["invites"] as JsonArray)?.Count ?? 0;
-        return ToolResults.Ok(team, $"{team["count"]} of {team["maxMembers"]} members, {invites} pending invites.");
+        var included = team["teamIncluded"]?.GetValue<bool>() != false;
+        var max = team["maxMembers"]?.ToString();
+        var summary = $"{team["count"]} members{(string.IsNullOrEmpty(max) ? "" : $" of {max}")}, {invites} pending invites.";
+        return ToolResults.Ok(team, included ? summary : summary + " The plan of the account does not include a team (members suspended).");
     });
 
     [McpServerTool(Name = "team_memberships_list", Title = "List team memberships", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Teams of other owners this account belongs to: [{ ownerUserId, ownerName, joinedAt, writeBrandIds }]. " +
-                 "The account reads every brand/campaign of those owners and edits only the brands in writeBrandIds.")]
+    [Description("Teams of other owners this account belongs to: [{ ownerUserId, ownerName, joinedAt, writeBrandIds, ownerPlan, suspended }]. " +
+                 "The account reads every brand/campaign of those owners and edits only the brands in writeBrandIds; a suspended team " +
+                 "(owner on the free plan) gives no access until the owner pays again.")]
     public Task<CallToolResult> TeamMembershipsList(CancellationToken cancellationToken = default) => Run(async () =>
     {
         var result = await Api.GetJsonAsync(ApiRoutes.TEAM_MEMBERSHIPS, cancellationToken) as JsonObject ?? new JsonObject();
@@ -42,7 +47,7 @@ public sealed class TeamTools : ToolBase
     [McpServerTool(Name = "team_invite_email", Title = "Invite to the team by e-mail", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
     [Description("Sends an e-mail inviting an address to the account team (link valid for 7 days, only that e-mail can accept, " +
                  "accepted in the Viralt panel). Inviting the same address again replaces the pending invite. Errors: INVALID_EMAIL, " +
-                 "CANNOT_INVITE_SELF, ALREADY_MEMBER, TEAM_FULL, TEAM_INVITE_LIMIT (daily limit). The new member gets read access to every " +
+                 "CANNOT_INVITE_SELF, ALREADY_MEMBER, TEAM_INVITE_LIMIT (daily limit), PLAN_LIMIT_REACHED (the plan of the account has no team: Basic, Business and Enterprise include an unlimited team). The new member gets read access to every " +
                  "brand; write access per brand is granted by the owner in the panel.")]
     public Task<CallToolResult> TeamInviteEmail(
         [Description("E-mail address to invite, e.g. ana@example.com.")] string email,
@@ -58,7 +63,7 @@ public sealed class TeamTools : ToolBase
 
     [McpServerTool(Name = "team_invite_link_create", Title = "Create team invite link", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
     [Description("Creates an invite link to the account team that any person with a confirmed Viralt account can accept. " +
-                 "The url is returned ONLY now (it cannot be read again; revoke and create another if lost). Errors: INVALID_INVITE_LINK, TEAM_FULL.")]
+                 "The url is returned ONLY now (it cannot be read again; revoke and create another if lost). Errors: INVALID_INVITE_LINK, PLAN_LIMIT_REACHED (the plan of the account has no team).")]
     public Task<CallToolResult> TeamInviteLinkCreate(
         [Description("Validity in days, 1-30 (default 7).")] int? expiresInDays = null,
         [Description("Maximum number of people that can use the link, 1-100 (default unlimited).")] int? maxUses = null,

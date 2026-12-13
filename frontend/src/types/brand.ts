@@ -14,14 +14,16 @@ export const BRAND_WEBSITE_MAX = 500;
 export const BRAND_EMAIL_MAX = 260;
 /** Maximum length of the label of an extra link. */
 export const BRAND_LINK_LABEL_MAX = 80;
-/** Default limit of brands per organizer (used until `list` answers; the API sends `max`). */
-export const BRAND_DEFAULT_MAX = 10;
+/**
+ * Feature 017: the brand limit comes from the plan (`max` of `api/Brand/list`, null = unlimited).
+ * Until `list` answers nothing is assumed (null).
+ */
+export const BRAND_DEFAULT_MAX: number | null = null;
 
 /** Codes of the refusals of `api/Brand/*` (Viralt.DTO.Brand.BrandCodes) plus `EMAIL_NOT_CONFIRMED`. */
 export type BrandErrorCode =
   | 'BRAND_REQUIRED'
   | 'BRAND_NOT_FOUND'
-  | 'BRAND_LIMIT_REACHED'
   | 'BRAND_HAS_CAMPAIGNS'
   | 'BRAND_CHANGE_NOT_ALLOWED'
   | 'BRAND_PROFILE_MISSING'
@@ -102,8 +104,8 @@ export interface BrandListResult {
   brands: BrandInfo[];
   /** Brands the organizer has. */
   count: number;
-  /** `Brands:MaxPerUser` (default 10). */
-  max: number;
+  /** Feature 017: brand limit of the account plan; null = unlimited. */
+  max: number | null;
 }
 
 /** Answer of `get`, `insert` and `update`. */

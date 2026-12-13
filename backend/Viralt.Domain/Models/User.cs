@@ -22,6 +22,21 @@ public class User
     /// </summary>
     public DateTime? EmailConfirmedAt { get; set; }
 
+    /// <summary>
+    /// Feature 017: plan bought by the account (<c>PlanCatalog</c> key, default <c>free</c>). The effective
+    /// plan is this one while <see cref="PlanRenewsAt"/> + tolerance is in the future (IPlanService).
+    /// Updated only by a confirmed payment and by the reconciliation.
+    /// </summary>
+    public string PlanKey { get; set; } = "free";
+    /// <summary>End of the paid coverage (null on the free plan).</summary>
+    public DateTime? PlanRenewsAt { get; set; }
+    /// <summary>CPF/CNPJ of the billing (digits only); masked in answers and logs.</summary>
+    public string CpfCnpj { get; set; }
+    /// <summary>Customer at the payment provider (never exposed).</summary>
+    public string GatewayCustomerId { get; set; }
+    /// <summary>Feature 017: payer name of the billing profile (defaults to <see cref="Name"/> when empty).</summary>
+    public string BillingName { get; set; }
+
     public bool EmailConfirmed => EmailConfirmedAt.HasValue;
 
     public virtual ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = new List<PasswordResetToken>();

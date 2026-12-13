@@ -18,7 +18,7 @@ import type {
   TeamMemberResult,
   TeamStatusResult,
 } from '../types/team';
-import { TEAM_DEFAULT_MAX_MEMBERS } from '../types/team';
+import { toPlanKey } from './billingService';
 import { getApiUrl, getHeaders, handleUnauthorized, panelError, readApiError } from './apiHelpers';
 
 const TEAM_BASE = `${getApiUrl()}/api/Team`;
@@ -38,8 +38,10 @@ interface TeamBody extends StatusBody {
   members?: Array<Partial<TeamMember>> | null;
   invites?: Array<Partial<RawInvite>> | null;
   brands?: Array<Partial<TeamBrand>> | null;
-  maxMembers?: number;
+  /** Feature 017: null = unlimited. */
+  maxMembers?: number | null;
   count?: number;
+  teamIncluded?: boolean | null;
 }
 
 interface InviteBody extends StatusBody {
@@ -52,7 +54,7 @@ interface MemberBody extends StatusBody {
 }
 
 interface MembershipsBody extends StatusBody {
-  teams?: Array<Partial<Membership>> | null;
+  teams?: Array<Partial<RawMembership>> | null;
 }
 
 interface PreviewBody extends StatusBody {
@@ -134,13 +136,18 @@ const toTeamBrand = (value: Partial<TeamBrand> | null | undefined): TeamBrand | 
   return { brandId: value.brandId, name: value.name ?? '', logoImageUrl: value.logoImageUrl || null };
 };
 
-export const toMembership = (value: Partial<Membership> | null | undefined): Membership | null => {
+type RawMembership = Omit<Membership, 'ownerPlan'> & { ownerPlan?: unknown };
+
+export const toMembership = (value: Partial<RawMembership> | null | undefined): Membership | null => {
   if (!value || typeof value.ownerUserId !== 'number') return null;
   return {
     ownerUserId: value.ownerUserId,
     ownerName: value.ownerName ?? '',
     joinedAt: value.joinedAt ?? '',
     writeBrandIds: toIds(value.writeBrandIds),
+    // Feature 017: plan of the owner and suspension (owner's plan without team).
+    ownerPlan: toPlanKey(value.ownerPlan),
+    suspended: value.suspended === true,
   };
 };
 
@@ -159,7 +166,7 @@ const notNull = <T>(item: T | null): item is T => item !== null;
 
 /**
  * Team Service — team of the organizer, memberships and invites (feature 016). A non-2xx answer
- * throws an `ApiError` carrying the `code` (`TEAM_FULL`, `INVITE_INVALID`…). `getInvitePreview` is
+ * throws an `ApiError` carrying the `code` (`PLAN_LIMIT_REACHED` with `limit: team`, `INVITE_INVALID`…). `getInvitePreview` is
  * anonymous; every other route needs the panel session.
  */
 class TeamService {
@@ -192,8 +199,10 @@ class TeamService {
       members,
       invites: (body?.invites ?? []).map(toTeamInvite).filter(notNull),
       brands: (body?.brands ?? []).map(toTeamBrand).filter(notNull),
-      maxMembers: body?.maxMembers || TEAM_DEFAULT_MAX_MEMBERS,
+      // Feature 017: null (or absent) = unlimited on the paid plans.
+      maxMembers: typeof body?.maxMembers === 'number' && body.maxMembers > 0 ? body.maxMembers : null,
       count: typeof body?.count === 'number' ? body.count : members.length,
+      teamIncluded: body?.teamIncluded !== false,
     };
   }
 
@@ -291,7 +300,7 @@ class TeamService {
 
   /**
    * Accepts a pending e-mail invite by id (`POST api/TeamInvite/accept-pending/{inviteId}`); same
-   * refusal codes as `acceptInvite` (`INVITE_INVALID`, `ALREADY_MEMBER`, `TEAM_FULL`…).
+   * refusal codes as `acceptInvite` (`INVITE_INVALID`, `ALREADY_MEMBER`, `PLAN_LIMIT_REACHED`…).
    */
   async acceptPendingInvite(inviteId: number): Promise<InviteAcceptResult> {
     const response = await fetch(`${INVITE_BASE}/accept-pending/${inviteId}`, { method: 'POST', headers: getHeaders(true) });

@@ -107,13 +107,14 @@ const PendingTeamInvites = () => {
         case 'INVITE_INVALID':
           toast.error(t('invite.state.invalidTitle'));
           break;
-        case 'TEAM_FULL':
-          toast.error(`${t('invite.errors.TEAM_FULL.title')}. ${t('invite.errors.TEAM_FULL.text', { owner: invite.ownerName })}`);
+        case 'PLAN_LIMIT_REACHED':
+          // Feature 017: the owner's plan has no team; the invite stays (it works after an upgrade).
+          toast.error(`${t('invite.errors.TEAM_NOT_INCLUDED.title')}. ${t('invite.errors.TEAM_NOT_INCLUDED.text', { owner: invite.ownerName })}`);
           break;
         default:
           toast.error(t('invite.pending.failed'));
       }
-      if (code && code !== 'TEAM_FULL') {
+      if (code && code !== 'PLAN_LIMIT_REACHED') {
         dismissPendingInvite(invite.inviteId);
         focusMain();
       }

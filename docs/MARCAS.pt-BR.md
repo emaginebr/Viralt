@@ -1,9 +1,9 @@
 # Marcas
 
-> O que é a marca no Viralt, o limite de marcas por conta, os dados e perfis da marca, acesso do time, como as tarefas usam os perfis da marca, troca e exclusão, página pública, e-mails, migração dos dados existentes, endpoints, códigos de erro e ferramentas MCP.
+> O que é a marca no Viralt, o limite de marcas e de campanhas do plano da conta, os dados e perfis da marca, acesso do time, como as tarefas usam os perfis da marca, troca e exclusão, página pública, e-mails, migração dos dados existentes, endpoints, códigos de erro e ferramentas MCP.
 
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-13
 
 ---
 
@@ -35,7 +35,7 @@
 Desde a feature 014, a **marca** é a identidade de uma empresa ou produto do organizador: nome, logo, site, e-mail de contato e os perfis nas redes sociais. Ela é ao mesmo tempo a **unidade de identidade** e a **unidade de limite**:
 
 - toda campanha pertence a **exatamente uma marca** do mesmo organizador e usa os dados dela;
-- a conta tem um **número máximo de marcas** (padrão 10), mas **campanhas são ilimitadas** em cada marca;
+- desde a feature 017, o **plano** da conta define o número máximo de marcas e de campanhas (veja [Limite de marcas](#limite-de-marcas) e [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#limites));
 - como os links de redes e do site saem da marca, e não mais da campanha, uma marca não serve para promover empresas diferentes: tarefas de perfil apontam para os perfis da marca e links de conteúdo precisam ser do site ou dos perfis dela.
 
 Alterar a marca (nome, logo, site, perfis) vale **na hora para todas as campanhas** dela, inclusive as publicadas, sem editar campanha nenhuma. Não há trava contra renomear a marca: como a mudança vale para todas as campanhas ao mesmo tempo, campanhas de duas empresas diferentes não convivem na mesma marca.
@@ -44,9 +44,9 @@ A campanha continua com a **aparência própria** (capa, fundo, cores, textos) e
 
 ```mermaid
 erDiagram
-    users ||--o{ brands : "tem (até Brands:MaxPerUser)"
+    users ||--o{ brands : "tem (até o limite do plano)"
     brands ||--o{ brand_profiles : "perfis e links extras"
-    brands ||--o{ campaigns : "campanhas ilimitadas"
+    brands ||--o{ campaigns : "campanhas (limite do plano, por conta)"
     campaigns ||--o{ campaign_entries : "tarefas"
     campaign_entries }o..o| brand_profiles : "use_brand_profile (resolvido na leitura)"
 ```
@@ -57,15 +57,16 @@ erDiagram
 
 | Regra | Valor |
 |---|---|
-| Máximo de marcas por conta | **10** por padrão, igual para todas as contas, configurável no servidor por `Brands__MaxPerUser` (valores ≤ 0 voltam para 10). Não há limite por conta nem tela de administração |
-| Acima do limite | `POST api/Brand/insert` → `400` `BRAND_LIMIT_REACHED` ("Você atingiu o limite de {max} marcas. Exclua uma marca sem campanhas para criar outra.") |
+| Máximo de marcas por conta | Vem do **plano efetivo** do dono (feature 017): Gratuito **1**, Basic **3**, Business **10**, Enterprise **ilimitadas**. A antiga configuração `Brands__MaxPerUser` (`BrandSettings`) foi removida |
+| Acima do limite | `POST api/Brand/insert` → `403` `PLAN_LIMIT_REACHED` com `limit: "brands"`, `current`, `max`, `requiredPlan` e a mensagem "Seu plano permite {max} marca(s). Faça upgrade para criar mais." (substitui o antigo `400` `BRAND_LIMIT_REACHED`) |
+| Campanhas | Também limitadas pelo plano, contadas **por conta** (todas as marcas do dono): Gratuito 1, Basic 10, Business e Enterprise ilimitadas. Criar ou duplicar acima disso → `403` `PLAN_LIMIT_REACHED` (`limit: "campaigns"`), contra o plano do **dono da marca** |
 | O que conta | Marcas existentes, não campanhas. Campanhas encerradas continuam na marca (e a impedem de ser excluída) |
 | Excluir uma marca | Libera a vaga |
-| Conta acima do limite (limite reduzido depois) | As marcas existentes continuam funcionando; só a criação de novas fica bloqueada |
+| Conta acima do limite (troca para plano menor ou volta ao Gratuito) | Nada é apagado nem despublicado: as marcas e campanhas existentes continuam funcionando e podem ser editadas; só a criação de novas fica bloqueada |
 | Criar marca | Só na própria conta (membros de um time não criam marcas para o time). Desde a feature 016, conta sem e-mail confirmado não usa nenhuma rota do painel (`403` `EMAIL_NOT_CONFIRMED`; veja [`TIMES.pt-BR.md`](TIMES.pt-BR.md#e-mail-confirmado-obrigatório)) |
 | Membros de time | Não consomem nem ampliam o limite: ele é sempre do dono da marca |
 
-`GET api/Brand/list` devolve `count` (marcas próprias em uso) e `max` (limite atual). O painel mostra "3 de 10 marcas" a partir desses dois valores, nunca de um número fixo no frontend. Marcas de times de que o usuário é membro aparecem na lista, mas não entram em `count`.
+`GET api/Brand/list` devolve `count` (marcas próprias em uso) e `max` (limite do plano; `null` = ilimitado). O painel mostra "3 de 10 marcas" a partir desses dois valores, nunca de um número fixo no frontend, e oferece o upgrade quando a conta está no limite. Marcas de times de que o usuário é membro aparecem na lista, mas não entram em `count`.
 
 ---
 
@@ -365,9 +366,9 @@ Todos com `[Authorize]` (JWT do painel ou token pessoal `vrt_pat_…`) e e-mail 
 
 | Método | Rota | Resposta | Erros |
 |---|---|---|---|
-| GET | `api/Brand/list` | `{ sucesso, brands: BrandInfo[], count, max }` (inclui marcas dos times; `count` só as próprias) | — |
+| GET | `api/Brand/list` | `{ sucesso, brands: BrandInfo[], count, max }` (inclui marcas dos times; `count` só as próprias; `max` = limite do plano, `null` ilimitado) | — |
 | GET | `api/Brand/get/{id}` | `{ sucesso, brand }` | `404` `BRAND_NOT_FOUND` |
-| POST | `api/Brand/insert` | `{ sucesso, brand }` | `400` validação, `INVALID_BRAND_PROFILE`, `BRAND_LIMIT_REACHED`; `403` `EMAIL_NOT_CONFIRMED` |
+| POST | `api/Brand/insert` | `{ sucesso, brand }` | `400` validação, `INVALID_BRAND_PROFILE`; `403` `EMAIL_NOT_CONFIRMED`, `PLAN_LIMIT_REACHED` (`limit: "brands"`) |
 | POST | `api/Brand/update` | `{ sucesso, brand }` | `400` validação, `INVALID_BRAND_PROFILE`; `403` `ACCESS_WRITE_REQUIRED`; `404`; `409` `BRAND_PROFILE_IN_USE` (+ `campaigns`) |
 | DELETE | `api/Brand/delete/{id}` | `{ sucesso, mensagem: "Marca excluída." }` | `403` `ACCESS_OWNER_REQUIRED`; `404`; `409` `BRAND_HAS_CAMPAIGNS` |
 | GET | `api/Brand/networks` | `{ sucesso, networks: [{ network, name, domains[], entryTypes[], contentUrlHasProfile }] }` | — |
@@ -395,7 +396,7 @@ Mudanças em endpoints existentes:
 
 | Endpoint | Mudança |
 |---|---|
-| `POST api/Campaign/insert` | `brandId` obrigatório (`BRAND_REQUIRED`, `BRAND_NOT_FOUND`); `logoImage` não é gravado |
+| `POST api/Campaign/insert` | `brandId` obrigatório (`BRAND_REQUIRED`, `BRAND_NOT_FOUND`); `logoImage` não é gravado. Desde a feature 017, `403` `PLAN_LIMIT_REACHED` (`limit: "campaigns"`) acima do limite do plano do dono da marca (também no `duplicate`) |
 | `POST api/Campaign/update` | Troca de `brandId` limitada (`BRAND_CHANGE_NOT_ALLOWED`, revalidação das tarefas); `logoImage` ignorado e gravado como `null` |
 | `POST api/Campaign/duplicate/{id}` | Mantém a marca; a cópia não leva logo próprio |
 | `GET api/Campaign/get/{id}` | Inclui `brand` e `canChangeBrand`; `logoImageUrl` = logo da marca |
@@ -411,7 +412,7 @@ Mudanças em endpoints existentes:
 |---|---|---|
 | `BRAND_REQUIRED` | 400 | Criar campanha sem `brandId` |
 | `BRAND_NOT_FOUND` | 404 | Marca inexistente ou de outro organizador (leitura, edição, exclusão, vínculo com campanha) |
-| `BRAND_LIMIT_REACHED` | 400 | Criar marca com a conta no limite (`Brands__MaxPerUser`) |
+| `PLAN_LIMIT_REACHED` | 403 | Criar marca com a conta no limite do plano (`limit: "brands"`, com `current`, `max` e `requiredPlan`). Substituiu `BRAND_LIMIT_REACHED` na feature 017; o código fica em `BillingCodes` (veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#códigos-de-erro)) |
 | `EMAIL_NOT_CONFIRMED` | 403 | Qualquer rota de marca com o e-mail da conta não confirmado (feature 016; antes, só criar marca ou campanha) |
 | `ACCESS_WRITE_REQUIRED` | 403 | Membro do time sem gravação tenta editar a marca ou gravar nas campanhas dela |
 | `ACCESS_OWNER_REQUIRED` | 403 | Membro do time tenta excluir a marca |
@@ -428,7 +429,7 @@ Os códigos ficam em `BrandCodes` (`backend/Viralt.DTO/Brand/BrandCodes.cs`) e p
 
 ## MCP
 
-A feature 014 acrescentou 5 ferramentas ao servidor MCP (que chegou a 47; hoje são **56**, veja [`MCP.pt-BR.md`](MCP.pt-BR.md)). Desde a feature 016, `brand_list` e `brand_get` incluem as marcas dos times da conta, com `owner` e `access`, e o token de um membro tem as mesmas permissões dele:
+A feature 014 acrescentou 5 ferramentas ao servidor MCP (que chegou a 47; hoje são **59**, veja [`MCP.pt-BR.md`](MCP.pt-BR.md)). Desde a feature 016, `brand_list` e `brand_get` incluem as marcas dos times da conta, com `owner` e `access`, e o token de um membro tem as mesmas permissões dele:
 
 | Ferramenta | Tipo | Chamada na API |
 |---|---|---|
@@ -450,9 +451,7 @@ Detalhes em [`MCP.pt-BR.md`](MCP.pt-BR.md#marcas).
 
 ## Configuração
 
-| Chave da API | Variável do `.env` (docker-compose) | Padrão | Uso |
-|---|---|---|---|
-| `Brands__MaxPerUser` | `BRANDS_MAX_PER_USER` | `10` | Limite de marcas por conta. No cluster, no configmap da API (`deploy/k8s/viralt/api-configmap.yaml`). Não é secret |
+Não há configuração própria das marcas. O limite de marcas por conta, antes em `Brands__MaxPerUser` (`BRANDS_MAX_PER_USER`), vem do plano desde a feature 017 e fica no catálogo fixo `PlanCatalog` (`backend/Viralt.DTO/Billing/PlanCatalog.cs`); a chave saiu dos `appsettings`, do `.env.example`, do `docker-compose.yml` e do configmap. Veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md).
 
 ---
 
@@ -460,7 +459,8 @@ Detalhes em [`MCP.pt-BR.md`](MCP.pt-BR.md#marcas).
 
 | Camada | Arquivo |
 |---|---|
-| DTOs, enum, catálogo e códigos | `backend/Viralt.DTO/Brand/` (`BrandInfo.cs`, `BrandNetwork.cs`, `BrandNetworks.cs`, `BrandCodes.cs`), `backend/Viralt.DTO/Settings/BrandSettings.cs`, `backend/Viralt.DTO/Campaign/CampaignBrandInfo.cs` |
+| DTOs, enum, catálogo e códigos | `backend/Viralt.DTO/Brand/` (`BrandInfo.cs`, `BrandNetwork.cs`, `BrandNetworks.cs`, `BrandCodes.cs`), `backend/Viralt.DTO/Campaign/CampaignBrandInfo.cs` |
+| Limite de marcas e campanhas (plano) | `backend/Viralt.DTO/Billing/PlanCatalog.cs`, `backend/Viralt.Domain/Services/PlanLimitService.cs` |
 | Modelos | `backend/Viralt.Domain/Models/Brand.cs`, `BrandProfile.cs` |
 | Serviço e validador | `backend/Viralt.Domain/Services/BrandService.cs`, `backend/Viralt.Domain/Validators/BrandValidator.cs` |
 | Regras de URL (pertence à marca, resolução do perfil) | `backend/Viralt.Domain/Services/BrandUrlRules.cs` |
