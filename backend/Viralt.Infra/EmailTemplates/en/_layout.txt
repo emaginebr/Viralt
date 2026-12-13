@@ -2,5 +2,5 @@
 
 --
 {{reason}}
-Viralt: viral campaigns with giveaways, contests and tasks.
-{{siteUrl}}
+{{#showViraltBadge}}Viralt: viral campaigns with giveaways, contests and tasks.
+{{siteUrl}}{{/showViraltBadge}}

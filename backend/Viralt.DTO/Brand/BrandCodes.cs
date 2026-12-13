@@ -9,9 +9,6 @@ public static class BrandCodes
     /// <summary>404: brand missing or of another organizer.</summary>
     public const string BRAND_NOT_FOUND = "BRAND_NOT_FOUND";
 
-    /// <summary>400: the organizer already has <c>Brands:MaxPerUser</c> brands.</summary>
-    public const string BRAND_LIMIT_REACHED = "BRAND_LIMIT_REACHED";
-
     /// <summary>409: deleting a brand that still has campaigns.</summary>
     public const string BRAND_HAS_CAMPAIGNS = "BRAND_HAS_CAMPAIGNS";
 

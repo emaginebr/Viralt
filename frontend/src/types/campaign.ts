@@ -106,6 +106,11 @@ export interface CampaignInfo {
   access?: AccessInfo | null;
   /** Read-only (feature 016): who created/duplicated the campaign. */
   createdByUserId?: number | null;
+  /**
+   * Read-only, public GraphQL `campaign(slug)` (feature 017): true when the plan of the owner shows
+   * "Feito com Viralt" (Free plan). Missing (older payloads, panel reads) = false.
+   */
+  showViraltBadge?: boolean;
 }
 
 /** Data required to create a new campaign (no ID) */

@@ -542,11 +542,14 @@ const PublicCampaignPage = () => {
         />
       </main>
 
-      <footer className={cn('border-t border-border', hasBg && 'bg-surface')}>
-        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-6 sm:px-6">
-          <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} />
-        </div>
-      </footer>
+      {/* Feature 017: "Feito com Viralt" only on the plans that show it (`showViraltBadge`). */}
+      {campaign.showViraltBadge === true && (
+        <footer className={cn('border-t border-border', hasBg && 'bg-surface')}>
+          <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-6 sm:px-6">
+            <MadeWithBrand label={t('public.made_with')} tone={brandLogoToneFor(campaign.themeBgColor)} />
+          </div>
+        </footer>
+      )}
     </div>
   );
 };

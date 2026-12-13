@@ -22,6 +22,11 @@ namespace Viralt.Domain.Services;
 /// e-mail when it has one, and receive <c>brandName</c>. Legacy campaigns without brand keep the default
 /// sender and an empty <c>brandName</c>.
 /// </para>
+/// <para>
+/// Feature 017 (FR-012): the layout shows the "Viralt" footer line only when <c>showViraltBadge</c> is
+/// filled. Organizer e-mails always show it; participant e-mails follow the plan of the campaign owner
+/// (<see cref="IPlanLimitService.HasViraltBadge"/>; free plan = badge).
+/// </para>
 /// </summary>
 public class EmailNotificationService : IEmailNotificationService
 {
@@ -31,11 +36,16 @@ public class EmailNotificationService : IEmailNotificationService
     public const string ACCESS_TOKENS_PATH = "/account/access-tokens";
     /// <summary>Feature 016: public page of a team invite (<c>/invite/{token}</c>).</summary>
     public const string TEAM_INVITE_PATH = "/invite/";
+    /// <summary>Feature 017: "Plano e pagamentos" page of the panel (payment e-mails link here, never to the provider).</summary>
+    public const string PLAN_PATH = "/account/plan";
     /// <summary>Organizer e-mails are pt-BR only (data-model "Modelos de e-mail").</summary>
     public const string ORGANIZER_LANGUAGE = "pt";
 
     /// <summary>Display name of the sender of participant e-mails of a brand: <c>"{brand} via Viralt"</c>.</summary>
     public const string BRAND_SENDER_FORMAT = "{0} via Viralt";
+
+    /// <summary>Layout field (feature 017): non-blank shows the "Viralt" footer line.</summary>
+    public const string SHOW_VIRALT_BADGE_FIELD = "showViraltBadge";
 
     private const string RECIPIENT_USER = "usuário";
     private const string RECIPIENT_CLIENT = "participante";
@@ -46,19 +56,22 @@ public class EmailNotificationService : IEmailNotificationService
     private readonly FrontendSetting _frontendSetting;
     private readonly ILogger<EmailNotificationService> _logger;
     private readonly IBrandRepository<Brand> _brandRepository;
+    private readonly IPlanLimitService _planLimits;
 
     public EmailNotificationService(
         IEmailTemplateService templateService,
         IMailerSendAppService mailerSendAppService,
         IOptions<FrontendSetting> frontendSetting,
         ILogger<EmailNotificationService> logger = null,
-        IBrandRepository<Brand> brandRepository = null)
+        IBrandRepository<Brand> brandRepository = null,
+        IPlanLimitService planLimits = null)
     {
         _templateService = templateService;
         _mailerSendAppService = mailerSendAppService;
         _frontendSetting = frontendSetting?.Value ?? new FrontendSetting();
         _logger = logger ?? NullLogger<EmailNotificationService>.Instance;
         _brandRepository = brandRepository;
+        _planLimits = planLimits;
     }
 
     public Task<bool> SendAccountWelcomeAsync(User user, string confirmationCode) =>
@@ -162,6 +175,67 @@ public class EmailNotificationService : IEmailNotificationService
                 ["expiresAt"] = FormatOrganizerDate(invite.ExpiresAt)
             }));
 
+    public Task<bool> SendPaymentConfirmedAsync(User user, Order order, string planName, DateTime? planRenewsAt) =>
+        TrySendAsync(EmailTemplateIds.PAYMENT_CONFIRMED, RECIPIENT_USER, user?.UserId, () => BuildMail(
+            EmailTemplateIds.PAYMENT_CONFIRMED, ORGANIZER_LANGUAGE, user.Email, user.Name,
+            new Dictionary<string, string>
+            {
+                ["name"] = user.Name,
+                ["planName"] = Required(planName),
+                ["amount"] = FormatBrl(order.Amount),
+                ["paymentMethod"] = PaymentMethodLabel(order.PaymentMethod),
+                ["paidAt"] = FormatOrganizerDate(order.PaidAt ?? DbClock.UtcNow()),
+                ["renewsAt"] = planRenewsAt.HasValue ? FormatOrganizerDay(planRenewsAt.Value) : string.Empty,
+                ["planUrl"] = $"{BaseUrl()}{PLAN_PATH}"
+            }));
+
+    public Task<bool> SendPaymentPendingAsync(User user, Order order, string planName) =>
+        TrySendAsync(EmailTemplateIds.PAYMENT_PENDING, RECIPIENT_USER, user?.UserId, () => BuildMail(
+            EmailTemplateIds.PAYMENT_PENDING, ORGANIZER_LANGUAGE, user.Email, user.Name,
+            new Dictionary<string, string>
+            {
+                ["name"] = user.Name,
+                ["planName"] = Required(planName),
+                ["amount"] = FormatBrl(order.Amount),
+                ["paymentMethod"] = PaymentMethodLabel(order.PaymentMethod),
+                ["dueDate"] = order.DueDate.HasValue ? FormatOrganizerDay(order.DueDate.Value) : string.Empty,
+                ["payUrl"] = $"{BaseUrl()}{PLAN_PATH}"
+            }));
+
+    public Task<bool> SendPaymentOverdueAsync(User user, string planName, decimal amount, DateTime? graceUntil, bool reminder) =>
+        TrySendAsync(EmailTemplateIds.PAYMENT_OVERDUE, RECIPIENT_USER, user?.UserId, () => BuildMail(
+            EmailTemplateIds.PAYMENT_OVERDUE, ORGANIZER_LANGUAGE, user.Email, user.Name,
+            new Dictionary<string, string>
+            {
+                ["name"] = user.Name,
+                ["planName"] = Required(planName),
+                ["amount"] = FormatBrl(amount),
+                ["graceUntil"] = graceUntil.HasValue ? FormatOrganizerDay(graceUntil.Value) : string.Empty,
+                ["reminder"] = reminder ? "true" : string.Empty,
+                ["payUrl"] = $"{BaseUrl()}{PLAN_PATH}"
+            }));
+
+    public Task<bool> SendPlanDowngradedAsync(User user, string previousPlanName) =>
+        TrySendAsync(EmailTemplateIds.PLAN_DOWNGRADED, RECIPIENT_USER, user?.UserId, () => BuildMail(
+            EmailTemplateIds.PLAN_DOWNGRADED, ORGANIZER_LANGUAGE, user.Email, user.Name,
+            new Dictionary<string, string>
+            {
+                ["name"] = user.Name,
+                ["previousPlanName"] = Required(previousPlanName),
+                ["planUrl"] = $"{BaseUrl()}{PLAN_PATH}"
+            }));
+
+    public Task<bool> SendSubscriptionCanceledAsync(User user, string planName, DateTime? endsAt) =>
+        TrySendAsync(EmailTemplateIds.SUBSCRIPTION_CANCELED, RECIPIENT_USER, user?.UserId, () => BuildMail(
+            EmailTemplateIds.SUBSCRIPTION_CANCELED, ORGANIZER_LANGUAGE, user.Email, user.Name,
+            new Dictionary<string, string>
+            {
+                ["name"] = user.Name,
+                ["planName"] = Required(planName),
+                ["endsAt"] = endsAt.HasValue ? FormatOrganizerDay(endsAt.Value) : string.Empty,
+                ["planUrl"] = $"{BaseUrl()}{PLAN_PATH}"
+            }));
+
     /// <summary>Public invite page with the token: <c>{Frontend:BaseUrl}/invite/{token}</c>.</summary>
     public string TeamInviteLink(string token) => $"{BaseUrl()}{TEAM_INVITE_PATH}{Uri.EscapeDataString(Required(token))}";
 
@@ -210,12 +284,17 @@ public class EmailNotificationService : IEmailNotificationService
     }
 
     private MailerInfo BuildMail(string templateId, string language, string toEmail, string toName,
-        IReadOnlyDictionary<string, string> fields)
+        IReadOnlyDictionary<string, string> fields, bool showViraltBadge = true)
     {
         if (string.IsNullOrWhiteSpace(toEmail))
             throw new InvalidOperationException("Destinatário sem e-mail.");
 
-        var rendered = _templateService.Render(templateId, language, fields);
+        // Layout block {{#showViraltBadge}}: any non-blank value shows the "Viralt" footer line.
+        var withBadge = new Dictionary<string, string>(fields)
+        {
+            [SHOW_VIRALT_BADGE_FIELD] = showViraltBadge ? "true" : string.Empty
+        };
+        var rendered = _templateService.Render(templateId, language, withBadge);
         return new MailerInfo
         {
             From = null, // sender comes from MailerSend__FromEmail / MailerSend__FromName (Infra)
@@ -241,7 +320,8 @@ public class EmailNotificationService : IEmailNotificationService
         var brandName = brand?.Name?.Trim() ?? string.Empty;
         fields["brandName"] = brandName;
 
-        var mail = BuildMail(templateId, language, toEmail, toName, new Dictionary<string, string>(fields));
+        var mail = BuildMail(templateId, language, toEmail, toName, new Dictionary<string, string>(fields),
+            ShowViraltBadge(campaign));
         if (brandName.Length > 0)
         {
             // Address null: MailerSendAppService fills MailerSend__FromEmail (verified domain).
@@ -251,6 +331,13 @@ public class EmailNotificationService : IEmailNotificationService
         }
         return mail;
     }
+
+    /// <summary>
+    /// Feature 017: participant e-mails carry the "Viralt" line only when the plan of the campaign owner has
+    /// the badge. Without the plan service (tests) or the owner, the badge stays (free-plan default).
+    /// </summary>
+    private bool ShowViraltBadge(Campaign campaign) =>
+        _planLimits == null || campaign == null || campaign.UserId <= 0 || _planLimits.HasViraltBadge(campaign.UserId);
 
     /// <summary>Brand of the campaign (loaded navigation or by id); null for legacy campaigns without brand.</summary>
     private Brand ResolveBrand(Campaign campaign)
@@ -304,6 +391,29 @@ public class EmailNotificationService : IEmailNotificationService
             throw new InvalidOperationException("Código do link não informado.");
         return code;
     }
+
+    /// <summary>"dd/MM/yyyy" (Brasília calendar) of a UTC instant.</summary>
+    private static string FormatOrganizerDay(DateTime utc)
+    {
+        var timeZone = CampaignTimeZone.ResolveTimeZone(null);
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), timeZone);
+        return local.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>"R$ 1.234,56".</summary>
+    private static string FormatBrl(decimal amount) => "R$ " + amount.ToString("N2", BrlFormat);
+
+    /// <summary>pt-BR number format without depending on the culture data of the host (containers).</summary>
+    private static readonly NumberFormatInfo BrlFormat = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = ".", NumberGroupSizes = new[] { 3 } };
+
+    /// <summary>Neutral label of the payment method (pt).</summary>
+    private static string PaymentMethodLabel(string method) => method switch
+    {
+        "pix" => "PIX",
+        "boleto" => "boleto",
+        "credit_card" => "cartão de crédito",
+        _ => string.Empty
+    };
 
     /// <summary>"dd/MM/yyyy HH:mm (horário de Brasília)" in the default campaign time zone.</summary>
     private static string FormatOrganizerDate(DateTime changedAtUtc)

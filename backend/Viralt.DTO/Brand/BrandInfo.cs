@@ -120,9 +120,9 @@ public class BrandListResult : StatusResult
     [JsonPropertyName("count")]
     public int Count { get; set; }
 
-    /// <summary><c>Brands:MaxPerUser</c> (default 10).</summary>
+    /// <summary>Brand limit of the plan of the account (feature 017; <c>null</c> = unlimited).</summary>
     [JsonPropertyName("max")]
-    public int Max { get; set; }
+    public int? Max { get; set; }
 }
 
 /// <summary>Answer of <c>get</c>, <c>insert</c> and <c>update</c>.</summary>

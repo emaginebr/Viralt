@@ -12,6 +12,7 @@ import { groupByOwner } from '../../types/access';
 import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import BrandCard, { brandNameLinkId } from './BrandCard';
 import { useBrandDelete } from './useBrandDelete';
+import { PlanLimitNotice } from '../../Components/PlanLimitNotice';
 
 const LIMIT_NOTE_ID = 'brand-limit-note';
 
@@ -90,7 +91,8 @@ const BrandListPage = () => {
   });
 
   const showLoading = !loaded && !failed;
-  const atLimit = loaded && count >= max;
+  // Feature 017: `max` is the plan limit (null = unlimited, no counter nor notice).
+  const atLimit = loaded && max !== null && count >= max;
 
   const newButton = !loaded ? null : atLimit ? (
     <Button
@@ -166,7 +168,7 @@ const BrandListPage = () => {
               <Link to="/brands/new">{t('brands.new')}</Link>
             </Button>
           )}
-          <p className="text-sm text-muted-foreground">{t('brands.empty.note', { max })}</p>
+          {max !== null && <p className="text-sm text-muted-foreground">{t('brands.empty.note', { max })}</p>}
         </Card>
       );
     }
@@ -219,7 +221,7 @@ const BrandListPage = () => {
           description={t('brands.description')}
           actions={loaded && !failed ? (
             <>
-              <UsageIndicator count={count} max={max} />
+              {max !== null && <UsageIndicator count={count} max={max} />}
               {newButton}
             </>
           ) : undefined}
@@ -227,9 +229,7 @@ const BrandListPage = () => {
 
         <div className="flex flex-col gap-6">
           {atLimit && !failed && (
-            <Alert id={LIMIT_NOTE_ID} variant="warning" title={t('brands.limit.title', { max })}>
-              {t('brands.limit.text')}
-            </Alert>
+            <PlanLimitNotice id={LIMIT_NOTE_ID} limit="brands" max={max} />
           )}
 
           {renderContent()}

@@ -25,7 +25,9 @@
       "campaigns": "Campanhas",
       "newCampaign": "Nova campanha",
       "team": "Time",
-      "accessTokens": "Tokens de acesso"
+      "accessTokens": "Tokens de acesso",
+      "plan": "Plano",
+      "plans": "Planos"
     }
   },
   "footer": {
@@ -559,6 +561,8 @@
         "description": "Escolha o que o participante vai fazer para ganhar pontos. As ações marcadas com “Em breve” ainda não estão disponíveis.",
         "soon": "Em breve",
         "soonNote": "Esta ação ainda não está disponível.",
+        "paidPlan": "Plano pago",
+        "paidPlanNote": "No Gratuito, use \"Visitar perfil\" no Instagram. Seguir, curtir, comentar, marcar amigos, compartilhar e publicar estão nos planos pagos.",
         "searchLabel": "Buscar ação",
         "searchPlaceholder": "Buscar ação (ex.: Instagram, newsletter…)",
         "noResults": "Nenhuma ação encontrada para “{{term}}”.",
@@ -1992,7 +1996,6 @@
       "checkFailed": "Não foi possível verificar agora. Verifique a conexão e tente de novo."
     },
     "errors": {
-      "BRAND_LIMIT_REACHED": "Você chegou ao limite de {{max}} marcas. Exclua uma marca sem campanhas para cadastrar outra.",
       "INVALID_BRAND_PROFILE": "Um dos perfis não é válido. Confira se cada endereço é da rede escolhida.",
       "BRAND_PROFILE_IN_USE": "Este perfil está em uso. Tarefas destas campanhas usam o perfil que você removeu:",
       "BRAND_HAS_CAMPAIGNS": "Esta marca tem campanhas e não pode ser excluída.",
@@ -2085,12 +2088,17 @@
       "submitting": "Criando…",
       "cancel": "Cancelar"
     },
+    "plan": {
+      "title": "O MCP está disponível nos planos Business e Enterprise.",
+      "body": "Seus tokens ficam guardados e voltam a funcionar no upgrade, se ainda estiverem válidos."
+    },
     "errors": {
       "NAME_REQUIRED": "Informe um nome para o token.",
       "NAME_TOO_LONG": "O nome pode ter no máximo 60 caracteres.",
       "EXPIRES_AT_INVALID": "Escolha uma data de expiração entre amanhã e daqui a 1 ano.",
       "TOO_MANY_TOKENS": "Você já tem 10 tokens ativos. Revogue um token para criar outro.",
       "INTERACTIVE_SESSION_REQUIRED": "Esta ação só pode ser feita pelo painel, com login normal.",
+      "PLAN_LIMIT_REACHED": "O MCP está disponível nos planos Business e Enterprise.",
       "generic": "Não foi possível criar o token. Tente de novo."
     },
     "created": {
@@ -2195,9 +2203,15 @@
     "pageTitle": "Time",
     "title": "Seu time",
     "subtitle": "Membros veem todas as suas marcas. Você escolhe em quais marcas cada um pode editar.",
-    "usageMembers": "membros",
-    "limitTitle": "Seu time chegou ao limite de {{max}} membros.",
-    "limitText": "Remova um membro ou revogue convites para convidar outra pessoa.",
+    "usageCount_one": "{{count}} membro",
+    "usageCount_other": "{{count}} membros",
+    "plan": {
+      "emptyTitle": "Time é dos planos pagos",
+      "emptyText": "No Gratuito só você acessa a conta. A partir do Basic, convide quantas pessoas quiser e escolha em quais marcas cada uma pode editar.",
+      "suspendedTitle_one": "Seu membro está sem acesso enquanto a conta estiver no Gratuito.",
+      "suspendedTitle_other": "Seus {{count}} membros estão sem acesso enquanto a conta estiver no Gratuito.",
+      "suspendedText": "Os vínculos e permissões ficam guardados e voltam com o upgrade."
+    },
     "loadFailed": "Não foi possível carregar seu time.",
     "retry": "Tentar de novo",
     "inviteEmail": {
@@ -2302,6 +2316,9 @@
     "memberships": {
       "title": "Times de que você participa",
       "teamOf": "Time de {{name}}",
+      "ownerPlan": "Plano {{plan}}",
+      "suspended": "Acesso suspenso",
+      "suspendedText": "O plano de {{name}} não inclui time no momento. Seu acesso volta quando ele assinar um plano pago.",
       "since": "Desde",
       "writeCount": "Pode editar em {{count}} marcas",
       "writeOne": "Pode editar em 1 marca",
@@ -2318,7 +2335,6 @@
       "INVALID_EMAIL": "Informe um e-mail válido.",
       "CANNOT_INVITE_SELF": "Este é o seu e-mail. Convide outra pessoa.",
       "ALREADY_MEMBER": "Esta pessoa já faz parte do seu time.",
-      "TEAM_FULL": "Seu time está cheio. Remova um membro para convidar outra pessoa.",
       "TEAM_INVITE_LIMIT": "Você enviou muitos convites agora. Tente de novo em alguns minutos.",
       "INVITE_NOT_FOUND": "Este convite não foi encontrado. A lista foi atualizada.",
       "MEMBER_NOT_FOUND": "Esta pessoa não faz mais parte do time. A lista foi atualizada.",
@@ -2382,7 +2398,7 @@
       },
       "ALREADY_MEMBER": { "title": "Você já faz parte deste time" },
       "CANNOT_JOIN_OWN_TEAM": { "title": "Este é o seu próprio time", "text": "Você já é dono dele." },
-      "TEAM_FULL": { "title": "O time está cheio", "text": "Peça a {{owner}} para liberar uma vaga." }
+      "TEAM_NOT_INCLUDED": { "title": "O plano deste time não inclui time", "text": "O convite continua valendo. Peça a {{owner}} para assinar um plano pago e tente de novo." }
     }
   },
   "confirmGate": {
@@ -2416,6 +2432,408 @@
     "errors": {
       "ACCESS_WRITE_REQUIRED": "Você não tem mais permissão para editar esta marca.",
       "ACCESS_OWNER_REQUIRED": "Só o dono do time pode fazer isso."
+    }
+  },
+  "plans": {
+    "title": "Planos",
+    "subtitle": "Comece grátis e mude de plano quando sua marca crescer.",
+    "loading": "Carregando planos",
+    "recommended": "Recomendado",
+    "yourPlan": "Seu plano",
+    "currentPlan": "Seu plano atual",
+    "perMonth": "/mês",
+    "perMonthSr": "por mês",
+    "forever": "para sempre",
+    "name": {
+      "free": "Gratuito",
+      "basic": "Basic",
+      "business": "Business",
+      "enterprise": "Enterprise"
+    },
+    "tagline": {
+      "free": "Para testar com uma campanha.",
+      "basic": "Para quem faz campanhas todo mês.",
+      "business": "Para marcas e times que automatizam.",
+      "enterprise": "Para agências com muitas marcas."
+    },
+    "included": "Incluído:",
+    "notIncluded": "Não incluído:",
+    "feature": {
+      "campaigns_one": "{{count}} campanha",
+      "campaigns_other": "{{count}} campanhas",
+      "campaignsUnlimited": "Campanhas ilimitadas",
+      "brands_one": "{{count}} marca",
+      "brands_other": "{{count}} marcas",
+      "brandsUnlimited": "Marcas ilimitadas",
+      "teamNone": "Sem time (só você)",
+      "teamUnlimited": "Time ilimitado",
+      "socialVisitOnly": "Redes sociais: só \"visitar\"",
+      "socialAll": "Todas as ações de redes sociais",
+      "mcpNone": "Sem MCP",
+      "mcp": "MCP para assistentes de IA",
+      "badgeShown": "Selo \"Feito com Viralt\" nas páginas",
+      "badgeHidden": "Sem o selo \"Feito com Viralt\""
+    },
+    "cta": {
+      "startFree": "Começar grátis",
+      "subscribe": "Assinar o {{plan}}",
+      "upgrade": "Fazer upgrade",
+      "changeTo": "Mudar para o {{plan}}",
+      "downgradeFreeHint": "Para voltar ao Gratuito, cancele em Plano e pagamentos."
+    },
+    "paymentsUnavailable": "Pagamento indisponível no momento",
+    "note": "Cobrança mensal por PIX, boleto ou cartão de crédito, sem sair do Viralt. Cancele quando quiser: o plano vale até o fim do período pago. No Gratuito, as tarefas de redes sociais usam só \"visitar\" (no Instagram, \"Visitar perfil\")."
+  },
+  "planLimit": {
+    "seePlans": "Ver planos",
+    "counter": "{{current}} de {{max}}",
+    "counterSr": "{{current}} de {{max}} {{item}} do seu plano",
+    "items": {
+      "campaigns": "campanhas",
+      "brands": "marcas"
+    },
+    "campaigns": {
+      "title": "Limite de campanhas",
+      "body_one": "Seu plano permite {{count}} campanha. Faça upgrade para criar mais.",
+      "body_other": "Seu plano permite {{count}} campanhas. Faça upgrade para criar mais."
+    },
+    "brands": {
+      "title": "Limite de marcas",
+      "body_one": "Seu plano permite {{count}} marca. Faça upgrade para criar mais.",
+      "body_other": "Seu plano permite {{count}} marcas. Faça upgrade para criar mais."
+    },
+    "team": {
+      "title": "Time não incluído",
+      "body": "O plano Gratuito não inclui time. Assine um plano pago para convidar pessoas."
+    },
+    "mcp": {
+      "title": "MCP não incluído",
+      "body": "O MCP está disponível nos planos Business e Enterprise."
+    },
+    "social": {
+      "title": "Ação de rede social não incluída",
+      "body": "No plano Gratuito, use apenas \"Visitar perfil\" no Instagram. As demais ações estão nos planos pagos."
+    }
+  },
+  "billing": {
+    "menu": "Plano",
+    "title": "Plano e pagamentos",
+    "subtitle": "Seu plano, a próxima cobrança e o histórico.",
+    "continue": "Continuar",
+    "save": "Salvar",
+    "tryAgain": "Tentar de novo",
+    "goToPlan": "Ir para Plano e pagamentos",
+    "methods": {
+      "pix": "PIX",
+      "boleto": "Boleto",
+      "credit_card": "Cartão de crédito"
+    },
+    "status": {
+      "not_charged": "Sem cobrança",
+      "pending": "Aguardando pagamento",
+      "paid": "Paga",
+      "refused": "Recusada",
+      "expired": "Expirada",
+      "canceled": "Cancelada",
+      "refunded": "Estornada",
+      "review": "Em revisão"
+    },
+    "finalStatus": {
+      "not_charged": {
+        "title": "Nada a cobrar",
+        "text": "Este pedido não gerou cobrança."
+      },
+      "paid": {
+        "title": "Pagamento confirmado",
+        "text": "O pagamento foi confirmado."
+      },
+      "refused": {
+        "title": "Pagamento recusado.",
+        "text": "Confira os dados ou use outro cartão."
+      },
+      "expired": {
+        "title": "Pagamento expirado",
+        "text": "O prazo para pagar terminou. Gere um novo pagamento para continuar."
+      },
+      "canceled": {
+        "title": "Pagamento cancelado",
+        "text": "Este pagamento foi cancelado. Seu plano atual continua igual."
+      },
+      "refunded": {
+        "title": "Pagamento estornado",
+        "text": "O valor deste pagamento foi devolvido."
+      },
+      "review": {
+        "title": "Pagamento em revisão",
+        "text": "O pagamento está em análise. Avisamos por e-mail assim que for concluído."
+      }
+    },
+    "card": {
+      "genericBrand": "Cartão",
+      "srLabel": "{{brand}} terminado em {{last4}}",
+      "securityNote": "Guardamos só uma referência segura do cartão, a bandeira e o final. O número e o código de segurança não ficam guardados.",
+      "saved": "Cartão salvo para as próximas compras.",
+      "notSaved": "Não foi possível salvar o cartão, mas o pagamento seguiu normalmente.",
+      "notSavedChange": "O cartão das próximas cobranças foi trocado, mas não foi possível salvá-lo para outras compras."
+    },
+    "cardForm": {
+      "legend": "Dados do cartão",
+      "number": "Número do cartão",
+      "holderName": "Nome impresso no cartão",
+      "expiry": "Validade",
+      "expiryPlaceholder": "MM/AA",
+      "ccv": "Código de segurança",
+      "ccvHint": "3 ou 4 dígitos no verso",
+      "holderLegend": "Dados do titular",
+      "sameAsPayer": "O titular é o mesmo pagador",
+      "ownerName": "Nome do titular",
+      "ownerEmail": "E-mail do titular",
+      "ownerCpfCnpj": "CPF ou CNPJ do titular",
+      "payerCpfCnpj": "CPF ou CNPJ",
+      "postalCode": "CEP",
+      "addressNumber": "Número do endereço",
+      "phone": "Celular",
+      "saveCard": "Salvar este cartão para as próximas compras",
+      "replacesCard": "Este cartão vai substituir o {{card}} salvo.",
+      "errors": {
+        "number": "Confira o número do cartão.",
+        "holderName": "Informe o nome impresso no cartão.",
+        "expiry": "Informe uma validade MM/AA que ainda não venceu.",
+        "ccv": "Informe o código de segurança (3 ou 4 dígitos).",
+        "ownerName": "Informe o nome do titular.",
+        "ownerEmail": "Informe um e-mail válido.",
+        "postalCode": "Informe um CEP com 8 dígitos.",
+        "addressNumber": "Informe o número do endereço.",
+        "phone": "Informe um celular com DDD."
+      }
+    },
+    "savedCard": {
+      "chargeOn": "Vamos cobrar no {{card}}.",
+      "useAnother": "Usar outro cartão",
+      "payWith": "Pagar {{amount}} com {{card}}"
+    },
+    "payer": {
+      "intro": "Usamos estes dados só para emitir a cobrança.",
+      "name": "Nome completo",
+      "document": "CPF ou CNPJ",
+      "documentHint": "Só números ou com pontuação.",
+      "summary": "{{name}} · {{document}}",
+      "change": "Alterar",
+      "removesCard": "Ao trocar o CPF/CNPJ, o cartão salvo é removido.",
+      "errors": {
+        "name": "Informe o nome completo."
+      }
+    },
+    "errors": {
+      "cpfCnpj": "Informe um CPF ou CNPJ válido.",
+      "refusedTitle": "Pagamento recusado.",
+      "refusedText": "Confira os dados ou use outro cartão.",
+      "savedCardTitle": "Cartão salvo indisponível",
+      "savedCardText": "O cartão salvo não está mais disponível. Use outro cartão.",
+      "paymentRequiredTitle": "Pagamento necessário",
+      "paymentRequiredText": "Esta mudança precisa de pagamento. Continue para o pagamento.",
+      "unavailableTitle": "Pagamento indisponível no momento",
+      "unavailableText": "Tente de novo mais tarde; seu plano atual continua igual.",
+      "validationTitle": "Confira os dados",
+      "genericTitle": "Não foi possível concluir",
+      "genericText": "Não foi possível falar com o servidor. Tente de novo.",
+      "ownerOnly": "Só o dono da conta pode gerenciar o plano e os pagamentos.",
+      "profileRequiredTitle": "Faltam os dados do pagador",
+      "profileRequiredText": "Para pagar com PIX ou boleto, informe o nome e o CPF/CNPJ do pagador e tente de novo. No cartão, os dados do titular já servem.",
+      "paymentPendingTitle": "Já existe um pagamento em aberto",
+      "paymentPendingText": "Você já gerou um pagamento para este plano. Use o pagamento abaixo ou cancele-o para escolher outra forma.",
+      "subscriptionPendingTitle": "Há um pedido em andamento",
+      "subscriptionPendingText": "Outro pedido de plano está esperando pagamento. Conclua ou cancele esse pagamento antes de fazer outro.",
+      "viewPendingPayment": "Ver pagamento pendente",
+      "rateLimitedTitle": "Muitas tentativas seguidas",
+      "rateLimitedText": "Aguarde um minuto e tente de novo.",
+      "rateLimitedWait": "Aguarde cerca de {{minutes}} min e tente de novo."
+    },
+    "checkout": {
+      "pageTitle": "Assinar o {{plan}}",
+      "title": "Assinar o {{plan}}",
+      "breadcrumb": "Pagamento",
+      "stepsLabel": "Etapas do pagamento",
+      "stepDone": "concluída",
+      "steps": {
+        "payer": "Seus dados",
+        "payment": "Pagamento",
+        "confirm": "Confirmação"
+      },
+      "summaryTitle": "{{plan}}",
+      "monthly": "Mensal",
+      "listPrice": "Preço do plano",
+      "prorationCredit_one": "Crédito proporcional ({{count}} dia)",
+      "prorationCredit_other": "Crédito proporcional ({{count}} dias)",
+      "totalToday": "Total hoje",
+      "nextCharge": "Próxima cobrança: {{amount}} em {{date}}",
+      "minimumApplied": "Aplicamos o valor mínimo de cobrança.",
+      "secureNote": "Pagamento no próprio Viralt. Pagamentos processados por instituição de pagamento parceira, com certificação PCI-DSS.",
+      "loadFailedTitle": "Não foi possível carregar o pagamento",
+      "loadFailedText": "Tente de novo em instantes.",
+      "methodLegend": "Forma de pagamento",
+      "methodHints": {
+        "saved": "Cartão salvo",
+        "credit_card": "Aprovação na hora",
+        "pix": "Aprovação em instantes",
+        "boleto": "Compensação em até 3 dias úteis"
+      },
+      "pixIntro": "Geramos um QR Code e um código copia e cola. O plano muda assim que o pagamento for confirmado.",
+      "boletoIntro": "Geramos o boleto com a linha digitável e o PDF. A compensação pode levar até 3 dias úteis.",
+      "generatePix": "Gerar PIX",
+      "generateBoleto": "Gerar boleto",
+      "payAmount": "Pagar {{amount}}",
+      "processing": "Processando…",
+      "paymentCanceled": "Pagamento cancelado.",
+      "successTitle": "Pagamento confirmado"
+    },
+    "pix": {
+      "title": "Pague com PIX",
+      "qrAlt": "QR Code do PIX de {{amount}}",
+      "expiresAt": "Válido até {{date}}",
+      "copyPasteLabel": "PIX copia e cola",
+      "copy": "Copiar código PIX",
+      "copied": "Copiado",
+      "copiedToast": "Código PIX copiado.",
+      "copyFailed": "Não foi possível copiar. Selecione o código e copie manualmente.",
+      "steps": "Abra o app do seu banco, escolha PIX e pague com QR Code ou copia e cola.",
+      "expired": "Este PIX expirou.",
+      "regenerate": "Gerar novo PIX"
+    },
+    "boleto": {
+      "title": "Boleto",
+      "amount": "Valor",
+      "dueDate": "Vencimento",
+      "lineLabel": "Linha digitável",
+      "copy": "Copiar linha digitável",
+      "copied": "Copiado",
+      "download": "Baixar boleto (PDF)",
+      "downloadFailed": "Não foi possível baixar o boleto. Tente de novo.",
+      "hint": "A compensação pode levar até 3 dias úteis. O plano muda assim que o pagamento for confirmado.",
+      "regenerate": "Gerar novo boleto"
+    },
+    "waiting": {
+      "title": "Aguardando a confirmação do pagamento… Esta página se atualiza sozinha.",
+      "text": "Pode fechar esta página: o plano muda assim que o pagamento for confirmado e avisamos por e-mail.",
+      "cancel": "Cancelar este pagamento",
+      "timeoutTitle": "Ainda não recebemos a confirmação.",
+      "timeoutText": "Você pode acompanhar em Plano e pagamentos.",
+      "checkAgain": "Verificar de novo"
+    },
+    "success": {
+      "title": "Pagamento confirmado",
+      "text": "Sua conta agora está no {{plan}}.",
+      "amount": "Valor pago: {{amount}}"
+    },
+    "paymentModal": {
+      "title": "Pagamento"
+    },
+    "account": {
+      "currentPlan": "Seu plano",
+      "freeLine": "Sem cobrança",
+      "pricePerMonth": "{{price}}/mês",
+      "renewsOn": "renova em {{date}}",
+      "validUntil": "vale até {{date}}",
+      "changePlan": "Trocar de plano",
+      "cancel": "Cancelar assinatura",
+      "loadFailed": "Não foi possível carregar o seu plano.",
+      "status": {
+        "active": "Ativo",
+        "overdue": "Em atraso",
+        "canceled": "Cancelado",
+        "pending": "Aguardando pagamento"
+      },
+      "usage": {
+        "title": "Uso do plano",
+        "campaigns": "Campanhas",
+        "brands": "Marcas",
+        "members": "Membros do time",
+        "of": "{{current}} de {{max}}",
+        "unlimited": "{{current}} · ilimitado",
+        "notIncluded": "Não incluído",
+        "atLimit": "No limite"
+      },
+      "alerts": {
+        "overdueTitle": "Pagamento em atraso.",
+        "overdueText": "Pague até {{date}} para continuar no {{plan}}. Depois disso a conta volta ao Gratuito, sem apagar nada.",
+        "payNow": "Pagar agora",
+        "pendingTitle": "Aguardando o pagamento.",
+        "pendingText": "O plano muda assim que o pagamento for confirmado.",
+        "canceledTitle": "Assinatura cancelada.",
+        "canceledText": "O {{plan}} vale até {{date}}; depois a conta passa para o Gratuito.",
+        "keep": "Manter assinatura",
+        "scheduledTitle": "Muda para o {{plan}} em {{date}}.",
+        "scheduledText": "Até lá você continua no {{plan}}.",
+        "undo": "Desfazer"
+      },
+      "cancelTitle": "Cancelar a assinatura?",
+      "cancelBody": "Você continua no {{plan}} até {{date}}. Depois disso a conta passa para o Gratuito: nada é apagado, mas criar acima dos limites fica bloqueado, o time perde o acesso e o selo \"Feito com Viralt\" volta às páginas.",
+      "cancelConfirm": "Cancelar assinatura",
+      "cancelKeep": "Manter plano",
+      "canceled": "Assinatura cancelada.",
+      "kept": "Pronto, seu plano continua como estava.",
+      "billingTitle": "Cobrança",
+      "nextCharge": "Próxima cobrança",
+      "nextChargeValue": "{{amount}} em {{date}}",
+      "noNextCharge": "Nenhuma",
+      "paymentMethod": "Forma de pagamento",
+      "pixBoletoHint": "A cobrança aparece aqui e chega por e-mail antes do vencimento.",
+      "savedCardTitle": "Cartão salvo",
+      "noSavedCard": "Nenhum cartão salvo. Você pode salvar um cartão ao pagar com cartão de crédito.",
+      "changeCard": "Trocar cartão",
+      "changeCardTitle": "Trocar cartão",
+      "changeCardSubmit": "Salvar cartão",
+      "cardChanged": "Cartão trocado.",
+      "removeCard": "Remover",
+      "removeCardTitle": "Remover o cartão salvo?",
+      "removeCardBody": "Para pagar com cartão de novo, será preciso digitar os dados.",
+      "removeCardBodyRenewal": "As assinaturas já ativas continuam cobrando no cartão delas.",
+      "removeCardConfirm": "Remover cartão",
+      "cardRemoved": "Cartão removido.",
+      "payerTitle": "Dados de cobrança",
+      "noPayer": "Pedimos nome e CPF/CNPJ no primeiro pagamento.",
+      "editPayer": "Editar",
+      "editPayerTitle": "Dados de cobrança",
+      "cpfChangeRemovesCard": "Ao trocar o CPF/CNPJ, o cartão salvo é removido.",
+      "profileSaved": "Dados de cobrança salvos."
+    },
+    "change": {
+      "title": "Trocar de plano",
+      "legend": "Escolha o plano",
+      "freeDescription": "Sem cobrança",
+      "previewFailed": "Não foi possível calcular a mudança. Tente de novo.",
+      "upgradeText": "Total hoje: {{total}}. Depois, {{next}} todo mês no {{plan}} a partir de {{date}}.",
+      "prorationText": "Inclui crédito de {{credit}} pelos {{days}} dias restantes do plano atual.",
+      "continueToPayment": "Continuar para o pagamento",
+      "downgradeText": "Sem cobrança agora. Você continua no {{current}} até {{date}} e depois passa para o {{plan}} ({{price}}).",
+      "overTitle": "Acima do limite do novo plano",
+      "overCampaigns_one": "Você tem {{count}} campanha e o novo plano permite {{max}}. Nada é apagado, mas criar novas fica bloqueado até ficar abaixo do limite.",
+      "overCampaigns_other": "Você tem {{count}} campanhas e o novo plano permite {{max}}. Nada é apagado, mas criar novas fica bloqueado até ficar abaixo do limite.",
+      "overBrands_one": "Você tem {{count}} marca e o novo plano permite {{max}}. Nada é apagado, mas criar novas fica bloqueado até ficar abaixo do limite.",
+      "overBrands_other": "Você tem {{count}} marcas e o novo plano permite {{max}}. Nada é apagado, mas criar novas fica bloqueado até ficar abaixo do limite.",
+      "overTeam_one": "Seu {{count}} membro perde o acesso enquanto a conta estiver no Gratuito; o vínculo fica guardado.",
+      "overTeam_other": "Seus {{count}} membros perdem o acesso enquanto a conta estiver no Gratuito; os vínculos ficam guardados.",
+      "schedule": "Agendar mudança para o {{plan}}",
+      "scheduled": "Mudança para o {{plan}} agendada para {{date}}.",
+      "close": "Fechar"
+    },
+    "history": {
+      "title": "Histórico de pagamentos",
+      "date": "Data",
+      "description": "Descrição",
+      "method": "Forma",
+      "amount": "Valor",
+      "status": "Situação",
+      "actions": "Ações",
+      "empty": "Nenhum pagamento ainda.",
+      "loadMore": "Carregar mais",
+      "loadFailed": "Não foi possível carregar o histórico.",
+      "viewPayment": "Ver pagamento",
+      "kind": {
+        "subscription": "Contratação do {{plan}}",
+        "renewal": "Renovação do {{plan}}",
+        "upgrade": "Upgrade para o {{plan}}"
+      }
     }
   }
 }

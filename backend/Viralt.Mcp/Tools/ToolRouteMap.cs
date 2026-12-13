@@ -116,7 +116,12 @@ public static class ToolRouteMap
             ["team_invite_revoke"] = new[] { ToolRoute.Delete(Api.ApiRoutes.TEAM_INVITE_REVOKE) },
             ["team_member_remove"] = new[] { ToolRoute.Delete(Api.ApiRoutes.TEAM_MEMBER_REMOVE) },
             ["team_member_set_permissions"] = new[] { ToolRoute.Put(Api.ApiRoutes.TEAM_MEMBER_PERMISSIONS) },
-            ["team_leave"] = new[] { ToolRoute.Post(Api.ApiRoutes.TEAM_LEAVE) }
+            ["team_leave"] = new[] { ToolRoute.Post(Api.ApiRoutes.TEAM_LEAVE) },
+
+            // Plans and payments (feature 017)
+            ["billing_plans_list"] = new[] { ToolRoute.Get(Api.ApiRoutes.BILLING_PLANS) },
+            ["billing_subscription_get"] = new[] { ToolRoute.Get(Api.ApiRoutes.BILLING_SUBSCRIPTION) },
+            ["billing_orders_list"] = new[] { ToolRoute.Get(Api.ApiRoutes.BILLING_ORDERS) }
         };
 
     /// <summary>Organizer routes out of the MCP (contracts/mcp-tools.md, FR-018).</summary>
@@ -139,6 +144,19 @@ public static class ToolRouteMap
         new ExcludedRoute("*", "api/dev", "development routes"),
         new ExcludedRoute("*", "api/Original", "legacy controller (not compiled)"),
         new ExcludedRoute("POST", "api/Image/uploadImageUser", "user image utility"),
+        // Plans and payments (feature 017): paying, changing/cancelling the plan and payer/card data happen only
+        // in the Viralt panel (interactive session; card and CPF/CNPJ never go through the MCP).
+        new ExcludedRoute("GET", "api/Billing/plan/preview", "plan change quote (payment only in the panel, feature 017)"),
+        new ExcludedRoute("POST", "api/Billing/subscription", "payment of a subscription/upgrade (interactive session only, feature 017)"),
+        new ExcludedRoute("DELETE", "api/Billing/subscription", "subscription cancellation (interactive session only, feature 017)"),
+        new ExcludedRoute("PUT", "api/Billing/plan", "plan change (interactive session only, feature 017)"),
+        new ExcludedRoute("PUT", "api/Billing/subscription/card", "card data (interactive session only, feature 017)"),
+        new ExcludedRoute("*", "api/Billing/profile", "payer data CPF/CNPJ (interactive session only, feature 017)"),
+        new ExcludedRoute("*", "api/Billing/saved-card", "saved card (interactive session only, feature 017)"),
+        new ExcludedRoute("GET", "api/Billing/orders/{orderId}/payment", "checkout polling of the panel (feature 017)"),
+        new ExcludedRoute("GET", "api/Billing/orders/{orderId}/boleto.pdf", "boleto PDF download (panel only, feature 017)"),
+        new ExcludedRoute("POST", "api/Billing/orders/{orderId}/cancel", "pending payment cancellation (interactive session only, feature 017)"),
+        new ExcludedRoute("POST", "api/webhooks/payments", "payment provider webhook (anonymous, shared token, feature 017)"),
         new ExcludedRoute("GET", Api.ApiRoutes.BRAND_NETWORKS,
             "static catalog of networks (feature 014): included in the descriptions of the brand and entry tools")
     };

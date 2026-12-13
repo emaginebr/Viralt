@@ -1053,6 +1053,159 @@ namespace Viralt.Infra.Migrations
                     b.ToTable("email_invites", (string)null);
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.Order", b =>
+                {
+                    b.Property<long>("OrderId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("order_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("OrderId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime?>("AppliedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("applied_at");
+
+                    b.Property<DateTime?>("ApplyAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("apply_at");
+
+                    b.Property<string>("BillingCycle")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("billing_cycle");
+
+                    b.Property<string>("BoletoDigitableLine")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("boleto_digitable_line");
+
+                    b.Property<string>("CardBrand")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("card_brand");
+
+                    b.Property<string>("CardLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("character(4)")
+                        .HasColumnName("card_last4")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("GatewayPaymentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gateway_payment_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("ListAmount")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("list_amount");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("paid_at");
+
+                    b.Property<bool>("PaidWithSavedCard")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("paid_with_saved_card");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<short>("PaymentStatus")
+                        .HasColumnType("smallint")
+                        .HasColumnName("payment_status");
+
+                    b.Property<string>("PixPayload")
+                        .HasColumnType("text")
+                        .HasColumnName("pix_payload");
+
+                    b.Property<string>("PixQrImage")
+                        .HasColumnType("text")
+                        .HasColumnName("pix_qr_image");
+
+                    b.Property<string>("PlanKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("plan_key");
+
+                    b.Property<decimal>("ProrationCredit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(12,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("proration_credit");
+
+                    b.Property<bool>("SavedCardOnOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("saved_card_on_order");
+
+                    b.Property<DateTime?>("StatusCheckedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("status_checked_at");
+
+                    b.Property<long?>("SubscriptionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("subscription_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("OrderId")
+                        .HasName("orders_pkey");
+
+                    b.HasIndex("ApplyAt")
+                        .HasDatabaseName("ix_orders_apply_at_pending")
+                        .HasFilter("apply_at IS NOT NULL AND applied_at IS NULL");
+
+                    b.HasIndex("GatewayPaymentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_orders_gateway_payment_id")
+                        .HasFilter("gateway_payment_id IS NOT NULL");
+
+                    b.HasIndex("SubscriptionId")
+                        .HasDatabaseName("ix_orders_subscription_id");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_orders_user_created");
+
+                    b.HasIndex("UserId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ux_orders_user_kind_pending")
+                        .HasFilter("payment_status = 2");
+
+                    b.ToTable("orders", (string)null);
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.PasswordResetToken", b =>
                 {
                     b.Property<long>("PasswordResetTokenId")
@@ -1094,6 +1247,58 @@ namespace Viralt.Infra.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("password_reset_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.PaymentEvent", b =>
+                {
+                    b.Property<long>("PaymentEventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("payment_event_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PaymentEventId"));
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("event");
+
+                    b.Property<string>("GatewayEventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("gateway_event_id");
+
+                    b.Property<string>("GatewayPaymentId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gateway_payment_id");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("result");
+
+                    b.HasKey("PaymentEventId")
+                        .HasName("payment_events_pkey");
+
+                    b.HasIndex("GatewayEventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payment_events_gateway_event_id");
+
+                    b.HasIndex("GatewayPaymentId")
+                        .HasDatabaseName("ix_payment_events_gateway_payment_id");
+
+                    b.ToTable("payment_events", (string)null);
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.PersonalAccessToken", b =>
@@ -1334,6 +1539,127 @@ namespace Viralt.Infra.Migrations
                     b.ToTable("submissions", (string)null);
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.Subscription", b =>
+                {
+                    b.Property<long>("SubscriptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("subscription_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("SubscriptionId"));
+
+                    b.Property<string>("BillingCycle")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("monthly")
+                        .HasColumnName("billing_cycle");
+
+                    b.Property<bool>("CancelAtPeriodEnd")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("cancel_at_period_end");
+
+                    b.Property<DateTime?>("CanceledAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("canceled_at");
+
+                    b.Property<string>("CardBrand")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("card_brand");
+
+                    b.Property<string>("CardLast4")
+                        .HasMaxLength(4)
+                        .HasColumnType("character(4)")
+                        .HasColumnName("card_last4")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("CurrentPeriodEnd")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("current_period_end");
+
+                    b.Property<DateTime?>("CurrentPeriodStart")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("current_period_start");
+
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("GatewaySubscriptionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gateway_subscription_id");
+
+                    b.Property<DateTime?>("NextDueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("next_due_date");
+
+                    b.Property<short>("OverdueNotices")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
+                        .HasColumnName("overdue_notices");
+
+                    b.Property<DateTime?>("OverdueSince")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("overdue_since");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payment_method");
+
+                    b.Property<string>("PlanKey")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("plan_key");
+
+                    b.Property<string>("ScheduledPlanKey")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("scheduled_plan_key");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("value");
+
+                    b.HasKey("SubscriptionId")
+                        .HasName("subscriptions_pkey");
+
+                    b.HasIndex("GatewaySubscriptionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscriptions_gateway_subscription_id")
+                        .HasFilter("gateway_subscription_id IS NOT NULL");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_subscriptions_user_in_force")
+                        .HasFilter("status IN (2, 3)");
+
+                    b.ToTable("subscriptions", (string)null);
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.TeamInvite", b =>
                 {
                     b.Property<long>("TeamInviteId")
@@ -1515,6 +1841,16 @@ namespace Viralt.Infra.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("UserId"));
 
+                    b.Property<string>("BillingName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("billing_name");
+
+                    b.Property<string>("CpfCnpj")
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("cpf_cnpj");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("created_at");
@@ -1534,6 +1870,11 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("failed_login_count");
+
+                    b.Property<string>("GatewayCustomerId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gateway_customer_id");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -1561,6 +1902,18 @@ namespace Viralt.Infra.Migrations
                         .HasColumnType("character varying(512)")
                         .HasColumnName("password_hash");
 
+                    b.Property<string>("PlanKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("free")
+                        .HasColumnName("plan_key");
+
+                    b.Property<DateTime?>("PlanRenewsAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("plan_renews_at");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("updated_at");
@@ -1573,6 +1926,60 @@ namespace Viralt.Infra.Migrations
                         .HasDatabaseName("ix_users_email");
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.UserSavedCard", b =>
+                {
+                    b.Property<long>("SavedCardId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("saved_card_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("SavedCardId"));
+
+                    b.Property<string>("Brand")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("brand");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GatewayCustomerId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("gateway_customer_id");
+
+                    b.Property<string>("Last4")
+                        .HasMaxLength(4)
+                        .HasColumnType("character(4)")
+                        .HasColumnName("last4")
+                        .IsFixedLength();
+
+                    b.Property<string>("TokenEncrypted")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("token_encrypted");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("SavedCardId")
+                        .HasName("user_saved_cards_pkey");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_user_saved_cards_user_id");
+
+                    b.ToTable("user_saved_cards", (string)null);
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.Vote", b =>
@@ -1910,6 +2317,24 @@ namespace Viralt.Infra.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.Order", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.Subscription", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .HasConstraintName("fk_subscription_order");
+
+                    b.HasOne("Viralt.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_order");
+
+                    b.Navigation("Subscription");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.PasswordResetToken", b =>
                 {
                     b.HasOne("Viralt.Domain.Models.User", "User")
@@ -1994,6 +2419,17 @@ namespace Viralt.Infra.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("Viralt.Domain.Models.Subscription", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_subscription");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Viralt.Domain.Models.TeamInvite", b =>
                 {
                     b.HasOne("Viralt.Domain.Models.User", "Owner")
@@ -2038,6 +2474,17 @@ namespace Viralt.Infra.Migrations
                         .HasConstraintName("fk_campaign_reward");
 
                     b.Navigation("Campaign");
+                });
+
+            modelBuilder.Entity("Viralt.Domain.Models.UserSavedCard", b =>
+                {
+                    b.HasOne("Viralt.Domain.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("fk_user_saved_card");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Viralt.Domain.Models.Vote", b =>

@@ -4,6 +4,7 @@ import { AuthProvider } from './Contexts/AuthContext';
 import { ImageProvider } from './Contexts/ImageContext';
 import { BrandProvider } from './Contexts/BrandContext';
 import { TeamProvider } from './Contexts/TeamContext';
+import { BillingProvider } from './Contexts/BillingContext';
 import { CampaignProvider } from './Contexts/CampaignContext';
 import { ClientProvider } from './Contexts/ClientContext';
 import { PrizeProvider } from './Contexts/PrizeContext';
@@ -42,10 +43,12 @@ const ConfirmParticipantEmailPage = lazy(() => import('./Pages/ConfirmParticipan
 const ConfirmAccountEmailPage = lazy(() => import('./Pages/ConfirmAccountEmailPage'));
 const TeamPage = lazy(() => import('./Pages/TeamPage'));
 const InviteAcceptPage = lazy(() => import('./Pages/InviteAcceptPage'));
+const AccountPlanPage = lazy(() => import('./Pages/AccountPlanPage'));
+const CheckoutPage = lazy(() => import('./Pages/CheckoutPage'));
 
 /**
  * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Brand →
- * Team → Campaign → Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
+ * Team → Billing → Campaign → Client → Prize → CampaignEntry → Winner → PublicCampaign → AccessToken → Confirm.
  */
 function App() {
   return (
@@ -53,6 +56,7 @@ function App() {
       <ImageProvider>
         <BrandProvider>
         <TeamProvider>
+        <BillingProvider>
         <CampaignProvider>
           <ClientProvider>
             <PrizeProvider>
@@ -92,6 +96,9 @@ function App() {
                               <Route path="account/change-password" element={<PasswordPage />} />
                               {/* Feature 013: personal access tokens + MCP "how to use" */}
                               <Route path="account/access-tokens" element={<AccessTokenPage />} />
+                              {/* Feature 017: plan and payments (placeholder until T023/T027) */}
+                              <Route path="account/plan" element={<AccountPlanPage />} />
+                              <Route path="account/plan/checkout" element={<CheckoutPage />} />
                             </Route>
                             <Route path="account">
                               <Route index element={<LoginPage />} />
@@ -121,6 +128,7 @@ function App() {
             </PrizeProvider>
           </ClientProvider>
         </CampaignProvider>
+        </BillingProvider>
         </TeamProvider>
         </BrandProvider>
       </ImageProvider>

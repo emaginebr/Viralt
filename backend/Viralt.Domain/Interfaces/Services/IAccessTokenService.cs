@@ -14,7 +14,8 @@ public interface IAccessTokenService
 
     /// <summary>
     /// Creates a token. Invalid input or 10 active tokens → <c>DomainValidationException</c> with
-    /// <c>NAME_REQUIRED</c>, <c>NAME_TOO_LONG</c>, <c>EXPIRES_AT_INVALID</c> or <c>TOO_MANY_TOKENS</c>.
+    /// <c>NAME_REQUIRED</c>, <c>NAME_TOO_LONG</c>, <c>EXPIRES_AT_INVALID</c> or <c>TOO_MANY_TOKENS</c>;
+    /// plan without MCP → <c>PlanLimitException</c> (403 <c>PLAN_LIMIT_REACHED</c>, feature 017).
     /// </summary>
     Task<AccessTokenCreatedResult> CreateAsync(long userId, AccessTokenInsertInfo info);
 
@@ -23,7 +24,8 @@ public interface IAccessTokenService
 
     /// <summary>
     /// Owner of a valid token value: active token (not revoked, not expired) of an existing, active
-    /// user. Anything else → null (the caller answers the same way for every case).
+    /// user. Anything else → null (the caller answers the same way for every case). A valid token of an
+    /// account whose plan has no MCP comes back with <see cref="AccessTokenValidation.McpAllowed"/> = false.
     /// </summary>
     Task<AccessTokenValidation> ValidateAsync(string value);
 
@@ -39,4 +41,6 @@ public sealed class AccessTokenValidation
 {
     public long PatId { get; init; }
     public User User { get; init; }
+    /// <summary>Feature 017: the effective plan of the owner includes the MCP; false → 403 <c>PLAN_LIMIT_REACHED</c>.</summary>
+    public bool McpAllowed { get; init; } = true;
 }

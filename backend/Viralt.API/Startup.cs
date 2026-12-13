@@ -44,6 +44,8 @@ public class Startup
         services.AddPersonalAccessTokenAuthentication();
         // Feature 013: e-mail 7 days before a personal access token expires (every hour).
         services.AddHostedService<AccessTokenExpiryNoticeService>();
+        // Feature 017: payment reconciliation (every 10 min + daily round from 06:00 UTC).
+        services.AddHostedService<PaymentReconciliationService>();
 
         // Feature 016 (FR-015): accounts with an unconfirmed e-mail only reach the actions marked
         // [AllowUnconfirmedEmail] (profile, password, confirmation).

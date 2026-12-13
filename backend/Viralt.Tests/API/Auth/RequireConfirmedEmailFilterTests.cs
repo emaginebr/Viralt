@@ -94,7 +94,7 @@ public class RequireConfirmedEmailFilterTests : IAsyncLifetime
                         Mock.Of<ITeamMemberRepository<TeamMember>>(), Mock.Of<IBrandWritePermissionRepository<BrandWritePermission>>(),
                         _userRepo.Object, _cache));
                     services.AddScoped<IAccessTokenService>(_ => new AccessTokenService(
-                        _tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock),
+                        _tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock), TestPlans.Unlimited(),
                         Options.Create(new McpSettings()), _clock));
                 })
                 .Configure(app =>

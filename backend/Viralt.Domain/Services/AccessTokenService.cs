@@ -22,6 +22,7 @@ public class AccessTokenService : IAccessTokenService
     private readonly IPersonalAccessTokenRepository<PersonalAccessToken> _tokenRepository;
     private readonly IUserRepository<User> _userRepository;
     private readonly IValidator<AccessTokenInsertInfo> _validator;
+    private readonly IPlanLimitService _planLimits;
     private readonly McpSettings _mcpSettings;
     private readonly TimeProvider _timeProvider;
 
@@ -29,12 +30,14 @@ public class AccessTokenService : IAccessTokenService
         IPersonalAccessTokenRepository<PersonalAccessToken> tokenRepository,
         IUserRepository<User> userRepository,
         IValidator<AccessTokenInsertInfo> validator,
+        IPlanLimitService planLimits,
         IOptions<McpSettings> mcpSettings = null,
         TimeProvider timeProvider = null)
     {
         _tokenRepository = tokenRepository;
         _userRepository = userRepository;
         _validator = validator;
+        _planLimits = planLimits ?? throw new ArgumentNullException(nameof(planLimits));
         _mcpSettings = mcpSettings?.Value ?? new McpSettings();
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -54,6 +57,9 @@ public class AccessTokenService : IAccessTokenService
 
     public async Task<AccessTokenCreatedResult> CreateAsync(long userId, AccessTokenInsertInfo info)
     {
+        // Feature 017: tokens exist only for the MCP → plans with MCP only (403 PLAN_LIMIT_REACHED, limit: mcp).
+        _planLimits.EnsureMcpAllowed(userId);
+
         if (info == null)
             throw new DomainValidationException(MSG_INVALID_TOKEN_DATA, new[] { AccessTokenInsertValidator.MSG_NAME_REQUIRED },
                 AccessTokenCodes.NAME_REQUIRED);
@@ -102,7 +108,10 @@ public class AccessTokenService : IAccessTokenService
         if (user == null || !user.IsActive)
             return null;
 
-        return new AccessTokenValidation { PatId = token.PatId, User = user };
+        // Feature 017: a valid token of an account whose effective plan has no MCP is refused with
+        // 403 PLAN_LIMIT_REACHED (not 401): the token is kept and works again after an upgrade.
+        var mcpAllowed = await _planLimits.IsMcpAllowedAsync(user.UserId);
+        return new AccessTokenValidation { PatId = token.PatId, User = user, McpAllowed = mcpAllowed };
     }
 
     public Task TouchLastUsedAsync(long patId) =>

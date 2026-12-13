@@ -6,6 +6,7 @@ import Footer from "../../Components/Footer";
 import { cn } from "../../Components/ui/cn";
 import Hero from "./Hero";
 import Features, { HowItWorks } from "./Features";
+import PricingSection from "./PricingSection";
 
 /** Final CTA band (docs/design/components.md §29). */
 const FinalCta = () => {
@@ -40,6 +41,7 @@ const HomePage = () => {
             <Hero />
             <HowItWorks />
             <Features />
+            <PricingSection />
             <FinalCta />
             <Footer />
         </>

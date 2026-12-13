@@ -1,16 +1,16 @@
 # E-mails transacionais
 
-> Quais e-mails o Viralt envia, quando e para quem; remetente e reply-to da marca nos e-mails aos participantes; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador (obrigatória para usar o sistema) e do participante; convites por e-mail; convite para o time; aviso de expiração de token de acesso; limites de envio; falhas do provedor e configuração.
+> Quais e-mails o Viralt envia, quando e para quem; remetente e reply-to da marca nos e-mails aos participantes; pasta de modelos e como editá-los; links de confirmação e redefinição; confirmação de e-mail do organizador (obrigatória para usar o sistema) e do participante; convites por e-mail; convite para o time; aviso de expiração de token de acesso; e-mails de plano e pagamento; linha da marca Viralt no rodapé conforme o plano; limites de envio; falhas do provedor e configuração.
 
 **Created:** 2026-12-07
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-13
 
 ---
 
 ## Sumário
 
 1. [Visão geral](#visão-geral)
-2. [Os 10 e-mails](#os-10-e-mails)
+2. [Os 15 e-mails](#os-15-e-mails)
 3. [Remetente e marca](#remetente-e-marca)
 4. [Pasta de modelos](#pasta-de-modelos)
 5. [Links e validade](#links-e-validade)
@@ -20,10 +20,11 @@
 9. [Convites por e-mail](#convites-por-e-mail)
 10. [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso)
 11. [Convite para o time](#convite-para-o-time)
-12. [Limites de envio](#limites-de-envio)
-13. [Falhas do provedor](#falhas-do-provedor)
-14. [Configuração](#configuração)
-15. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+12. [Plano e pagamento](#plano-e-pagamento)
+13. [Limites de envio](#limites-de-envio)
+14. [Falhas do provedor](#falhas-do-provedor)
+15. [Configuração](#configuração)
+16. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -49,7 +50,7 @@ flowchart LR
 
 ---
 
-## Os 10 e-mails
+## Os 15 e-mails
 
 | Id do modelo | Quem recebe | Quando sai | Idiomas | Campos |
 |---|---|---|---|---|
@@ -63,6 +64,11 @@ flowchart LR
 | `winner-notification` | Ganhador | Aviso ao ganhador pelo painel | pt, en, es | `name`, `campaignTitle`, `prizeTitle`, `brandName` (bloco opcional) |
 | `access-token-expiring` | Organizador | Token de acesso pessoal (MCP, feature 013) a 7 dias ou menos de expirar, uma vez por token. Veja [Aviso de expiração de token de acesso](#aviso-de-expiração-de-token-de-acesso) | pt (en e es existem na pasta, mas o organizador recebe pt) | `name`, `tokenName`, `tokenPrefix`, `expiresAt`, `days`, `manageUrl` |
 | `team-invite` | Pessoa convidada para o time | Convite por e-mail do dono do time (`POST api/Team/invite-email`, feature 016). Veja [Convite para o time](#convite-para-o-time) | pt | `ownerName`, `inviteLink`, `expiresAt` |
+| `payment-confirmed` | Organizador | Pagamento aplicado: primeira cobrança, upgrade ou renovação (feature 017). Veja [Plano e pagamento](#plano-e-pagamento) | pt | `name`, `planName`, `amount`, `paymentMethod`, `paidAt`, `renewsAt` (bloco opcional), `planUrl` |
+| `payment-pending` | Organizador | Cobrança de renovação por PIX ou boleto gerada | pt | `name`, `planName`, `amount`, `paymentMethod`, `dueDate` (bloco opcional), `payUrl` |
+| `payment-overdue` | Organizador | Renovação vencida sem pagamento; lembrete (`reminder`) depois de `Payments:OverdueSecondNoticeDays` | pt | `name`, `planName`, `amount`, `graceUntil` (bloco opcional), `reminder` (bloco), `payUrl` |
+| `plan-downgraded` | Organizador | A conta voltou ao Gratuito no fim da cobertura paga (inadimplência ou cancelamento) | pt | `name`, `previousPlanName`, `planUrl` |
+| `subscription-canceled` | Organizador | O dono cancelou a assinatura | pt | `name`, `planName`, `endsAt` (bloco opcional), `planUrl` |
 
 Detalhes que valem para todos:
 
@@ -72,7 +78,7 @@ Detalhes que valem para todos:
 - **`friend-invite`** não tem texto livre do participante (para reduzir o uso como spam): "Ana convidou você para…", com o link de indicação de quem convidou. Numa campanha com marca, o remetente é a marca (veja [Remetente e marca](#remetente-e-marca)).
 - **`winner-notification`** não tem link; `prizeTitle` pode vir vazio.
 
-Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!" · "Seu token de acesso do Viralt expira em {{days}} dias" · "{{ownerName}} convidou você para o time no Viralt".
+Assuntos em pt (com os dados de exemplo): "Boas-vindas ao Viralt! Confirme seu e-mail" · "Confirme seu e-mail no Viralt" · "Redefina sua senha do Viralt" · "Sua senha do Viralt foi alterada" · "Confirme seu e-mail na campanha Kit Verão & Praia" · "Inscrição feita na campanha Kit Verão & Praia" · "Ana Souza convidou você para Kit Verão & Praia" · "Você ganhou na campanha Kit Verão & Praia!" · "Seu token de acesso do Viralt expira em {{days}} dias" · "{{ownerName}} convidou você para o time no Viralt" · "Pagamento confirmado: plano {{planName}} ativo" · "Sua renovação do plano {{planName}} está disponível para pagamento" · "{{#reminder}}Lembrete: {{/reminder}}o pagamento do plano {{planName}} está em atraso" · "Sua conta voltou para o plano Gratuito" · "Assinatura do plano {{planName}} cancelada".
 
 ---
 
@@ -93,7 +99,18 @@ Desde a feature 014, toda campanha pertence a uma **marca** (veja [`MARCAS.pt-BR
   - boas-vindas: o título do texto do organizador vira "Mensagem de {marca}" (sem marca: "Mensagem de quem organiza a campanha");
   - ganhador: "A equipe de {marca} vai falar com você…" (sem marca: "Quem organiza a campanha…").
 - Os assuntos não mudam.
-- E-mails do **organizador** (`account-*`, `password-*`, `access-token-expiring`) e o `team-invite` não mudam: continuam saindo como Viralt.
+- E-mails do **organizador** (`account-*`, `password-*`, `access-token-expiring`, `payment-*`, `plan-downgraded`, `subscription-canceled`) e o `team-invite` não mudam: continuam saindo como Viralt.
+
+### Linha "Viralt" no rodapé conforme o plano (feature 017)
+
+O `_layout` (pt/en/es, html e txt) envolve a linha de divulgação do Viralt no rodapé ("Viralt: campanhas virais com sorteios, concursos e tarefas. Acessar o Viralt") num bloco `{{#showViraltBadge}}…{{/showViraltBadge}}`:
+
+| E-mail | Linha "Viralt" no rodapé |
+|---|---|
+| Do organizador (conta, senha, token, time, plano e pagamento) | Sempre |
+| Do participante (`participant-*`, `friend-invite`, `winner-notification`) | Só quando o **dono da campanha** está no plano Gratuito (`IPlanLimitService.HasViraltBadge`); nos planos pagos o rodapé sai sem a linha |
+
+É o mesmo selo "Feito com Viralt" que aparece na página pública e no widget das campanhas do Gratuito. Veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#limites).
 - A pré-visualização mostra a marca de exemplo "Loja Sol & Mar"; `variant=alt` deixa `brandName` vazio (texto neutro).
 
 ---
@@ -103,7 +120,7 @@ Desde a feature 014, toda campanha pertence a uma **marca** (veja [`MARCAS.pt-BR
 ```
 backend/Viralt.Infra/EmailTemplates/
 ├── README.md                        ← lista dos modelos, campos e dados de exemplo (não é embutido)
-├── pt/  _layout.html  _layout.txt   + os 10 modelos (.html + .txt)
+├── pt/  _layout.html  _layout.txt   + os 15 modelos (.html + .txt)
 ├── en/  _layout.html  _layout.txt   + os 4 modelos do participante + access-token-expiring
 └── es/  _layout.html  _layout.txt   + os 4 modelos do participante + access-token-expiring
 ```
@@ -434,7 +451,37 @@ Pré-visualização em Development: `GET /api/dev/email-preview/team-invite?lang
 
 ---
 
+## Plano e pagamento
+
+Desde a feature 017, a conta tem um plano pago por assinatura mensal (veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md)). Cinco modelos avisam o **organizador** sobre a assinatura. Todos existem só em `pt`, saem como Viralt e sempre com a linha "Viralt" no rodapé.
+
+| Modelo | Quem dispara | Quando |
+|---|---|---|
+| `payment-confirmed` | `PaymentApplyService` | Pagamento aplicado (primeira cobrança, upgrade ou renovação), uma vez por pedido |
+| `payment-pending` | `PaymentApplyService` | Cobrança de renovação por PIX ou boleto gerada (renovação no cartão não gera este e-mail) |
+| `payment-overdue` | `PaymentApplyService` e `PaymentReconciliationService` | Renovação vencida sem pagamento; `reminder` = lembrete enviado `Payments__OverdueSecondNoticeDays` (3) dias depois, uma vez só |
+| `plan-downgraded` | `PaymentReconciliationService` | Fim da cobertura paga (tolerância esgotada ou assinatura cancelada no fim do período): a conta voltou ao Gratuito; um e-mail por volta |
+| `subscription-canceled` | `BillingService` | O dono cancelou a assinatura (`DELETE api/Billing/subscription`) |
+
+Campos:
+
+| Campo | Valor |
+|---|---|
+| `planUrl` / `payUrl` | `{Frontend__BaseUrl}/account/plan` (nunca uma página do provedor de pagamento) |
+| `amount` | Valor em reais, por exemplo "R$ 99,90" |
+| `paymentMethod` | "PIX", "boleto" ou "cartão de crédito" |
+| `paidAt` | `dd/MM/yyyy às HH:mm (horário de Brasília)` |
+| `renewsAt`, `dueDate`, `graceUntil`, `endsAt` | `dd/MM/yyyy` (Brasília); blocos opcionais, somem quando vazios |
+| `planName`, `previousPlanName` | Nome do plano ("Basic", "Business"…) |
+
+- Os e-mails **nunca** citam o nome do provedor, ids de cobrança, número do cartão ou CPF/CNPJ. O provedor tem as notificações próprias desligadas: só o Viralt avisa o organizador.
+- Falha de envio é registrada no log e nunca desfaz o pagamento, a troca de plano nem o cancelamento. A conciliação marca no banco o lembrete e a volta ao Gratuito antes de enviar, então réplicas e reinícios não repetem e-mails.
+- Pré-visualização em Development: `GET /api/dev/email-preview/{payment-confirmed|payment-pending|payment-overdue|plan-downgraded|subscription-canceled}?lang=pt` (`variant=alt` mostra o upgrade com crédito, o lembrete e os blocos vazios).
+
+---
+
 ## Limites de envio
+
 
 | Limite | Onde | Valor | Acima do limite |
 |---|---|---|---|
@@ -544,6 +591,7 @@ Migration **`AddTransactionalEmails`**:
 | Confirmação da conta, reenvio e avisos de senha | `backend/Viralt.Domain/Services/AuthService.cs` |
 | Aviso de expiração de token de acesso | `backend/Viralt.API/Services/AccessTokenExpiryNoticeService.cs` |
 | Convite para o time | `backend/Viralt.Domain/Services/TeamInviteService.cs` |
+| E-mails de plano e pagamento (feature 017) | `backend/Viralt.Domain/Services/PaymentApplyService.cs`, `PaymentReconciliationService.cs`, `BillingService.cs`; linha "Viralt" do rodapé: `showViraltBadge` no `EmailNotificationService.cs` e nos `_layout` |
 | Bloqueio de conta não confirmada | `backend/Viralt.API/Auth/RequireConfirmedEmailFilter.cs`, `AllowUnconfirmedEmailAttribute.cs`, `backend/Viralt.Domain/Services/AccessService.cs` |
 | Regra 4b, tipos 50 e 51 e indicação adiada | `backend/Viralt.Domain/Services/EntryCompletionService.cs` |
 | Policy `email` e atributo | `backend/Viralt.Application/Startup.cs`, `EmailRateLimitAttribute.cs` |

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import EntriesStep from '../Pages/CampaignBuilderPage/steps/EntriesStep';
 import { ConfirmProvider } from '../Components/ui/ConfirmModal';
 import { ENTRY_ACTION_TYPE } from '../Services/entryActionCatalog';
@@ -34,9 +35,11 @@ const Harness = ({ initial = [], showAllErrors = false }: { initial?: EntryMetho
   const [items, setItems] = useState<EntryMethodFormItem[]>(initial);
   latest = items;
   return (
-    <ConfirmProvider>
-      <EntriesStep items={items} onChange={setItems} showAllErrors={showAllErrors} />
-    </ConfirmProvider>
+    <MemoryRouter>
+      <ConfirmProvider>
+        <EntriesStep items={items} onChange={setItems} showAllErrors={showAllErrors} />
+      </ConfirmProvider>
+    </MemoryRouter>
   );
 };
 

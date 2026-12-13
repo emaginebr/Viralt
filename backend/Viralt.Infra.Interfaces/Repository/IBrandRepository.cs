@@ -15,7 +15,7 @@ public interface IBrandRepository<TModel> where TModel : class
     /// <summary>Brands of the organizer ordered by name (with profiles).</summary>
     IEnumerable<TModel> ListByUser(long userId);
 
-    /// <summary>Brands of the organizer (they count towards <c>Brands:MaxPerUser</c>).</summary>
+    /// <summary>Brands of the organizer (they count towards the brand limit of the plan of the owner).</summary>
     int CountByUser(long userId);
 
     /// <summary>Campaigns of the brand, any status.</summary>

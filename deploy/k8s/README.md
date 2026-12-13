@@ -78,8 +78,12 @@ cliente → Cloudflare (HTTPS, Always Use HTTPS, Redirect Rule do www)
 | `VIRALT_MAILERSEND_API_TOKEN` | environment `production` | chave `MailerSend__ApiToken` (sem ele, o envio de e-mail falha no primeiro uso; a pipeline avisa) |
 | `VIRALT_S3_ACCESS_KEY` / `VIRALT_S3_SECRET_KEY` | environment `production` | chaves `S3__AccessKey` / `S3__SecretKey` (sem elas, o upload falha no primeiro uso; a pipeline avisa) |
 | `VIRALT_BAZZUCAMEDIA_API_KEY` (opcional) | environment `production` | chave `BazzucaMedia__ApiKey` (header `X-BazzucaMedia-Key` do `ExternalController`) |
+| `VIRALT_PAYMENT_API_KEY` (opcional) | environment `production` | chave `Asaas__ApiKey`; de produção (`$aact_prod_...`) ou do Sandbox (`$aact_hmlg_...`, cobranças de teste); a pipeline grava `Asaas__Environment` no Secret conforme a chave. Sem ela, pagamento desligado |
+| `VIRALT_PAYMENT_WEBHOOK_TOKEN` (obrigatório com a chave) | environment `production` | chave `Asaas__WebhookToken` (`openssl rand -hex 32`; o mesmo do webhook `https://viralt.site/api/webhooks/payments`) |
+| `VIRALT_SECRET_ENCRYPTION_KEY` (base64 de 32 bytes) | environment `production` | chave `Security__SecretEncryptionKey` (`openssl rand -base64 32`; cifra o cartão salvo; não troque depois de em uso) |
 
-A configuração não secreta (Jwt, Frontend, Database, Cors, MailerSend from, S3 bucket/prefixo/região)
+A configuração não secreta (Jwt, Frontend, Database, Cors, MailerSend from, S3 bucket/prefixo/região,
+`Asaas__UserAgent`, `Asaas__TimeoutSeconds`, `Payments__*`)
 fica em [`viralt/api-configmap.yaml`](viralt/api-configmap.yaml). O S3 já vem preenchido com o
 bucket real, o mesmo usado em todos os ambientes (DigitalOcean Spaces): `S3__Region=nyc3`,
 `S3__ServiceUrl=https://nyc3.digitaloceanspaces.com`,

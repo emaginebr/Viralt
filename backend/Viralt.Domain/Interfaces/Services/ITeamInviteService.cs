@@ -7,12 +7,12 @@ public interface ITeamInviteService
 {
     /// <summary>
     /// Invites an address: <c>INVALID_EMAIL</c>, <c>CANNOT_INVITE_SELF</c>, <c>ALREADY_MEMBER</c>,
-    /// <c>TEAM_FULL</c>, <c>TEAM_INVITE_LIMIT</c>. A pending invite of the same address is revoked and
+    /// <c>TEAM_INVITE_LIMIT</c>; <c>PlanLimitException</c> (<c>limit: team</c>) when the plan of the owner has no team. A pending invite of the same address is revoked and
     /// replaced. A send failure does not undo the invite (<c>emailSent = false</c>).
     /// </summary>
     Task<InviteResult> InviteByEmailAsync(long ownerUserId, InviteEmailInput input);
 
-    /// <summary>Creates an invite link (URL only in the answer): <c>INVALID_INVITE_LINK</c>, <c>TEAM_FULL</c>.</summary>
+    /// <summary>Creates an invite link (URL only in the answer): <c>INVALID_INVITE_LINK</c>; <c>PlanLimitException</c> (<c>limit: team</c>).</summary>
     InviteLinkResult CreateLink(long ownerUserId, InviteLinkInput input);
 
     /// <summary>Revokes an invite of the owner (idempotent); missing or of another owner → <c>INVITE_NOT_FOUND</c>.</summary>
@@ -23,7 +23,7 @@ public interface ITeamInviteService
 
     /// <summary>
     /// Joins the team: <c>INVITE_INVALID</c>, <c>INVITE_EMAIL_MISMATCH</c>, <c>CANNOT_JOIN_OWN_TEAM</c>,
-    /// <c>ALREADY_MEMBER</c>, <c>TEAM_FULL</c>.
+    /// <c>ALREADY_MEMBER</c>; <c>PlanLimitException</c> (<c>limit: team</c>) when the plan of the owner has no team.
     /// </summary>
     Task<AcceptInviteResult> AcceptAsync(long userId, AcceptInviteInput input);
 

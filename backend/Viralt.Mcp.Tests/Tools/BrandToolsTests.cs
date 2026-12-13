@@ -121,7 +121,7 @@ public class BrandToolsTests
     public void BrandCreateAndList_ShouldDescribeTheNetworkCatalogAndTheLimit()
     {
         DescriptionOf("brand_create", typeof(BrandTools)).Should()
-            .Contain("BRAND_LIMIT_REACHED").And.Contain("EMAIL_NOT_CONFIRMED").And.Contain("1 Instagram").And.Contain("99");
+            .Contain("PLAN_LIMIT_REACHED").And.Contain("limit=brands").And.Contain("EMAIL_NOT_CONFIRMED").And.Contain("1 Instagram").And.Contain("99");
         DescriptionOf("brand_list", typeof(BrandTools)).Should().Contain("max").And.Contain("4 TikTok");
         DescriptionOf("brand_update", typeof(BrandTools)).Should().Contain("BRAND_PROFILE_IN_USE").And.Contain("replaces");
     }
@@ -227,15 +227,29 @@ public class BrandToolsTests
     }
 
     [Fact]
-    public async Task BrandCreate_ShouldForwardBrandLimitReached()
+    public async Task BrandCreate_ShouldForwardPlanLimitReached_WithLimitUsageAndRequiredPlan()
     {
-        _h.Api.On("POST", "api/Brand/insert", HttpStatusCode.BadRequest,
-            """{"sucesso":false,"mensagem":"Limite de 10 marcas atingido.","erros":[],"code":"BRAND_LIMIT_REACHED"}""");
+        _h.Api.On("POST", "api/Brand/insert", HttpStatusCode.Forbidden,
+            """{"sucesso":false,"mensagem":"Seu plano permite 1 marca(s). Faça upgrade para criar mais.","erros":[],"code":"PLAN_LIMIT_REACHED","limit":"brands","current":1,"max":1,"requiredPlan":"basic"}""");
 
         var result = await _sut.BrandCreate("Pontua");
 
-        McpHarness.ErrorCode(result).Should().Be("BRAND_LIMIT_REACHED");
-        McpHarness.Text(result).Should().Be("BRAND_LIMIT_REACHED: Limite de 10 marcas atingido.");
+        McpHarness.ErrorCode(result).Should().Be("PLAN_LIMIT_REACHED");
+        McpHarness.Text(result).Should().Be(
+            "PLAN_LIMIT_REACHED: Seu plano permite 1 marca(s). Faça upgrade para criar mais. (limit: brands; usage: 1 of 1; requiredPlan: basic)");
+        var erros = McpHarness.Structured(result)["erros"]!.AsArray().Select(e => e!.GetValue<string>());
+        erros.Should().Equal("limit: brands", "usage: 1 of 1", "requiredPlan: basic");
+    }
+
+    [Fact]
+    public async Task BrandList_ShouldSayUnlimited_WhenMaxIsNull()
+    {
+        _h.Api.OnJson("GET", "api/Brand/list", """{"sucesso":true,"brands":[{"brandId":3,"name":"Pontua"}],"count":1,"max":null}""");
+
+        var result = await _sut.BrandList();
+
+        McpHarness.ShouldSucceed(result);
+        McpHarness.Text(result).Should().Contain("unlimited on this plan");
     }
 
     [Fact]

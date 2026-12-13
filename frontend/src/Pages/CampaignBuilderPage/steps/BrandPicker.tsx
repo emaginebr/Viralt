@@ -25,7 +25,8 @@ export interface BrandMissingProfiles {
 export interface BrandPickerProps {
   brands: BrandInfo[];
   count: number;
-  max: number;
+  /** Feature 017: brand limit of the plan; null = unlimited. */
+  max: number | null;
   status: BuilderBrandsStatus;
   /** Chosen brand id (`null` = none). */
   value: number | null;
@@ -225,7 +226,7 @@ const BrandPicker = ({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {count < max && (
+        {(max === null || count < max) && (
           <NewTabLink href={brandPageHref(null)} icon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}>
             {t(`${p}.brandNew`)}
           </NewTabLink>

@@ -15,8 +15,8 @@ public interface IBrandService
     BrandInfo Get(long brandId, long userId);
 
     /// <summary>
-    /// Creates a brand. 403 <c>EMAIL_NOT_CONFIRMED</c>; 400 validation / <c>INVALID_BRAND_PROFILE</c> /
-    /// <c>BRAND_LIMIT_REACHED</c> / invalid logo.
+    /// Creates a brand. 403 <c>EMAIL_NOT_CONFIRMED</c> / <c>PLAN_LIMIT_REACHED</c> (feature 017);
+    /// 400 validation / <c>INVALID_BRAND_PROFILE</c> / invalid logo.
     /// </summary>
     BrandInfo Insert(BrandSaveInfo dto, long userId);
 

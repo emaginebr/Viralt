@@ -18,7 +18,7 @@ public class TeamInviteService : ITeamInviteService
     public const string MSG_INVALID_DATA = "Dados inválidos";
     public const string MSG_CANNOT_INVITE_SELF = "Você não pode convidar o seu próprio e-mail.";
     public const string MSG_ALREADY_MEMBER = "Esta pessoa já faz parte do time.";
-    public const string MSG_TEAM_FULL = "O time já tem o máximo de {0} membros.";
+
     public const string MSG_INVITE_LIMIT = "Você atingiu o limite de {0} convites por e-mail hoje. Tente novamente amanhã.";
     public const string MSG_INVITE_NOT_FOUND = "Convite não encontrado";
     public const string MSG_INVITE_INVALID = "Convite inválido, expirado ou revogado.";
@@ -37,6 +37,7 @@ public class TeamInviteService : ITeamInviteService
     private readonly IValidator<InviteEmailInput> _emailValidator;
     private readonly IValidator<InviteLinkInput> _linkValidator;
     private readonly TeamSettings _settings;
+    private readonly IPlanLimitService _planLimits;
     private readonly FrontendSetting _frontendSetting;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<TeamInviteService> _logger;
@@ -48,6 +49,7 @@ public class TeamInviteService : ITeamInviteService
         IEmailNotificationService notificationService,
         IValidator<InviteEmailInput> emailValidator,
         IValidator<InviteLinkInput> linkValidator,
+        IPlanLimitService planLimits,
         IOptions<TeamSettings> settings = null,
         IOptions<FrontendSetting> frontendSetting = null,
         TimeProvider timeProvider = null,
@@ -60,6 +62,7 @@ public class TeamInviteService : ITeamInviteService
         _emailValidator = emailValidator;
         _linkValidator = linkValidator;
         _settings = settings?.Value ?? new TeamSettings();
+        _planLimits = planLimits ?? throw new ArgumentNullException(nameof(planLimits));
         _frontendSetting = frontendSetting?.Value ?? new FrontendSetting();
         _timeProvider = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<TeamInviteService>.Instance;
@@ -69,6 +72,8 @@ public class TeamInviteService : ITeamInviteService
 
     public async Task<InviteResult> InviteByEmailAsync(long ownerUserId, InviteEmailInput input)
     {
+        // Feature 017: the free plan has no team → 403 PLAN_LIMIT_REACHED (limit: team). Paid plans: unlimited members.
+        _planLimits.EnsureTeamAllowed(ownerUserId);
         Validate(_emailValidator, input ?? new InviteEmailInput());
         var email = User.NormalizeEmail(input.Email);
 
@@ -80,8 +85,6 @@ public class TeamInviteService : ITeamInviteService
         var invited = await _userRepository.GetByEmailAsync(email);
         if (invited != null && _memberRepository.Exists(ownerUserId, invited.UserId))
             throw new ConflictException(MSG_ALREADY_MEMBER, TeamCodes.ALREADY_MEMBER);
-
-        EnsureTeamNotFull(ownerUserId);
 
         var now = Now();
         var max = _settings.EffectiveMaxEmailInvitesPerDay;
@@ -120,9 +123,9 @@ public class TeamInviteService : ITeamInviteService
 
     public InviteLinkResult CreateLink(long ownerUserId, InviteLinkInput input)
     {
+        _planLimits.EnsureTeamAllowed(ownerUserId);
         input ??= new InviteLinkInput();
         Validate(_linkValidator, input);
-        EnsureTeamNotFull(ownerUserId);
 
         var now = Now();
         var days = input.ExpiresInDays ?? _settings.EffectiveEmailInviteDays;
@@ -229,14 +232,15 @@ public class TeamInviteService : ITeamInviteService
         return await JoinAsync(userId, invite, now);
     }
 
-    /// <summary>Shared tail of both accept routes: membership, team size, member insert and invite update.</summary>
+    /// <summary>Shared tail of both accept routes: membership, plan of the owner, member insert and invite update.</summary>
     private async Task<AcceptInviteResult> JoinAsync(long userId, TeamInvite invite, DateTime now)
     {
 
         if (_memberRepository.Exists(invite.OwnerUserId, userId))
             throw new ConflictException(MSG_ALREADY_MEMBER, TeamCodes.ALREADY_MEMBER);
 
-        EnsureTeamNotFull(invite.OwnerUserId);
+        // Feature 017: the owner's plan must include a team (an invite created before a downgrade stays unusable).
+        _planLimits.EnsureCanJoinTeam(invite.OwnerUserId);
 
         _memberRepository.Insert(new TeamMember
         {
@@ -298,15 +302,7 @@ public class TeamInviteService : ITeamInviteService
         return TeamInvite.HasValidShape(value) ? _inviteRepository.GetByHash(TeamInvite.HashValue(value)) : null;
     }
 
-    private void EnsureTeamNotFull(long ownerUserId)
-    {
-        var max = _settings.EffectiveMaxMembers;
-        if (_memberRepository.CountByOwner(ownerUserId) >= max)
-        {
-            var message = string.Format(MSG_TEAM_FULL, max);
-            throw new DomainValidationException(message, new[] { message }, TeamCodes.TEAM_FULL);
-        }
-    }
+
 
     private string InviteUrl(string token)
     {

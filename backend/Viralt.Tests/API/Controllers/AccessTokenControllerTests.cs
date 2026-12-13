@@ -55,7 +55,7 @@ public class AccessTokenControllerTests
 
     private AccessTokenController Controller(long userId)
     {
-        var service = new AccessTokenService(_tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock),
+        var service = new AccessTokenService(_tokenRepo.Object, _userRepo.Object, new AccessTokenInsertValidator(_clock), TestPlans.Unlimited(),
             Options.Create(new McpSettings { PublicUrl = "https://viralt.example.com/mcp" }), _clock);
         return new AccessTokenController(service)
         {

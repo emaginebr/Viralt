@@ -56,7 +56,11 @@ public static class PersonalAccessTokenExtensions
             if (context.User?.Identity?.IsAuthenticated != true
                 && PersonalAccessTokenDefaults.HasPersonalAccessToken(context.Request))
             {
-                await PersonalAccessTokenHandler.WriteTokenInvalidAsync(context.Response);
+                // Feature 017: valid token, but the plan of the account has no MCP → 403 PLAN_LIMIT_REACHED.
+                if (PersonalAccessTokenHandler.IsPlanRefused(context))
+                    await PersonalAccessTokenHandler.WritePlanLimitAsync(context.Response);
+                else
+                    await PersonalAccessTokenHandler.WriteTokenInvalidAsync(context.Response);
                 return;
             }
             await next();

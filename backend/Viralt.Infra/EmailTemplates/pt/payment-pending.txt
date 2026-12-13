@@ -1,0 +1,12 @@
+Renovação disponível para pagamento
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} A cobrança da renovação do plano {{planName}} foi gerada. Pague pela página do seu plano no Viralt para manter os recursos da sua conta.
+
+Valor: {{amount}}
+Forma de pagamento: {{paymentMethod}}{{#dueDate}}
+Vencimento: {{dueDate}}{{/dueDate}}
+
+Pague em:
+{{payUrl}}
+
+O QR Code do PIX e a linha digitável do boleto ficam na página do seu plano. O Viralt nunca pede a senha nem os dados completos do seu cartão por e-mail.

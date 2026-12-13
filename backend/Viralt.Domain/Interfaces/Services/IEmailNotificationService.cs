@@ -56,4 +56,29 @@ public interface IEmailNotificationService
     /// invite id only (never the address, the link nor the token).
     /// </summary>
     Task<bool> SendTeamInviteAsync(User owner, TeamInvite invite, string token);
+
+    /// <summary>
+    /// <c>payment-confirmed</c> (feature 017): a payment of <paramref name="order"/> was confirmed and the
+    /// plan <paramref name="planName"/> is valid until <paramref name="planRenewsAt"/>. Link to the plan page.
+    /// The payment provider never appears; logged by user id only.
+    /// </summary>
+    Task<bool> SendPaymentConfirmedAsync(User user, Order order, string planName, DateTime? planRenewsAt);
+
+    /// <summary>
+    /// <c>payment-pending</c> (feature 017): a PIX/boleto renewal charge was generated; the link opens the
+    /// plan page of the Viralt (QR Code and digitable line there), never a page of the provider.
+    /// </summary>
+    Task<bool> SendPaymentPendingAsync(User user, Order order, string planName);
+
+    /// <summary>
+    /// <c>payment-overdue</c> (feature 017): the renewal of <paramref name="planName"/> is overdue; the plan
+    /// stays until <paramref name="graceUntil"/>. <paramref name="reminder"/> = second notice.
+    /// </summary>
+    Task<bool> SendPaymentOverdueAsync(User user, string planName, decimal amount, DateTime? graceUntil, bool reminder);
+
+    /// <summary><c>plan-downgraded</c> (feature 017): the account went back to the free plan (end of the paid coverage).</summary>
+    Task<bool> SendPlanDowngradedAsync(User user, string previousPlanName);
+
+    /// <summary><c>subscription-canceled</c> (feature 017): the subscription was canceled; the plan stays until <paramref name="endsAt"/>.</summary>
+    Task<bool> SendSubscriptionCanceledAsync(User user, string planName, DateTime? endsAt);
 }

@@ -2,7 +2,7 @@ import type {
   EntryMethod, EntryMethodInsertInfo, EntryMethodUpdateInfo, EntryMethodReorderItem,
   EntryMethodGetResult, EntryMethodStatusResult, EntryMethodListResult,
 } from '../types/campaignEntry';
-import { ApiError, getApiUrl, getHeaders, handleUnauthorized, panelError, toErrorNetwork } from './apiHelpers';
+import { ApiError, getApiUrl, getHeaders, handleUnauthorized, panelError, toErrorNetwork, toPlanLimitInfo } from './apiHelpers';
 import { normalizeSurveyForSave, parseSurveyData } from './entrySurvey';
 
 const API_BASE = `${getApiUrl()}/api/CampaignEntry`;
@@ -96,6 +96,8 @@ const readEntryApiError = async (response: Response): Promise<ApiError> => {
           code,
           null,
           toErrorNetwork(body.network),
+          // Feature 017: 403 `PLAN_LIMIT_REACHED` (`limit: social`).
+          toPlanLimitInfo(body as unknown as Record<string, unknown>),
         );
       }
       if (body.errors && typeof body.errors === 'object') {

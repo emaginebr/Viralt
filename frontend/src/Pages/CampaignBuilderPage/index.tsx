@@ -26,8 +26,10 @@ import {
 import { campaignToFormState } from '../../Services/campaignFormMapping';
 import { brandProfileUrl, toEntryBrandContext, type EntryBrandState } from '../../Services/brandTarget';
 import { brandErrorMessage } from '../../Services/brandErrors';
-import { accessOf } from '../../types/access';
+import { accessOf, isTeamItem } from '../../types/access';
 import { brandNetworkName } from '../../Components/BrandNetworkTile';
+import { PlanLimitNotice, usePlanLimitToast } from '../../Components/PlanLimitNotice';
+import { useOptionalBilling } from '../../hooks/useBilling';
 import BrandPicker, { BRAND_PICKER_ID, type BrandMissingProfiles } from './steps/BrandPicker';
 import { selectedCampaignBrand, useBuilderBrands } from './useBuilderBrands';
 import type { PrizeInfo, PrizeInsertInfo } from '../../types/prize';
@@ -61,6 +63,7 @@ const TABS: readonly BuilderStepId[] = BUILDER_STEPS;
 
 /** Id of the "wait for the uploads" hint (aria-describedby of the blocked buttons, FR-014). */
 const UPLOADS_PENDING_HINT_ID = 'builder-uploads-pending';
+const CAMPAIGN_LIMIT_NOTICE_ID = 'builder-campaign-limit';
 
 let prizeKeyCounter = 0;
 
@@ -153,6 +156,7 @@ const CampaignBuilder = () => {
   const [searchParams] = useSearchParams();
   const preferredBrandId = Number(searchParams.get('brandId')) || null;
   const brandsState = useBuilderBrands({ enabled: true });
+  const showPlanLimitToast = usePlanLimitToast();
   /** The API refused a brand change (409 `BRAND_CHANGE_NOT_ALLOWED`): the brand is fixed from now on. */
   const [brandLockedByServer, setBrandLockedByServer] = useState(false);
   /** The organizer left the "Básico" step once: a missing brand shows its error from then on. */
@@ -286,6 +290,16 @@ const CampaignBuilder = () => {
   const listedBrand = brandsState.findBrand(basic.brandId);
   const campaignBrand = selectedCampaignBrand(basic.brandId, listedBrand, savedCampaign?.brand);
   const brandNetworks = brandsState.networks;
+
+  // Feature 017 (pricing.md §5.2): a new campaign in an own brand counts against the plan of the
+  // signed-in user (`GET api/Billing/subscription`): at the limit, publishing is blocked up front.
+  // Team brands count against their owner's plan (unknown here) → only the API decides.
+  const billingSubscription = useOptionalBilling()?.subscription ?? null;
+  const campaignLimit = billingSubscription?.limits.campaigns ?? null;
+  const campaignLimitReached = !isEditing && !createdCampaignRef.current
+    && campaignLimit !== null && billingSubscription !== null
+    && billingSubscription.usage.campaigns >= campaignLimit
+    && !(listedBrand && isTeamItem(listedBrand, getSessionUserId()));
 
   // New campaign (or a legacy one without brand): `?brandId=` of the owner, else the only brand.
   // Feature 016: only brands with write access (own + team brands with permission) can be chosen.
@@ -576,6 +590,12 @@ const CampaignBuilder = () => {
         void loadProfile();
         return;
       }
+      // Feature 017 (pricing.md §5.1): campaign limit or paid-only task → toast with "Ver planos";
+      // the form is kept (nothing is lost).
+      if (showPlanLimitToast(err)) {
+        if (err instanceof ApiError && err.planLimit?.limit === 'social') setActiveTab('entries');
+        return;
+      }
       // Feature 014 (brands.md §6.3 and §11): brand refusals of the campaign.
       if (err instanceof ApiError && err.code === 'BRAND_CHANGE_NOT_ALLOWED') {
         const savedBrandId = savedCampaign?.brandId ?? savedCampaign?.brand?.brandId ?? null;
@@ -682,8 +702,10 @@ const CampaignBuilder = () => {
             <Button
               variant="primary"
               onClick={requestPublish}
-              disabled={!canPublish || uploadsPending}
-              aria-describedby={blockedByUploads ? UPLOADS_PENDING_HINT_ID : undefined}
+              disabled={!canPublish || uploadsPending || campaignLimitReached}
+              aria-describedby={
+                blockedByUploads ? UPLOADS_PENDING_HINT_ID : campaignLimitReached ? CAMPAIGN_LIMIT_NOTICE_ID : undefined
+              }
               loading={submitting}
               loadingText={t('campaignBuilder.publishing')}
               leftIcon={<FontAwesomeIcon icon={faRocket} aria-hidden="true" />}
@@ -875,6 +897,10 @@ const CampaignBuilder = () => {
 
       {/* New campaign: the panel shell hides its notice here, so a 403 EMAIL_NOT_CONFIRMED shows it. */}
       {!isEditing && <EmailConfirmationBanner className="mb-6" />}
+
+      {campaignLimitReached && campaignLimit !== null && (
+        <PlanLimitNotice id={CAMPAIGN_LIMIT_NOTICE_ID} limit="campaigns" max={campaignLimit} className="mb-6" />
+      )}
 
       {error && (
         <Alert

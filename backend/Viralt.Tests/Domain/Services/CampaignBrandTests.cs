@@ -76,7 +76,7 @@ public class CampaignBrandTests
         _brandRepo.Setup(r => r.ListByUser(Owner)).Returns(new List<Brand> { _brandA, _brandB });
 
         _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, ConfirmedUserRepository.Create(),
-            _images.Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
+            _images.Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator(), TestPlans.Unlimited());
     }
 
     // ---------- helpers ----------

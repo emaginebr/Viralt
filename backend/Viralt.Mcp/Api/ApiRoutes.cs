@@ -73,6 +73,11 @@ public static partial class ApiRoutes
     public const string TEAM_MEMBER_PERMISSIONS = "api/Team/member/{memberUserId}/permissions";
     public const string TEAM_LEAVE = "api/Team/leave/{ownerUserId}";
 
+    // Billing (feature 017)
+    public const string BILLING_PLANS = "api/Billing/plans";
+    public const string BILLING_SUBSCRIPTION = "api/Billing/subscription";
+    public const string BILLING_ORDERS = "api/Billing/orders";
+
     /// <summary>Fills the placeholders of <paramref name="template"/> in order (invariant numbers).</summary>
     public static string Format(string template, params object[] values)
     {

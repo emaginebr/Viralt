@@ -212,7 +212,10 @@ describe('background on the public page and in the preview', () => {
   });
 
   it('with a background, header, footer and sections sit on solid surfaces', async () => {
-    await renderPublicPage(publicCampaign({ bgImage: BG_KEY, bgImageUrl: BG_URL, bgImageMode: 2, bgOverlay: 0 }));
+    // Feature 017: the footer ("Feito com Viralt") only exists on plans that show the badge.
+    await renderPublicPage(publicCampaign({
+      bgImage: BG_KEY, bgImageUrl: BG_URL, bgImageMode: 2, bgOverlay: 0, showViraltBadge: true,
+    }));
     expect(layers().image).toHaveClass('bg-repeat');
     expect(layers().overlay).toBeNull();
     expect(screen.getByRole('banner')).toHaveClass('bg-surface', 'border-b');

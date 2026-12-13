@@ -1,7 +1,7 @@
 /** Team Types — team of the organizer and invites (feature 016, contracts/api-team.md, `api/Team`, `api/TeamInvite`) */
 
-/** Default `Teams:MaxMembers` (used until `GET api/Team` answers; the API sends `maxMembers`). */
-export const TEAM_DEFAULT_MAX_MEMBERS = 20;
+import type { PlanKey } from './billing';
+
 /** Link invite: allowed validity in days (default 7). */
 export const TEAM_LINK_MIN_DAYS = 1;
 export const TEAM_LINK_MAX_DAYS = 30;
@@ -15,7 +15,7 @@ export type TeamErrorCode =
   | 'INVALID_EMAIL'
   | 'CANNOT_INVITE_SELF'
   | 'ALREADY_MEMBER'
-  | 'TEAM_FULL'
+  | 'PLAN_LIMIT_REACHED'
   | 'TEAM_INVITE_LIMIT'
   | 'INVITE_NOT_FOUND'
   | 'MEMBER_NOT_FOUND'
@@ -71,9 +71,11 @@ export interface TeamInfo {
   members: TeamMember[];
   invites: TeamInvite[];
   brands: TeamBrand[];
-  /** `Teams:MaxMembers`. */
-  maxMembers: number;
+  /** Feature 017: null = unlimited (paid plans). */
+  maxMembers: number | null;
   count: number;
+  /** Feature 017: false on Free (empty state; existing members are suspended). Absent = true. */
+  teamIncluded?: boolean;
 }
 
 /** A team the signed-in user is a member of (`GET api/Team/memberships`). */
@@ -82,6 +84,10 @@ export interface Membership {
   ownerName: string;
   joinedAt: string;
   writeBrandIds: number[];
+  /** Feature 017: effective plan of the owner (absent on older answers). */
+  ownerPlan?: PlanKey | null;
+  /** Feature 017: the owner's plan has no team, so the member has no access for now. */
+  suspended?: boolean;
 }
 
 /** Anonymous preview of an invite (`GET api/TeamInvite/{token}`). */

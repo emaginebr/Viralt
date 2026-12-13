@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Moq;
 using Viralt.API.Controllers;
+using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Billing;
 using Viralt.DTO.MailerSend;
 using Viralt.DTO.Settings;
 using Viralt.Infra.AppServices;
@@ -33,6 +35,17 @@ public sealed class TeamFixture
 
     public FixedTimeProvider Clock { get; } = new(Start);
     public TeamSettings Settings { get; } = new();
+
+    /// <summary>
+    /// Feature 017 — effective plan per user; users not in the map get <see cref="DefaultPlan"/>
+    /// (Business: team allowed, so the feature 016 tests keep their intent).
+    /// </summary>
+    public Dictionary<long, PlanDefinition> Plans { get; } = new();
+    public PlanDefinition DefaultPlan { get; set; } = PlanCatalog.Business;
+    public PlanDefinition PlanOf(long userId) => Plans.TryGetValue(userId, out var plan) ? plan : DefaultPlan;
+    public IPlanService PlanService => TestPlans.ServiceMock(PlanOf).Object;
+    public IPlanLimitService PlanLimits => new PlanLimitService(PlanService,
+        new Mock<ICampaignRepository<Campaign>>().Object, BrandRepository.Object, MemberRepository.Object);
     public Dictionary<long, User> Users { get; } = new();
     public List<TeamInvite> Invites { get; } = new();
     public List<TeamMember> Members { get; } = new();
@@ -194,12 +207,12 @@ public sealed class TeamFixture
 
     public TeamInviteService InviteService(string frontendBaseUrl = BaseUrl) => new(
         InviteRepository.Object, MemberRepository.Object, UserRepository.Object, Notifications(),
-        new InviteEmailInputValidator(), new InviteLinkInputValidator(Options.Create(Settings)),
+        new InviteEmailInputValidator(), new InviteLinkInputValidator(Options.Create(Settings)), PlanLimits,
         Options.Create(Settings), Options.Create(new FrontendSetting { BaseUrl = frontendBaseUrl }), Clock, InviteLog);
 
     public TeamService TeamService() => new(
         MemberRepository.Object, PermissionRepository.Object, InviteRepository.Object, BrandRepository.Object,
-        Images.Object, Options.Create(Settings), Clock);
+        Images.Object, PlanService, Clock);
 
     public static T WithUser<T>(T controller, long userId) where T : ControllerBase
     {

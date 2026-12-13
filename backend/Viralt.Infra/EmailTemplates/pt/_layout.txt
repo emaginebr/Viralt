@@ -2,5 +2,5 @@
 
 --
 {{reason}}
-Viralt: campanhas virais com sorteios, concursos e tarefas.
-{{siteUrl}}
+{{#showViraltBadge}}Viralt: campanhas virais com sorteios, concursos e tarefas.
+{{siteUrl}}{{/showViraltBadge}}

@@ -105,7 +105,7 @@ public sealed class EmailFixture : IDisposable
         Controller = new PublicController(
             new ClientService(Clients, Campaigns),
             new CampaignService(Campaigns, new BrandRepository(Context), Entries, new UserRepository(Context), new Mock<IImageAppService>().Object,
-                new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator()),
+                new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator(), TestPlans.Unlimited()),
             new ReferralService(Referrals, Clients),
             Completion,
             new Mock<ICampaignViewRepository<CampaignView>>().Object,

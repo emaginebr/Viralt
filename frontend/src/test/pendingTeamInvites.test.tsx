@@ -167,9 +167,9 @@ describe('PendingTeamInvites', () => {
     },
   );
 
-  it('TEAM_FULL keeps the invite (a seat may open)', async () => {
+  it('PLAN_LIMIT_REACHED keeps the invite (it works once the owner upgrades)', async () => {
     const user = userEvent.setup();
-    serviceMock.acceptPendingInvite.mockRejectedValue(new ApiError(409, 'x', null, 'TEAM_FULL'));
+    serviceMock.acceptPendingInvite.mockRejectedValue(new ApiError(403, 'x', null, 'PLAN_LIMIT_REACHED'));
     renderNotice();
     await user.click(await screen.findByRole('button', { name: 'invite.pending.accept' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());

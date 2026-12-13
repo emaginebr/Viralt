@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faEnvelope, faLink } from '@fortawesome/free-solid-svg-icons';
-import { Alert, Button, PageContainer, PageHeader, Skeleton, cn } from '../../Components/ui';
+import { faEnvelope, faLink, faUserGroup } from '@fortawesome/free-solid-svg-icons';
+import { Alert, Button, Card, CardContent, PageContainer, PageHeader, Skeleton } from '../../Components/ui';
+import { PLAN_PAGE_URL, usePlanLimitToast } from '../../Components/PlanLimitNotice';
 import { useTeam } from '../../hooks/useTeam';
 import type { TeamInvite } from '../../types/team';
 import MembersSection from './MembersSection';
@@ -22,13 +24,18 @@ const isDesktop = (): boolean =>
  * `/team` (feature 016, docs/design/teams.md §2): the organizer's team — members with the brand
  * write matrix, invites (e-mail and link) and the teams the organizer is a member of. The team and
  * the memberships load in parallel; a failure of one does not hide the other.
+ *
+ * Feature 017 (docs/design/pricing.md §5.3): the team depends on the plan, there is no member limit.
+ * Without team in the plan (`teamIncluded = false`) the invites disappear: no members → empty state
+ * with "Ver planos"; members kept from a paid plan → warning (they stay listed and can be removed).
  */
 const TeamPage = () => {
   const { t } = useTranslation();
   const {
-    members, invites, brands, maxMembers, count, memberships,
+    members, invites, brands, teamIncluded, memberships,
     loadTeam, loadMemberships,
   } = useTeam();
+  const showPlanLimitToast = usePlanLimitToast();
 
   const [teamState, setTeamState] = useState<LoadState>('loading');
   const [membershipsFailed, setMembershipsFailed] = useState(false);
@@ -65,7 +72,8 @@ const TeamPage = () => {
   }, [t]);
 
   const ready = teamState === 'ready';
-  const limitReached = ready && count >= maxMembers;
+  const planBlocksTeam = ready && !teamIncluded;
+  const memberCount = members.length;
   const pendingEmails = invites
     .filter((invite) => invite.kind === 'email' && invite.status === 'pending' && invite.email)
     .map((invite) => (invite.email ?? '').toLowerCase());
@@ -76,30 +84,30 @@ const TeamPage = () => {
     }, 0);
   };
 
+  /** 403 PLAN_LIMIT_REACHED (limit: team) while a modal was open: toast + reload (plan changed). */
+  const handlePlanLimit = (error: unknown): void => {
+    showPlanLimitToast(error);
+    void reloadTeam();
+  };
+
   const inviteButtons = (fullWidthMobile: boolean) => {
-    // At the limit the buttons stay focusable (aria-disabled) and point to the explanation.
-    const limitProps = {
-      'aria-disabled': limitReached || undefined,
-      'aria-describedby': limitReached ? 'team-limit-note' : undefined,
-    };
-    const classes = cn(fullWidthMobile && 'w-full sm:w-auto', limitReached && 'cursor-not-allowed opacity-50');
+    if (planBlocksTeam) return null;
+    const classes = fullWidthMobile ? 'w-full sm:w-auto' : undefined;
     return (
       <>
         <Button
           variant="primary"
           leftIcon={<FontAwesomeIcon icon={faEnvelope} aria-hidden="true" />}
-          {...limitProps}
           className={classes}
-          onClick={() => { if (!limitReached) setEmailOpen(true); }}
+          onClick={() => { setEmailOpen(true); }}
         >
           {t('team.inviteEmail.open')}
         </Button>
         <Button
           variant="outline"
           leftIcon={<FontAwesomeIcon icon={faLink} aria-hidden="true" />}
-          {...limitProps}
           className={classes}
-          onClick={() => { if (!limitReached) setLinkOpen(true); }}
+          onClick={() => { setLinkOpen(true); }}
         >
           {t('team.inviteLink.open')}
         </Button>
@@ -109,18 +117,18 @@ const TeamPage = () => {
 
   const usage = !ready ? (
     teamState === 'loading' ? <Skeleton className="h-6 w-28" /> : null
-  ) : (
-    <p id="team-usage" className="flex items-center gap-2 text-sm text-muted-foreground">
+  ) : planBlocksTeam ? null : (
+    <p id="team-usage" className="text-sm text-muted-foreground">
       <span className="tabular-nums">
-        <span className="font-semibold text-foreground">{count}</span>/{maxMembers} {t('team.usageMembers')}
-      </span>
-      <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-        <span
-          className={cn('block h-full rounded-full', limitReached ? 'bg-warning' : 'bg-secondary')}
-          style={{ width: `${Math.min(100, maxMembers > 0 ? (count / maxMembers) * 100 : 0)}%` }}
-        />
+        {t('team.usageCount', { count: memberCount })}
       </span>
     </p>
+  );
+
+  const seePlans = (
+    <Button asChild size="sm" variant="primary">
+      <Link to={PLAN_PAGE_URL}>{t('planLimit.seePlans')}</Link>
+    </Button>
   );
 
   return (
@@ -136,23 +144,42 @@ const TeamPage = () => {
         }
       />
 
-      {limitReached && (
-        <Alert id="team-limit-note" variant="warning" title={t('team.limitTitle', { max: maxMembers })}>
-          {t('team.limitText')}
-        </Alert>
+      {planBlocksTeam && memberCount === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <FontAwesomeIcon icon={faUserGroup} className="text-xl" aria-hidden="true" />
+            </span>
+            <h2 className="font-display text-xl font-semibold">{t('team.plan.emptyTitle')}</h2>
+            <p className="max-w-md text-sm text-muted-foreground">{t('team.plan.emptyText')}</p>
+            <Button asChild variant="primary">
+              <Link to={PLAN_PAGE_URL}>{t('planLimit.seePlans')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {planBlocksTeam && (
+            <Alert id="team-plan-note" variant="warning" title={t('team.plan.suspendedTitle', { count: memberCount })} action={seePlans}>
+              {t('team.plan.suspendedText')}
+            </Alert>
+          )}
+
+          <MembersSection
+            members={members}
+            brands={brands}
+            loading={teamState === 'loading'}
+            failed={teamState === 'failed'}
+            onRetry={() => { void reloadTeam(); }}
+            onReload={() => { void reloadTeam(); }}
+            inviteActions={inviteButtons(false)}
+          />
+
+          {!planBlocksTeam && (
+            <InvitesSection invites={invites} ready={ready} onReload={() => { void reloadTeam(); }} />
+          )}
+        </>
       )}
-
-      <MembersSection
-        members={members}
-        brands={brands}
-        loading={teamState === 'loading'}
-        failed={teamState === 'failed'}
-        onRetry={() => { void reloadTeam(); }}
-        onReload={() => { void reloadTeam(); }}
-        inviteActions={inviteButtons(false)}
-      />
-
-      <InvitesSection invites={invites} ready={ready} onReload={() => { void reloadTeam(); }} />
 
       <MembershipsSection
         memberships={memberships}
@@ -166,7 +193,10 @@ const TeamPage = () => {
         pendingEmails={pendingEmails}
         onClose={() => { setEmailOpen(false); }}
         onSent={focusInvite}
-        onTeamFull={() => { void reloadTeam(); }}
+        onPlanLimit={(error) => {
+          setEmailOpen(false);
+          handlePlanLimit(error);
+        }}
       />
       <InviteLinkModal
         open={linkOpen}
@@ -174,7 +204,10 @@ const TeamPage = () => {
           setLinkOpen(false);
           if (created) void reloadTeam();
         }}
-        onTeamFull={() => { void reloadTeam(); }}
+        onPlanLimit={(error) => {
+          setLinkOpen(false);
+          handlePlanLimit(error);
+        }}
       />
     </PageContainer>
   );

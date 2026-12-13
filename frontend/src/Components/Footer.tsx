@@ -78,6 +78,8 @@ const Footer = () => {
             <li><Link to="/" className={linkClasses}>{t('layout.nav.home')}</Link></li>
             <li><Link to="/campaigns" className={linkClasses}>{t('layout.nav.myCampaigns')}</Link></li>
             <li><Link to="/campaigns/new" className={linkClasses}>{t('layout.nav.newCampaign')}</Link></li>
+            {/* Feature 017 (docs/design/pricing.md §2.6): pricing table of the home. */}
+            <li><Link to="/#planos" className={linkClasses}>{t('layout.nav.plans')}</Link></li>
           </ul>
         </nav>
 

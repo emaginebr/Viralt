@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleExclamation, faKey, faPlus } from '@fortawesome/free-solid-svg-icons';
-import { Badge, Button, PageContainer, PageHeader, Skeleton, useConfirm } from '../../Components/ui';
+import { Alert, Badge, Button, PageContainer, PageHeader, Skeleton, useConfirm } from '../../Components/ui';
 import { ApiError } from '../../Services/apiHelpers';
 import { useAccessToken } from '../../hooks/useAccessToken';
+import { useOptionalBilling } from '../../hooks/useBilling';
+import { PLAN_PAGE_URL } from '../../Components/PlanLimitNotice';
 import type { AccessTokenInfo } from '../../types/accessToken';
 import TokenList, { tokenNameId } from './TokenList';
 import CreateTokenModal from './CreateTokenModal';
@@ -35,8 +38,14 @@ const AccessTokenPage = () => {
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const pageRef = useRef<HTMLDivElement>(null);
 
+  // Feature 017 (docs/design/pricing.md §5.4): without MCP in the plan the tokens stay listed, but
+  // creating one is disabled. Unknown plan (subscription not loaded) = no notice; the API decides.
+  const billing = useOptionalBilling();
+  const [mcpRefused, setMcpRefused] = useState<boolean>(false);
+  const mcpMissing = mcpRefused || (billing?.subscription ? !billing.subscription.limits.mcp : false);
+
   const limitReached = loaded && activeCount >= maxActive;
-  const createDisabled = !loaded || limitReached;
+  const createDisabled = !loaded || limitReached || mcpMissing;
   const createDisabledRef = useRef<boolean>(createDisabled);
   createDisabledRef.current = createDisabled;
 
@@ -140,7 +149,7 @@ const AccessTokenPage = () => {
                 className="w-full sm:w-auto"
                 leftIcon={<FontAwesomeIcon icon={faPlus} aria-hidden="true" />}
                 disabled={createDisabled}
-                aria-describedby={limitReached ? 'tokens-limit' : undefined}
+                aria-describedby={mcpMissing ? 'tokens-plan-note' : limitReached ? 'tokens-limit' : undefined}
                 onClick={() => { setModalOpen(true); }}
               >
                 {t('access_tokens.create')}
@@ -149,15 +158,31 @@ const AccessTokenPage = () => {
           }
         />
 
+        {mcpMissing && (
+          <Alert
+            id="tokens-plan-note"
+            variant="info"
+            title={t('access_tokens.plan.title')}
+            action={(
+              <Button asChild size="sm" variant="primary">
+                <Link to={PLAN_PAGE_URL}>{t('planLimit.seePlans')}</Link>
+              </Button>
+            )}
+          >
+            {t('access_tokens.plan.body')}
+          </Alert>
+        )}
+
         <TokenList
           tokens={tokens}
           loading={!loaded && !listFailed}
           loadFailed={listFailed}
-          limitReached={limitReached}
+          limitReached={limitReached && !mcpMissing}
           maxActive={maxActive}
           onRetry={() => { void reloadTokens(); }}
           onRevoke={(token) => { void handleRevoke(token); }}
           onCreate={() => { setModalOpen(true); }}
+          createDisabled={mcpMissing}
         />
 
         <McpHowTo
@@ -173,6 +198,10 @@ const AccessTokenPage = () => {
         onClose={handleModalClose}
         mcpUrl={mcpUrl}
         onLimitReached={() => { void reloadTokens(); }}
+        onPlanLimit={() => {
+          setMcpRefused(true);
+          if (billing) void billing.loadSubscription();
+        }}
         onCloseAutoFocus={handleCloseAutoFocus}
       />
     </div>

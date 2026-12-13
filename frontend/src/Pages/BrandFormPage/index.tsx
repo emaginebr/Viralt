@@ -29,6 +29,7 @@ import BrandProfilesField from './BrandProfilesField';
 import BrandLinksField from './BrandLinksField';
 import BrandReadOnlyView from './BrandReadOnlyView';
 import ReadOnlyNotice from '../../Components/ReadOnlyNotice';
+import { PlanLimitNotice, usePlanLimitToast } from '../../Components/PlanLimitNotice';
 import TeamOwnerBadge from '../../Components/TeamOwnerBadge';
 import { useCurrentUserId } from '../../hooks/useCurrentUserId';
 import { accessOf, isOwnItem, isTeamItem } from '../../types/access';
@@ -86,6 +87,7 @@ const BrandFormPage = () => {
   } = useBrand();
 
   const userId = useCurrentUserId();
+  const showPlanLimitToast = usePlanLimitToast();
   const routeBrandId = brandIdParam ? Number(brandIdParam) : null;
   /** Brand created on this page from the builder: later saves are updates. */
   const [createdId, setCreatedId] = useState<number | null>(null);
@@ -311,6 +313,11 @@ const BrandFormPage = () => {
 
   const handleServerError = async (err: unknown): Promise<void> => {
     const code = brandErrorCode(err);
+    // Feature 017: brand limit of the plan → toast with "Ver planos" + refresh count/max.
+    if (showPlanLimitToast(err)) {
+      loadBrands().catch(() => { /* keeps the current count */ });
+      return;
+    }
     if (code === 'EMAIL_NOT_CONFIRMED') {
       setEmailRefused(true);
       await loadProfile();
@@ -497,14 +504,14 @@ const BrandFormPage = () => {
   }
 
   // `/brands/new` at the limit: no form, the reason and the way back.
-  if (isNew && createdId === null && listLoaded && !listFailed && count >= max) {
+  // Feature 017: `max` is the plan limit (null = unlimited).
+  if (isNew && createdId === null && listLoaded && !listFailed && max !== null && count >= max) {
     return (
       <PageContainer>
-        <div className="mx-auto w-full max-w-3xl">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
           <PageHeader breadcrumb={breadcrumb} title={pageTitle} />
-          <Alert variant="warning" title={t('brands.limit.title', { max })} action={backButton}>
-            {t('brands.limit.text')}
-          </Alert>
+          <PlanLimitNotice limit="brands" max={max} />
+          <div>{backButton}</div>
         </div>
       </PageContainer>
     );

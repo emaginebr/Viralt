@@ -31,6 +31,10 @@ public static class EmailTemplateSamples
     /// <summary>Feature 016: invite link of the team (token <c>vrt_inv_…</c>).</summary>
     public const string TEAM_INVITE_LINK = SITE_URL + "/invite/vrt_inv_Qm4tR8xK2pL7vB1nC9zW3sD6fG0hJ5aYuE1iO3qP9tS";
     public const string TEAM_INVITE_EXPIRES_AT = "18/12/2026 às 14:32 (horário de Brasília)";
+    /// <summary>Feature 017: "Plano e pagamentos" page linked by the payment e-mails.</summary>
+    public const string PLAN_URL = SITE_URL + "/account/plan";
+    public const string PLAN_NAME = "Business";
+    public const string PLAN_AMOUNT = "R$ 99,90";
 
     private static readonly IReadOnlyDictionary<string, string> TOKEN_EXPIRES_AT = new Dictionary<string, string>
     {
@@ -49,12 +53,13 @@ public static class EmailTemplateSamples
     /// <summary>
     /// Fields of <paramref name="templateId"/> in <paramref name="language"/>. With
     /// <paramref name="alternative"/>: the optional parts empty (welcome without the confirmation
-    /// block, invite without the inviter's name). Unknown id → empty dictionary.
+    /// block, invite without the inviter's name, participant e-mails without the "Viralt" line of the
+    /// paid plans). Unknown id → empty dictionary.
     /// </summary>
     public static IReadOnlyDictionary<string, string> GetFields(string templateId, string language, bool alternative = false)
     {
         var bodyText = WELCOME_TEXT.TryGetValue((language ?? "pt").Trim().ToLowerInvariant(), out var text) ? text : WELCOME_TEXT["pt"];
-        return templateId switch
+        Dictionary<string, string> fields = templateId switch
         {
             EmailTemplateIds.ACCOUNT_WELCOME or EmailTemplateIds.ACCOUNT_CONFIRM_EMAIL => new Dictionary<string, string>
             {
@@ -121,7 +126,55 @@ public static class EmailTemplateSamples
                 ["inviteLink"] = TEAM_INVITE_LINK,
                 ["expiresAt"] = TEAM_INVITE_EXPIRES_AT
             },
+            EmailTemplateIds.PAYMENT_CONFIRMED => new Dictionary<string, string>
+            {
+                ["name"] = alternative ? string.Empty : ORGANIZER_NAME,
+                ["planName"] = PLAN_NAME,
+                ["amount"] = alternative ? "R$ 74,92" : PLAN_AMOUNT,
+                ["paymentMethod"] = alternative ? "PIX" : "cartão de crédito",
+                ["paidAt"] = CHANGED_AT,
+                ["renewsAt"] = alternative ? string.Empty : "06/01/2027",
+                ["planUrl"] = PLAN_URL
+            },
+            EmailTemplateIds.PAYMENT_PENDING => new Dictionary<string, string>
+            {
+                ["name"] = alternative ? string.Empty : ORGANIZER_NAME,
+                ["planName"] = PLAN_NAME,
+                ["amount"] = PLAN_AMOUNT,
+                ["paymentMethod"] = alternative ? "boleto" : "PIX",
+                ["dueDate"] = alternative ? string.Empty : "06/01/2027",
+                ["payUrl"] = PLAN_URL
+            },
+            EmailTemplateIds.PAYMENT_OVERDUE => new Dictionary<string, string>
+            {
+                ["name"] = alternative ? string.Empty : ORGANIZER_NAME,
+                ["planName"] = PLAN_NAME,
+                ["amount"] = PLAN_AMOUNT,
+                ["graceUntil"] = alternative ? string.Empty : "13/01/2027",
+                ["reminder"] = alternative ? "true" : string.Empty,
+                ["payUrl"] = PLAN_URL
+            },
+            EmailTemplateIds.PLAN_DOWNGRADED => new Dictionary<string, string>
+            {
+                ["name"] = alternative ? string.Empty : ORGANIZER_NAME,
+                ["previousPlanName"] = PLAN_NAME,
+                ["planUrl"] = PLAN_URL
+            },
+            EmailTemplateIds.SUBSCRIPTION_CANCELED => new Dictionary<string, string>
+            {
+                ["name"] = alternative ? string.Empty : ORGANIZER_NAME,
+                ["planName"] = PLAN_NAME,
+                ["endsAt"] = alternative ? string.Empty : "06/01/2027",
+                ["planUrl"] = PLAN_URL
+            },
             _ => new Dictionary<string, string>()
         };
+        if (fields.Count == 0)
+            return fields;
+        // Feature 017: "Viralt" footer line of the layout. The alternative variant of a participant e-mail
+        // previews a paid plan (no badge); organizer e-mails always show it.
+        var participant = fields.ContainsKey("brandName");
+        fields["showViraltBadge"] = alternative && participant ? string.Empty : "true";
+        return fields;
     }
 }

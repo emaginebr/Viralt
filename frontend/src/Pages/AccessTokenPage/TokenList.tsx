@@ -56,10 +56,14 @@ export interface TokenListProps {
   onRetry: () => void;
   onRevoke: (token: AccessTokenInfo) => void;
   onCreate: () => void;
+  /** Feature 017: the plan has no MCP; the empty state hides "Criar primeiro token". */
+  createDisabled?: boolean;
 }
 
 /** "Seus tokens" card (design §4–§5): table ≥ md, cards < md, empty/limit/failure states. */
-const TokenList = ({ tokens, loading, loadFailed, limitReached, maxActive, onRetry, onRevoke, onCreate }: TokenListProps) => {
+const TokenList = ({
+  tokens, loading, loadFailed, limitReached, maxActive, onRetry, onRevoke, onCreate, createDisabled = false,
+}: TokenListProps) => {
   const { t, i18n } = useTranslation();
   const locale = toLocale(i18n.resolvedLanguage || i18n.language);
 
@@ -188,9 +192,11 @@ const TokenList = ({ tokens, loading, loadFailed, limitReached, maxActive, onRet
         </span>
         <h3 className="font-display text-lg font-semibold">{t('access_tokens.empty.title')}</h3>
         <p className="max-w-md text-sm text-muted-foreground">{t('access_tokens.empty.body')}</p>
-        <Button variant="primary" onClick={onCreate}>
-          {t('access_tokens.create_first')}
-        </Button>
+        {!createDisabled && (
+          <Button variant="primary" onClick={onCreate}>
+            {t('access_tokens.create_first')}
+          </Button>
+        )}
       </div>
     );
   } else {

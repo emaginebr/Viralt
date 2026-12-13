@@ -12,7 +12,8 @@ import type {
 } from '../types/brand';
 import { BRAND_DEFAULT_MAX } from '../types/brand';
 import { toAccessInfo, toOwnerInfo } from '../types/access';
-import { ApiError, getApiUrl, getHeaders, handleUnauthorized, panelError } from './apiHelpers';
+import type { PlanLimitInfo } from '../types/billing';
+import { ApiError, getApiUrl, getHeaders, handleUnauthorized, panelError, toPlanLimitInfo } from './apiHelpers';
 
 const API_BASE = `${getApiUrl()}/api/Brand`;
 
@@ -33,8 +34,9 @@ export class BrandApiError extends ApiError {
     erros: string[] | null = null,
     code: string | null = null,
     campaigns: BrandCampaignRef[] = [],
+    planLimit: PlanLimitInfo | null = null,
   ) {
-    super(status, message, erros, code);
+    super(status, message, erros, code, null, null, planLimit);
     this.name = 'BrandApiError';
     this.campaigns = campaigns;
   }
@@ -78,6 +80,7 @@ const readBrandError = async (response: Response): Promise<BrandApiError> => {
           erros,
           code,
           toCampaignRefs(body.campaigns),
+          toPlanLimitInfo(body as unknown as Record<string, unknown>),
         );
       }
     } catch {
@@ -123,7 +126,8 @@ interface BrandListBody {
   erros?: string[] | null;
   brands?: BrandBody[] | null;
   count?: number;
-  max?: number;
+  /** Feature 017: plan limit; null = unlimited. */
+  max?: number | null;
 }
 
 interface BrandGetBody {
@@ -195,7 +199,7 @@ class BrandService {
       erros: body?.erros ?? null,
       brands,
       count: typeof body?.count === 'number' ? body.count : brands.length,
-      max: body?.max || BRAND_DEFAULT_MAX,
+      max: typeof body?.max === 'number' && body.max >= 0 ? body.max : BRAND_DEFAULT_MAX,
     };
   }
 

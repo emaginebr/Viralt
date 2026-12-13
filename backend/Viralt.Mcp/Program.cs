@@ -85,8 +85,11 @@ public static class McpServerVersion
         "deleting brands and managing the team are for the owner only (403 ACCESS_OWNER_REQUIRED). Campaigns created in a team brand belong to " +
         "the brand owner. The team of the account is managed with team_get, team_invite_email, team_invite_link_create, team_member_set_permissions. " +
         "Every campaign belongs to one brand of the account (name, logo, website, contact e-mail and social profiles shown on the page): " +
-        "get the brandId with brand_list or create a brand with brand_create before campaign_create. The account has a brand limit (brand_list returns count and max; " +
-        "BRAND_LIMIT_REACHED when full); campaigns are unlimited. Tasks that point to the company's profiles use the brand profile (useBrandProfile) and " +
+        "get the brandId with brand_list or create a brand with brand_create before campaign_create. " +
+        "The plan of the account owner sets the limits (billing_plans_list shows the plans): campaigns and brands per account (brand_list returns count and max, " +
+        "null = unlimited), team (not on the free plan), MCP (Business and Enterprise only) and the Instagram actions above \"visit profile\" (follow, like, " +
+        "comment, tag friends, share, publish; not on the free plan; entry_types_catalog marks them requiresPaidPlan). Above a limit the API answers " +
+        "403 PLAN_LIMIT_REACHED with limit, current, max and requiredPlan: tell the user to upgrade the plan in the Viralt panel. Tasks that point to the company's profiles use the brand profile (useBrandProfile) and " +
         "content links must belong to the brand. " +
         "Never guess ids: get brandId, campaignId, entryId, prizeId, fieldId, clientId, clientEntryId, submissionId and winnerId from the list/get tools " +
         "(brand_list, campaigns_list, campaign_get, entries_list, prizes_list, participants_list, entry_submissions_list, gallery_submissions_list, winners_list). " +

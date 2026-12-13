@@ -5,6 +5,7 @@ using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Storage;
 using Viralt.Infra.Interfaces.AppServices;
@@ -71,6 +72,17 @@ public sealed class AccessMatrixWorld
         [CampaignB] = (Owner, BrandB, false),
         [ForeignCampaign] = (OtherOwner, ForeignBrand, false)
     };
+
+    /// <summary>
+    /// Feature 017 — effective plan per user (missing → <see cref="DefaultPlan"/>, Business: team, MCP and
+    /// unlimited campaigns, so the feature 016 matrix keeps its intent).
+    /// </summary>
+    public Dictionary<long, PlanDefinition> Plans { get; } = new();
+    public PlanDefinition DefaultPlan { get; set; } = PlanCatalog.Business;
+    public PlanDefinition PlanOf(long userId) => Plans.TryGetValue(userId, out var plan) ? plan : DefaultPlan;
+    public IPlanService PlanService() => TestPlans.ServiceMock(PlanOf).Object;
+    public IPlanLimitService PlanLimits() =>
+        new PlanLimitService(PlanService(), CampaignRepository.Object, BrandRepository.Object, MemberRepository.Object);
 
     /// <summary>Creator recorded on the stored campaigns (audit, never changed by an update).</summary>
     public long? StoredCreatedBy { get; set; } = Owner;
@@ -227,13 +239,13 @@ public sealed class AccessMatrixWorld
     // ---------- services (a new AccessService per call = per request) ----------
 
     public AccessService Access() => new(BrandRepository.Object, CampaignRepository.Object, MemberRepository.Object,
-        PermissionRepository.Object, UserRepository.Object, _cache);
+        PermissionRepository.Object, UserRepository.Object, _cache, PlanService());
 
     public CampaignService CampaignService() => new(CampaignRepository.Object, BrandRepository.Object, EntryRepository.Object,
-        UserRepository.Object, Images.Object, ImageCleanup.Object, new CampaignValidator(), Access());
+        UserRepository.Object, Images.Object, ImageCleanup.Object, new CampaignValidator(), PlanLimits(), Access());
 
     public CampaignEntryService CampaignEntryService() => new(EntryRepository.Object, CampaignRepository.Object,
-        new InlineValidator<CampaignEntryDefinitionInfo>(), BrandRepository.Object, Access());
+        new InlineValidator<CampaignEntryDefinitionInfo>(), PlanLimits(), BrandRepository.Object, Access());
 
     public PrizeService PrizeService() => new(PrizeRepository.Object, CampaignRepository.Object, Images.Object, ImageCleanup.Object, Access());
 
@@ -257,5 +269,5 @@ public sealed class AccessMatrixWorld
         EntryRepository.Object, null, Access());
 
     public BrandService BrandService() => new(BrandRepository.Object, BrandProfileRepository.Object, UserRepository.Object,
-        Images.Object, ImageCleanup.Object, new BrandValidator(), null, null, Access(), PermissionRepository.Object);
+        Images.Object, ImageCleanup.Object, new BrandValidator(), PlanLimits(), null, Access(), PermissionRepository.Object);
 }

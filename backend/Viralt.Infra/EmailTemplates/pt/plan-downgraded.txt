@@ -1,0 +1,8 @@
+Sua conta voltou para o plano Gratuito
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} O período pago do plano {{previousPlanName}} terminou e a sua conta voltou para o plano Gratuito. Nada foi apagado: campanhas, marcas e configurações continuam guardadas, e os limites do Gratuito valem para novas ações.
+
+Veja os planos em:
+{{planUrl}}
+
+Quer os recursos de volta? Assine um plano a qualquer momento pela página do seu plano.

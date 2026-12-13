@@ -275,6 +275,9 @@ jobs:
       # Obrigatórios: KUBECONFIG, GHCR_PULL_*, VIRALT_CONNECTION_STRING e VIRALT_JWT_SECRET (a API
       # não sobe sem Jwt__Secret de pelo menos 32 bytes). MailerSend e S3 falham só no primeiro uso
       # (e-mail e upload), por isso a falta deles gera aviso, não erro. BazzucaMedia é opcional.
+      # Pagamento (feature 017, skill pagamento-asaas): VIRALT_PAYMENT_* opcionais (sem a chave, o
+      # pagamento fica desligado); se existir, a chave pode ser de produção ($aact_prod_) ou do
+      # Sandbox ($aact_hmlg_, cobranças de teste) e define Asaas__Environment; o token do webhook é obrigatório e a chave de cifragem precisa ser base64 de 32 bytes.
       - name: Validar secrets
         env:
           KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
@@ -285,6 +288,9 @@ jobs:
           VIRALT_MAILERSEND_API_TOKEN: ${{ secrets.VIRALT_MAILERSEND_API_TOKEN }}
           VIRALT_S3_ACCESS_KEY: ${{ secrets.VIRALT_S3_ACCESS_KEY }}
           VIRALT_S3_SECRET_KEY: ${{ secrets.VIRALT_S3_SECRET_KEY }}
+          VIRALT_PAYMENT_API_KEY: ${{ secrets.VIRALT_PAYMENT_API_KEY }}
+          VIRALT_PAYMENT_WEBHOOK_TOKEN: ${{ secrets.VIRALT_PAYMENT_WEBHOOK_TOKEN }}
+          VIRALT_SECRET_ENCRYPTION_KEY: ${{ secrets.VIRALT_SECRET_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
           missing=0
@@ -316,6 +322,31 @@ jobs:
               echo "::warning::Secret $name não definido: a funcionalidade correspondente (e-mail ou upload) vai falhar no primeiro uso."
             fi
           done
+          # Pagamento. Aspas simples no prefixo por causa do `$`; mensagens só com o nome do secret.
+          if [[ -n "${VIRALT_PAYMENT_API_KEY:-}" ]]; then
+            if [[ "$VIRALT_PAYMENT_API_KEY" == '$aact_hmlg_'* ]]; then
+              echo "::warning::Secret VIRALT_PAYMENT_API_KEY é uma chave do Sandbox: as cobranças em produção são de teste (nenhum valor real é recebido)."
+            elif [[ "$VIRALT_PAYMENT_API_KEY" != '$aact_prod_'* ]]; then
+              echo "::error::Secret VIRALT_PAYMENT_API_KEY não é uma chave do provedor de pagamento (produção ou Sandbox)."
+              missing=1
+            fi
+            if [[ -z "${VIRALT_PAYMENT_WEBHOOK_TOKEN:-}" ]]; then
+              echo "::error::Secret VIRALT_PAYMENT_WEBHOOK_TOKEN é obrigatório quando VIRALT_PAYMENT_API_KEY está definido."
+              missing=1
+            fi
+            if [[ -z "${VIRALT_SECRET_ENCRYPTION_KEY:-}" ]]; then
+              echo "::warning::Secret VIRALT_SECRET_ENCRYPTION_KEY não definido: salvar cartão para a renovação fica indisponível."
+            fi
+          else
+            echo "::warning::Secret VIRALT_PAYMENT_API_KEY não definido: pagamento desligado (só o plano gratuito)."
+          fi
+          if [[ -n "${VIRALT_SECRET_ENCRYPTION_KEY:-}" ]]; then
+            key_bytes="$(printf '%s' "$VIRALT_SECRET_ENCRYPTION_KEY" | base64 -d 2>/dev/null | wc -c || true)"
+            if [[ "${key_bytes:-0}" -ne 32 ]]; then
+              echo "::error::Secret VIRALT_SECRET_ENCRYPTION_KEY precisa ser base64 de 32 bytes (openssl rand -base64 32)."
+              missing=1
+            fi
+          fi
           exit "$missing"
 
       - name: Kubeconfig
@@ -341,6 +372,9 @@ jobs:
           VIRALT_S3_ACCESS_KEY: ${{ secrets.VIRALT_S3_ACCESS_KEY }}
           VIRALT_S3_SECRET_KEY: ${{ secrets.VIRALT_S3_SECRET_KEY }}
           VIRALT_BAZZUCAMEDIA_API_KEY: ${{ secrets.VIRALT_BAZZUCAMEDIA_API_KEY }}
+          VIRALT_PAYMENT_API_KEY: ${{ secrets.VIRALT_PAYMENT_API_KEY }}
+          VIRALT_PAYMENT_WEBHOOK_TOKEN: ${{ secrets.VIRALT_PAYMENT_WEBHOOK_TOKEN }}
+          VIRALT_SECRET_ENCRYPTION_KEY: ${{ secrets.VIRALT_SECRET_ENCRYPTION_KEY }}
           GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER || vars.GHCR_PULL_USER }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
@@ -349,13 +383,24 @@ jobs:
           tmp="$RUNNER_TEMP/app-secrets"
           mkdir -p "$tmp"
           args=()
+          # Ambiente do provedor de pagamento derivado da chave (produção ou Sandbox).
+          if [[ -n "${VIRALT_PAYMENT_API_KEY:-}" ]]; then
+            if [[ "$VIRALT_PAYMENT_API_KEY" == '$aact_hmlg_'* ]]; then
+              args+=("--from-literal=Asaas__Environment=Sandbox")
+            else
+              args+=("--from-literal=Asaas__Environment=Production")
+            fi
+          fi
           for pair in \
             ConnectionStrings__ViraltContext:VIRALT_CONNECTION_STRING \
             Jwt__Secret:VIRALT_JWT_SECRET \
             MailerSend__ApiToken:VIRALT_MAILERSEND_API_TOKEN \
             S3__AccessKey:VIRALT_S3_ACCESS_KEY \
             S3__SecretKey:VIRALT_S3_SECRET_KEY \
-            BazzucaMedia__ApiKey:VIRALT_BAZZUCAMEDIA_API_KEY; do
+            BazzucaMedia__ApiKey:VIRALT_BAZZUCAMEDIA_API_KEY \
+            Asaas__ApiKey:VIRALT_PAYMENT_API_KEY \
+            Asaas__WebhookToken:VIRALT_PAYMENT_WEBHOOK_TOKEN \
+            Security__SecretEncryptionKey:VIRALT_SECRET_ENCRYPTION_KEY; do
             key="${pair%%:*}"
             var="${pair#*:}"
             [[ -n "${!var:-}" ]] || continue

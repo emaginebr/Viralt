@@ -1,0 +1,8 @@
+{{#reminder}}Lembrete: {{/reminder}}pagamento em atraso
+
+{{#name}}Olá, {{name}}!{{/name}}{{^name}}Olá!{{/name}} Não identificamos o pagamento da renovação do plano {{planName}} ({{amount}}).{{#graceUntil}} Os recursos do plano continuam liberados até {{graceUntil}}.{{/graceUntil}} Depois disso, a conta volta para o plano Gratuito; suas campanhas, marcas e dados ficam guardados.
+
+Regularize em:
+{{payUrl}}
+
+Se você já pagou, desconsidere este e-mail: a confirmação pode levar alguns minutos. O Viralt nunca pede a senha nem os dados completos do seu cartão por e-mail.

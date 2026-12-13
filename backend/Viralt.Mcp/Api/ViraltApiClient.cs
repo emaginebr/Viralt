@@ -26,7 +26,8 @@ public sealed record ApiFile(byte[] Content, string ContentType);
 /// API applies the same ownership rules, validations, codes and limits as the panel. Failures become
 /// <see cref="ViraltApiException"/> following contracts/mcp-tools.md:
 /// 400 → <c>code</c>/<c>mensagem</c>/<c>erros</c> of the API; 401 → <c>TOKEN_INVALID</c> (create a new
-/// token in Conta > Tokens de acesso); 403 → code of the API or <c>FORBIDDEN</c>; 404 → <c>NOT_FOUND</c>;
+/// token in Conta > Tokens de acesso); 403 → code of the API or <c>FORBIDDEN</c> (feature 017:
+/// <c>PLAN_LIMIT_REACHED</c> keeps the message and adds the limit and the required plan); 404 → <c>NOT_FOUND</c>;
 /// 409 → code of the API; 429 → <c>RATE_LIMITED</c> with <c>Retry-After</c>; 5xx → <c>UPSTREAM_ERROR</c>
 /// without details. A 200 with <c>{ sucesso: false }</c> is a failure too.
 /// The request/response logging of <c>IHttpClientFactory</c> is removed in <c>Program</c> (headers
@@ -139,7 +140,8 @@ public class ViraltApiClient
     {
         "EMAIL_NOT_CONFIRMED",
         "ACCESS_WRITE_REQUIRED",
-        "ACCESS_OWNER_REQUIRED"
+        "ACCESS_OWNER_REQUIRED",
+        ApiErrorCodes.PLAN_LIMIT_REACHED
     };
 
     /// <summary>
@@ -325,6 +327,8 @@ public class ViraltApiClient
                 throw Unauthorized(mensagem);
 
             case HttpStatusCode.Forbidden:
+                if (code == ApiErrorCodes.PLAN_LIMIT_REACHED)
+                    throw PlanLimit(body!, mensagem, status);
                 throw new ViraltApiException(code ?? ApiErrorCodes.FORBIDDEN, mensagem ?? ApiErrorCodes.FORBIDDEN_MESSAGE, erros, status);
 
             case HttpStatusCode.NotFound:
@@ -358,6 +362,28 @@ public class ViraltApiClient
             ? ApiErrorCodes.TOKEN_INVALID_MESSAGE
             : apiMessage;
         return new ViraltApiException(ApiErrorCodes.TOKEN_INVALID, message, statusCode: 401);
+    }
+
+    /// <summary>
+    /// Feature 017: 403 <c>PLAN_LIMIT_REACHED</c> of the API (plan of the account owner). The code and the
+    /// message go unchanged; <c>erros</c> carries the limit, the usage and the plan that unlocks it so the
+    /// agent can tell the user to upgrade.
+    /// </summary>
+    private static ViraltApiException PlanLimit(JsonObject body, string? mensagem, int status)
+    {
+        var details = new List<string>();
+        var limit = ReadString(body, "limit");
+        if (!string.IsNullOrWhiteSpace(limit))
+            details.Add($"limit: {limit}");
+        var current = ReadInt(body, "current");
+        var max = ReadInt(body, "max");
+        if (current.HasValue || max.HasValue)
+            details.Add($"usage: {current?.ToString() ?? "-"} of {max?.ToString() ?? "unlimited"}");
+        var required = ReadString(body, "requiredPlan");
+        if (!string.IsNullOrWhiteSpace(required))
+            details.Add($"requiredPlan: {required}");
+        return new ViraltApiException(ApiErrorCodes.PLAN_LIMIT_REACHED,
+            mensagem ?? ApiErrorCodes.PLAN_LIMIT_REACHED_MESSAGE, details, status);
     }
 
     private ViraltApiException Upstream(string? reason, int? status = null)

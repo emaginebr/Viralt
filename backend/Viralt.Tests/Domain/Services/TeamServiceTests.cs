@@ -44,7 +44,8 @@ public class TeamServiceTests
 
         Assert.True(team.Sucesso);
         Assert.Equal(2, team.Count);
-        Assert.Equal(TeamSettings.DEFAULT_MAX_MEMBERS, team.MaxMembers);
+        Assert.Null(team.MaxMembers); // feature 017: no member limit on paid plans
+        Assert.True(team.TeamIncluded);
         var ana = team.Members.Single(m => m.UserId == Ana);
         Assert.Equal("Ana", ana.Name);
         Assert.Equal("ana@example.com", ana.Email);
@@ -75,7 +76,6 @@ public class TeamServiceTests
     [Fact]
     public void GetTeam_OfAnAccountWithoutTeam_ShouldBeEmpty()
     {
-        _f.Settings.MaxMembers = 5;
 
         var team = _f.TeamService().GetTeam(Bruno);
 
@@ -83,7 +83,7 @@ public class TeamServiceTests
         Assert.Empty(team.Members);
         Assert.Empty(team.Invites);
         Assert.Empty(team.Brands);
-        Assert.Equal(5, team.MaxMembers);
+        Assert.Null(team.MaxMembers);
     }
 
     [Fact]

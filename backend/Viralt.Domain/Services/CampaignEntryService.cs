@@ -33,22 +33,26 @@ public class CampaignEntryService : ICampaignEntryService
     private readonly IValidator<CampaignEntryDefinitionInfo> _validator;
     private readonly IBrandRepository<Brand> _brandRepository;
     private readonly IAccessService _access;
+    private readonly IPlanLimitService _planLimits;
 
     /// <param name="brandRepository">
     /// Brand of the campaign (feature 014). Without it (or for a legacy campaign without brand) the
     /// entries keep the rules of before the brands: own <c>targetUrl</c>, no brand checks.
     /// </param>
+    /// <param name="planLimits">Feature 017: entry types allowed by the plan of the campaign owner.</param>
     /// <param name="access">Access by level (feature 016); without it, owner only (no team).</param>
     public CampaignEntryService(
         ICampaignEntryRepository<CampaignEntry> repository,
         ICampaignRepository<Campaign> campaignRepository,
         IValidator<CampaignEntryDefinitionInfo> validator,
+        IPlanLimitService planLimits,
         IBrandRepository<Brand> brandRepository = null,
         IAccessService access = null)
     {
         _repository = repository;
         _campaignRepository = campaignRepository;
         _validator = validator;
+        _planLimits = planLimits ?? throw new ArgumentNullException(nameof(planLimits));
         _brandRepository = brandRepository;
         _access = access ?? AccessService.OwnerOnly(campaignRepository, brandRepository);
     }
@@ -73,6 +77,9 @@ public class CampaignEntryService : ICampaignEntryService
         var campaign = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
         // A new entry has no id yet (also keeps the single refer-a-friend check honest).
         dto.EntryId = 0;
+        // Feature 017: the plan of the campaign owner (campaigns.user_id) must accept the type
+        // (free plan: no Instagram action above "visit profile") → 403 PLAN_LIMIT_REACHED (limit: social).
+        _planLimits.EnsureEntryTypeAllowed(campaign.UserId, dto.EntryType);
         var brand = LoadBrand(campaign);
         Validate(dto, campaign, brand);
 
@@ -83,9 +90,13 @@ public class CampaignEntryService : ICampaignEntryService
 
     public CampaignEntryDefinitionInfo Update(CampaignEntryDefinitionInfo dto, long userId)
     {
-        GetOwnedEntry(dto.EntryId, userId);
+        var existing = GetOwnedEntry(dto.EntryId, userId);
         // The target campaign must be writable as well (an entry cannot be moved to another organizer).
         var campaign = _access.GetCampaign(dto.CampaignId, userId, AccessLevel.Write);
+        // Feature 017 (research R4): an existing task keeps working after a downgrade and can still be edited
+        // with its type; only changing it TO a type the plan blocks is refused.
+        if (existing.EntryType != dto.EntryType)
+            _planLimits.EnsureEntryTypeAllowed(campaign.UserId, dto.EntryType);
         var brand = LoadBrand(campaign);
         Validate(dto, campaign, brand);
         return MapToDto(_repository.Update(WithDefaultIcon(MapToModel(dto))), brand);

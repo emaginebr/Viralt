@@ -8,6 +8,8 @@ using Viralt.DTO.Campaign;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
 
+using Viralt.Tests.Helpers;
+
 namespace Viralt.Tests.Domain.Services;
 
 /// <summary>
@@ -36,7 +38,7 @@ public class CampaignEmailConfirmationTests
         _brandRepo.Setup(r => r.GetById(BrandId)).Returns(new Brand { BrandId = BrandId, UserId = Owner, Name = "Marca" });
         _entryRepo.Setup(r => r.ListEntries(It.IsAny<long>())).Returns(new List<CampaignEntry>());
         _sut = new CampaignService(_campaignRepo.Object, _brandRepo.Object, _entryRepo.Object, _userRepo.Object,
-            new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator());
+            new Mock<IImageAppService>().Object, new Mock<ICampaignImageCleanupService>().Object, new CampaignValidator(), TestPlans.Unlimited());
     }
 
     private void GivenUser(DateTime? emailConfirmedAt) =>

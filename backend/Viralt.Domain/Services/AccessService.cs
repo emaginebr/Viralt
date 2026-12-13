@@ -23,6 +23,10 @@ public class AccessService : IAccessService
     private readonly IBrandWritePermissionRepository<BrandWritePermission> _permissionRepository;
     private readonly IUserRepository<User> _userRepository;
     private readonly IMemoryCache _memoryCache;
+    private readonly IPlanService _planService;
+
+    /// <summary>Owners whose effective plan includes a team, computed once per request (feature 017).</summary>
+    private readonly Dictionary<long, bool> _ownerTeamAllowed = new();
 
     /// <summary>Readable owners per user, computed once per request (the service is scoped).</summary>
     private readonly Dictionary<long, IReadOnlyList<long>> _readableOwners = new();
@@ -36,8 +40,10 @@ public class AccessService : IAccessService
         ITeamMemberRepository<TeamMember> teamMemberRepository,
         IBrandWritePermissionRepository<BrandWritePermission> permissionRepository,
         IUserRepository<User> userRepository,
-        IMemoryCache memoryCache = null)
+        IMemoryCache memoryCache = null,
+        IPlanService planService = null)
     {
+        _planService = planService;
         _brandRepository = brandRepository;
         _campaignRepository = campaignRepository;
         _teamMemberRepository = teamMemberRepository;
@@ -96,12 +102,16 @@ public class AccessService : IAccessService
     /// <summary>
     /// Owner of the resource → owner; member of the owner's team → writer when it has a permission on
     /// the brand, reader otherwise; anyone else → none. A permission without membership is worthless.
+    /// Feature 017: members of an owner whose effective plan has no team (free plan) are suspended → none;
+    /// the membership is kept and works again as soon as the owner pays.
     /// </summary>
     private BrandRole RoleFor(long ownerUserId, long? brandId, long userId)
     {
         if (ownerUserId == userId)
             return BrandRole.Owner;
         if (_teamMemberRepository == null || !_teamMemberRepository.Exists(ownerUserId, userId))
+            return BrandRole.None;
+        if (!OwnerHasTeam(ownerUserId))
             return BrandRole.None;
         return brandId is long id && _permissionRepository != null && _permissionRepository.Exists(id, userId)
             ? BrandRole.Writer
@@ -160,9 +170,26 @@ public class AccessService : IAccessService
         EnsureEmailConfirmed(userId);
         var owners = new List<long> { userId };
         if (_teamMemberRepository != null)
-            owners.AddRange((_teamMemberRepository.ListOwnerIdsByMember(userId) ?? new List<long>()).Where(id => id != userId).Distinct());
+            owners.AddRange((_teamMemberRepository.ListOwnerIdsByMember(userId) ?? new List<long>())
+                .Where(id => id != userId)
+                .Distinct()
+                // Feature 017: teams of owners without a team in the plan are suspended (not readable).
+                .Where(OwnerHasTeam));
         _readableOwners[userId] = owners;
         return owners;
+    }
+
+    /// <summary>True when the effective plan of <paramref name="ownerUserId"/> includes a team (no plan service → true).</summary>
+    private bool OwnerHasTeam(long ownerUserId)
+    {
+        if (_planService == null)
+            return true;
+        if (!_ownerTeamAllowed.TryGetValue(ownerUserId, out var allowed))
+        {
+            allowed = _planService.GetEffectivePlan(ownerUserId).Team;
+            _ownerTeamAllowed[ownerUserId] = allowed;
+        }
+        return allowed;
     }
 
     public OwnerInfo ToOwnerInfo(long ownerUserId)

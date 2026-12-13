@@ -11,7 +11,7 @@ namespace Viralt.Mcp.Tests.Tools;
 /// <summary>
 /// T017 / T009 (feature 016, specs/016-teams/contracts/mcp-tools.md) — the 7 team tools of US1: route, method
 /// and body sent to the API, annotations, url of a link only in the creation answer, argument checks without
-/// calling the API, API codes forwarded (TEAM_FULL, ALREADY_MEMBER, MEMBER_NOT_FOUND, …), the route map (accept
+/// calling the API, API codes forwarded (PLAN_LIMIT_REACHED, ALREADY_MEMBER, MEMBER_NOT_FOUND, …), the route map (accept
 /// stays excluded) and <c>EMAIL_NOT_CONFIRMED</c> forwarded from REST and from the admin GraphQL.
 /// </summary>
 public class TeamToolsTests
@@ -76,8 +76,8 @@ public class TeamToolsTests
     {
         DescriptionOf("team_invite_email").Should()
             .Contain("INVALID_EMAIL").And.Contain("CANNOT_INVITE_SELF").And.Contain("ALREADY_MEMBER")
-            .And.Contain("TEAM_FULL").And.Contain("TEAM_INVITE_LIMIT");
-        DescriptionOf("team_invite_link_create").Should().Contain("INVALID_INVITE_LINK").And.Contain("TEAM_FULL").And.Contain("ONLY now");
+            .And.Contain("PLAN_LIMIT_REACHED").And.Contain("TEAM_INVITE_LIMIT");
+        DescriptionOf("team_invite_link_create").Should().Contain("INVALID_INVITE_LINK").And.Contain("PLAN_LIMIT_REACHED").And.Contain("ONLY now");
         DescriptionOf("team_invite_revoke").Should().Contain("INVITE_NOT_FOUND");
         DescriptionOf("team_member_remove").Should().Contain("MEMBER_NOT_FOUND");
         DescriptionOf("team_leave").Should().Contain("MEMBER_NOT_FOUND");
@@ -122,7 +122,35 @@ public class TeamToolsTests
         var team = McpHarness.Structured(result);
         team["members"]!.AsArray().Should().HaveCount(1);
         team["members"]![0]!["writeBrandIds"]![0]!.GetValue<long>().Should().Be(10);
-        McpHarness.Text(result).Should().Contain("1 of 20").And.Contain("2 pending");
+        McpHarness.Text(result).Should().Contain("1 members of 20").And.Contain("2 pending");
+    }
+
+    [Fact]
+    public async Task TeamGet_ShouldSayUnlimited_AndWarnWhenThePlanHasNoTeam()
+    {
+        _h.Api.OnJson("GET", "api/Team", """
+            {"sucesso":true,"members":[{"userId":2,"name":"Ana"}],"invites":[],"brands":[],"maxMembers":null,"count":1,"teamIncluded":false}
+            """);
+
+        var result = await _sut.TeamGet();
+
+        McpHarness.ShouldSucceed(result);
+        McpHarness.Structured(result)["teamIncluded"]!.GetValue<bool>().Should().BeFalse();
+        McpHarness.Text(result).Should().StartWith("1 members, 0 pending").And.NotContain("members of")
+            .And.Contain("does not include a team");
+    }
+
+    [Fact]
+    public async Task TeamInviteEmail_ShouldForwardPlanLimitReached_WithTheRequiredPlan()
+    {
+        _h.Api.On("POST", "api/Team/invite-email", HttpStatusCode.Forbidden,
+            """{"sucesso":false,"mensagem":"O plano Gratuito não inclui time.","erros":[],"code":"PLAN_LIMIT_REACHED","limit":"team","current":null,"max":0,"requiredPlan":"basic"}""");
+
+        var result = await _sut.TeamInviteEmail("ana@example.com");
+
+        McpHarness.ErrorCode(result).Should().Be("PLAN_LIMIT_REACHED");
+        McpHarness.Text(result).Should().StartWith("PLAN_LIMIT_REACHED: O plano Gratuito não inclui time.")
+            .And.Contain("limit: team").And.Contain("requiredPlan: basic");
     }
 
     [Fact]
@@ -177,7 +205,6 @@ public class TeamToolsTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.BadRequest, "TEAM_FULL")]
     [InlineData(HttpStatusCode.BadRequest, "TEAM_INVITE_LIMIT")]
     [InlineData(HttpStatusCode.BadRequest, "CANNOT_INVITE_SELF")]
     [InlineData(HttpStatusCode.Conflict, "ALREADY_MEMBER")]

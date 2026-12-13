@@ -68,7 +68,7 @@ public class EntryCompletionInstagramTests : IDisposable
         var campaignRepository = new CampaignRepository(_context);
         _sut = new EntryCompletionService(new ClientRepository(_context), entryRepository, campaignRepository,
             new ClientEntryRepository(_context), _clock);
-        _entryService = new CampaignEntryService(entryRepository, campaignRepository, new CampaignEntryValidator());
+        _entryService = new CampaignEntryService(entryRepository, campaignRepository, new CampaignEntryValidator(), TestPlans.Unlimited());
     }
 
     public void Dispose() => _context.Dispose();
@@ -420,7 +420,7 @@ public class CampaignEntryServiceInstagramTests
         _entryRepo.Setup(r => r.Insert(It.IsAny<CampaignEntry>())).Returns<CampaignEntry>(e => e);
         _entryRepo.Setup(r => r.Update(It.IsAny<CampaignEntry>())).Returns<CampaignEntry>(e => e);
         _entryRepo.Setup(r => r.ListEntries(CampaignId)).Returns(new List<CampaignEntry>());
-        _sut = new CampaignEntryService(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator());
+        _sut = new CampaignEntryService(_entryRepo.Object, _campaignRepo.Object, new CampaignEntryValidator(), TestPlans.Unlimited());
     }
 
     private static CampaignEntryDefinitionInfo Dto(EntryActionType type, Action<CampaignEntryDefinitionInfo> change = null)

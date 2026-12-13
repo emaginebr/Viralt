@@ -10,12 +10,14 @@ using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Services;
 using Viralt.Domain.Validators;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Brand;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Domain;
 using Viralt.DTO.Settings;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
+using Viralt.Tests.Helpers;
 
 namespace Viralt.Tests.API.Controllers;
 
@@ -37,7 +39,7 @@ public class BrandControllerTests
     private readonly Mock<IImageAppService> _image = new();
     private readonly Mock<ICampaignImageCleanupService> _cleanup = new();
     private readonly List<(long CampaignId, string CampaignTitle, int EntryType, bool UseBrandProfile, string TargetUrl)> _entries = new();
-    private BrandSettings _settings = new();
+    private PlanDefinition _plan = PlanCatalog.Enterprise;
 
     public BrandControllerTests()
     {
@@ -54,7 +56,7 @@ public class BrandControllerTests
     private BrandController Controller(long userId)
     {
         var service = new BrandService(_repo.Object, _profileRepo.Object, _userRepo.Object, _image.Object, _cleanup.Object,
-            new BrandValidator(), Options.Create(_settings));
+            new BrandValidator(), TestPlans.Limits(_plan, new Mock<ICampaignRepository<Campaign>>().Object, _repo.Object));
         return new BrandController(service)
         {
             ControllerContext = new ControllerContext
@@ -163,18 +165,33 @@ public class BrandControllerTests
         Assert.False(brand.TryGetProperty("customDomain", out _));
     }
 
-    [Fact]
-    public void List_ShouldAnswer200WithCountAndConfiguredMax()
+    [Theory]
+    [InlineData(PlanCatalog.FREE, 1)]
+    [InlineData(PlanCatalog.BASIC, 3)]
+    [InlineData(PlanCatalog.BUSINESS, 10)]
+    public void List_ShouldAnswer200WithCountAndMaxOfThePlan(string planKey, int max)
     {
-        _settings = new BrandSettings { MaxPerUser = 3 };
+        _plan = PlanCatalog.Get(planKey);
         _repo.Setup(r => r.ListByUser(UserA)).Returns(new[] { new Brand { BrandId = 1, UserId = UserA, Name = "A", Slug = "a" } });
 
         var (status, body) = Read(Controller(UserA).List());
 
         Assert.Equal(200, status);
         Assert.Equal(1, body.GetProperty("count").GetInt32());
-        Assert.Equal(3, body.GetProperty("max").GetInt32());
+        Assert.Equal(max, body.GetProperty("max").GetInt32());
         Assert.Equal(1, body.GetProperty("brands").GetArrayLength());
+    }
+
+    [Fact]
+    public void List_ShouldAnswerMaxNull_WhenPlanIsUnlimited()
+    {
+        _plan = PlanCatalog.Enterprise;
+        _repo.Setup(r => r.ListByUser(UserA)).Returns(Array.Empty<Brand>());
+
+        var (status, body) = Read(Controller(UserA).List());
+
+        Assert.Equal(200, status);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("max").ValueKind);
     }
 
     [Fact]
@@ -229,15 +246,20 @@ public class BrandControllerTests
     }
 
     [Fact]
-    public void Insert_ShouldAnswer400LimitReached()
+    public void Insert_ShouldAnswer403PlanLimitReached_WhenFreePlanAlreadyHasOneBrand()
     {
-        _repo.Setup(r => r.CountByUser(UserA)).Returns(10);
+        _plan = PlanCatalog.Free;
+        _repo.Setup(r => r.CountByUser(UserA)).Returns(1);
 
         var (status, body) = Read(Controller(UserA).Insert(Save()));
 
-        Assert.Equal(StatusCodes.Status400BadRequest, status);
-        AssertError(body, BrandCodes.BRAND_LIMIT_REACHED);
-        Assert.Contains("10", body.GetProperty("erros")[0].GetString());
+        Assert.Equal(StatusCodes.Status403Forbidden, status);
+        AssertError(body, BillingCodes.PLAN_LIMIT_REACHED);
+        Assert.Equal(PlanLimitKinds.BRANDS, body.GetProperty("limit").GetString());
+        Assert.Equal(1, body.GetProperty("current").GetInt32());
+        Assert.Equal(1, body.GetProperty("max").GetInt32());
+        Assert.Equal(PlanCatalog.BASIC, body.GetProperty("requiredPlan").GetString());
+        _repo.Verify(r => r.Insert(It.IsAny<Brand>()), Times.Never);
     }
 
     [Fact]

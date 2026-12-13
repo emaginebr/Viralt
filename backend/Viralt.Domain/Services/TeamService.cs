@@ -1,10 +1,8 @@
-using Microsoft.Extensions.Options;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
 using Viralt.Domain.Utils;
 using Viralt.DTO.Brand;
-using Viralt.DTO.Settings;
 using Viralt.DTO.Team;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
@@ -21,7 +19,7 @@ public class TeamService : ITeamService
     private readonly ITeamInviteRepository<TeamInvite> _inviteRepository;
     private readonly IBrandRepository<Brand> _brandRepository;
     private readonly IImageAppService _imageAppService;
-    private readonly TeamSettings _settings;
+    private readonly IPlanService _planService;
     private readonly TimeProvider _timeProvider;
 
     public TeamService(
@@ -30,7 +28,7 @@ public class TeamService : ITeamService
         ITeamInviteRepository<TeamInvite> inviteRepository,
         IBrandRepository<Brand> brandRepository,
         IImageAppService imageAppService,
-        IOptions<TeamSettings> settings = null,
+        IPlanService planService,
         TimeProvider timeProvider = null)
     {
         _memberRepository = memberRepository;
@@ -38,7 +36,7 @@ public class TeamService : ITeamService
         _inviteRepository = inviteRepository;
         _brandRepository = brandRepository;
         _imageAppService = imageAppService;
-        _settings = settings?.Value ?? new TeamSettings();
+        _planService = planService ?? throw new ArgumentNullException(nameof(planService));
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -70,7 +68,9 @@ public class TeamService : ITeamService
                 Name = b.Name,
                 LogoImageUrl = ResolveImageUrl(b.LogoImage)
             }).ToList(),
-            MaxMembers = _settings.EffectiveMaxMembers,
+            // Feature 017: no member limit on paid plans; the free plan has no team.
+            MaxMembers = null,
+            TeamIncluded = _planService.GetEffectivePlan(ownerUserId).Team,
             Count = members.Count
         };
     }
@@ -83,13 +83,15 @@ public class TeamService : ITeamService
         return new MembershipListResult
         {
             Sucesso = true,
-            Teams = memberships.Select(m => new MembershipInfo
+            Teams = memberships.Select(m => (Member: m, Plan: _planService.GetEffectivePlan(m.OwnerUserId))).Select(x => new MembershipInfo
             {
-                OwnerUserId = m.OwnerUserId,
-                OwnerName = TeamInviteService.OwnerName(m.Owner),
-                JoinedAt = m.CreatedAt,
+                OwnerUserId = x.Member.OwnerUserId,
+                OwnerName = TeamInviteService.OwnerName(x.Member.Owner),
+                JoinedAt = x.Member.CreatedAt,
+                OwnerPlan = x.Plan.Key,
+                Suspended = !x.Plan.Team,
                 // Only the brands of this owner (a permission is worth nothing outside its team).
-                WriteBrandIds = _brandRepository.ListByUser(m.OwnerUserId)
+                WriteBrandIds = _brandRepository.ListByUser(x.Member.OwnerUserId)
                     .Select(b => b.BrandId)
                     .Where(permissions.Contains)
                     .OrderBy(id => id)

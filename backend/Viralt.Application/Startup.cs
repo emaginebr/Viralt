@@ -60,6 +60,16 @@ public static class Startup
     public const int EMAIL_RATE_LIMIT_PERMITS = 10;
     public static readonly TimeSpan EMAIL_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// Rate limit "payment" of the billing actions that talk to the payment provider (feature 017):
+    /// <c>POST/DELETE api/Billing/subscription</c>, <c>PUT api/Billing/plan</c>, <c>PUT
+    /// api/Billing/subscription/card</c>, <c>PUT api/Billing/profile</c>, <c>POST
+    /// api/Billing/orders/{id}/cancel</c>: 10/min per IP (the limiter runs before the authentication).
+    /// </summary>
+    public const string PAYMENT_RATE_LIMIT_POLICY = "payment";
+    public const int PAYMENT_RATE_LIMIT_PERMITS = 10;
+    public static readonly TimeSpan PAYMENT_RATE_LIMIT_WINDOW = TimeSpan.FromMinutes(1);
+
     public static IServiceCollection ConfigureServices(
         this IServiceCollection services,
         string connectionString,
@@ -98,10 +108,33 @@ public static class Startup
         services.Configure<FrontendSetting>(configuration.GetSection(FrontendSetting.SECTION));
         // Feature 013: public address of the MCP server shown by the panel (Mcp__PublicUrl, default empty).
         services.Configure<McpSettings>(configuration.GetSection(McpSettings.SECTION));
-        // Feature 014: brand limit of every account (Brands__MaxPerUser, default 10).
-        services.Configure<BrandSettings>(configuration.GetSection(BrandSettings.SECTION));
-        // Feature 016: team limits (Teams__MaxMembers, Teams__EmailInviteDays, Teams__MaxEmailInvitesPerDay, Teams__LinkInviteMaxDays).
+        // Feature 016: team invite limits (Teams__EmailInviteDays, Teams__MaxEmailInvitesPerDay, Teams__LinkInviteMaxDays).
+        // Feature 017: the brand and member limits come from the plan of the owner (PlanCatalog).
         services.Configure<TeamSettings>(configuration.GetSection(TeamSettings.SECTION));
+        // Feature 017: payment provider (optional: without Asaas__ApiKey payments are disabled; with a key the
+        // configuration is validated at startup), payment rules and the secret encryption key.
+        services.AddOptions<AsaasSettings>()
+            .Bind(configuration.GetSection(AsaasSettings.SECTION_NAME))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AsaasSettings>, AsaasSettingsValidator>();
+        // Payment provider HTTP clients (skill dotnet-asaas): base URL of the environment, timeout and
+        // User-Agent; the key goes per request in the access_token header (never in DefaultRequestHeaders).
+        services.AddHttpClient(AsaasAppService.HTTP_CLIENT_NAME, (sp, client) =>
+        {
+            var setting = sp.GetRequiredService<IOptions<AsaasSettings>>().Value;
+            client.BaseAddress = new Uri(setting.ResolveApiUrl());
+            client.Timeout = TimeSpan.FromSeconds(setting.TimeoutSeconds > 0 ? setting.TimeoutSeconds : 30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(string.IsNullOrWhiteSpace(setting.UserAgent) ? "Viralt" : setting.UserAgent);
+        });
+        // Boleto PDF download (absolute URL of the provider, checked against its hosts; no key sent).
+        services.AddHttpClient(AsaasAppService.FILES_HTTP_CLIENT_NAME, (sp, client) =>
+        {
+            var setting = sp.GetRequiredService<IOptions<AsaasSettings>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(setting.TimeoutSeconds > 0 ? setting.TimeoutSeconds : 30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(string.IsNullOrWhiteSpace(setting.UserAgent) ? "Viralt" : setting.UserAgent);
+        });
+        services.Configure<PaymentSettings>(configuration.GetSection(PaymentSettings.SECTION));
+        services.Configure<SecuritySettings>(configuration.GetSection(SecuritySettings.SECTION));
         services.AddSingleton(TimeProvider.System);
         // Singleton IMemoryCache: wrong secret code streaks of EntryCompletionService (feature 008).
         services.AddMemoryCache();
@@ -135,6 +168,11 @@ public static class Startup
         services.AddScoped<IEmailConfirmationTokenRepository<EmailConfirmationToken>, EmailConfirmationTokenRepository>();
         services.AddScoped<IEmailInviteRepository<EmailInvite>, EmailInviteRepository>();
         services.AddScoped<IPersonalAccessTokenRepository<PersonalAccessToken>, PersonalAccessTokenRepository>();
+        // Feature 017: plans and payments.
+        services.AddScoped<ISubscriptionRepository<Subscription>, SubscriptionRepository>();
+        services.AddScoped<IOrderRepository<Order>, OrderRepository>();
+        services.AddScoped<IPaymentEventRepository<PaymentEvent>, PaymentEventRepository>();
+        services.AddScoped<ISavedCardRepository<UserSavedCard>, SavedCardRepository>();
         // Teams (feature 016).
         services.AddScoped<ITeamMemberRepository<TeamMember>, TeamMemberRepository>();
         services.AddScoped<IBrandWritePermissionRepository<BrandWritePermission>, BrandWritePermissionRepository>();
@@ -144,6 +182,9 @@ public static class Startup
         #region AppServices
         services.AddScoped<IImageAppService, ImageAppService>();
         services.AddScoped<IMailerSendAppService, MailerSendAppService>();
+        // Feature 017: payment provider adapter (skill dotnet-asaas) and the per-account billing lock.
+        services.AddScoped<IAsaasAppService, AsaasAppService>();
+        services.AddScoped<IPaymentLockAppService, PaymentLockAppService>();
         services.AddScoped<IPasswordHashAppService, PasswordHashAppService>();
         // E-mail templates (feature 010): embedded files read once.
         services.AddSingleton<IEmailTemplateService>(sp =>
@@ -176,6 +217,15 @@ public static class Startup
         // Teams (feature 016): central access check (scoped: readable owners computed once per request),
         // team management and invites.
         services.AddScoped<IAccessService, AccessService>();
+        // Feature 017: effective plan (30 s cache) and plan limits.
+        services.AddScoped<IPlanService, PlanService>();
+        services.AddScoped<IPlanLimitService, PlanLimitService>();
+        // Feature 017: payments (skill pagamento-asaas). SecretProtector = AES-GCM of the saved card token.
+        services.AddSingleton<ISecretProtector, SecretProtector>();
+        services.AddScoped<IPaymentApplyService, PaymentApplyService>();
+        services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IPaymentWebhookService, PaymentWebhookService>();
+        services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<ITeamInviteService, TeamInviteService>();
         // Development-only seed; invoked by "Viralt.API --seed" (refused outside Development).
@@ -262,6 +312,16 @@ public static class Startup
                     {
                         PermitLimit = ENTRY_UPLOAD_RATE_LIMIT_PERMITS,
                         Window = ENTRY_UPLOAD_RATE_LIMIT_WINDOW,
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+            options.AddPolicy(PAYMENT_RATE_LIMIT_POLICY, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = PAYMENT_RATE_LIMIT_PERMITS,
+                        Window = PAYMENT_RATE_LIMIT_WINDOW,
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));

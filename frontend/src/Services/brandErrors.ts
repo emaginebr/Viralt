@@ -5,7 +5,6 @@ import { ApiError } from './apiHelpers';
 const TRANSLATED_CODES = new Set<string>([
   'BRAND_REQUIRED',
   'BRAND_NOT_FOUND',
-  'BRAND_LIMIT_REACHED',
   'BRAND_HAS_CAMPAIGNS',
   'BRAND_CHANGE_NOT_ALLOWED',
   'BRAND_PROFILE_MISSING',

@@ -44,13 +44,14 @@ describe('teamService', () => {
     localStorage.clear();
   });
 
-  it('getTeam reads members, invites, brands, maxMembers and count with the Bearer token', async () => {
+  it('getTeam reads members, invites, brands, maxMembers (null = no limit), teamIncluded and count with the Bearer token', async () => {
     fetchMock.mockResolvedValue(jsonResponse({
       sucesso: true,
       members: [{ userId: 9, name: 'Bia', email: 'bia@example.com', joinedAt: '2026-12-01T00:00:00', writeBrandIds: [4] }],
       invites: [rawInvite, { ...rawInvite, inviteId: 4, kind: 1, email: 'c@example.com', status: 3, maxUses: null }],
       brands: [{ brandId: 4, name: 'Loja', logoImageUrl: null }],
-      maxMembers: 20,
+      maxMembers: null,
+      teamIncluded: false,
       count: 1,
     }));
 
@@ -67,7 +68,8 @@ describe('teamService', () => {
       ['email', 'revoked', null],
     ]);
     expect(result.brands).toHaveLength(1);
-    expect(result.maxMembers).toBe(20);
+    expect(result.maxMembers).toBeNull();
+    expect(result.teamIncluded).toBe(false);
     expect(result.count).toBe(1);
   });
 
@@ -83,12 +85,29 @@ describe('teamService', () => {
     expect(result.invite?.email).toBe('bia@example.com');
   });
 
-  it('inviteEmail refusal carries the code (TEAM_FULL)', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ sucesso: false, mensagem: 'Time cheio', code: 'TEAM_FULL' }, 400));
+  it('inviteEmail refusal carries the plan limit (403 PLAN_LIMIT_REACHED, limit: team)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      sucesso: false, mensagem: 'Sem time no plano', code: 'PLAN_LIMIT_REACHED', limit: 'team', requiredPlan: 'basic',
+    }, 403));
 
     const error = await teamService.inviteEmail('bia@example.com').catch((err: unknown) => err);
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ status: 400, code: 'TEAM_FULL', message: 'Time cheio' });
+    expect(error).toMatchObject({ status: 403, code: 'PLAN_LIMIT_REACHED', message: 'Sem time no plano' });
+    expect((error as ApiError).planLimit?.limit).toBe('team');
+  });
+
+  it('listMemberships reads ownerPlan and suspended', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      sucesso: true,
+      teams: [
+        { ownerUserId: 12, ownerName: 'Carla', joinedAt: '2026-11-02T12:00:00', writeBrandIds: [1], ownerPlan: 'free', suspended: true },
+        { ownerUserId: 13, ownerName: 'Davi', joinedAt: '2026-11-03T12:00:00', writeBrandIds: [], ownerPlan: 'business', suspended: false },
+      ],
+    }));
+
+    const result = await teamService.listMemberships();
+
+    expect(result.teams.map((team) => [team.ownerPlan, team.suspended])).toEqual([['free', true], ['business', false]]);
   });
 
   it('inviteLink sends expiresInDays/maxUses and returns the one-time url', async () => {
@@ -146,7 +165,10 @@ describe('teamService', () => {
     const result = await teamService.listMemberships();
 
     expect(lastCall()[0]).toMatch(/\/api\/Team\/memberships$/);
-    expect(result.teams).toEqual([{ ownerUserId: 12, ownerName: 'Carla', joinedAt: '2026-12-01T00:00:00', writeBrandIds: [] }]);
+    // Absent plan fields (older API) → unknown plan, not suspended.
+    expect(result.teams).toEqual([{
+      ownerUserId: 12, ownerName: 'Carla', joinedAt: '2026-12-01T00:00:00', writeBrandIds: [], ownerPlan: null, suspended: false,
+    }]);
   });
 
   it('getInvitePreview is anonymous and encodes the token', async () => {

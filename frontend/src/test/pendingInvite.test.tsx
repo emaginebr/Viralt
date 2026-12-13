@@ -190,14 +190,16 @@ describe('InviteAcceptPage keeps the invite while it cannot be accepted', () => 
     await waitFor(() => expect(getPendingInvite()).toBeNull());
   });
 
-  it('TEAM_FULL keeps the token (a seat may open)', async () => {
+  it('PLAN_LIMIT_REACHED (owner plan without team) keeps the token (works after the upgrade)', async () => {
     const user = userEvent.setup();
     savePendingInvite(TOKEN);
     signIn();
-    serviceMock.acceptInvite.mockRejectedValue(new ApiError(409, 'x', null, 'TEAM_FULL'));
+    serviceMock.acceptInvite.mockRejectedValue(new ApiError(
+      403, 'x', null, 'PLAN_LIMIT_REACHED', null, null, { limit: 'team', current: null, max: null, requiredPlan: 'basic' },
+    ));
     renderAt(INVITE_PATH);
     await user.click(await screen.findByRole('button', { name: 'invite.accept' }));
-    expect(await screen.findByText('invite.errors.TEAM_FULL.title')).toBeInTheDocument();
+    expect(await screen.findByText('invite.errors.TEAM_NOT_INCLUDED.title')).toBeInTheDocument();
     expect(getPendingInvite()).toBe(TOKEN);
   });
 

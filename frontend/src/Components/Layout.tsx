@@ -7,7 +7,7 @@ import { cn } from './ui/cn';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
 /** Organizer routes get the panel shell (sidebar); the rest gets the public header. */
-const PANEL_PREFIXES = ['/brands', '/campaigns', '/admin', '/team', '/account/access-tokens'];
+const PANEL_PREFIXES = ['/brands', '/campaigns', '/admin', '/team', '/account/access-tokens', '/account/plan'];
 
 const getLayoutVariant =(path: string): HeaderVariant =>
   PANEL_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? 'panel' : 'public';

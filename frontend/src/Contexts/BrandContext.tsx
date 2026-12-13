@@ -17,8 +17,8 @@ interface BrandContextType {
   brands: BrandInfo[];
   /** Brands the organizer has (`count` of `api/Brand/list`). */
   count: number;
-  /** Limit of brands (`max` of `api/Brand/list`); never hard-coded in the screens. */
-  max: number;
+  /** Limit of brands of the plan (`max` of `api/Brand/list`, null = unlimited); never hard-coded. */
+  max: number | null;
   /** True once `loadBrands` answered at least once (count/max are known). */
   loaded: boolean;
   /** Catalog of `GET api/Brand/networks` (empty until `loadNetworks`). */
@@ -46,7 +46,7 @@ export const BrandContext = createContext<BrandContextType | undefined>(undefine
 export const BrandProvider = ({ children }: PropsWithChildren) => {
   const [brands, setBrands] = useState<BrandInfo[]>([]);
   const [count, setCount] = useState<number>(0);
-  const [max, setMax] = useState<number>(BRAND_DEFAULT_MAX);
+  const [max, setMax] = useState<number | null>(BRAND_DEFAULT_MAX);
   const [loaded, setLoaded] = useState<boolean>(false);
   const [networks, setNetworks] = useState<BrandNetworkInfo[]>([]);
   const [networksLoading, setNetworksLoading] = useState<boolean>(false);

@@ -8,6 +8,7 @@ using Viralt.API.Auth;
 using Viralt.API.Controllers;
 using Viralt.Application;
 using Viralt.Domain.Models;
+using Viralt.DTO.Billing;
 using Viralt.DTO.Domain;
 using Viralt.DTO.Team;
 using Viralt.Tests.Helpers;
@@ -116,7 +117,7 @@ public class TeamControllerTests
     }
 
     [Fact]
-    public async Task InviteEmail_ShouldAnswer400TeamFullAndInviteLimit()
+    public async Task InviteEmail_ShouldAnswer400InviteLimit_And403PlanLimit_WhenOwnerPlanHasNoTeam()
     {
         _f.Settings.MaxEmailInvitesPerDay = 1;
         var controller = _f.TeamController(Owner);
@@ -124,9 +125,11 @@ public class TeamControllerTests
 
         AssertCoded(await controller.InviteEmail(new InviteEmailInput { Email = "a2@example.com" }), 400, TeamCodes.TEAM_INVITE_LIMIT);
 
-        _f.Settings.MaxMembers = 1;
-        _f.AddMember(Owner, Bruno);
-        AssertCoded(await controller.InviteEmail(new InviteEmailInput { Email = "a3@example.com" }), 400, TeamCodes.TEAM_FULL);
+        _f.Settings.MaxEmailInvitesPerDay = 10;
+        _f.Plans[Owner] = PlanCatalog.Free;
+        var refused = await controller.InviteEmail(new InviteEmailInput { Email = "a3@example.com" });
+        AssertCoded(refused, 403, BillingCodes.PLAN_LIMIT_REACHED);
+        Assert.Equal(PlanLimitKinds.TEAM, Assert.IsType<PlanLimitResult>(((ObjectResult)refused).Value).Limit);
     }
 
     [Fact]
@@ -249,8 +252,8 @@ public class TeamControllerTests
         await _f.TeamInviteController(Ana).Accept(new AcceptInviteInput { Token = link });
         AssertCoded(await _f.TeamInviteController(Ana).Accept(new AcceptInviteInput { Token = link }), 409, TeamCodes.ALREADY_MEMBER);
 
-        _f.Settings.MaxMembers = 1;
-        AssertCoded(await _f.TeamInviteController(Bruno).Accept(new AcceptInviteInput { Token = link }), 400, TeamCodes.TEAM_FULL);
+        _f.Plans[Owner] = PlanCatalog.Free;
+        AssertCoded(await _f.TeamInviteController(Bruno).Accept(new AcceptInviteInput { Token = link }), 403, BillingCodes.PLAN_LIMIT_REACHED);
     }
 
     // ---------- pending invites of the invited person ----------
@@ -338,8 +341,7 @@ public class TeamControllerTests
         AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(forAna), 409, TeamCodes.ALREADY_MEMBER);
 
         _f.Members.Clear();
-        _f.Settings.MaxMembers = 1;
-        _f.AddMember(Owner, Bruno);
-        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(forAna), 400, TeamCodes.TEAM_FULL);
+        _f.Plans[Owner] = PlanCatalog.Free;
+        AssertCoded(await _f.TeamInviteController(Ana).AcceptPending(forAna), 403, BillingCodes.PLAN_LIMIT_REACHED);
     }
 }

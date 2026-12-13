@@ -40,6 +40,10 @@ public partial class ViraltContext : DbContext
     public virtual DbSet<TeamMember> TeamMembers { get; set; }
     public virtual DbSet<BrandWritePermission> BrandWritePermissions { get; set; }
     public virtual DbSet<TeamInvite> TeamInvites { get; set; }
+    public virtual DbSet<Subscription> Subscriptions { get; set; }
+    public virtual DbSet<Order> Orders { get; set; }
+    public virtual DbSet<PaymentEvent> PaymentEvents { get; set; }
+    public virtual DbSet<UserSavedCard> UserSavedCards { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -564,8 +568,146 @@ public partial class ViraltContext : DbContext
             entity.Property(e => e.LastLoginAt).HasColumnType("timestamp without time zone").HasColumnName("last_login_at");
             entity.Property(e => e.EmailConfirmedAt).HasColumnType("timestamp without time zone").HasColumnName("email_confirmed_at");
             entity.Ignore(e => e.EmailConfirmed);
+            // Feature 017 (data-model): plan of the account; existing accounts get 'free' (default).
+            entity.Property(e => e.PlanKey).IsRequired().HasMaxLength(20).HasDefaultValue("free").HasColumnName("plan_key");
+            entity.Property(e => e.PlanRenewsAt).HasColumnType("timestamp without time zone").HasColumnName("plan_renews_at");
+            entity.Property(e => e.CpfCnpj).HasMaxLength(14).HasColumnName("cpf_cnpj");
+            entity.Property(e => e.GatewayCustomerId).HasMaxLength(64).HasColumnName("gateway_customer_id");
+            entity.Property(e => e.BillingName).HasMaxLength(200).HasColumnName("billing_name");
 
             entity.HasIndex(e => e.Email).IsUnique().HasDatabaseName("ix_users_email");
+        });
+
+        // Feature 017 (data-model, skill pagamento-asaas): subscriptions, orders, webhook events and saved cards.
+        modelBuilder.Entity<Subscription>(entity =>
+        {
+            entity.HasKey(e => e.SubscriptionId).HasName("subscriptions_pkey");
+            entity.ToTable("subscriptions");
+
+            entity.Property(e => e.SubscriptionId).HasColumnName("subscription_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.PlanKey).IsRequired().HasMaxLength(20).HasColumnName("plan_key");
+            entity.Property(e => e.BillingCycle).IsRequired().HasMaxLength(10).HasDefaultValue(Subscription.CYCLE_MONTHLY).HasColumnName("billing_cycle");
+            entity.Property(e => e.Value).HasColumnType("numeric(12,2)").HasColumnName("value");
+            entity.Property(e => e.PaymentMethod).HasMaxLength(20).HasColumnName("payment_method");
+            entity.Property(e => e.CardBrand).HasMaxLength(20).HasColumnName("card_brand");
+            entity.Property(e => e.CardLast4).HasMaxLength(4).IsFixedLength().HasColumnName("card_last4");
+            entity.Property(e => e.Status).HasConversion<short>().HasColumnName("status");
+            entity.Property(e => e.GatewaySubscriptionId).HasMaxLength(64).HasColumnName("gateway_subscription_id");
+            entity.Property(e => e.CurrentPeriodStart).HasColumnType("timestamp without time zone").HasColumnName("current_period_start");
+            entity.Property(e => e.CurrentPeriodEnd).HasColumnType("timestamp without time zone").HasColumnName("current_period_end");
+            entity.Property(e => e.NextDueDate).HasColumnType("date").HasColumnName("next_due_date");
+            entity.Property(e => e.ScheduledPlanKey).HasMaxLength(20).HasColumnName("scheduled_plan_key");
+            entity.Property(e => e.CancelAtPeriodEnd).HasDefaultValue(false).HasColumnName("cancel_at_period_end");
+            entity.Property(e => e.OverdueSince).HasColumnType("timestamp without time zone").HasColumnName("overdue_since");
+            entity.Property(e => e.OverdueNotices).HasDefaultValue((short)0).HasColumnName("overdue_notices");
+            entity.Property(e => e.CanceledAt).HasColumnType("timestamp without time zone").HasColumnName("canceled_at");
+            entity.Property(e => e.EndsAt).HasColumnType("timestamp without time zone").HasColumnName("ends_at");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
+            entity.Ignore(e => e.IsInForce);
+
+            // At most one subscription in force (Active = 2, Overdue = 3) per account.
+            entity.HasIndex(e => e.UserId).IsUnique().HasFilter("status IN (2, 3)").HasDatabaseName("ux_subscriptions_user_in_force");
+            entity.HasIndex(e => e.GatewaySubscriptionId).IsUnique().HasFilter("gateway_subscription_id IS NOT NULL")
+                .HasDatabaseName("ux_subscriptions_gateway_subscription_id");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_subscription");
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.HasKey(e => e.OrderId).HasName("orders_pkey");
+            entity.ToTable("orders");
+
+            entity.Property(e => e.OrderId).HasColumnName("order_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.SubscriptionId).HasColumnName("subscription_id");
+            entity.Property(e => e.Kind).IsRequired().HasMaxLength(20).HasColumnName("kind");
+            entity.Property(e => e.PlanKey).IsRequired().HasMaxLength(20).HasColumnName("plan_key");
+            entity.Property(e => e.BillingCycle).HasMaxLength(10).HasColumnName("billing_cycle");
+            entity.Property(e => e.ListAmount).HasColumnType("numeric(12,2)").HasColumnName("list_amount");
+            entity.Property(e => e.ProrationCredit).HasColumnType("numeric(12,2)").HasDefaultValue(0m).HasColumnName("proration_credit");
+            entity.Property(e => e.Amount).HasColumnType("numeric(12,2)").HasColumnName("amount");
+            entity.Property(e => e.PaymentMethod).HasMaxLength(20).HasColumnName("payment_method");
+            entity.Property(e => e.PaymentStatus).HasConversion<short>().HasColumnName("payment_status");
+            entity.Property(e => e.GatewayPaymentId).HasMaxLength(64).HasColumnName("gateway_payment_id");
+            entity.Property(e => e.CardBrand).HasMaxLength(20).HasColumnName("card_brand");
+            entity.Property(e => e.CardLast4).HasMaxLength(4).IsFixedLength().HasColumnName("card_last4");
+            entity.Property(e => e.PaidWithSavedCard).HasDefaultValue(false).HasColumnName("paid_with_saved_card");
+            entity.Property(e => e.SavedCardOnOrder).HasDefaultValue(false).HasColumnName("saved_card_on_order");
+            entity.Property(e => e.DueDate).HasColumnType("date").HasColumnName("due_date");
+            entity.Property(e => e.PixPayload).HasColumnName("pix_payload");
+            entity.Property(e => e.PixQrImage).HasColumnName("pix_qr_image");
+            entity.Property(e => e.BoletoDigitableLine).HasMaxLength(100).HasColumnName("boleto_digitable_line");
+            entity.Property(e => e.PaidAt).HasColumnType("timestamp without time zone").HasColumnName("paid_at");
+            entity.Property(e => e.AppliedAt).HasColumnType("timestamp without time zone").HasColumnName("applied_at");
+            entity.Property(e => e.ApplyAt).HasColumnType("timestamp without time zone").HasColumnName("apply_at");
+            entity.Property(e => e.StatusCheckedAt).HasColumnType("timestamp without time zone").HasColumnName("status_checked_at");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
+
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }).IsDescending(false, true).HasDatabaseName("ix_orders_user_created");
+            entity.HasIndex(e => e.GatewayPaymentId).IsUnique().HasFilter("gateway_payment_id IS NOT NULL")
+                .HasDatabaseName("ux_orders_gateway_payment_id");
+            entity.HasIndex(e => e.ApplyAt).HasFilter("apply_at IS NOT NULL AND applied_at IS NULL")
+                .HasDatabaseName("ix_orders_apply_at_pending");
+            // Double-click lock: one pending (2) charge per account and kind.
+            entity.HasIndex(e => new { e.UserId, e.Kind }).IsUnique().HasFilter("payment_status = 2")
+                .HasDatabaseName("ux_orders_user_kind_pending");
+            entity.HasIndex(e => e.SubscriptionId).HasDatabaseName("ix_orders_subscription_id");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_order");
+
+            entity.HasOne(d => d.Subscription).WithMany()
+                .HasForeignKey(d => d.SubscriptionId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_subscription_order");
+        });
+
+        modelBuilder.Entity<PaymentEvent>(entity =>
+        {
+            entity.HasKey(e => e.PaymentEventId).HasName("payment_events_pkey");
+            entity.ToTable("payment_events");
+
+            entity.Property(e => e.PaymentEventId).HasColumnName("payment_event_id");
+            entity.Property(e => e.GatewayEventId).IsRequired().HasMaxLength(100).HasColumnName("gateway_event_id");
+            entity.Property(e => e.Event).IsRequired().HasMaxLength(60).HasColumnName("event");
+            entity.Property(e => e.GatewayPaymentId).HasMaxLength(64).HasColumnName("gateway_payment_id");
+            entity.Property(e => e.ReceivedAt).HasColumnType("timestamp without time zone").HasColumnName("received_at");
+            entity.Property(e => e.ProcessedAt).HasColumnType("timestamp without time zone").HasColumnName("processed_at");
+            entity.Property(e => e.Result).HasMaxLength(30).HasColumnName("result");
+
+            entity.HasIndex(e => e.GatewayEventId).IsUnique().HasDatabaseName("ux_payment_events_gateway_event_id");
+            entity.HasIndex(e => e.GatewayPaymentId).HasDatabaseName("ix_payment_events_gateway_payment_id");
+        });
+
+        modelBuilder.Entity<UserSavedCard>(entity =>
+        {
+            entity.HasKey(e => e.SavedCardId).HasName("user_saved_cards_pkey");
+            entity.ToTable("user_saved_cards");
+
+            entity.Property(e => e.SavedCardId).HasColumnName("saved_card_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.GatewayCustomerId).IsRequired().HasMaxLength(64).HasColumnName("gateway_customer_id");
+            entity.Property(e => e.TokenEncrypted).IsRequired().HasMaxLength(512).HasColumnName("token_encrypted");
+            entity.Property(e => e.Brand).HasMaxLength(20).HasColumnName("brand");
+            entity.Property(e => e.Last4).HasMaxLength(4).IsFixedLength().HasColumnName("last4");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
+
+            entity.HasIndex(e => e.UserId).IsUnique().HasDatabaseName("ux_user_saved_cards_user_id");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_user_saved_card");
         });
 
         modelBuilder.Entity<PasswordResetToken>(entity =>

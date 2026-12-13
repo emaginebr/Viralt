@@ -9,6 +9,10 @@ public static class ApiErrorCodes
 
     public const string FORBIDDEN = "FORBIDDEN";
     public const string FORBIDDEN_MESSAGE = "Ação não permitida para este token.";
+    /// <summary>Feature 017: action above the plan of the account owner (403 of the API).</summary>
+    public const string PLAN_LIMIT_REACHED = "PLAN_LIMIT_REACHED";
+    public const string PLAN_LIMIT_REACHED_MESSAGE =
+        "O plano da conta não permite esta ação. Faça upgrade do plano no painel do Viralt.";
 
     public const string NOT_FOUND = "NOT_FOUND";
     public const string NOT_FOUND_MESSAGE = "Registro não encontrado (ou não pertence a esta conta).";

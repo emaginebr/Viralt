@@ -62,6 +62,11 @@ public class CampaignRepository : ICampaignRepository<Campaign>
             || _context.Brands.Any(b => b.LogoImage == imageKey);
     }
 
+    public int CountByUser(long userId)
+    {
+        return _context.Campaigns.Count(c => c.UserId == userId);
+    }
+
     public bool HasParticipants(long campaignId)
     {
         return _context.Clients.Any(c => c.CampaignId == campaignId);
