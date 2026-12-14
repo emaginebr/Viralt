@@ -74,6 +74,31 @@ public class ClientRepository : IClientRepository<Client>
             .ToList();
     }
 
+    public IList<(long CampaignId, int Participants, long Points)> SummarizeByCampaigns(IReadOnlyCollection<long> campaignIds)
+    {
+        var ids = campaignIds.ToList();
+        return _context.Clients
+            .AsNoTracking()
+            .Where(x => ids.Contains(x.CampaignId) && !x.IsDisqualified)
+            .GroupBy(x => x.CampaignId)
+            .Select(g => new { CampaignId = g.Key, Participants = g.Count(), Points = g.Sum(x => (long)x.TotalEntries) })
+            .AsEnumerable()
+            .Select(g => (g.CampaignId, g.Participants, g.Points))
+            .ToList();
+    }
+
+    public IList<(long CampaignId, DateTime CreatedAt)> ListCreatedAtByCampaigns(IReadOnlyCollection<long> campaignIds, DateTime sinceUtc)
+    {
+        var ids = campaignIds.ToList();
+        return _context.Clients
+            .AsNoTracking()
+            .Where(x => ids.Contains(x.CampaignId) && !x.IsDisqualified && x.CreatedAt >= sinceUtc)
+            .Select(x => new { x.CampaignId, x.CreatedAt })
+            .AsEnumerable()
+            .Select(x => (x.CampaignId, x.CreatedAt))
+            .ToList();
+    }
+
     public Client Insert(Client model)
     {
         _context.Clients.Add(model);

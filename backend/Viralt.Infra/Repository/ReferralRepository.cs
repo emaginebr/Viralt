@@ -13,6 +13,12 @@ public class ReferralRepository : IReferralRepository<Referral>
         _context = context;
     }
 
+    public int CountByCampaigns(IReadOnlyCollection<long> campaignIds)
+    {
+        var ids = campaignIds.ToList();
+        return _context.Referrals.Count(r => ids.Contains(r.CampaignId));
+    }
+
     public Referral GetById(long referralId)
     {
         return _context.Referrals.Find(referralId);

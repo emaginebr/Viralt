@@ -1194,6 +1194,122 @@
       "shortcuts": "Accesos directos del panel"
     }
   },
+  "dashboard": {
+    "welcome": {
+      "title": "Bienvenido(a), {{name}}",
+      "titleNoName": "Bienvenido(a)",
+      "empty": "Tu cuenta está lista. Crea tu primera campaña y empieza a reunir participantes.",
+      "summary_one": "Tienes {{count}} campaña activa y {{participants}} nuevos participantes en los últimos {{days}} días.",
+      "summary_other": "Tienes {{count}} campañas activas y {{participants}} nuevos participantes en los últimos {{days}} días.",
+      "loading": "Cargando el resumen de tu cuenta…",
+      "fallback": "Mira abajo el plan y los límites de tu cuenta.",
+      "createFirst": "Crea tu primera campaña",
+      "newCampaign": "Nueva campaña",
+      "viewCampaigns": "Ver campañas"
+    },
+    "billing": {
+      "overdue": {
+        "title": "Pago atrasado.",
+        "text": "Paga hasta el {{date}} para seguir en {{plan}}. Después la cuenta vuelve al plan Gratuito, sin borrar nada.",
+        "textNoDate": "Paga el cobro pendiente para seguir en {{plan}}. Después la cuenta vuelve al plan Gratuito, sin borrar nada.",
+        "cta": "Pagar ahora"
+      },
+      "pending": {
+        "title": "Pago pendiente.",
+        "text": "Estamos esperando la confirmación del cobro de {{plan}}.",
+        "textNoPlan": "Estamos esperando la confirmación de tu cobro.",
+        "cta": "Ver cobro",
+        "plan": "Ver mi plan"
+      }
+    },
+    "plan": {
+      "title": "Tu plan",
+      "perMonth": "{{price}} al mes",
+      "free": "Sin costo",
+      "status": {
+        "active": "Activo",
+        "pending": "Pendiente",
+        "overdue": "Atrasado",
+        "canceled": "Cancelado",
+        "free": "Gratuito"
+      },
+      "renews": "Se renueva el {{date}}",
+      "validUntil": "Vale hasta el {{date}}",
+      "switches": "Cambia a {{plan}} el {{date}}",
+      "manage": "Gestionar plan",
+      "upgrade": "Mejorar plan",
+      "seePlans": "Ver planes"
+    },
+    "limits": {
+      "title": "Límites de tu plan",
+      "campaigns": "Campañas",
+      "brands": "Marcas",
+      "members": "Miembros del equipo",
+      "membersCount_one": "{{total}} miembro en el equipo",
+      "membersCount_other": "{{total}} miembros en el equipo",
+      "of": "{{current}} de {{max}}",
+      "unlimited": "{{current}} · Ilimitado",
+      "near": "Cerca del límite",
+      "reached": "Límite alcanzado",
+      "aria": "{{name}}: {{current}} de {{max}}"
+    },
+    "features": {
+      "team": "Equipo",
+      "mcp": "Acceso MCP",
+      "instagram": "Acciones sociales de Instagram",
+      "included": "Incluido",
+      "unavailable": "No disponible",
+      "from": "Disponible desde {{plan}}"
+    },
+    "stats": {
+      "title": "Estadísticas generales",
+      "subtitle": "Todas las campañas que puedes ver, propias y de equipos.",
+      "period": "Período",
+      "days_one": "{{count}} día",
+      "days_other": "{{count}} días",
+      "showing_one": "Mostrando el último {{count}} día",
+      "showing_other": "Mostrando los últimos {{count}} días",
+      "activeCampaigns": "Campañas activas",
+      "participants": "Participantes",
+      "newInPeriod": "Nuevos en el período",
+      "lastDays": "últimos {{days}} días",
+      "points": "Puntos",
+      "referrals": "Referidos",
+      "views": "Visualizaciones"
+    },
+    "chart": {
+      "title": "Nuevos participantes por día",
+      "desc": "Últimos {{days}} días",
+      "range": "{{from}} a {{to}} · zona horaria {{timezone}}",
+      "table": "Ver como tabla",
+      "chart": "Ver como gráfico",
+      "empty": "Ningún registro en los últimos {{days}} días.",
+      "colNew": "Nuevos participantes"
+    },
+    "top": {
+      "title": "Campañas destacadas",
+      "desc": "Más registros en los últimos {{days}} días.",
+      "row": "{{period}} nuevos · {{total}} en total",
+      "empty": "Aquí aparecen tus campañas con más registros."
+    },
+    "types": {
+      "title": "Rendimiento por tipo de tarea",
+      "desc": "Finalizaciones aprobadas en los últimos {{days}} días.",
+      "task": "Tarea",
+      "completions": "Finalizaciones",
+      "points": "Puntos",
+      "participants": "Participantes",
+      "campaigns": "Campañas",
+      "unknown": "Tipo {{type}}",
+      "empty": "Aún no hay tareas completadas en este período.",
+      "hint": "Crea una campaña y añade tareas para ver el rendimiento."
+    },
+    "error": {
+      "stats": "No se pudieron cargar las estadísticas.",
+      "plan": "No se pudo cargar tu plan."
+    },
+    "retry": "Reintentar"
+  },
   "homeLanding": {
     "newTab": "se abre en una nueva pestaña",
     "hero": {
@@ -2724,6 +2840,131 @@
       "title": "Pago confirmado",
       "text": "Tu cuenta ahora está en {{plan}}.",
       "amount": "Importe pagado: {{amount}}"
+    },
+    "wizard": {
+      "title": { "checkout": "Suscribirse a {{plan}}" },
+      "breadcrumb": { "panel": "Panel", "plan": "Mi plan" },
+      "back": { "plan": "Volver a mi plan" },
+      "steps": {
+        "label": "Pasos del pago",
+        "plan": "Plan",
+        "payer": "Pagador",
+        "method": "Forma",
+        "payment": "Pago",
+        "done": "Conclusión",
+        "card": "Tarjeta",
+        "mobile": "Paso {{n}} de {{total}} · {{label}}",
+        "completed": ", completado"
+      },
+      "summary": {
+        "title": "Resumen del pedido",
+        "monthly": "Mensual",
+        "price": "Precio del plan",
+        "credit": "Crédito del plan actual",
+        "total": "Total hoy",
+        "next": "Próximo cobro: {{amount}} el {{date}}",
+        "method": "Forma de pago",
+        "payer": "Pagador",
+        "details": "Ver detalles",
+        "secure": "El pago se hace en Viralt, procesado por una institución de pagos aliada con certificación PCI-DSS."
+      },
+      "actions": { "back": "Volver", "next": "Continuar" },
+      "plan": {
+        "title": "Revisa tu plan",
+        "desc": "Vas a suscribirte al plan de abajo.",
+        "perMonth": "/mes",
+        "credit": "Estás en {{current}}. Descontamos lo que ya pagaste este ciclo: crédito de {{amount}}.",
+        "change": "Cambiar plan"
+      },
+      "payer": {
+        "title": "Quién paga",
+        "desc": "Usamos estos datos en el cobro.",
+        "edit": "Editar",
+        "cancelEdit": "Cancelar edición"
+      },
+      "method": {
+        "title": "Cómo quieres pagar",
+        "legend": "Forma de pago",
+        "saved": "Tarjeta guardada",
+        "card": "Tarjeta de crédito",
+        "cardHint": "Paga ahora",
+        "pix": "PIX",
+        "pixHint": "Aprobación en instantes",
+        "boleto": "Boleto bancario",
+        "boletoHint": "Acreditación en hasta 3 días hábiles",
+        "required": "Elige una forma de pago.",
+        "unavailable": "Pago no disponible por ahora. Inténtalo más tarde; tu plan actual no cambia."
+      },
+      "payment": {
+        "title": "Pago",
+        "context": "{{method}} · Total hoy {{amount}}",
+        "switch": "Cambiar forma",
+        "charge": "Cobraremos a tu {{card}}.",
+        "otherCard": "Usar otra tarjeta",
+        "saveCard": "Guardar esta tarjeta para próximas compras",
+        "pay": "Pagar {{amount}}",
+        "payWith": "Pagar {{amount}} con {{card}}",
+        "genPix": "Generar PIX",
+        "genBoleto": "Generar boleto",
+        "waiting": "Esperando la confirmación del pago… Esta página se actualiza sola.",
+        "waitingHint": "Puedes cerrar esta página: el plan cambia al confirmarse el pago y te avisamos por e-mail.",
+        "timeout": "Aún no recibimos la confirmación. Puedes seguirla en Plan y pagos.",
+        "cancelCharge": "Cancelar cobro",
+        "cancelTitle": "¿Cancelar este cobro?",
+        "cancelText": "El código o boleto deja de valer. Puedes generar otro cuando quieras.",
+        "keepCharge": "Mantener cobro",
+        "cancelled": "Cobro cancelado.",
+        "refused": "Pago rechazado. Revisa los datos o usa otra tarjeta.",
+        "savedGone": "La tarjeta guardada ya no está disponible. Usa otra tarjeta.",
+        "pending": "Ya tienes un cobro pendiente.",
+        "seePending": "Ver cobro pendiente",
+        "network": "No se pudo contactar al servidor. Inténtalo de nuevo."
+      },
+      "done": {
+        "title": "Pago confirmado",
+        "text": "Tu cuenta ahora está en {{plan}}.",
+        "renews": "Próxima renovación",
+        "amount": "Importe",
+        "unlocked": "Ahora disponible",
+        "dashboard": "Ir al panel",
+        "plan": "Ver mi plan"
+      },
+      "change": {
+        "title": "Cambiar de plan",
+        "current": "Plan actual",
+        "preview": { "today": "Hoy pagas", "from": "Desde {{date}}" },
+        "scheduled": "Cambio a {{plan}} programado para {{date}}",
+        "undo": "Deshacer cambio",
+        "confirmTitle": "Confirmar cambio a {{plan}}",
+        "confirmAlert": "El cambio vale el {{date}}. Hasta entonces sigues en {{current}}.",
+        "nothingDeleted": "No se borra nada. Por encima de los límites del nuevo plan solo se bloquea crear.",
+        "confirm": "Confirmar cambio",
+        "done": "Cambio programado para {{date}}.",
+        "legend": "Elige el plan"
+      },
+      "card": {
+        "title": "Cambiar tarjeta",
+        "replaces": "Esta tarjeta reemplaza a {{card}} y se usará en los próximos cobros.",
+        "save": "Guardar tarjeta",
+        "doneTitle": "Tarjeta actualizada",
+        "doneText": "Ahora pagas con {{card}}.",
+        "unavailable": "Solo se puede cambiar la tarjeta de una suscripción pagada con tarjeta.",
+        "keep": "Mantener tarjeta"
+      },
+      "payerPage": {
+        "title": "Datos de cobro",
+        "save": "Guardar datos",
+        "saved": "Datos de cobro guardados."
+      },
+      "cancel": {
+        "title": "Cancelar suscripción de {{plan}}",
+        "alert": "Tu {{plan}} sigue activo hasta el {{date}}. Después la cuenta vuelve al plan Gratuito y no hay más cobros.",
+        "lose": "Lo que pierdes",
+        "keep": "Lo que se queda",
+        "keepPlan": "Mantener mi plan",
+        "confirm": "Cancelar suscripción",
+        "done": "Suscripción cancelada. Vale hasta el {{date}}."
+      }
     },
     "paymentModal": {
       "title": "Pago"

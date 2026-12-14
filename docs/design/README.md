@@ -206,3 +206,17 @@ T027/T028).
 | Artefato | Propósito | Origem |
 |---|---|---|
 | [`brands.md`](./brands.md) | Item "Marcas" (`faBuilding`) no grupo Campanhas; catálogo das 27 redes + link extra (ícone, token, placeholder); lista `/brands` (cartões, "X de 10 marcas", vazio, limite, exclusão com `BRAND_HAS_CAMPAIGNS`); formulário `/brands/new` e `/brands/:id` (nome, logo, site, e-mail + "mostrar", perfis por menu de redes, links extras até 10, erros por campo, `BRAND_PROFILE_IN_USE`, `BRAND_LIMIT_REACHED`, e-mail não confirmado); construtor (seletor de marca no Básico, logo da marca na Aparência, Revisão, destino da tarefa "Perfil da marca" × "Link de conteúdo"); `BrandCard` na página pública e no widget; mapa de erros por código; checklist WCAG; textos pt + en/es principais | `ui-ux-pro-max`, `ui-styling` |
+
+## Feature 018: wizard de pagamento sem modais e dashboard
+
+Entrega do `ux-designer` para `specs/018-payment-wizard-dashboard` (T001, T002, T003). Sem token novo:
+usa o `theme.css` atual e os componentes de `Components/ui/`. **Status: sem etapa de aprovação (FR-020);
+o `react-developer` pode implementar.** Substitui `pricing.md` §3.6, §3.7 e §4.1 (checkout de 3 etapas) e os modais
+de `account-plan.md` (`ChangePlanModal`, `ChangeCardModal`, `PaymentModal`).
+
+| Artefato | Propósito | Origem |
+|---|---|---|
+| [`payment-wizard.md`](./payment-wizard.md) | Regra "nenhum modal"; wizard de 5 passos em `/account/plan/checkout` (`CheckoutStepper`, `OrderSummary`, `WizardPanel`, `WizardActions`, passos plan/payer/method/payment/done, cancelar cobrança na própria página, erros por código); páginas `/account/plan/change` (+ confirmação de downgrade), `/card`, `/payer`, `/cancel`; estados, acessibilidade; **chaves `billing.wizard.*` em pt, en e es**; mapa de implementação | `ui-ux-pro-max`, `ui-styling` |
+| [`mockups/payment-wizard.html`](./mockups/payment-wizard.html) | Quadros A–I (wizard: passos 1 a 5, pagador sem perfil, cartão novo, PIX, cancelar cobrança, recusa, 375 px) e J–N (trocar plano, confirmar downgrade, trocar cartão, pagador, cancelar assinatura) | `frontend-design` |
+| [`dashboard.md`](./dashboard.md) | Novo `DashboardPage` em `/campaigns`: saudação, alerta de cobrança, `PlanSummaryCard`, `PlanLimitsCard` (barras 80%/100%, Ilimitado, recursos incluídos/indisponíveis), estatísticas com seletor 7/30/90, `StatTile` ×6, gráfico diário + tabela, top 5, tabela por tipo de tarefa; estados, responsivo, acessibilidade; **chaves `dashboard.*` em pt, en e es** | `ui-ux-pro-max`, `dataviz` |
+| [`mockups/dashboard.html`](./mockups/dashboard.html) | Quadros A–I: Business, Free no limite, limites ≥ 80%, atraso, conta nova, Enterprise, erro nas estatísticas, 375 px, carregando. Período e gráfico/tabela interativos | `frontend-design` |

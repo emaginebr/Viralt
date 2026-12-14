@@ -1194,6 +1194,122 @@
       "shortcuts": "Dashboard shortcuts"
     }
   },
+  "dashboard": {
+    "welcome": {
+      "title": "Welcome, {{name}}",
+      "titleNoName": "Welcome",
+      "empty": "Your account is ready. Create your first campaign and start gathering participants.",
+      "summary_one": "You have {{count}} active campaign and {{participants}} new participants in the last {{days}} days.",
+      "summary_other": "You have {{count}} active campaigns and {{participants}} new participants in the last {{days}} days.",
+      "loading": "Loading your account summary…",
+      "fallback": "See your plan and limits below.",
+      "createFirst": "Create your first campaign",
+      "newCampaign": "New campaign",
+      "viewCampaigns": "View campaigns"
+    },
+    "billing": {
+      "overdue": {
+        "title": "Payment overdue.",
+        "text": "Pay by {{date}} to stay on {{plan}}. After that the account returns to Free, with nothing deleted.",
+        "textNoDate": "Pay the open charge to stay on {{plan}}. After that the account returns to Free, with nothing deleted.",
+        "cta": "Pay now"
+      },
+      "pending": {
+        "title": "Payment pending.",
+        "text": "We are waiting for the {{plan}} charge to be confirmed.",
+        "textNoPlan": "We are waiting for your charge to be confirmed.",
+        "cta": "View charge",
+        "plan": "View my plan"
+      }
+    },
+    "plan": {
+      "title": "Your plan",
+      "perMonth": "{{price}} per month",
+      "free": "No cost",
+      "status": {
+        "active": "Active",
+        "pending": "Pending",
+        "overdue": "Overdue",
+        "canceled": "Cancelled",
+        "free": "Free"
+      },
+      "renews": "Renews on {{date}}",
+      "validUntil": "Valid until {{date}}",
+      "switches": "Switches to {{plan}} on {{date}}",
+      "manage": "Manage plan",
+      "upgrade": "Upgrade",
+      "seePlans": "See plans"
+    },
+    "limits": {
+      "title": "Your plan limits",
+      "campaigns": "Campaigns",
+      "brands": "Brands",
+      "members": "Team members",
+      "membersCount_one": "{{total}} team member",
+      "membersCount_other": "{{total}} team members",
+      "of": "{{current}} of {{max}}",
+      "unlimited": "{{current}} · Unlimited",
+      "near": "Close to the limit",
+      "reached": "Limit reached",
+      "aria": "{{name}}: {{current}} of {{max}}"
+    },
+    "features": {
+      "team": "Team",
+      "mcp": "MCP access",
+      "instagram": "Instagram social actions",
+      "included": "Included",
+      "unavailable": "Unavailable",
+      "from": "Available from {{plan}}"
+    },
+    "stats": {
+      "title": "Overview",
+      "subtitle": "All campaigns you can see, yours and your teams'.",
+      "period": "Period",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "showing_one": "Showing the last {{count}} day",
+      "showing_other": "Showing the last {{count}} days",
+      "activeCampaigns": "Active campaigns",
+      "participants": "Participants",
+      "newInPeriod": "New in period",
+      "lastDays": "last {{days}} days",
+      "points": "Points",
+      "referrals": "Referrals",
+      "views": "Views"
+    },
+    "chart": {
+      "title": "New participants per day",
+      "desc": "Last {{days}} days",
+      "range": "{{from}} to {{to}} · time zone {{timezone}}",
+      "table": "View as table",
+      "chart": "View as chart",
+      "empty": "No sign-ups in the last {{days}} days.",
+      "colNew": "New participants"
+    },
+    "top": {
+      "title": "Top campaigns",
+      "desc": "Most sign-ups in the last {{days}} days.",
+      "row": "{{period}} new · {{total}} total",
+      "empty": "Your campaigns with the most sign-ups show up here."
+    },
+    "types": {
+      "title": "Performance by task type",
+      "desc": "Approved completions in the last {{days}} days.",
+      "task": "Task",
+      "completions": "Completions",
+      "points": "Points",
+      "participants": "Participants",
+      "campaigns": "Campaigns",
+      "unknown": "Type {{type}}",
+      "empty": "No completed tasks in this period yet.",
+      "hint": "Create a campaign and add tasks to see performance."
+    },
+    "error": {
+      "stats": "Could not load the statistics.",
+      "plan": "Could not load your plan."
+    },
+    "retry": "Try again"
+  },
   "homeLanding": {
     "newTab": "opens in a new tab",
     "hero": {
@@ -2724,6 +2840,131 @@
       "title": "Payment confirmed",
       "text": "Your account is now on {{plan}}.",
       "amount": "Amount paid: {{amount}}"
+    },
+    "wizard": {
+      "title": { "checkout": "Subscribe to {{plan}}" },
+      "breadcrumb": { "panel": "Dashboard", "plan": "My plan" },
+      "back": { "plan": "Back to my plan" },
+      "steps": {
+        "label": "Payment steps",
+        "plan": "Plan",
+        "payer": "Payer",
+        "method": "Method",
+        "payment": "Payment",
+        "done": "Done",
+        "card": "Card",
+        "mobile": "Step {{n}} of {{total}} · {{label}}",
+        "completed": ", completed"
+      },
+      "summary": {
+        "title": "Order summary",
+        "monthly": "Monthly",
+        "price": "Plan price",
+        "credit": "Credit from current plan",
+        "total": "Total today",
+        "next": "Next charge: {{amount}} on {{date}}",
+        "method": "Payment method",
+        "payer": "Payer",
+        "details": "Show details",
+        "secure": "Payment happens on Viralt, processed by a partner payment institution with PCI-DSS certification."
+      },
+      "actions": { "back": "Back", "next": "Continue" },
+      "plan": {
+        "title": "Review your plan",
+        "desc": "You are about to subscribe to the plan below.",
+        "perMonth": "/month",
+        "credit": "You are on {{current}}. We deduct what you already paid this cycle: {{amount}} credit.",
+        "change": "Change plan"
+      },
+      "payer": {
+        "title": "Who is paying",
+        "desc": "We use these details on the charge.",
+        "edit": "Edit",
+        "cancelEdit": "Cancel editing"
+      },
+      "method": {
+        "title": "How do you want to pay",
+        "legend": "Payment method",
+        "saved": "Saved card",
+        "card": "Credit card",
+        "cardHint": "Pay now",
+        "pix": "PIX",
+        "pixHint": "Approved within seconds",
+        "boleto": "Bank slip (boleto)",
+        "boletoHint": "Clears in up to 3 business days",
+        "required": "Choose a payment method.",
+        "unavailable": "Payment is unavailable right now. Try again later; your current plan stays the same."
+      },
+      "payment": {
+        "title": "Payment",
+        "context": "{{method}} · Total today {{amount}}",
+        "switch": "Change method",
+        "charge": "We will charge your {{card}}.",
+        "otherCard": "Use another card",
+        "saveCard": "Save this card for future purchases",
+        "pay": "Pay {{amount}}",
+        "payWith": "Pay {{amount}} with {{card}}",
+        "genPix": "Generate PIX",
+        "genBoleto": "Generate boleto",
+        "waiting": "Waiting for payment confirmation… This page updates by itself.",
+        "waitingHint": "You can close this page: your plan changes as soon as payment is confirmed and we will email you.",
+        "timeout": "We have not received the confirmation yet. You can follow it in Plan and payments.",
+        "cancelCharge": "Cancel charge",
+        "cancelTitle": "Cancel this charge?",
+        "cancelText": "The code or slip stops being valid. You can generate another anytime.",
+        "keepCharge": "Keep charge",
+        "cancelled": "Charge cancelled.",
+        "refused": "Payment refused. Check the details or use another card.",
+        "savedGone": "The saved card is no longer available. Use another card.",
+        "pending": "You already have a pending charge.",
+        "seePending": "View pending charge",
+        "network": "Could not reach the server. Try again."
+      },
+      "done": {
+        "title": "Payment confirmed",
+        "text": "Your account is now on {{plan}}.",
+        "renews": "Next renewal",
+        "amount": "Amount",
+        "unlocked": "Now unlocked",
+        "dashboard": "Go to dashboard",
+        "plan": "View my plan"
+      },
+      "change": {
+        "title": "Change plan",
+        "current": "Current plan",
+        "preview": { "today": "You pay today", "from": "From {{date}}" },
+        "scheduled": "Switch to {{plan}} scheduled for {{date}}",
+        "undo": "Undo change",
+        "confirmTitle": "Confirm switch to {{plan}}",
+        "confirmAlert": "The switch takes effect on {{date}}. Until then you stay on {{current}}.",
+        "nothingDeleted": "Nothing is deleted. Above the new plan's limits, only creating is blocked.",
+        "confirm": "Confirm switch",
+        "done": "Switch scheduled for {{date}}.",
+        "legend": "Choose the plan"
+      },
+      "card": {
+        "title": "Change card",
+        "replaces": "This card replaces {{card}} and is used for future charges.",
+        "save": "Save card",
+        "doneTitle": "Card updated",
+        "doneText": "You now pay with {{card}}.",
+        "unavailable": "You can only change the card of a subscription paid by card.",
+        "keep": "Keep card"
+      },
+      "payerPage": {
+        "title": "Billing details",
+        "save": "Save details",
+        "saved": "Billing details saved."
+      },
+      "cancel": {
+        "title": "Cancel {{plan}} subscription",
+        "alert": "Your {{plan}} stays active until {{date}}. Then the account returns to Free and there are no more charges.",
+        "lose": "What you lose",
+        "keep": "What stays",
+        "keepPlan": "Keep my plan",
+        "confirm": "Cancel subscription",
+        "done": "Subscription cancelled. Valid until {{date}}."
+      }
     },
     "paymentModal": {
       "title": "Payment"

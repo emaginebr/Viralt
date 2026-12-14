@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: Dashboard do organizador (feature 018) | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: expandem as classes de Button/Badge/Card/Alert de components.md. */
+@layer components {
+  .m-primary { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-secondary { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-secondary px-4 text-sm font-semibold text-secondary-foreground hover:bg-secondary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-surface px-4 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-ghost { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-transparent px-3 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap; }
+  .m-card { @apply rounded-lg border border-border bg-surface text-surface-foreground shadow-sm; }
+  .m-eyebrow { @apply text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-state { @apply mb-3 text-sm font-semibold text-muted-foreground; }
+  .m-hint { @apply text-sm text-muted-foreground; }
+  .m-link { @apply font-semibold text-link underline underline-offset-4 hover:text-link-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded-sm; }
+  .m-alert { @apply flex gap-3 rounded-md border border-l-4 p-4 text-sm text-foreground; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="m-eyebrow">Viralt · feature 018 · T002</p>
+  <h1 class="font-display text-3xl font-bold">Dashboard do organizador: “Painel de bordo”</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Especificação em <a class="m-link" href="../dashboard.md">dashboard.md</a>. Direção: <strong>bento minimalista</strong>. Ordem: saudação, alerta de cobrança, plano e limites, estatísticas. As faixas <code class="font-mono text-sm">md:</code>/<code class="font-mono text-sm">lg:</code>/<code class="font-mono text-sm">xl:</code> do app são container queries <code class="font-mono text-sm">@3xl</code>, <code class="font-mono text-sm">@5xl</code> e <code class="font-mono text-sm">@7xl</code> para caber vários quadros. Data no mockup: 13/12/2026. Interativo: o seletor 7/30/90 dias e "Ver como tabela" nos quadros A e B.</p>
+</header>
+
+<main id="root" class="flex flex-wrap items-start gap-12 px-4 pb-16 sm:px-10"></main>
+
+<script>
+const ICON = (n, c = '', b = 'fa-solid') => `<i class="${b} ${n} ${c}" aria-hidden="true"></i>`;
+const fmt = (n) => n.toLocaleString('pt-BR');
+const TONE = {
+  primary: 'bg-primary-subtle text-primary', success: 'bg-success-subtle text-success', info: 'bg-info-subtle text-info', warning: 'bg-warning-subtle text-warning',
+};
+const BADGE = {
+  success: 'bg-success-subtle text-success', warning: 'bg-warning-subtle text-warning', danger: 'bg-danger-subtle text-danger', info: 'bg-info-subtle text-info', neutral: 'bg-muted text-foreground',
+};
+const badge = (tone, icon, label) => `<span class="m-badge ${BADGE[tone]}">${ICON(icon)}${label}</span>`;
+const alertBox = (tone, icon, title, text, action) => {
+  const c = { danger: 'border-danger/30 border-l-danger bg-danger-subtle', warning: 'border-warning/30 border-l-warning bg-warning-subtle' }[tone];
+  const t = { danger: 'text-danger', warning: 'text-warning' }[tone];
+  return `<div class="m-alert ${c}" aria-live="polite">${ICON(icon, 'mt-0.5 text-base ' + t)}<div class="min-w-0 flex-1 @3xl:flex @3xl:items-center @3xl:gap-4"><div class="min-w-0 flex-1"><p class="font-semibold">${title}</p><p class="mt-1">${text}</p></div><a href="#" class="m-primary mt-3 w-full @3xl:mt-0 @3xl:w-auto">${action}</a></div></div>`;
+};
+
+/* ===== Cenários ===== */
+const DAILY30 = [3,5,2,0,4,6,9,12,7,5,8,11,14,9,6,4,7,10,13,16,12,9,8,11,15,18,14,10,12,17];
+const SCEN = {
+  business: {
+    name: 'Marina', plan: 'Business', status: ['success', 'fa-circle-check', 'Ativo'], price: 'R$ 99,90 por mês', date: [ 'fa-rotate', 'Renova em 08/01/2027' ], upgrade: 'Fazer upgrade', canUp: true,
+    meters: [{ k: 'Campanhas', i: 'fa-bullhorn', cur: 14, max: null }, { k: 'Marcas', i: 'fa-store', cur: 8, max: 10 }, { k: 'Membros do time', i: 'fa-user-group', cur: 3, max: null }],
+    feats: [['Equipe', 'fa-user-group', 1], ['Acesso MCP', 'fa-plug', 1], ['Ações sociais do Instagram', 'fa-instagram', 1, 'fa-brands']],
+    stats: { active: 9, parts: 12480, period: 214, points: 98210, refs: 1342, views: 45120 }, daily: DAILY30,
+    types: [['Visitar página', 'fa-link', 640, 6400, 410, 5], ['Seguir no Instagram', 'fa-instagram', 512, 5120, 380, 4, 'fa-brands'], ['Responder pergunta', 'fa-circle-question', 301, 1505, 250, 3], ['Código secreto', 'fa-key', 120, 1200, 110, 2]],
+    top: [['Sorteio de fim de ano', 'Publicada', 'success', 96, 4210], ['Concurso de fotos', 'Publicada', 'success', 71, 2980], ['Lançamento Aurora', 'Encerrada', 'neutral', 38, 3120], ['Pré-venda Lumen', 'Publicada', 'success', 9, 1170]],
+  },
+  free: {
+    name: 'Paulo', plan: 'Gratuito', status: ['neutral', 'fa-star', 'Gratuito'], price: 'Sem custo', date: null, upgrade: 'Ver planos', canUp: true,
+    meters: [{ k: 'Campanhas', i: 'fa-bullhorn', cur: 1, max: 1 }, { k: 'Marcas', i: 'fa-store', cur: 1, max: 1 }, { k: 'Membros do time', i: 'fa-user-group', cur: 0, max: 0 }],
+    feats: [['Equipe', 'fa-user-group', 0, '', 'Basic'], ['Acesso MCP', 'fa-plug', 0, '', 'Business'], ['Ações sociais do Instagram', 'fa-instagram', 0, 'fa-brands', 'Basic']],
+    stats: { active: 1, parts: 86, period: 31, points: 410, refs: 12, views: 540 }, daily: DAILY30.map((v) => Math.round(v / 4)),
+    types: [['Visitar página', 'fa-link', 40, 400, 31, 1]], top: [['Sorteio de estreia', 'Publicada', 'success', 31, 86]],
+  },
+  near: { name: 'Marina', plan: 'Basic', status: ['success', 'fa-circle-check', 'Ativo'], price: 'R$ 49,90 por mês', date: ['fa-rotate', 'Renova em 20/12/2026'], upgrade: 'Fazer upgrade', canUp: true,
+    meters: [{ k: 'Campanhas', i: 'fa-bullhorn', cur: 8, max: 10 }, { k: 'Marcas', i: 'fa-store', cur: 3, max: 3 }, { k: 'Membros do time', i: 'fa-user-group', cur: 1, max: null }],
+    feats: [['Equipe', 'fa-user-group', 1], ['Acesso MCP', 'fa-plug', 0, '', 'Business'], ['Ações sociais do Instagram', 'fa-instagram', 1, 'fa-brands']],
+    stats: { active: 6, parts: 3120, period: 140, points: 22100, refs: 410, views: 12900 }, daily: DAILY30,
+    types: [['Visitar página', 'fa-link', 220, 2200, 180, 3]], top: [['Sorteio de fim de ano', 'Publicada', 'success', 96, 1210]] },
+  overdue: { name: 'Marina', plan: 'Business', status: ['danger', 'fa-circle-exclamation', 'Em atraso'], price: 'R$ 99,90 por mês', date: ['fa-hourglass-half', 'Pague até 15/12/2026'], upgrade: 'Fazer upgrade', canUp: true,
+    alert: ['danger', 'fa-circle-exclamation', 'Pagamento em atraso.', 'Pague até 15/12/2026 para continuar no Business. Depois a conta volta ao Gratuito, sem apagar nada.', 'Pagar agora'],
+    meters: [{ k: 'Campanhas', i: 'fa-bullhorn', cur: 14, max: null }, { k: 'Marcas', i: 'fa-store', cur: 10, max: 10 }, { k: 'Membros do time', i: 'fa-user-group', cur: 3, max: null }],
+    feats: [['Equipe', 'fa-user-group', 1], ['Acesso MCP', 'fa-plug', 1], ['Ações sociais do Instagram', 'fa-instagram', 1, 'fa-brands']],
+    stats: { active: 9, parts: 12480, period: 214, points: 98210, refs: 1342, views: 45120 }, daily: DAILY30,
+    types: [['Visitar página', 'fa-link', 640, 6400, 410, 5]], top: [['Sorteio de fim de ano', 'Publicada', 'success', 96, 4210]] },
+  empty: { name: 'Ana', plan: 'Gratuito', status: ['neutral', 'fa-star', 'Gratuito'], price: 'Sem custo', date: null, upgrade: 'Ver planos', canUp: true, empty: true,
+    meters: [{ k: 'Campanhas', i: 'fa-bullhorn', cur: 0, max: 1 }, { k: 'Marcas', i: 'fa-store', cur: 0, max: 1 }, { k: 'Membros do time', i: 'fa-user-group', cur: 0, max: 0 }],
+    feats: [['Equipe', 'fa-user-group', 0, '', 'Basic'], ['Acesso MCP', 'fa-plug', 0, '', 'Business'], ['Ações sociais do Instagram', 'fa-instagram', 0, 'fa-brands', 'Basic']],
+    stats: { active: 0, parts: 0, period: 0, points: 0, refs: 0, views: 0 }, daily: DAILY30.map(() => 0), types: [], top: [] },
+  enterprise: { name: 'Marina', plan: 'Enterprise', status: ['success', 'fa-circle-check', 'Ativo'], price: 'R$ 199,90 por mês', date: ['fa-rotate', 'Renova em 08/01/2027'], canUp: false,
+    meters: [{ k: 'Campanhas', i: 'fa-bullhorn', cur: 31, max: null }, { k: 'Marcas', i: 'fa-store', cur: 18, max: null }, { k: 'Membros do time', i: 'fa-user-group', cur: 7, max: null }],
+    feats: [['Equipe', 'fa-user-group', 1], ['Acesso MCP', 'fa-plug', 1], ['Ações sociais do Instagram', 'fa-instagram', 1, 'fa-brands']],
+    stats: { active: 22, parts: 80410, period: 1840, points: 640000, refs: 9300, views: 310000 }, daily: DAILY30.map((v) => v * 6),
+    types: [['Visitar página', 'fa-link', 4000, 40000, 2800, 18]], top: [['Sorteio de fim de ano', 'Publicada', 'success', 640, 28000]] },
+};
+
+/* ===== Blocos ===== */
+const welcome = (s, days) => {
+  if (s.empty) return `<section aria-labelledby="w-h" class="m-card bg-primary-subtle p-6"><div class="flex flex-col gap-4 @3xl:flex-row @3xl:items-center">
+    <span class="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">${ICON('fa-rocket', 'text-lg')}</span>
+    <div class="min-w-0 flex-1"><h1 id="w-h" tabindex="-1" class="font-display text-2xl font-bold @5xl:text-3xl">Bem-vindo(a), ${s.name}</h1><p class="mt-1">Sua conta está pronta. Crie a primeira campanha e comece a juntar participantes.</p></div>
+    <a href="#" class="m-primary min-h-12 w-full text-base @3xl:w-auto">${ICON('fa-plus')} Crie sua primeira campanha</a></div></section>`;
+  return `<section aria-labelledby="w-h" class="flex flex-col gap-4 @3xl:flex-row @3xl:items-end @3xl:justify-between"><div class="min-w-0">
+    <h1 id="w-h" tabindex="-1" class="font-display text-2xl font-bold @5xl:text-3xl">Bem-vindo(a), ${s.name}</h1>
+    <p class="mt-1 text-muted-foreground">Você tem ${s.stats.active} ${s.stats.active === 1 ? 'campanha ativa' : 'campanhas ativas'} e ${fmt(s.stats.period)} novos participantes nos últimos ${days} dias.</p></div>
+    <div class="flex flex-wrap gap-3"><a href="#" class="m-primary">${ICON('fa-plus')} Nova campanha</a><a href="#" class="m-outline">Ver campanhas</a></div></section>`;
+};
+const planCard = (s) => `<section aria-labelledby="p-h" class="m-card p-5 @5xl:col-span-5">
+  <h2 id="p-h" class="m-eyebrow">Seu plano</h2>
+  <div class="mt-3 flex flex-wrap items-center gap-3"><p class="font-display text-2xl font-bold">${s.plan}</p>${badge(...s.status)}</div>
+  <p class="mt-1 text-muted-foreground">${s.price}</p>
+  ${s.date ? `<p class="mt-3 flex items-center gap-2 text-sm tabular-nums">${ICON(s.date[0], 'text-muted-foreground')}${s.date[1]}</p>` : ''}
+  <div class="mt-5 flex flex-wrap gap-3"><a href="#" class="m-outline">Gerenciar plano</a>${s.canUp ? `<a href="#" class="m-primary">${s.upgrade || 'Fazer upgrade'}</a>` : ''}</div></section>`;
+const meter = (m, upgrade) => {
+  const unl = m.max === null, none = m.max === 0;
+  const pct = unl || none ? 0 : Math.min(100, Math.round((m.cur / m.max) * 100));
+  const lvl = unl || none ? 'ok' : pct >= 100 ? 'full' : pct >= 80 ? 'near' : 'ok';
+  const bar = { ok: 'bg-primary', near: 'bg-warning', full: 'bg-danger' }[lvl];
+  const right = none ? 'Indisponível no Gratuito' : unl ? `${m.cur} · ${ICON('fa-infinity')} Ilimitado` : `${m.cur} de ${m.max}`;
+  const msg = lvl === 'full' ? `<p class="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold">${ICON('fa-circle-exclamation', 'text-danger')}Limite atingido <a href="#" class="m-primary min-h-11 text-xs">${upgrade}</a></p>`
+    : lvl === 'near' ? `<p class="mt-1.5 flex items-center gap-2 text-xs font-semibold">${ICON('fa-triangle-exclamation', 'text-warning')}Quase no limite · <a href="#" class="m-link">Ver planos</a></p>` : '';
+  const prog = unl || none ? '' : `<div role="progressbar" aria-valuemin="0" aria-valuemax="${m.max}" aria-valuenow="${m.cur}" aria-label="${m.k}: ${m.cur} de ${m.max}" class="mt-2 h-2 rounded-full bg-muted"><div class="h-full rounded-full ${bar} motion-reduce:transition-none" style="width:${pct}%"></div></div>`;
+  return `<li><div class="flex items-baseline justify-between gap-2"><span class="flex items-center gap-2 text-sm font-semibold">${ICON(m.i, 'text-muted-foreground')}${m.k}</span><span class="text-sm tabular-nums">${right}</span></div>${prog}${msg}</li>`;
+};
+const featRow = ([name, icon, on, brand, plan]) => `<li class="flex flex-wrap items-center gap-3 p-3">${ICON(on ? 'fa-circle-check' : 'fa-lock', on ? 'text-success' : 'text-muted-foreground')}<span class="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">${ICON(icon, 'text-muted-foreground', brand || 'fa-solid')}${name}</span>
+  ${on ? badge('success', 'fa-check', 'Incluído') : `<span class="text-sm text-muted-foreground">Disponível a partir do ${plan}</span>${badge('neutral', 'fa-minus', 'Indisponível')}<a href="#" class="m-link text-sm">Ver planos</a>`}</li>`;
+const limits = (s) => `<section aria-labelledby="l-h" class="m-card p-5 @5xl:col-span-7">
+  <h2 id="l-h" class="m-eyebrow">Limites do seu plano</h2>
+  <ul class="mt-4 grid gap-5 @xl:grid-cols-2">${s.meters.map((m) => meter(m, 'Fazer upgrade')).join('')}</ul>
+  <ul class="mt-6 divide-y divide-border rounded-md border border-border">${s.feats.map(featRow).join('')}</ul></section>`;
+
+const tile = (icon, tone, value, label, extra = '') => `<div class="m-card relative flex min-h-[5.5rem] flex-col justify-center p-4 pl-[4.25rem]"><dt class="text-sm text-muted-foreground">${label}</dt><dd class="order-first font-display text-3xl font-bold tabular-nums"><span aria-hidden="true" class="absolute left-4 top-1/2 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-lg ${TONE[tone]}">${ICON(icon)}</span>${value}</dd>${extra}</div>`;
+
+const chartSvg = (data) => {
+  const max = Math.max(1, ...data), n = data.length, w = 600, h = 180, bw = w / n;
+  const bars = data.map((v, i) => `<rect x="${(i * bw + 2).toFixed(1)}" y="${(h - (v / max) * (h - 8)).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${((v / max) * (h - 8)).toFixed(1)}" rx="2" class="fill-primary"/>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h + 22}" class="h-auto w-full" role="img" aria-label="Novos participantes por dia, pico de ${max}"><line x1="0" y1="${h}" x2="${w}" y2="${h}" class="stroke-border" stroke-width="1"/>${bars}<text x="0" y="${h + 16}" class="fill-muted-foreground text-[11px]">14/11</text><text x="${w}" y="${h + 16}" text-anchor="end" class="fill-muted-foreground text-[11px]">13/12</text></svg>`;
+};
+const dataTable = (data) => `<div class="max-h-56 overflow-auto rounded-md border border-border"><table class="w-full text-sm"><caption class="sr-only">Novos participantes por dia</caption><thead class="bg-surface-2 text-left"><tr><th scope="col" class="p-2">Dia</th><th scope="col" class="p-2 text-right">Cadastros</th></tr></thead><tbody>${data.map((v, i) => `<tr class="border-t border-border"><td class="p-2 tabular-nums">${String(14 + i > 30 ? 14 + i - 30 : 14 + i).padStart(2, '0')}/${14 + i > 30 ? '12' : '11'}</td><td class="p-2 text-right tabular-nums">${v}</td></tr>`).join('')}</tbody></table></div>`;
+
+const stats = (s, days, asTable) => {
+  const d = s.stats;
+  const tiles = [tile('fa-bullhorn', 'primary', fmt(d.active), 'Campanhas ativas'), tile('fa-users', 'success', fmt(d.parts), 'Participantes'), tile('fa-user-plus', 'info', fmt(d.period), 'Novos no período', `<dd class="text-xs text-muted-foreground">últimos ${days} dias</dd>`), tile('fa-ticket', 'warning', fmt(d.points), 'Pontos'), tile('fa-share-nodes', 'primary', fmt(d.refs), 'Indicações'), tile('fa-eye', 'info', fmt(d.views), 'Visualizações')].join('');
+  const total = s.daily.reduce((a, b) => a + b, 0);
+  const chart = total === 0 ? `<p class="flex items-center gap-2 py-10 text-sm text-muted-foreground">${ICON('fa-chart-column')}Nenhum cadastro nos últimos ${days} dias.</p>` : (asTable ? dataTable(s.daily) : chartSvg(s.daily));
+  const top = s.top.length ? `<ol class="divide-y divide-border">${s.top.map((t, i) => `<li class="flex items-center gap-3 py-3"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold tabular-nums">${i + 1}</span><div class="min-w-0 flex-1"><a href="#" class="m-link block truncate no-underline hover:underline">${t[0]}</a><p class="text-xs text-muted-foreground tabular-nums">${fmt(t[3])} novos · ${fmt(t[4])} no total</p></div>${badge(t[2], t[2] === 'success' ? 'fa-circle-check' : 'fa-flag-checkered', t[1])}</li>`).join('')}</ol>` : `<p class="py-6 text-sm text-muted-foreground">Suas campanhas com mais cadastros aparecem aqui.</p><a href="#" class="m-primary">${ICON('fa-plus')} Nova campanha</a>`;
+  const rows = s.types.length ? `<div class="hidden @3xl:block"><table class="w-full text-sm"><caption class="sr-only">Desempenho por tipo de tarefa</caption><thead class="text-left text-muted-foreground"><tr><th scope="col" class="py-2">Tarefa</th><th scope="col" class="py-2 text-right">Conclusões</th><th scope="col" class="py-2 text-right">Pontos</th><th scope="col" class="py-2 text-right">Participantes</th><th scope="col" class="py-2 text-right">Campanhas</th></tr></thead><tbody>${s.types.map((t) => `<tr class="border-t border-border"><td class="py-3"><span class="flex items-center gap-2 font-semibold">${ICON(t[1], 'text-muted-foreground', t[6] || 'fa-solid')}${t[0]}</span></td><td class="py-3 text-right tabular-nums">${fmt(t[2])}</td><td class="py-3 text-right tabular-nums">${fmt(t[3])}</td><td class="py-3 text-right tabular-nums">${fmt(t[4])}</td><td class="py-3 text-right tabular-nums">${t[5]}</td></tr>`).join('')}</tbody></table></div>
+    <ul class="grid gap-3 @3xl:hidden">${s.types.map((t) => `<li class="rounded-md border border-border p-3"><p class="flex items-center gap-2 font-semibold">${ICON(t[1], 'text-muted-foreground', t[6] || 'fa-solid')}${t[0]}</p><dl class="mt-2 grid grid-cols-2 gap-2 text-sm"><div><dt class="text-muted-foreground">Conclusões</dt><dd class="tabular-nums">${fmt(t[2])}</dd></div><div><dt class="text-muted-foreground">Pontos</dt><dd class="tabular-nums">${fmt(t[3])}</dd></div><div><dt class="text-muted-foreground">Participantes</dt><dd class="tabular-nums">${fmt(t[4])}</dd></div><div><dt class="text-muted-foreground">Campanhas</dt><dd class="tabular-nums">${t[5]}</dd></div></dl></li>`).join('')}</ul>`
+    : `<p class="py-4 text-sm text-muted-foreground">Ainda não há tarefas concluídas neste período.${s.empty ? ' Crie uma campanha e adicione tarefas para ver o desempenho.' : ''}</p>`;
+  const seg = [7, 30, 90].map((n) => `<button type="button" data-days="${n}" aria-pressed="${n === days}" class="${n === days ? 'm-secondary' : 'm-outline'} min-w-20">${n} dias</button>`).join('');
+  return `<section aria-labelledby="s-h" class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3 @3xl:flex-row @3xl:items-center @3xl:justify-between"><div><h2 id="s-h" class="font-display text-xl font-semibold">Estatísticas gerais</h2><p class="m-hint">Todas as campanhas que você pode ver, próprias e de times.</p></div>
+      <div role="group" aria-label="Período" class="flex gap-2" data-seg>${seg}</div></div>
+    <dl class="grid grid-cols-2 gap-3 @5xl:grid-cols-3 @7xl:grid-cols-6">${tiles}</dl>
+    <div class="grid gap-6 @5xl:grid-cols-12">
+      <section aria-labelledby="c-h" class="m-card p-5 @5xl:col-span-7"><div class="flex items-start justify-between gap-3"><div><h3 id="c-h" class="font-semibold">Novos participantes por dia</h3><p class="m-hint">Últimos ${days} dias</p></div>${total ? `<button type="button" class="m-ghost -mr-2 shrink-0" data-toggle aria-expanded="${asTable}">${asTable ? 'Ver como gráfico' : 'Ver como tabela'}</button>` : ''}</div><div class="mt-4">${chart}</div></section>
+      <section aria-labelledby="t-h" class="m-card p-5 @5xl:col-span-5"><h3 id="t-h" class="font-semibold">Campanhas em destaque</h3><div class="mt-2">${top}</div></section></div>
+    <section aria-labelledby="e-h" class="m-card p-5"><h3 id="e-h" class="font-semibold">Desempenho por tipo de tarefa</h3><p class="m-hint mb-3">Conclusões aprovadas nos últimos ${days} dias.</p>${rows}</section></section>`;
+};
+
+const skeleton = `<div class="flex flex-col gap-6" aria-busy="true"><div class="h-8 w-72 animate-pulse rounded-md bg-muted motion-reduce:animate-none"></div><div class="grid gap-6 @5xl:grid-cols-12"><div class="h-52 animate-pulse rounded-lg bg-muted motion-reduce:animate-none @5xl:col-span-5"></div><div class="h-52 animate-pulse rounded-lg bg-muted motion-reduce:animate-none @5xl:col-span-7"></div></div><div class="grid grid-cols-2 gap-3 @5xl:grid-cols-3"><div class="h-22 animate-pulse rounded-lg bg-muted motion-reduce:animate-none"></div><div class="h-22 animate-pulse rounded-lg bg-muted motion-reduce:animate-none"></div><div class="h-22 animate-pulse rounded-lg bg-muted motion-reduce:animate-none"></div></div></div>`;
+
+const statsError = `<section class="flex flex-col gap-3"><h2 class="font-display text-xl font-semibold">Estatísticas gerais</h2><div class="m-alert border-danger/30 border-l-danger bg-danger-subtle" role="alert">${ICON('fa-circle-exclamation', 'mt-0.5 text-base text-danger')}<div class="flex-1"><p class="font-semibold">Não foi possível carregar as estatísticas.</p></div><button type="button" class="m-outline min-h-11">Tentar novamente</button></div></section>`;
+
+const dash = (id, key, { days = 30, error = false, table = false } = {}) => {
+  const s = SCEN[key];
+  const body = `<div class="flex flex-col gap-6">${welcome(s, days)}${s.alert ? alertBox(...s.alert) : ''}<div class="grid gap-6 @5xl:grid-cols-12">${planCard(s)}${limits(s)}</div>${error ? statsError : stats(s, days, table)}</div>`;
+  return `<div class="@container" id="${id}" data-key="${key}" data-error="${error}">${body}</div>`;
+};
+
+const frames = [];
+const add = (w, label, html) => frames.push(`<section class="w-full min-w-0" style="max-width:${w}px"><h2 class="m-state">${label}</h2><div class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6">${html}</div></section>`);
+add(1280, 'A · Business ativo, com campanhas · 1280 px (seletor de período e tabela do gráfico interativos)', dash('fa', 'business'));
+add(1280, 'B · Free no limite (1 de 1), recursos indisponíveis com plano necessário · 1280 px', dash('fb', 'free'));
+add(1100, 'C · Basic: marcas 3 de 3 (limite) e campanhas 8 de 10 (≥ 80%), MCP indisponível · 1100 px', dash('fc', 'near'));
+add(1100, 'D · cobrança em atraso: alerta no topo com link para o wizard (?order=) · 1100 px', dash('fd', 'overdue'));
+add(1100, 'E · conta nova sem campanhas (convite para criar a primeira) · 1100 px', dash('fe', 'empty'));
+add(1100, 'F · Enterprise: tudo ilimitado, sem “Fazer upgrade” · 1100 px', dash('ff', 'enterprise'));
+add(1100, 'G · erro nas estatísticas: blocos de plano e limites continuam · 1100 px', dash('fg', 'business', { error: true }));
+add(375, 'H · celular 375 px · Business (tudo em 1 coluna, tarefas em cartões)', dash('fh', 'business'));
+add(375, 'H2 · celular 375 px · Free no limite', dash('fi', 'free'));
+add(375, 'I · carregando (esqueleto no mesmo grid) · 375 px', `<div class="@container">${skeleton}</div>`);
+document.getElementById('root').innerHTML = frames.join('');
+
+/* Interação: período e alternância gráfico/tabela (só quadros A e B) */
+const state = {};
+const rerender = (id) => {
+  const el = document.getElementById(id); if (!el) return;
+  const st = state[id] || { days: 30, table: false };
+  el.outerHTML = dash(id, el.dataset.key, st);
+  wire(id);
+};
+const wire = (id) => {
+  const el = document.getElementById(id); if (!el) return;
+  el.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => { state[id] = { ...(state[id] || { table: false }), days: +b.dataset.days }; rerender(id); }));
+  const t = el.querySelector('[data-toggle]');
+  if (t) t.addEventListener('click', () => { const st = state[id] || { days: 30, table: false }; state[id] = { ...st, table: !st.table }; rerender(id); });
+};
+['fa', 'fb'].forEach(wire);
+</script>
+</body>
+</html>

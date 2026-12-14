@@ -1,17 +1,18 @@
 namespace Viralt.Mcp.Tests;
 
 /// <summary>
-/// The 59 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
+/// The 60 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
 /// specs/014-brands/contracts/mcp-tools.md, <c>campaign_get_performance</c> of
 /// specs/015-campaign-insights/contracts/mcp-tools.md and the 8 team tools of
 /// specs/016-teams/contracts/mcp-tools.md and the 3 billing tools of
-/// specs/017-asaas-plans/contracts/mcp-tools.md, and their kind.
+/// specs/017-asaas-plans/contracts/mcp-tools.md and <c>dashboard_get_overview</c> of
+/// specs/018-payment-wizard-dashboard/contracts/api-dashboard.md, and their kind.
 /// </summary>
 public static class ContractTools
 {
     public static readonly string[] ReadOnly =
     {
-        "account_get_profile", "dashboard_get_analytics", "brand_list", "brand_get", "campaigns_list", "campaign_get", "campaign_get_analytics", "campaign_get_performance",
+        "account_get_profile", "dashboard_get_analytics", "dashboard_get_overview", "brand_list", "brand_get", "campaigns_list", "campaign_get", "campaign_get_analytics", "campaign_get_performance",
         "entry_types_catalog", "entries_list", "prizes_list",
         "participants_list", "participant_get", "participants_leaderboard", "participants_export", "answers_list", "newsletter_export",
         "entry_submissions_list", "entry_submission_get_file", "gallery_submissions_list", "winners_list",

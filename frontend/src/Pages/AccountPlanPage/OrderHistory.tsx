@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faReceipt } from '@fortawesome/free-solid-svg-icons';
 import type { BillingOrder } from '../../types/billing';
 import { useBilling } from '../../hooks/useBilling';
-import { Alert, Badge, Button, Card, Skeleton, SkeletonGroup, Table, type TableColumn } from '../../Components/ui';
+import { Alert, Badge, Button, Card, buttonClasses, Skeleton, SkeletonGroup, Table, type TableColumn } from '../../Components/ui';
 import { formatBrl, planName } from '../../Components/billing/planFormat';
 import { formatBillingDate, orderStatusBadge, paymentMethodLabel } from '../../Components/billing/billingFormat';
 import { badgeIcon, blockTitleClasses } from './planPageUtils';
 
 export const ORDERS_PAGE_SIZE = 10;
 
+/** PIX/boleto of a pending order: the `payment` step of the wizard (feature 018, never a modal). */
+export const orderPaymentUrl = (orderId: number): string => `/account/plan/checkout?order=${orderId}`;
+
 export interface OrderHistoryProps {
-  /** Opens the PIX/boleto of a pending order (with the polling). */
-  onViewPayment: (orderId: number) => void;
   /** Changes when the list must be reloaded (e.g. after a payment is confirmed). */
   reloadKey?: number;
 }
@@ -25,7 +27,7 @@ const canViewPayment = (order: BillingOrder): boolean =>
  * "Histórico de pagamentos" (docs/design/account-plan.md §4.6): table from 768 px, list below
  * (only one is displayed), empty state and "Carregar mais".
  */
-export const OrderHistory = ({ onViewPayment, reloadKey = 0 }: OrderHistoryProps) => {
+export const OrderHistory = ({ reloadKey = 0 }: OrderHistoryProps) => {
   const { t, i18n } = useTranslation();
   const { listOrders } = useBilling();
   const [orders, setOrders] = useState<BillingOrder[]>([]);
@@ -67,9 +69,9 @@ export const OrderHistory = ({ onViewPayment, reloadKey = 0 }: OrderHistoryProps
     return <Badge variant={variant} icon={badgeIcon(variant)}>{t(`billing.status.${order.status}`)}</Badge>;
   };
   const viewButton = (order: BillingOrder, className?: string) => (
-    <Button variant="outline" size="sm" className={className} onClick={() => onViewPayment(order.orderId)}>
+    <Link to={orderPaymentUrl(order.orderId)} className={buttonClasses({ variant: 'outline', size: 'sm', className })}>
       {t('billing.history.viewPayment')}
-    </Button>
+    </Link>
   );
 
   const columns: TableColumn<BillingOrder>[] = [

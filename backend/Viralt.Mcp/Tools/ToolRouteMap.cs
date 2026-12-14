@@ -44,6 +44,7 @@ public static class ToolRouteMap
             ["account_get_profile"] = new[] { ToolRoute.Get(Api.ApiRoutes.AUTH_ME) },
             ["dashboard_get_analytics"] = new[] { ToolRoute.Query("dashboardAnalytics") },
             ["campaign_get_analytics"] = new[] { ToolRoute.Query("campaignAnalytics"), ToolRoute.Query("campaignById") },
+            ["dashboard_get_overview"] = new[] { ToolRoute.Get(Api.ApiRoutes.DASHBOARD_OVERVIEW) },
             ["campaign_get_performance"] = new[] { ToolRoute.Get(Api.ApiRoutes.CAMPAIGN_PERFORMANCE) },
 
             // Brands (feature 014)

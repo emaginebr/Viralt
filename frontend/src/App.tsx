@@ -45,6 +45,10 @@ const TeamPage = lazy(() => import('./Pages/TeamPage'));
 const InviteAcceptPage = lazy(() => import('./Pages/InviteAcceptPage'));
 const AccountPlanPage = lazy(() => import('./Pages/AccountPlanPage'));
 const CheckoutPage = lazy(() => import('./Pages/CheckoutPage'));
+const PlanChangePage = lazy(() => import('./Pages/PlanChangePage'));
+const CardChangePage = lazy(() => import('./Pages/CardChangePage'));
+const PayerEditPage = lazy(() => import('./Pages/PayerEditPage'));
+const CancelSubscriptionPage = lazy(() => import('./Pages/CancelSubscriptionPage'));
 
 /**
  * Provider chain: AuthProvider (session, 401 redirect; needs the Router) → Image → Brand →
@@ -96,9 +100,13 @@ function App() {
                               <Route path="account/change-password" element={<PasswordPage />} />
                               {/* Feature 013: personal access tokens + MCP "how to use" */}
                               <Route path="account/access-tokens" element={<AccessTokenPage />} />
-                              {/* Feature 017: plan and payments (placeholder until T023/T027) */}
+                              {/* Feature 017/018: plan and payments — wizard and action pages, never modals */}
                               <Route path="account/plan" element={<AccountPlanPage />} />
                               <Route path="account/plan/checkout" element={<CheckoutPage />} />
+                              <Route path="account/plan/change" element={<PlanChangePage />} />
+                              <Route path="account/plan/card" element={<CardChangePage />} />
+                              <Route path="account/plan/payer" element={<PayerEditPage />} />
+                              <Route path="account/plan/cancel" element={<CancelSubscriptionPage />} />
                             </Route>
                             <Route path="account">
                               <Route index element={<LoginPage />} />

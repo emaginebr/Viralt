@@ -1,20 +1,17 @@
 // T027 (feature 017) + docs/design/account-plan.md ("Extrato de assinatura"): `/account/plan` —
 // plan with timeline, next charge (or upgrade on Free), usage tiles (≥ 80 % and at the limit),
-// saved card (remove with confirmation; change only for card subscriptions), plan change in a
-// dialog with preview (downgrade scheduled, upgrade → checkout, `?change=`), cancel with
-// confirmation, "Manter assinatura"/"Desfazer troca", loading skeleton and the paged payment
-// history (table + phone list, empty state) with "Ver pagamento".
+// saved card (remove with an inline confirmation; change only for card subscriptions),
+// "Manter assinatura"/"Desfazer troca", loading skeleton and the paged payment history (table +
+// phone list, empty state). Feature 018: plan change, card change, payer, cancel and "Ver
+// pagamento" are links to their own pages (no dialog) — see also billingNoModals.test.tsx.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import AccountPlanPage from '../Pages/AccountPlanPage';
 import { toast } from 'sonner';
-import { ConfirmProvider } from '../Components/ui';
 import { ApiError } from '../Services/apiHelpers';
-import { BillingApiError } from '../Services/billingService';
 import {
   FALLBACK_PAYMENTS,
   FALLBACK_PLANS,
-  type BillingErrorDetails,
   type BillingOrder,
   type PaymentCheckout,
   type PlanPreviewInfo,
@@ -103,22 +100,24 @@ beforeEach(() => {
   });
 });
 
-const CheckoutProbe = () => {
+/** Stands in for every action page of `/account/plan/*` and shows where the user went. */
+const RouteProbe = () => {
   const location = useLocation();
-  return <p data-testid="checkout-page">{`${location.pathname}${location.search}`}</p>;
+  return <p data-testid="route-probe">{`${location.pathname}${location.search}`}</p>;
 };
 
 const renderPage = (url: string = '/account/plan') =>
   render(
     <MemoryRouter initialEntries={[url]}>
-      <ConfirmProvider>
-        <Routes>
-          <Route path="/account/plan" element={<AccountPlanPage />} />
-          <Route path="/account/plan/checkout" element={<CheckoutProbe />} />
-        </Routes>
-      </ConfirmProvider>
+      <Routes>
+        <Route path="/account/plan" element={<AccountPlanPage />} />
+        <Route path="/account/plan/:action" element={<RouteProbe />} />
+      </Routes>
     </MemoryRouter>,
   );
+
+const expectRoute = async (path: string) =>
+  expect(await screen.findByTestId('route-probe')).toHaveTextContent(path);
 
 const settle = async () => {
   await screen.findByRole('heading', { name: 'Seu plano: Business' });
@@ -147,9 +146,9 @@ describe('AccountPlanPage — plan, usage and billing', () => {
     expect(within(brands).getByText('de 10')).toBeInTheDocument();
     expect(within(brands).getByText('No limite')).toBeInTheDocument();
     expect(within(brands).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '10 de 10, no limite');
-    // Some item at the limit: "Aumentar limites" opens the plan change.
+    // Some item at the limit: "Aumentar limites" opens the plan change page.
     fireEvent.click(screen.getByRole('button', { name: 'Aumentar limites' }));
-    expect(await screen.findByRole('dialog', { name: 'Trocar de plano' })).toBeInTheDocument();
+    await expectRoute('/account/plan/change');
   });
 
   it('below 80 %: "Restam N" in muted text, primary bar with the current value, no "Aumentar limites"', async () => {
@@ -197,14 +196,16 @@ describe('AccountPlanPage — plan, usage and billing', () => {
     expect(within(next).getByText('R$ 99,90')).toBeInTheDocument();
     expect(next).toHaveTextContent('em 08/01/2027');
     expect(within(next).getByText('Visa terminado em 4242')).toBeInTheDocument();
-    expect(within(next).getByRole('button', { name: 'Trocar cartão' })).toBeInTheDocument();
+    expect(within(next).getByRole('link', { name: 'Trocar cartão' })).toHaveAttribute('href', '/account/plan/card');
 
     const card = screen.getByTestId('saved-card');
     expect(within(card).getByText('Visa •••• 4242')).toBeInTheDocument();
     expect(within(card).getAllByText('Visa terminado em 4242').length).toBeGreaterThan(0);
-    expect(within(card).getByRole('button', { name: 'Trocar Visa terminado em 4242' })).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Trocar Visa terminado em 4242' })).toHaveAttribute('href', '/account/plan/card');
     expect(within(card).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
     expect(screen.getByTestId('payer-profile')).toHaveTextContent('Ana Souza · ***.982.247-**');
+    expect(within(screen.getByTestId('payer-profile')).getByRole('link', { name: 'Editar' }))
+      .toHaveAttribute('href', '/account/plan/payer');
   });
 
   it('PIX/boleto subscription: no "Trocar cartão" anywhere, e-mail hint, the saved card can still be removed', async () => {
@@ -215,9 +216,10 @@ describe('AccountPlanPage — plan, usage and billing', () => {
     const next = screen.getByTestId('next-charge');
     expect(within(next).getByText('PIX')).toBeInTheDocument();
     expect(within(next).getByText('O PIX também chega por e-mail.')).toBeInTheDocument();
+    expect(within(next).queryByRole('link', { name: 'Trocar cartão' })).not.toBeInTheDocument();
     expect(within(next).queryByRole('button', { name: 'Trocar cartão' })).not.toBeInTheDocument();
     const card = screen.getByTestId('saved-card');
-    expect(within(card).queryByRole('button', { name: /^Trocar/ })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /^Trocar/ })).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Remover' })).toBeInTheDocument();
     expect(within(screen.getByTestId('plan-timeline')).getByText('A cobrança chega por e-mail antes do vencimento.')).toBeInTheDocument();
   });
@@ -229,7 +231,7 @@ describe('AccountPlanPage — plan, usage and billing', () => {
 
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('Pagamento em atraso.')).toBeInTheDocument();
-    expect(within(alert).getByRole('button', { name: 'Pagar agora' })).toBeInTheDocument();
+    expect(within(alert).getByRole('link', { name: 'Pagar agora' })).toHaveAttribute('href', '/account/plan/checkout?order=30');
     const next = screen.getByTestId('next-charge');
     expect(within(next).getByRole('heading', { name: 'Cobrança em aberto' })).toBeInTheDocument();
     expect(within(next).getByText('Venceu em 08/01/2027')).toBeInTheDocument();
@@ -254,85 +256,40 @@ describe('AccountPlanPage — plan, usage and billing', () => {
     await settle();
     const card = screen.getByTestId('saved-card');
 
+    // Inline confirmation in the card itself (feature 018: no confirm dialog).
     fireEvent.click(within(card).getByRole('button', { name: 'Remover' }));
-    let dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Remover o cartão salvo?')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(within(card).getByText('Remover o cartão salvo?')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: 'Manter cartão' }));
+    expect(within(card).queryByText('Remover o cartão salvo?')).not.toBeInTheDocument();
     expect(billing.removeSavedCard).not.toHaveBeenCalled();
 
     fireEvent.click(within(card).getByRole('button', { name: 'Remover' }));
-    dialog = await screen.findByRole('alertdialog');
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Remover cartão' }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Remover cartão' }));
     });
     await waitFor(() => expect(billing.removeSavedCard).toHaveBeenCalledTimes(1));
   });
 });
 
 describe('AccountPlanPage — change plan', () => {
-  const openChangeDialog = async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Trocar de plano' }));
-    return screen.findByRole('dialog', { name: 'Trocar de plano' });
-  };
-
-  it('opens a dialog with the four plans; the current one is disabled with "Plano atual"', async () => {
+  it('"Trocar de plano" goes to the plan change page', async () => {
     renderPage();
     await settle();
-    const dialog = await openChangeDialog();
-
-    expect(within(dialog).getByText('Você está no Business (R$ 99,90/mês).')).toBeInTheDocument();
-    expect(within(dialog).getAllByRole('radio')).toHaveLength(4);
-    const current = within(dialog).getByRole('radio', { name: /^Business/ });
-    expect(current).toBeDisabled();
-    expect(within(dialog).getByText('Plano atual')).toBeInTheDocument();
-    expect(within(dialog).getByText('Campanhas ilimitadas · 10 marcas · time · MCP')).toBeInTheDocument();
-    expect(within(dialog).getByText('10 campanhas · 3 marcas · time')).toBeInTheDocument();
-    // Nothing selected yet: only "Fechar" in the footer.
-    expect(within(dialog).queryByRole('button', { name: /^Agendar mudança/ })).not.toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('link', { name: 'Trocar de plano' }));
+    await expectRoute('/account/plan/change');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('a lower plan shows the preview and schedules the change', async () => {
-    renderPage();
-    await settle();
-    const dialog = await openChangeDialog();
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^Basic/ }));
-
-    await waitFor(() => expect(billing.previewPlan).toHaveBeenCalledWith('basic'));
-    const previewBlock = await within(dialog).findByTestId('change-preview');
-    expect(within(previewBlock).getByText(/Sem cobrança agora/)).toBeInTheDocument();
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Agendar mudança para o Basic' }));
-    });
-    expect(billing.changePlan).toHaveBeenCalledWith('basic');
-  });
-
-  it('a higher plan shows the itemized preview and goes to the checkout of that plan', async () => {
-    renderPage();
-    await settle();
-    const dialog = await openChangeDialog();
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^Enterprise/ }));
-
-    const previewBlock = await within(dialog).findByTestId('change-preview');
-    expect(within(previewBlock).getByText('Enterprise (mensal)')).toBeInTheDocument();
-    expect(within(previewBlock).getByText('Crédito de 18 dias do Business')).toBeInTheDocument();
-    expect(within(previewBlock).getByText('−R$ 59,94')).toBeInTheDocument();
-    expect(within(previewBlock).getByText('Total hoje')).toBeInTheDocument();
-    expect(within(previewBlock).getByText('R$ 139,96')).toBeInTheDocument();
-    expect(within(previewBlock).getByText('Depois, R$ 199,90 todo mês a partir de 08/01/2027.')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar para o pagamento' }));
-    expect(await screen.findByTestId('checkout-page')).toHaveTextContent('/account/plan/checkout?plan=enterprise');
-    expect(billing.changePlan).not.toHaveBeenCalled();
-  });
-
-  it('?change=basic opens the plan change dialog with Basic preselected', async () => {
+  it('legacy ?change=basic and ?plan=basic redirect to /account/plan/change?plan=basic', async () => {
     renderPage('/account/plan?change=basic');
-    const dialog = await screen.findByRole('dialog', { name: 'Trocar de plano' });
-    expect(within(dialog).getByRole('radio', { name: /^Basic/ })).toBeChecked();
-    await waitFor(() => expect(billing.previewPlan).toHaveBeenCalledWith('basic'));
+    await expectRoute('/account/plan/change?plan=basic');
+  });
+
+  it('legacy ?plan=enterprise redirects too', async () => {
+    renderPage('/account/plan?plan=enterprise');
+    await expectRoute('/account/plan/change?plan=enterprise');
   });
 });
 
@@ -367,22 +324,21 @@ describe('AccountPlanPage — Free plan', () => {
     expect(within(screen.getByTestId('saved-card')).getByText('Nenhum cartão. Você pode salvar um ao assinar.')).toBeInTheDocument();
   });
 
-  it('"Fazer upgrade" opens the plan change dialog; a "not included" tile preselects the plan that includes it', async () => {
+  it('"Fazer upgrade" links to the plan change page', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Seu plano: Gratuito' });
+    expect(screen.getByRole('link', { name: 'Fazer upgrade' })).toHaveAttribute('href', '/account/plan/change');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fazer upgrade' }));
-    let dialog = await screen.findByRole('dialog', { name: 'Trocar de plano' });
-    expect(within(dialog).getByRole('radio', { name: /^Gratuito/ })).toBeDisabled();
-    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0]);
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  it('a "not included" tile goes to the plan change page with the plan that includes it', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Seu plano: Gratuito' });
 
     const members = screen.getByTestId('usage-members');
     expect(members).toHaveAttribute('data-state', 'not-included');
     expect(within(members).getByText('—')).toBeInTheDocument();
     fireEvent.click(within(members).getByRole('button', { name: 'Disponível a partir do Basic' }));
-    dialog = await screen.findByRole('dialog', { name: 'Trocar de plano' });
-    expect(within(dialog).getByRole('radio', { name: /^Basic/ })).toBeChecked();
+    await expectRoute('/account/plan/change?plan=basic');
   });
 
   it('empty history: title and explanation in the table and in the phone list', async () => {
@@ -398,24 +354,14 @@ describe('AccountPlanPage — Free plan', () => {
 });
 
 describe('AccountPlanPage — cancel and status alerts', () => {
-  it('cancel asks for confirmation; dismissing it does not cancel, confirming does', async () => {
+  it('"Cancelar assinatura" goes to the cancel page without canceling anything', async () => {
     renderPage();
     await settle();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar assinatura' }));
-    let dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Cancelar a assinatura?')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Você continua no Business até 08\/01\/2027/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Manter plano' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('link', { name: 'Cancelar assinatura' }));
+    await expectRoute('/account/plan/cancel');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(billing.cancelSubscription).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar assinatura' }));
-    dialog = await screen.findByRole('alertdialog');
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar assinatura' }));
-    });
-    await waitFor(() => expect(billing.cancelSubscription).toHaveBeenCalledTimes(1));
   });
 
   it('cancelAtPeriodEnd: the timeline says it, no next charge, "Manter assinatura" sends the current plan', async () => {
@@ -453,60 +399,8 @@ describe('AccountPlanPage — cancel and status alerts', () => {
   });
 });
 
-const billingError = (status: number, code: string, details: Partial<BillingErrorDetails> = {}) =>
-  new BillingApiError(
-    new ApiError(status, 'Mensagem da API', null, code),
-    { payment: null, pendingOrderId: null, requiresPayment: false, planKey: null, ...details },
-  );
-
-const fillChangeCard = () => {
-  const set = (key: string, value: string) => {
-    const element = document.getElementById(`change-card-${key}`);
-    if (!element) throw new Error(`#change-card-${key} not found`);
-    fireEvent.change(element, { target: { value } });
-  };
-  set('number', '4111111111111111');
-  set('holderName', 'ana souza');
-  set('expiry', '12/30');
-  set('ccv', '123');
-  set('ownerCpfCnpj', '52998224725');
-  set('postalCode', '01001000');
-  set('addressNumber', '10');
-  set('phone', '11999998888');
-};
-
 describe('AccountPlanPage — billing contract', () => {
-  it('Free goes through PUT plan (cancel at the end of the period), never DELETE nor the checkout', async () => {
-    renderPage();
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: 'Trocar de plano' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Trocar de plano' });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^Gratuito/ }));
-
-    await within(dialog).findByTestId('change-preview');
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: /^Agendar mudança para o/ }));
-    });
-    expect(billing.changePlan).toHaveBeenCalledWith('free');
-    expect(billing.cancelSubscription).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('checkout-page')).not.toBeInTheDocument();
-  });
-
-  it('402 payment_required on PUT plan goes to the checkout of the planKey of the answer', async () => {
-    billing.changePlan = vi.fn(async () => { throw billingError(402, 'payment_required', { requiresPayment: true, planKey: 'enterprise' }); });
-    renderPage();
-    await settle();
-    fireEvent.click(screen.getByRole('button', { name: 'Trocar de plano' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Trocar de plano' });
-    fireEvent.click(within(dialog).getByRole('radio', { name: /^Basic/ }));
-
-    await within(dialog).findByTestId('change-preview');
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Agendar mudança para o Basic' }));
-    });
-    expect(await screen.findByTestId('checkout-page')).toHaveTextContent('/account/plan/checkout?plan=enterprise');
-  });
-
+  // Plan change (PUT plan / 402) and card change moved to their pages: billingNoModals.test.tsx.
   it('429 on "Manter assinatura" shows the friendly message', async () => {
     billing.subscription = { ...business, cancelAtPeriodEnd: true };
     billing.changePlan = vi.fn(async () => { throw new ApiError(429, ''); });
@@ -519,35 +413,6 @@ describe('AccountPlanPage — billing contract', () => {
     expect(toast.error).toHaveBeenCalledWith('Aguarde um minuto e tente de novo.');
   });
 
-  it('change card: sends saveCard; cardSaved false shows cardSavedMessage and keeps the saved card', async () => {
-    billing.updateSubscriptionCard = vi.fn(async () => ok({
-      card: { brand: 'MASTERCARD', last4: '4444', createdAt: '2026-12-13T10:00:00' },
-      cardSaved: false,
-      cardSavedMessage: 'Não foi possível salvar o cartão agora; ele vale só para esta assinatura.',
-    }));
-    renderPage();
-    await settle();
-    const loads = (billing.loadSubscription as ReturnType<typeof vi.fn>).mock.calls.length;
-
-    // The next charge card and the payment card open the same "Trocar cartão" dialog.
-    fireEvent.click(within(screen.getByTestId('next-charge')).getByRole('button', { name: 'Trocar cartão' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Trocar cartão' });
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Salvar este cartão/ }));
-    fillChangeCard();
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar cartão' }));
-    });
-
-    expect(billing.updateSubscriptionCard).toHaveBeenCalledWith(
-      expect.objectContaining({ number: '4111111111111111' }),
-      expect.objectContaining({ cpfCnpj: '52998224725' }),
-      true,
-    );
-    expect(toast.success).toHaveBeenCalledWith('Cartão trocado.');
-    expect(toast.warning).toHaveBeenCalledWith('Não foi possível salvar o cartão agora; ele vale só para esta assinatura.');
-    expect(within(screen.getByTestId('saved-card')).getByText('Visa •••• 4242')).toBeInTheDocument();
-    expect((billing.loadSubscription as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(loads);
-  });
 });
 
 describe('AccountPlanPage — payment history', () => {
@@ -570,16 +435,13 @@ describe('AccountPlanPage — payment history', () => {
     const list = screen.getByTestId('order-list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(12);
     const table = screen.getByRole('table');
-    expect(within(table).getAllByRole('button', { name: 'Ver pagamento' })).toHaveLength(1);
-    const viewButtons = within(list).getAllByRole('button', { name: 'Ver pagamento' });
-    expect(viewButtons).toHaveLength(1);
-    await act(async () => {
-      fireEvent.click(viewButtons[0]);
-    });
-    expect(billing.getOrderPayment).toHaveBeenCalledWith(30);
-    const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByRole('img', { name: /QR Code do PIX/ })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('PIX copia e cola')).toHaveValue('000201pix');
+    expect(within(table).getAllByRole('link', { name: 'Ver pagamento' })).toHaveLength(1);
+    const viewLinks = within(list).getAllByRole('link', { name: 'Ver pagamento' });
+    expect(viewLinks).toHaveLength(1);
+    fireEvent.click(viewLinks[0]);
+    // The pending PIX opens in the payment step of the wizard, never in a dialog.
+    await expectRoute('/account/plan/checkout?order=30');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('phone list: description × amount, "{data} · {forma}" and the status badge per item', async () => {
@@ -592,7 +454,7 @@ describe('AccountPlanPage — payment history', () => {
     expect(within(pending).getByText('R$ 99,90')).toBeInTheDocument();
     expect(within(pending).getByText('10/12/2026 · PIX')).toBeInTheDocument();
     expect(within(pending).getByText('Aguardando pagamento')).toBeInTheDocument();
-    expect(within(pending).getByRole('button', { name: 'Ver pagamento' })).toHaveClass('w-full');
-    expect(within(items[1]).queryByRole('button', { name: 'Ver pagamento' })).not.toBeInTheDocument();
+    expect(within(pending).getByRole('link', { name: 'Ver pagamento' })).toHaveClass('w-full');
+    expect(within(items[1]).queryByRole('link', { name: 'Ver pagamento' })).not.toBeInTheDocument();
   });
 });

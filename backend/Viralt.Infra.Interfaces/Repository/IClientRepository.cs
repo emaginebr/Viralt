@@ -21,6 +21,18 @@ public interface IClientRepository<TModel> where TModel : class
     /// <paramref name="campaignId"/> that are not disqualified. Single-column projection, no tracking.
     /// </summary>
     IList<DateTime> ListCreatedAtByCampaign(long campaignId);
+    /// <summary>
+    /// Feature 018 (dashboard): per campaign, number of participants and sum of their points
+    /// (<c>total_entries</c>), disqualified excluded, grouped in the database. Campaigns without
+    /// participants are not returned.
+    /// </summary>
+    IList<(long CampaignId, int Participants, long Points)> SummarizeByCampaigns(IReadOnlyCollection<long> campaignIds);
+    /// <summary>
+    /// Feature 018 (dashboard): registration date (<c>created_at</c>, UTC) of the participants of the
+    /// campaigns that are not disqualified and registered at or after <paramref name="sinceUtc"/>.
+    /// Two-column projection, no tracking.
+    /// </summary>
+    IList<(long CampaignId, DateTime CreatedAt)> ListCreatedAtByCampaigns(IReadOnlyCollection<long> campaignIds, DateTime sinceUtc);
     TModel Insert(TModel model);
     TModel Update(TModel model);
     void Delete(long clientId);

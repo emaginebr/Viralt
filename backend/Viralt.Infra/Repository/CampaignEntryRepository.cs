@@ -56,6 +56,31 @@ public class CampaignEntryRepository : ICampaignEntryRepository<CampaignEntry>
             .ToList();
     }
 
+    public IReadOnlyList<(int EntryType, int Completions, long Points, int Participants, int Campaigns)> SummarizeApprovedCompletionsByType(
+        IReadOnlyCollection<long> campaignIds, DateTime sinceUtc)
+    {
+        var ids = campaignIds.ToList();
+        return _context.ClientEntries
+            .AsNoTracking()
+            .Where(x => x.EntryId != null
+                        && x.Status == 1
+                        && x.CompletedAt >= sinceUtc
+                        && ids.Contains(x.Entry.CampaignId)
+                        && !x.Client.IsDisqualified)
+            .GroupBy(x => x.Entry.EntryType)
+            .Select(g => new
+            {
+                EntryType = g.Key,
+                Completions = g.Count(),
+                Points = g.Sum(x => (long)x.EntriesEarned),
+                Participants = g.Select(x => x.ClientId).Distinct().Count(),
+                Campaigns = g.Select(x => x.Entry.CampaignId).Distinct().Count()
+            })
+            .AsEnumerable()
+            .Select(g => (g.EntryType, g.Completions, g.Points, g.Participants, g.Campaigns))
+            .ToList();
+    }
+
     public CampaignEntry Insert(CampaignEntry model)
     {
         _context.CampaignEntries.Add(model);

@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120B1F">
+<title>Mockup: Wizard de pagamento (feature 018) | Viralt</title>
+<link rel="icon" href="../brand/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500..700&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+/* THEME:BEGIN (cópia literal de docs/design/theme.css; não editar aqui) */
+/*
+ * Viralt Design System — direção "Viralt" (tema CLARO padrão, feature 006)
+ * Tailwind CSS 4 — tokens em CSS (sem tailwind.config.js).
+ *
+ * PADRÃO CLARO. O `@theme` + `:root` definem o tema CLARO, usado em TODO o site
+ * (home, painel, construtor e a base padrão das páginas de campanha). O chrome escuro
+ * (menu do topo e sidebar do admin) é obtido aplicando `data-tone="dark"` no container,
+ * usando o conjunto escuro completo definido em `[data-tone="dark"]`. As páginas de
+ * campanha com cor do organizador continuam escolhendo o conjunto por `data-tone`.
+ *
+ * Destino: cópia literal em frontend/src/styles/theme.css.
+ * Uso em frontend/src/styles/index.css:
+ *
+ *   @import "tailwindcss";
+ *   @import "./theme.css";
+ *
+ * Fontes self-hosted (importadas em src/index.tsx):
+ *   import '@fontsource-variable/fredoka';      // display (novo, substitui bricolage-grotesque)
+ *   import '@fontsource-variable/figtree';      // texto
+ *   import '@fontsource-variable/jetbrains-mono';
+ * Os mockups carregam as mesmas famílias pelo Google Fonts; por isso cada família lista o nome
+ * "* Variable" (fontsource) e o nome original (Google Fonts) como fallback.
+ *
+ * Os nomes de token são os mesmos do "Bilhete Premiado" (research R1): só os valores mudam.
+ * Tokens novos: surface-2, link, link-hover, on-gradient, brand-* e os gradientes.
+ * Todos os pares texto/fundo estão validados em docs/design/tokens.md §5 (WCAG 2.1 AA).
+ */
+
+@theme {
+  /* ------------------------------------------------------------------
+   * Cores. A paleta padrão do Tailwind continua desligada: só os tokens
+   * semânticos geram utilitários (bg-red-500 não existe).
+   * ------------------------------------------------------------------ */
+  --color-*: initial;
+
+  /* Base: dia violeta claro em degraus (elevação = mais branco) */
+  --color-background: #f4f0fa;          /* fundo da página: lavanda clara (cards brancos sobem) */
+  --color-foreground: #1a1030;          /* texto principal: tinta violeta */
+  --color-surface: #ffffff;             /* cards, inputs, modais, tabelas */
+  --color-surface-foreground: #1a1030;
+  --color-surface-2: #f6f2fb;           /* card dentro de card, hover de linha, item ativo */
+  --color-muted: #efe9f7;               /* faixas, cabeçalho de tabela, skeleton, badge neutro */
+  --color-muted-foreground: #554a6b;    /* texto secundário, placeholder, metadados */
+  --color-border: #dcd2ea;              /* divisores e contorno de cards (decorativo) */
+  --color-input: #85779e;               /* borda de controles de formulário (>= 3:1) */
+  --color-overlay: #1a1030;             /* scrim de modal e de hero: usar /70 ou /80 */
+
+  /* Marca */
+  --color-primary: #c70f5e;             /* magenta: CTA, seleção, texto de ação */
+  --color-primary-hover: #a60c4e;       /* escurece no hover (mantém o branco >= 4,5:1) */
+  --color-primary-foreground: #ffffff;  /* branco: 5,74:1 */
+  --color-primary-subtle: #fce4ef;      /* fundo de item selecionado, realce suave */
+
+  --color-secondary: #7b2cf0;           /* violeta: botão secundário, página atual, número da etapa */
+  --color-secondary-hover: #6a1bdb;
+  --color-secondary-foreground: #ffffff;
+  --color-secondary-muted-foreground: #ede4ff;
+
+  --color-accent: #fdb022;              /* âmbar: pontos, destaque, item ativo (só preenchimento no claro) */
+  --color-accent-hover: #ffc34d;
+  --color-accent-foreground: #120b1f;
+  --color-accent-subtle: #fff1c7;
+
+  --color-link: #b30d5e;                /* links de texto (sempre sublinhados) */
+  --color-link-hover: #8c0a49;
+  --color-on-gradient: #120b1f;         /* texto sobre --gradient-brand-warm (nunca sobre o violeta) */
+
+  /* Cores puras da logo. Só decorativas (ícones grandes, ilustração, faixas). Nunca texto. */
+  --color-brand-amber: #fdaa0d;
+  --color-brand-orange: #fd6c1f;
+  --color-brand-magenta: #ec1680;
+  --color-brand-violet: #7502e8;
+
+  /* Estados (escuros, para ler no claro; preenchimentos levam branco por cima) */
+  --color-success: #13703a;
+  --color-success-hover: #0f5e30;
+  --color-success-foreground: #ffffff;
+  --color-success-subtle: #e3f3e8;
+
+  --color-warning: #8f5200;
+  --color-warning-foreground: #ffffff;
+  --color-warning-subtle: #fff0d1;
+
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1c10;
+  --color-danger-foreground: #ffffff;
+  --color-danger-subtle: #fde7e4;
+
+  --color-info: #1f57c3;
+  --color-info-foreground: #ffffff;
+  --color-info-subtle: #e3ecfc;
+
+  /* Foco */
+  --color-ring: #5b12c8;                /* anel de foco em todos os fundos claros */
+  --color-ring-inverse: #c4a1ff;        /* anel de foco sobre fundos escuros (dentro de ilha escura) */
+
+  /* ------------------------------------------------------------------
+   * Tipografia
+   * ------------------------------------------------------------------ */
+  --font-sans: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fredoka Variable", "Fredoka", "Figtree Variable", "Figtree", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;     --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;    --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;      --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;    --text-lg--line-height: 1.75rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;     --text-2xl--line-height: 2rem;       --text-2xl--letter-spacing: -0.005em;
+  --text-3xl: 1.875rem;   --text-3xl--line-height: 2.25rem;    --text-3xl--letter-spacing: -0.01em;
+  --text-4xl: 2.25rem;    --text-4xl--line-height: 2.5rem;     --text-4xl--letter-spacing: -0.015em;
+  --text-5xl: 3rem;       --text-5xl--line-height: 1.05;       --text-5xl--letter-spacing: -0.02em;
+
+  /* ------------------------------------------------------------------
+   * Faixas do construtor (container queries no contêiner @container/builder).
+   * Geram as variantes @builder-medium/builder: e @builder-wide/builder:.
+   * Ver docs/design/builder-layout.md.
+   * ------------------------------------------------------------------ */
+  --container-builder-medium: 56rem;   /* 896px: stepper horizontal + formulário (>= 571px) + preview 281px */
+  --container-builder-wide: 80rem;     /* 1280px: passos verticais + formulário (>= 625px) + preview 375px */
+
+  /* ------------------------------------------------------------------
+   * Raios (um pouco mais arredondados, como a escrita da logo)
+   * ------------------------------------------------------------------ */
+  --radius-sm: 0.375rem;  /* 6px: checkbox, badge retangular */
+  --radius-md: 0.75rem;   /* 12px: botões, inputs, alertas */
+  --radius-lg: 1.125rem;  /* 18px: cards, modais, tabela */
+  --radius-xl: 1.75rem;   /* 28px: hero, widget */
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------
+   * Sombras. No claro a sombra escura volta a funcionar: a elevação vem de
+   * uma sombra sutil (tinta violeta #1a1030, não preto puro) + borda.
+   * "pop" é um brilho magenta curto e baixo (CTA e destaque público).
+   * O conjunto escuro (data-tone="dark") redefine estas sombras para preto forte.
+   * ------------------------------------------------------------------ */
+  --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+  --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+  --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+  --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+  --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+
+  /* ------------------------------------------------------------------
+   * Movimento
+   * ------------------------------------------------------------------ */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 200ms var(--ease-snappy) both;
+  --animate-pop-in: pop-in 200ms var(--ease-snappy) both;
+  --animate-slide-in-left: slide-in-left 200ms var(--ease-snappy) both;
+  --animate-rise-in: rise-in 300ms var(--ease-snappy) both;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-pulse: pulse 1.6s ease-in-out infinite;
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+  /* "sobe" como a seta da logo: selo de pontos, sucesso da inscrição */
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
+}
+
+/* --------------------------------------------------------------------
+ * Variáveis fora do @theme (não geram utilitário próprio).
+ * -------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  /* Gradiente da logo: âmbar -> laranja -> magenta -> violeta. Decorativo. */
+  --gradient-brand: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 30%, #ec1680 62%, #7502e8 100%);
+  /* Metade quente: aceita texto em --color-on-gradient (pior ponto 4,57:1). */
+  --gradient-brand-warm: linear-gradient(120deg, #fdaa0d 0%, #fd6c1f 45%, #ec1680 100%);
+  /* Versão para texto em gradiente legível no CLARO (pior ponto 4,61:1 sobre background). */
+  --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+
+  /* Fundo da campanha (feature 007, components.md §23.2): opacidade da camada que cobre a
+   * imagem de fundo. A COR da camada é sempre --color-background do tom ativo; os valores
+   * mudam por tom ([data-tone="dark"] redefine). Uso: `bg-background opacity-(--overlay-medium)`.
+   * A legibilidade NÃO depende da camada: o conteúdo fica sempre em superfície sólida. */
+  --overlay-none: 0;
+  --overlay-light: 0.35;
+  --overlay-medium: 0.55;
+  --overlay-strong: 0.75;
+}
+
+/* --------------------------------------------------------------------
+ * Cores de marca de PLATAFORMA — seletor de ações de pontuar (EntryActionPicker).
+ *
+ * EXCEÇÃO SANCIONADA à regra "sem hex em .ts/.tsx" da feature 006, no mesmo
+ * nível de `campaignTheme.ts` e `ColorInput.tsx`: são cores OFICIAIS de
+ * terceiros (redes/lojas), não tokens semânticos da Viralt. Por isso:
+ *   - vivem FORA do @theme (não geram utilitário de cor do Tailwind);
+ *   - NÃO mudam com data-tone (o vermelho do YouTube é vermelho em qualquer tom);
+ *   - são aplicadas SÓ no bloco do ícone do picker, sobre o fundo CLARO do modal.
+ * Cada plataforma tem a cor (`--color-platform-<k>`) e a tinta do ÍCONE
+ * (`--color-platform-<k>-ink`), escolhida para dar >= 3:1 com a cor (SC 1.4.11;
+ * o ícone é decorativo e o nome vem sempre em texto sobre `surface`, >= 16:1).
+ * Mapa key->token e justificativa completa em docs/design/entry-picker-redesign.md.
+ * -------------------------------------------------------------------- */
+:root {
+  /* Redes sociais */
+  --color-platform-instagram: #e1306c;   --color-platform-instagram-ink: #ffffff;   /* glifo 4,34:1 */
+  --color-platform-facebook: #1877f2;     --color-platform-facebook-ink: #ffffff;    /* 4,23:1 */
+  --color-platform-youtube: #ff0000;      --color-platform-youtube-ink: #ffffff;     /* 4,00:1 */
+  --color-platform-tiktok: #161823;       --color-platform-tiktok-ink: #ffffff;      /* 17,66:1 */
+  --color-platform-x: #0f1419;            --color-platform-x-ink: #ffffff;           /* 18,51:1 */
+  --color-platform-pinterest: #e60023;    --color-platform-pinterest-ink: #ffffff;   /* 4,78:1 */
+  --color-platform-threads: #101010;      --color-platform-threads-ink: #ffffff;     /* 19,03:1 */
+  --color-platform-twitch: #9146ff;       --color-platform-twitch-ink: #ffffff;      /* 4,64:1 */
+  --color-platform-linkedin: #0a66c2;     --color-platform-linkedin-ink: #ffffff;    /* 5,69:1 */
+  --color-platform-telegram: #26a5e4;     --color-platform-telegram-ink: #120b1f;    /* 6,94:1 */
+  --color-platform-discord: #5865f2;      --color-platform-discord-ink: #ffffff;     /* 4,61:1 */
+  --color-platform-bluesky: #0285ff;      --color-platform-bluesky-ink: #ffffff;     /* 3,62:1 */
+  --color-platform-kick: #53fc18;         --color-platform-kick-ink: #120b1f;        /* 14,00:1 */
+  --color-platform-reddit: #ff4500;       --color-platform-reddit-ink: #ffffff;      /* 3,44:1 */
+  --color-platform-spotify: #1db954;      --color-platform-spotify-ink: #120b1f;     /* 7,43:1 */
+  --color-platform-soundcloud: #ff5500;   --color-platform-soundcloud-ink: #ffffff;  /* 3,21:1 */
+  --color-platform-tumblr: #36465d;       --color-platform-tumblr-ink: #ffffff;      /* 9,58:1 */
+  --color-platform-medium: #121212;       --color-platform-medium-ink: #ffffff;      /* 18,73:1 */
+  --color-platform-patreon: #f96854;      --color-platform-patreon-ink: #120b1f;     /* 6,53:1 */
+  --color-platform-steam: #171a21;        --color-platform-steam-ink: #ffffff;       /* 17,41:1 */
+  --color-platform-snapchat: #fffc00;     --color-platform-snapchat-ink: #120b1f;    /* 17,54:1 */
+  --color-platform-podcast: #9933cc;      --color-platform-podcast-ink: #ffffff;     /* 5,68:1 */
+  --color-platform-bandcamp: #629aa9;     --color-platform-bandcamp-ink: #ffffff;    /* 3,13:1 */
+  --color-platform-substack: #ff6719;     --color-platform-substack-ink: #120b1f;    /* 6,59:1 */
+  --color-platform-vimeo: #1ab7ea;        --color-platform-vimeo-ink: #120b1f;       /* 8,24:1 */
+  --color-platform-goodreads: #553b08;    --color-platform-goodreads-ink: #ffffff;   /* 10,42:1 */
+  /* Compras */
+  --color-platform-shopify: #95bf47;      --color-platform-shopify-ink: #120b1f;     /* 8,98:1 */
+  --color-platform-woocommerce: #7f54b3;  --color-platform-woocommerce-ink: #ffffff; /* 5,50:1 */
+  /* Outros (lojas/serviços de marca) */
+  --color-platform-etsy: #f56400;         --color-platform-etsy-ink: #ffffff;        /* 3,13:1 */
+  --color-platform-ebay: #e53238;         --color-platform-ebay-ink: #ffffff;        /* 4,33:1 */
+  --color-platform-eventbrite: #f05537;   --color-platform-eventbrite-ink: #ffffff;  /* 3,47:1 */
+  --color-platform-producthunt: #da552f;  --color-platform-producthunt-ink: #ffffff; /* 3,95:1 */
+  --color-platform-rss: #f26522;          --color-platform-rss-ink: #ffffff;         /* 3,15:1 */
+
+  /* Instagram em gradiente — SÓ decorativo (faixa/realce), NUNCA atrás do glifo:
+   * o gradiente passa por laranja e azul e nenhuma tinta fecha 3:1 em todas as paradas.
+   * O bloco do ícone usa sempre a cor sólida acima. */
+  --gradient-platform-instagram: linear-gradient(45deg, #f58529 0%, #dd2a7b 45%, #8134af 70%, #515bd4 100%);
+}
+
+/* --------------------------------------------------------------------
+ * Utilitários do design system.
+ * `ticket` foi REMOVIDO (fim da metáfora do bilhete). Ver tokens.md §7.
+ * -------------------------------------------------------------------- */
+
+/* Borda em gradiente da marca (cards de destaque, prêmio, plano recomendado, widget).
+ * O preenchimento vem de --edge-fill (padrão: surface). Use no lugar de border-*. */
+@utility brand-edge {
+  --edge-fill: var(--color-surface);
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--edge-fill), var(--edge-fill)) padding-box,
+    var(--gradient-brand) border-box;
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/* Texto em gradiente (só display, >= text-2xl, peso >= 600). */
+@utility text-gradient-brand {
+  background-image: var(--gradient-brand-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Preenchimentos em gradiente (faixas, barra de progresso, ícone grande). */
+@utility bg-brand-gradient {
+  background-image: var(--gradient-brand);
+}
+@utility bg-brand-gradient-warm {
+  background-image: var(--gradient-brand-warm);
+}
+
+/* Linha picotada (mantida: divisor do cartão de prêmio e do estado de sucesso). */
+@utility perforation {
+  border-top: 2px dashed var(--color-border);
+}
+
+/* Fundo da campanha no modo "Fixa ao rolar" (feature 007). Em telas de toque o
+ * `background-attachment: fixed` falha (iOS ignora, Android repinta com atraso): cai para
+ * `scroll`, ficando igual ao modo "Cobrir". Nunca use no preview do construtor (components.md §23.2). */
+@utility campaign-bg-fixed {
+  background-attachment: fixed;
+  @media (hover: none), (pointer: coarse) {
+    background-attachment: scroll;
+  }
+}
+
+/* Xadrez neutro atrás de miniaturas com transparência (logo PNG/WEBP no ImageUpload).
+ * Só tokens; o quadro tem 16 px. Em forced-colors some (fica Canvas). */
+@utility bg-transparency-grid {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(var(--color-muted) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
+
+/* Anel de foco padrão (para elementos sem variantes próprias). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------
+ * Base
+ * -------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* Links de texto: sublinhados por padrão (não dependem só da cor). */
+  :where(main, [role="dialog"]) a:not([class]) {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(main, [role="dialog"]) a:not([class]):hover {
+    color: var(--color-link-hover);
+  }
+
+  /* Foco nunca é removido sem substituto. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
+  }
+
+  /* Autofill do Chrome/Safari: usa o fundo/tinta do tema (claro por padrão, escuro em ilha escura). */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    caret-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-background) inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  button, [role="button"], a, label[for], summary { touch-action: manipulation; }
+
+  /* ------------------------------------------------------------------
+   * Conjuntos neutros por atributo (tokens.md §8, data-model §3).
+   *
+   * - `data-tone="dark"`: conjunto ESCURO completo. Usado pelo chrome
+   *   (sidebar/header do admin e menu do topo público, via data-tone="dark"),
+   *   pelo hero de campanha (texto claro sobre foto/scrim) e por ilhas escuras
+   *   dentro de áreas claras. Redefine inclusive background e as sombras.
+   * - `data-tone="light"`: conjunto CLARO explícito (idêntico ao :root). Serve
+   *   para áreas de campanha de fundo claro e para ilhas claras aninhadas num
+   *   conjunto escuro.
+   *
+   * O campaignTheme põe data-tone no contêiner da campanha e --color-background
+   * com a cor do organizador (inline), que sobrepõe o background do conjunto.
+   * Sem fundo do organizador, nada disso é aplicado e valem os tokens do :root (claro).
+   * ------------------------------------------------------------------ */
+  [data-tone="light"] {
+    color-scheme: light;
+    --color-background: #f4f0fa;
+    --color-foreground: #1a1030;
+    --color-surface: #ffffff;
+    --color-surface-foreground: #1a1030;
+    --color-surface-2: #f6f2fb;
+    --color-muted: #efe9f7;
+    --color-muted-foreground: #554a6b;
+    --color-border: #dcd2ea;
+    --color-input: #85779e;
+    --color-overlay: #1a1030;
+    --color-primary: #c70f5e;
+    --color-primary-hover: #a60c4e;
+    --color-primary-foreground: #ffffff;
+    --color-primary-subtle: #fce4ef;
+    --color-link: #b30d5e;
+    --color-link-hover: #8c0a49;
+    --color-ring: #5b12c8;
+    --color-ring-inverse: #c4a1ff;
+    --color-success: #13703a;
+    --color-success-hover: #0f5e30;
+    --color-success-foreground: #ffffff;
+    --color-success-subtle: #e3f3e8;
+    --color-warning: #8f5200;
+    --color-warning-foreground: #ffffff;
+    --color-warning-subtle: #fff0d1;
+    --color-danger: #b42318;
+    --color-danger-hover: #8f1c10;
+    --color-danger-foreground: #ffffff;
+    --color-danger-subtle: #fde7e4;
+    --color-info: #1f57c3;
+    --color-info-foreground: #ffffff;
+    --color-info-subtle: #e3ecfc;
+    --color-accent-subtle: #fff1c7;
+    /* Sombras sutis (tinta violeta), como o :root. */
+    --shadow-sm: 0 1px 2px 0 rgb(26 16 48 / 0.08);
+    --shadow-md: 0 8px 24px -8px rgb(26 16 48 / 0.14), 0 2px 6px -2px rgb(26 16 48 / 0.08);
+    --shadow-lg: 0 24px 56px -16px rgb(26 16 48 / 0.22), 0 6px 16px -8px rgb(26 16 48 / 0.12);
+    --shadow-pop: 0 14px 32px -14px rgb(199 15 94 / 0.45), 0 2px 8px -4px rgb(26 16 48 / 0.12);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.50);
+    /* Texto em gradiente legível no claro (pior ponto 4,61:1 sobre background). */
+    --gradient-brand-text: linear-gradient(100deg, #a85400 0%, #c2410c 30%, #b30d5e 62%, #5b12c8 100%);
+    /* Camada do fundo da campanha (igual ao :root). */
+    --overlay-light: 0.35;
+    --overlay-medium: 0.55;
+    --overlay-strong: 0.75;
+    color: var(--color-foreground);
+  }
+  /* Conjunto ESCURO explícito e COMPLETO. Vale também aninhado dentro de um conjunto claro
+   * (ex.: chrome escuro sobre página clara; hero com foto e scrim numa campanha de fundo claro). */
+  [data-tone="dark"] {
+    color-scheme: dark;
+    --color-background: #120b1f;          /* sobreposto inline pela cor do organizador, quando houver */
+    --color-foreground: #f5f0ff;
+    --color-surface: #1c1330;
+    --color-surface-foreground: #f5f0ff;
+    --color-surface-2: #271b40;
+    --color-muted: #2e2249;
+    --color-muted-foreground: #b8aacf;
+    --color-border: #3b2d5a;
+    --color-input: #9581b8;
+    --color-overlay: #07040d;
+    --color-primary: #ff4f9a;
+    --color-primary-hover: #ff6eac;
+    --color-primary-foreground: #120b1f;
+    --color-primary-subtle: #3a1231;
+    --color-link: #ff85bd;
+    --color-link-hover: #ffb0d5;
+    --color-ring: #c4a1ff;
+    --color-ring-inverse: #5b12c8;
+    --color-success: #3ddc97;
+    --color-success-hover: #6be6b0;
+    --color-success-foreground: #120b1f;
+    --color-success-subtle: #0e2b21;
+    --color-warning: #f9c74f;
+    --color-warning-foreground: #120b1f;
+    --color-warning-subtle: #2f2410;
+    --color-danger: #ff6b6b;
+    --color-danger-hover: #ff8c8c;
+    --color-danger-foreground: #120b1f;
+    --color-danger-subtle: #3a1218;
+    --color-info: #5cb8ff;
+    --color-info-foreground: #120b1f;
+    --color-info-subtle: #0f2236;
+    --color-accent-subtle: #33240a;
+    /* No escuro a sombra preta quase some: a elevação vem do degrau de superfície + borda. */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+    --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.70), 0 6px 16px -6px rgb(0 0 0 / 0.50);
+    --shadow-pop: 0 14px 32px -14px rgb(255 79 154 / 0.60), 0 2px 8px -2px rgb(0 0 0 / 0.50);
+    --shadow-pop-sm: 0 6px 16px -8px rgb(253 176 34 / 0.55);
+    --gradient-brand-text: linear-gradient(100deg, #fdaa0d 0%, #fd6c1f 30%, #ff4f9a 62%, #a66bff 100%);
+    /* Camada do fundo da campanha: mais forte no escuro, senão uma foto clara "acende" a página
+     * e briga com as superfícies escuras (tokens.md §8.4). */
+    --overlay-light: 0.45;
+    --overlay-medium: 0.65;
+    --overlay-strong: 0.80;
+    color: var(--color-foreground);
+  }
+
+  /* Rede de segurança para prefers-reduced-motion (sonner, Radix e terceiros). */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Modo de alto contraste do Windows: mantém bordas e foco visíveis. */
+  @media (forced-colors: active) {
+    :focus-visible { outline-color: Highlight; }
+  }
+}
+/* THEME:END */
+
+/* Atalhos SÓ deste mockup: expandem as classes de Button/Badge/Card/Alert de components.md. */
+@layer components {
+  .m-primary { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 text-base font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-danger { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-danger px-5 text-base font-semibold text-danger-foreground hover:bg-danger-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-outline { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-transparent px-4 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-ghost { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-transparent px-3 text-sm font-semibold text-foreground hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-badge { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap; }
+  .m-card { @apply rounded-lg border border-border bg-surface text-surface-foreground shadow-sm; }
+  .m-eyebrow { @apply text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .m-state { @apply mb-3 text-sm font-semibold text-muted-foreground; }
+  .m-hint { @apply text-sm text-muted-foreground; }
+  .m-link { @apply font-semibold text-link underline underline-offset-4 hover:text-link-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded-sm; }
+  .m-alert { @apply flex gap-3 rounded-md border border-l-4 p-4 text-sm text-foreground; }
+  .m-label { @apply mb-1.5 block text-sm font-semibold; }
+  .m-input { @apply min-h-11 w-full rounded-md border border-input bg-surface px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring; }
+  .m-tile { @apply flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-input bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-primary-subtle has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring; }
+}
+</style>
+</head>
+<body class="bg-background text-foreground">
+
+<header class="px-4 pt-10 pb-6 sm:px-10">
+  <p class="m-eyebrow">Viralt · feature 018 · T001</p>
+  <h1 class="font-display text-3xl font-bold">Wizard de pagamento e páginas de ação (sem modais)</h1>
+  <p class="mt-2 max-w-3xl text-muted-foreground">Especificação em <a class="m-link" href="../payment-wizard.md">payment-wizard.md</a>. Direção: <strong>bento minimalista com leitura de extrato</strong>, a mesma de <code class="font-mono text-sm">/account/plan</code>. Nenhum quadro usa <code class="font-mono text-sm">dialog</code>: cada passo é uma página com URL própria (a barra de endereço aparece sobre cada quadro). Para caber vários quadros, as faixas <code class="font-mono text-sm">sm:</code> e <code class="font-mono text-sm">lg:</code> do app são container queries <code class="font-mono text-sm">@xl</code> e <code class="font-mono text-sm">@5xl</code>. Data no mockup: 13/12/2026. Interativo: o botão "Copiar código" do quadro E.</p>
+</header>
+
+<main id="root" class="flex flex-wrap items-start gap-12 px-4 pb-16 sm:px-10"></main>
+
+<script>
+const ICON = (n, c = '') => `<i class="fa-solid ${n} ${c}" aria-hidden="true"></i>`;
+const STEPS = ['Plano', 'Pagador', 'Forma', 'Pagamento', 'Conclusão'];
+
+/* CheckoutStepper: current 1..N; no último passo tudo fica concluído */
+const stepper = (current, steps = STEPS, label = 'Etapas do pagamento') => {
+  const total = steps.length;
+  const pct = Math.round(((current - 1) / (total - 1)) * 100);
+  const last = current === total;
+  const items = steps.map((s, i) => {
+    const n = i + 1, isDone = n < current || (last && n === total), isCur = n === current && !last;
+    const circle = isDone ? 'bg-primary text-primary-foreground' : isCur ? 'bg-primary text-primary-foreground ring-2 ring-ring ring-offset-2 ring-offset-background' : 'bg-muted text-muted-foreground';
+    const lbl = isCur || isDone ? 'text-foreground' : 'text-muted-foreground';
+    const showLbl = isCur ? '@xl:inline' : '@5xl:inline';
+    const conn = n < total ? `<span class="mx-1 h-0.5 flex-1 rounded-full ${isDone ? 'bg-primary' : 'bg-border'}" aria-hidden="true"></span>` : '';
+    return `<li class="flex ${n < total ? 'flex-1' : ''} items-center gap-2" ${isCur ? 'aria-current="step"' : ''}>
+      <span class="grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums ${circle}">${isDone ? ICON('fa-check') : n}</span>
+      <span class="hidden text-sm font-semibold ${lbl} ${showLbl}"><span class="sr-only">Passo ${n} de ${total}: </span>${s}${isDone ? '<span class="sr-only">, concluído</span>' : ''}</span>${conn}</li>`;
+  }).join('');
+  return `<nav aria-label="${label}" class="mb-6">
+    <div class="@xl:hidden"><p class="text-sm font-semibold">Passo ${current} de ${total} · ${steps[current - 1]}</p>
+      <div class="mt-2 h-1.5 rounded-full bg-muted" aria-hidden="true"><div class="h-full rounded-full bg-primary" style="width:${pct}%"></div></div></div>
+    <ol class="hidden items-center gap-1 @xl:flex">${items}</ol></nav>`;
+};
+
+/* OrderSummary: colapsado em linha (details) abaixo de lg, aberto e sticky em lg */
+const sumBody = ({ plan, price, credit, total, next, method, payer }) => `
+  <h2 class="m-eyebrow">Resumo do pedido</h2>
+  <div class="mt-2 flex items-center gap-2"><p class="font-display text-xl font-semibold">${plan}</p><span class="m-badge bg-muted text-foreground">Mensal</span></div>
+  <dl class="mt-4 flex flex-col gap-2 text-sm">
+    <div class="flex justify-between"><dt>Preço do plano</dt><dd class="tabular-nums">${price}</dd></div>
+    ${credit ? `<div class="flex justify-between"><dt>Crédito do plano atual</dt><dd class="tabular-nums text-success">−${credit}</dd></div>` : ''}
+    ${payer ? `<div class="flex justify-between gap-3"><dt>Pagador</dt><dd class="truncate">${payer}</dd></div>` : ''}
+    ${method ? `<div class="flex justify-between gap-3"><dt>Forma de pagamento</dt><dd>${method}</dd></div>` : ''}
+    <div class="mt-1 flex items-baseline justify-between border-t border-border pt-3"><dt class="font-semibold">Total hoje</dt><dd class="font-display text-3xl font-bold tabular-nums">${total}</dd></div>
+  </dl>
+  <p class="m-hint mt-2">Próxima cobrança: ${next}</p>
+  <p class="mt-4 flex gap-2 border-t border-border pt-3 text-xs text-muted-foreground">${ICON('fa-lock', 'mt-0.5')}<span>Pagamento no próprio Viralt, processado por instituição de pagamento parceira com certificação PCI-DSS.</span></p>`;
+const summary = (o = {}) => {
+  const d = { plan: 'Business', price: 'R$ 99,90', credit: 'R$ 29,95', total: 'R$ 69,95', next: 'R$ 99,90 em 08/01/2027', method: '', payer: '', ...o };
+  return `<aside aria-label="Resumo do pedido" class="m-card p-5 @5xl:sticky @5xl:top-24 @5xl:col-start-2 @5xl:row-start-1">
+    <details class="@5xl:hidden"><summary class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"><span>${d.plan} · Total hoje <span class="font-display text-lg tabular-nums">${d.total}</span></span><span class="m-link">Ver detalhes</span></summary><div class="mt-4">${sumBody(d)}</div></details>
+    <div class="hidden @5xl:block">${sumBody(d)}</div></aside>`;
+};
+
+/* Moldura de página: barra de endereço, breadcrumb, cabeçalho */
+const page = ({ url, crumb, title, back = true, body }) => `
+  <div class="@container">
+    <div class="mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 font-mono text-xs text-muted-foreground" aria-hidden="true">${ICON('fa-lock')}<span class="truncate">viralt.site${url}</span></div>
+    <nav aria-label="Trilha" class="text-sm text-muted-foreground"><ol class="flex flex-wrap items-center gap-1.5">${crumb.map((c, i) => `<li class="flex items-center gap-1.5">${i ? ICON('fa-chevron-right', 'text-[10px]') : ''}${i < crumb.length - 1 ? `<a href="#" class="m-link">${c}</a>` : `<span aria-current="page" class="text-foreground">${c}</span>`}</li>`).join('')}</ol></nav>
+    <div class="flex flex-col gap-3 pb-6 pt-2 @xl:flex-row @xl:items-end @xl:justify-between">
+      <h1 tabindex="-1" class="font-display text-2xl font-bold @5xl:text-3xl">${title}</h1>
+      ${back ? `<a href="#" class="m-ghost -ml-3 self-start @xl:ml-0">${ICON('fa-arrow-left')} Voltar para meu plano</a>` : ''}</div>
+    ${body}
+  </div>`;
+
+const wizard = (cur, panelHtml, sumOpts, steps) => `${stepper(cur, steps)}
+  <div class="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_22rem]">${summary(sumOpts)}<div class="@5xl:col-start-1 @5xl:row-start-1">${panelHtml}</div></div>`;
+
+const panel = (title, desc, inner, act) => `<section aria-labelledby="wp-h" class="m-card p-5 @xl:p-6">
+  <h2 id="wp-h" tabindex="-1" class="font-display text-xl font-semibold">${title}</h2>${desc ? `<p class="m-hint mt-1">${desc}</p>` : ''}
+  <div class="mt-5">${inner}</div>${act || ''}</section>`;
+const actions = ({ back = true, next = 'Continuar', icon = 'fa-arrow-right', nextClass = 'm-primary' } = {}) => `
+  <div class="mt-6 flex flex-col-reverse gap-3 border-t border-border pt-6 @xl:flex-row @xl:items-center @xl:justify-between">
+    ${back ? `<button type="button" class="m-ghost">${ICON('fa-arrow-left')} Voltar</button>` : '<span></span>'}
+    ${next ? `<button type="button" class="${nextClass} w-full @xl:w-auto">${next} ${icon ? ICON(icon) : ''}</button>` : ''}</div>`;
+
+const alertBox = (tone, icon, title, text) => {
+  const c = { danger: 'border-danger/30 border-l-danger bg-danger-subtle', warning: 'border-warning/30 border-l-warning bg-warning-subtle', info: 'border-info/30 border-l-info bg-info-subtle', success: 'border-success/30 border-l-success bg-success-subtle' }[tone];
+  const t = { danger: 'text-danger', warning: 'text-warning', info: 'text-info', success: 'text-success' }[tone];
+  return `<div class="m-alert ${c}" role="${tone === 'danger' ? 'alert' : 'status'}">${ICON(icon, 'mt-0.5 text-base ' + t)}<div class="min-w-0 flex-1"><p class="font-semibold">${title}</p>${text ? `<p class="mt-1">${text}</p>` : ''}</div></div>`;
+};
+const field = (id, label, ph, extra = '', type = 'text') => `<div class="${extra}"><label class="m-label" for="${id}">${label}</label><input id="${id}" type="${type}" class="m-input" placeholder="${ph}"></div>`;
+const tile = (name, val, icon, title, hint, checked) => `<label class="m-tile"><input type="radio" name="${name}" value="${val}" class="mt-1 size-4 accent-primary" ${checked ? 'checked' : ''}><span class="min-w-0"><span class="flex items-center gap-2 font-semibold">${ICON(icon, 'text-muted-foreground')}${title}</span><span class="m-hint block">${hint}</span></span></label>`;
+const feats = (items) => `<ul class="grid gap-2 @xl:grid-cols-2">${items.map(([ok, t]) => `<li class="flex items-start gap-2 text-sm">${ICON(ok ? 'fa-check' : 'fa-minus', ok ? 'mt-0.5 text-success' : 'mt-0.5 text-muted-foreground')}<span><span class="sr-only">${ok ? 'Incluído: ' : 'Não incluído: '}</span>${t}</span></li>`).join('')}</ul>`;
+const BUSINESS = [[1, 'Campanhas ilimitadas'], [1, '10 marcas'], [1, 'Equipe'], [1, 'Acesso MCP'], [1, 'Todas as ações do Instagram'], [1, 'Sem selo Viralt']];
+const waiting = () => `<div role="status" aria-live="polite" class="flex items-start gap-3 rounded-lg bg-info-subtle p-4"><i class="fa-solid fa-circle-notch fa-spin mt-1 text-info motion-reduce:animate-none" aria-hidden="true"></i><div><p class="font-semibold">Aguardando a confirmação do pagamento… Esta página se atualiza sozinha.</p><p class="text-sm">Pode fechar esta página: o plano muda assim que o pagamento for confirmado e avisamos por e-mail.</p></div></div>`;
+const cardFields = (p) => `<div class="grid gap-4 @xl:grid-cols-2">${field(p + 'n', 'Número do cartão', '0000 0000 0000 0000', '@xl:col-span-2')}${field(p + 'nm', 'Nome impresso no cartão', 'MARIA SOUZA', '@xl:col-span-2')}${field(p + 'v', 'Validade', 'MM/AA')}<div><label class="m-label" for="${p}c">Código de segurança</label><input id="${p}c" class="m-input" placeholder="123" inputmode="numeric"><p class="m-hint mt-1">3 ou 4 dígitos no verso</p></div></div>`;
+const qr = '<div class="grid aspect-square w-44 place-items-center rounded-lg border border-border bg-surface" role="img" aria-label="QR Code do PIX"><i class="fa-solid fa-qrcode text-[7rem] text-foreground" aria-hidden="true"></i></div>';
+
+/* ===== Quadros ===== */
+const CHK = '/account/plan/checkout';
+const CR = ['Painel', 'Meu plano', 'Assinar o Business'];
+const PR = ['Painel', 'Meu plano'];
+const frames = [];
+const add = (w, label, html) => frames.push(`<section class="w-full min-w-0" style="max-width:${w}px"><h2 class="m-state">${label}</h2><div class="rounded-lg bg-background p-3 ring-1 ring-border sm:p-6">${html}</div></section>`);
+const checkout = (url, cur, panelHtml, sum) => page({ url, crumb: CR, title: 'Assinar o Business', body: wizard(cur, panelHtml, sum) });
+
+add(1180, 'A · passo 1 Plano (upgrade Basic → Business, com crédito) · 1180 px · ?plan=business&step=plan',
+  checkout(`${CHK}?plan=business&step=plan`, 1, panel('Confira seu plano', 'Você vai assinar o plano abaixo.', `
+    <div class="rounded-lg bg-surface-2 p-5"><div class="flex flex-wrap items-baseline justify-between gap-2"><p class="font-display text-2xl font-bold">Business</p><p><span class="font-display text-2xl font-semibold tabular-nums">R$ 99,90</span><span class="text-muted-foreground">/mês</span></p></div>
+    <p class="m-hint mt-1">Campanhas ilimitadas · 10 marcas · equipe e MCP</p><div class="mt-4">${feats(BUSINESS)}</div></div>
+    <div class="mt-4">${alertBox('info', 'fa-circle-info', 'Você está no Basic.', 'Descontamos o que já pagou neste ciclo: crédito de R$ 29,95.')}</div>
+    <p class="mt-4 text-sm"><a href="#" class="m-link">Trocar plano</a></p>`, actions({ back: false }))));
+
+add(1180, 'B · passo 2 Pagador (perfil existente: resumo + Editar inline) · ?step=payer',
+  checkout(`${CHK}?plan=business&step=payer`, 2, panel('Quem está pagando', 'Usamos estes dados na cobrança.', `
+    <dl class="grid gap-4 rounded-lg bg-surface-2 p-5 @xl:grid-cols-3"><div><dt class="m-eyebrow">Nome</dt><dd class="font-semibold">Marina Costa</dd></div><div><dt class="m-eyebrow">CPF</dt><dd class="font-semibold tabular-nums">***.456.789-**</dd></div><div class="min-w-0"><dt class="m-eyebrow">E-mail</dt><dd class="truncate font-semibold">marina@lumen.com</dd></div></dl>
+    <button type="button" class="m-outline mt-3">${ICON('fa-pen')} Editar</button>`, actions()), { payer: 'Marina Costa' }));
+
+add(1180, 'B2 · passo 2 sem perfil (PayerForm completo, validação inline) · ?step=payer',
+  checkout(`${CHK}?plan=business&step=payer`, 2, panel('Quem está pagando', 'Usamos estes dados na cobrança.', `
+    <div class="grid gap-4 @xl:grid-cols-2">${field('b-n', 'Nome completo', 'Maria Souza', '@xl:col-span-2')}${field('b-e', 'E-mail', 'maria@exemplo.com')}
+    <div><label class="m-label" for="b-d">CPF ou CNPJ</label><input id="b-d" class="m-input !border-danger" aria-invalid="true" aria-describedby="b-d-e" value="123.456"><p id="b-d-e" class="mt-1.5 flex gap-1.5 text-sm text-danger">${ICON('fa-circle-exclamation', 'mt-0.5')}Informe um CPF ou CNPJ válido.</p></div>
+    ${field('b-c', 'CEP', '00000-000')}${field('b-nu', 'Número do endereço', '123')}${field('b-t', 'Celular', '(11) 90000-0000', '@xl:col-span-2', 'tel')}</div>`, actions())));
+
+add(1180, 'C · passo 3 Forma de pagamento (cartão salvo pré-selecionado) · ?step=method',
+  checkout(`${CHK}?plan=business&step=method`, 3, panel('Como você quer pagar', null, `<fieldset><legend class="m-label">Forma de pagamento</legend>
+    <div class="grid gap-3 @xl:grid-cols-2">${tile('m', 'saved_card', 'fa-credit-card', 'Visa •••• 4242', 'Cartão salvo', 1)}${tile('m', 'credit_card', 'fa-credit-card', 'Cartão de crédito', 'Pague agora')}${tile('m', 'pix', 'fa-qrcode', 'PIX', 'Aprovação em instantes')}${tile('m', 'boleto', 'fa-barcode', 'Boleto', 'Compensação em até 3 dias úteis')}</div></fieldset>`, actions()), { payer: 'Marina Costa' }));
+
+add(1180, 'D · passo 4 Pagamento com cartão novo (campos só em estado local; nada vai para a URL) · ?step=payment&method=credit_card',
+  checkout(`${CHK}?plan=business&step=payment&method=credit_card`, 4, panel('Pagamento', null, `<p class="m-hint mb-4">Cartão de crédito · Total hoje R$ 69,95 · <a href="#" class="m-link">Trocar forma</a></p>${cardFields('d')}
+    <label class="mt-4 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" class="size-5 accent-primary"> Salvar este cartão para as próximas compras</label>`,
+    actions({ next: 'Pagar R$ 69,95', icon: 'fa-lock' })), { payer: 'Marina Costa', method: 'Cartão de crédito' }));
+
+add(1180, 'E · passo 4 PIX gerado: order na URL, aguardando confirmação, sem Voltar · ?step=payment&method=pix&order=812',
+  checkout(`${CHK}?step=payment&method=pix&order=812`, 4, panel('Pague com PIX', 'Abra o app do seu banco e escaneie o código ou use o copia e cola. Vale até 14/12/2026 às 15:30.', `
+    <div class="grid gap-5 @xl:grid-cols-[11rem_1fr] @xl:items-center">${qr}
+    <div><label class="m-label" for="pix-code">PIX copia e cola</label><div class="flex flex-col gap-2 @xl:flex-row"><input id="pix-code" readonly class="m-input font-mono text-sm" value="00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef12345678905204000053039865802BR"><button type="button" class="m-outline shrink-0" id="copy-pix">${ICON('fa-copy')} Copiar código</button></div><p id="copy-live" class="sr-only" aria-live="polite"></p><p class="m-hint mt-2" id="copy-vis" aria-hidden="true"></p></div></div>
+    <div class="mt-5">${waiting()}</div>
+    <div class="mt-5 flex justify-end"><button type="button" class="m-ghost">${ICON('fa-ban')} Cancelar cobrança</button></div>`, ''), { payer: 'Marina Costa', method: 'PIX' }));
+
+add(1180, 'F · cancelar cobrança: confirmação NA PÁGINA, não em modal (estado local do painel)',
+  checkout(`${CHK}?step=payment&method=pix&order=812`, 4, panel('Cancelar esta cobrança?', null, `${alertBox('warning', 'fa-triangle-exclamation', 'O código deixa de valer.', 'Você pode gerar outro PIX ou escolher outra forma quando quiser. Nada foi cobrado.')}
+    <div class="mt-5 flex flex-col-reverse gap-3 @xl:flex-row @xl:justify-between"><button type="button" class="m-outline">Manter cobrança</button><button type="button" class="m-danger">${ICON('fa-ban')} Cancelar cobrança</button></div>`, ''), { payer: 'Marina Costa', method: 'PIX' }));
+
+add(1180, 'G · passo 5 Conclusão · ?step=done',
+  checkout(`${CHK}?step=done&order=812`, 5, `<section class="m-card p-6 text-center @xl:p-10"><span class="mx-auto grid size-16 place-items-center rounded-full bg-success-subtle">${ICON('fa-circle-check', 'text-3xl text-success')}</span>
+    <h2 tabindex="-1" class="mt-4 font-display text-2xl font-bold">Pagamento confirmado</h2><p class="mt-1 text-muted-foreground">Sua conta agora está no Business.</p>
+    <dl class="mx-auto mt-5 grid max-w-md gap-2 rounded-lg bg-surface-2 p-4 text-left text-sm"><div class="flex justify-between"><dt>Próxima renovação</dt><dd class="font-semibold tabular-nums">08/01/2027</dd></div><div class="flex justify-between"><dt>Valor</dt><dd class="font-semibold tabular-nums">R$ 69,95</dd></div></dl>
+    <div class="mx-auto mt-5 max-w-md text-left"><p class="m-eyebrow mb-2">Agora liberado</p>${feats(BUSINESS.slice(0, 4))}</div>
+    <div class="mt-6 flex flex-col justify-center gap-3 @xl:flex-row"><a href="#" class="m-primary">Ir para o painel</a><a href="#" class="m-outline">Ver meu plano</a></div></section>`, { payer: 'Marina Costa', method: 'Visa •••• 4242' }));
+
+add(375, 'H · celular 375 px · passo 3 (resumo colapsado em linha, stepper compacto)',
+  checkout(`${CHK}?plan=business&step=method`, 3, panel('Como você quer pagar', null, `<fieldset><legend class="m-label">Forma de pagamento</legend><div class="grid gap-3">${tile('mh', 'saved_card', 'fa-credit-card', 'Visa •••• 4242', 'Cartão salvo', 1)}${tile('mh', 'credit_card', 'fa-credit-card', 'Cartão de crédito', 'Pague agora')}${tile('mh', 'pix', 'fa-qrcode', 'PIX', 'Aprovação em instantes')}${tile('mh', 'boleto', 'fa-barcode', 'Boleto', 'Compensação em até 3 dias úteis')}</div></fieldset>`, actions()), {}));
+
+add(375, 'H2 · celular 375 px · passo 4 PIX com cobrança gerada',
+  checkout(`${CHK}?step=payment&method=pix&order=812`, 4, panel('Pague com PIX', 'Vale até 14/12/2026 às 15:30.', `${qr}
+    <button type="button" class="m-outline mt-4 w-full">${ICON('fa-copy')} Copiar código</button><div class="mt-4">${waiting()}</div><button type="button" class="m-ghost mt-3 w-full">${ICON('fa-ban')} Cancelar cobrança</button>`, ''), {}));
+
+add(1180, 'I · pagamento recusado (cartão novo): alerta com foco, campos limpos · ?step=payment&method=credit_card',
+  checkout(`${CHK}?plan=business&step=payment&method=credit_card`, 4, panel('Pagamento', null, `${alertBox('danger', 'fa-circle-exclamation', 'Pagamento recusado.', 'Confira os dados ou use outro cartão.')}<div class="mt-4">${cardFields('i')}</div>`,
+    actions({ next: 'Pagar R$ 69,95', icon: 'fa-lock' })), { payer: 'Marina Costa', method: 'Cartão de crédito' }));
+
+/* Páginas de ação */
+const planTile = (name, price, line, diff, state) => `<label class="m-tile flex-col"><span class="flex w-full items-center justify-between gap-2"><span class="font-display text-lg font-semibold">${name}</span>${state === 'current' ? '<span class="m-badge bg-primary-subtle text-primary">' + ICON('fa-star') + 'Plano atual</span>' : `<input type="radio" name="pl" class="size-4 accent-primary" ${state === 'sel' ? 'checked' : ''} aria-label="${name}">`}</span><span class="font-display text-xl font-bold tabular-nums">${price}${price === 'R$ 0' ? '' : '<span class="text-sm font-normal text-muted-foreground">/mês</span>'}</span><span class="m-hint">${line}</span><span class="flex items-start gap-1.5 text-sm font-semibold">${diff}</span></label>`;
+const up = (t) => `${ICON('fa-arrow-up', 'mt-0.5 text-success')}<span><span class="sr-only">Melhora: </span>${t}</span>`;
+const dn = (t) => `${ICON('fa-arrow-down', 'mt-0.5 text-warning')}<span><span class="sr-only">Reduz: </span>${t}</span>`;
+add(1180, 'J · /account/plan/change · escolher plano (Business atual, prévia de downgrade) · ?plan=basic',
+  page({ url: '/account/plan/change?plan=basic', crumb: [...PR, 'Trocar de plano'], title: 'Trocar de plano', body: `
+    <div class="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-4" role="radiogroup" aria-label="Escolha o plano">
+      ${planTile('Gratuito', 'R$ 0', '1 campanha · 1 marca', dn('Sem equipe e MCP'))}${planTile('Basic', 'R$ 49,90', '10 campanhas · 3 marcas · equipe', dn('Marcas: 10 → 3 · sem MCP'), 'sel')}${planTile('Business', 'R$ 99,90', 'Campanhas ilimitadas · 10 marcas · MCP', 'Seu plano', 'current')}${planTile('Enterprise', 'R$ 199,90', 'Tudo ilimitado', up('Marcas ilimitadas'))}</div>
+    <div class="m-card mt-6 p-5" aria-live="polite"><dl class="grid gap-3 text-sm @xl:grid-cols-3"><div><dt class="m-eyebrow">Hoje você paga</dt><dd class="font-display text-2xl font-bold tabular-nums">R$ 0,00</dd></div><div><dt class="m-eyebrow">A partir de 08/01/2027</dt><dd class="font-display text-2xl font-bold tabular-nums">R$ 49,90/mês</dd></div><div><dt class="m-eyebrow">Crédito</dt><dd class="font-display text-2xl font-bold tabular-nums">—</dd></div></dl>
+    <div class="mt-5 flex flex-col-reverse gap-3 border-t border-border pt-5 @xl:flex-row @xl:justify-between"><a href="#" class="m-ghost">${ICON('fa-arrow-left')} Voltar</a><button class="m-primary">Continuar ${ICON('fa-arrow-right')}</button></div></div>` }));
+
+const loseKeep = (lose, keep) => `<div class="mt-4 grid gap-4 @xl:grid-cols-2"><div class="rounded-lg bg-surface-2 p-4"><p class="m-eyebrow mb-2">O que você perde</p><ul class="space-y-2 text-sm">${lose.map((t) => `<li class="flex gap-2">${ICON('fa-xmark', 'mt-0.5 text-danger')}<span><span class="sr-only">Perde: </span>${t}</span></li>`).join('')}</ul></div><div class="rounded-lg bg-surface-2 p-4"><p class="m-eyebrow mb-2">O que fica</p><ul class="space-y-2 text-sm">${keep.map((t) => `<li class="flex gap-2">${ICON('fa-check', 'mt-0.5 text-success')}<span><span class="sr-only">Fica: </span>${t}</span></li>`).join('')}</ul></div></div>`;
+
+add(820, 'K · /account/plan/change?plan=basic&step=confirm · confirmar downgrade (sem modal) · 820 px',
+  page({ url: '/account/plan/change?plan=basic&step=confirm', crumb: [...PR, 'Trocar de plano'], title: 'Trocar de plano', body: `<div class="mx-auto max-w-2xl">${panel('Confirmar troca para o Basic', null, `
+    ${alertBox('warning', 'fa-calendar-check', 'A troca vale em 08/01/2027.', 'Até lá você continua no Business, com tudo liberado.')}
+    ${loseKeep(['Acesso MCP', 'Marcas acima de 3'], ['Equipe', '10 campanhas'])}
+    <div class="mt-4">${alertBox('info', 'fa-circle-info', 'Nada é apagado.', 'Acima dos limites do novo plano, só fica bloqueado criar.')}</div>`, actions({ next: 'Confirmar troca', icon: 'fa-check' }))}</div>` }));
+
+add(820, 'L · /account/plan/card · troca de cartão, passo 1 (stepper de 2 passos) · 820 px',
+  page({ url: '/account/plan/card?step=card', crumb: [...PR, 'Trocar cartão'], title: 'Trocar cartão', body: `<div class="mx-auto max-w-2xl">${stepper(1, ['Cartão', 'Concluído'], 'Etapas da troca de cartão')}${panel('Dados do novo cartão', 'Este cartão vai substituir o Visa •••• 4242 e será usado nas próximas cobranças.', cardFields('l'), actions({ back: false, next: 'Salvar cartão', icon: 'fa-lock' }))}</div>` }));
+
+add(820, 'L2 · /account/plan/card?step=done · cartão atualizado',
+  page({ url: '/account/plan/card?step=done', crumb: [...PR, 'Trocar cartão'], title: 'Trocar cartão', body: `<div class="mx-auto max-w-2xl">${stepper(2, ['Cartão', 'Concluído'], 'Etapas da troca de cartão')}<section class="m-card p-8 text-center"><span class="mx-auto grid size-16 place-items-center rounded-full bg-success-subtle">${ICON('fa-circle-check', 'text-3xl text-success')}</span><h2 tabindex="-1" class="mt-4 font-display text-2xl font-bold">Cartão atualizado</h2><p class="mt-1 text-muted-foreground">Agora você paga com Mastercard •••• 1111.</p><a href="#" class="m-primary mt-6">Voltar para meu plano</a></section></div>` }));
+
+add(820, 'M · /account/plan/payer?return=/account/plan · dados de cobrança em página própria',
+  page({ url: '/account/plan/payer?return=/account/plan', crumb: [...PR, 'Dados de cobrança'], title: 'Dados de cobrança', body: `<div class="mx-auto max-w-2xl">${panel('Quem paga o plano', 'Usamos estes dados nas cobranças.', `<div class="grid gap-4 @xl:grid-cols-2">${field('p-n', 'Nome completo', 'Marina Costa', '@xl:col-span-2')}${field('p-e', 'E-mail', 'marina@lumen.com')}${field('p-d', 'CPF ou CNPJ', '***.456.789-**')}${field('p-c', 'CEP', '01310-100')}${field('p-nu', 'Número do endereço', '1000')}${field('p-t', 'Celular', '(11) 98888-7777', '@xl:col-span-2', 'tel')}</div>`, actions({ next: 'Salvar dados', icon: 'fa-check' }))}</div>` }));
+
+add(820, 'N · /account/plan/cancel · cancelar assinatura (ação segura em destaque, destrutiva à parte)',
+  page({ url: '/account/plan/cancel', crumb: [...PR, 'Cancelar assinatura'], title: 'Cancelar assinatura', body: `<div class="mx-auto max-w-2xl">${panel('Cancelar assinatura do Business', null, `
+    ${alertBox('warning', 'fa-calendar-check', 'Seu Business continua ativo até 08/01/2027.', 'Depois a conta volta ao Gratuito e não há novas cobranças.')}
+    ${loseKeep(['Equipe', 'Acesso MCP', 'Ações do Instagram'], ['Suas campanhas e marcas', 'Participantes e histórico'])}
+    <p class="m-hint mt-3">Nada é apagado. Acima dos limites do Gratuito, só fica bloqueado criar.</p>`,
+    `<div class="mt-6 flex flex-col-reverse gap-3 border-t border-border pt-6 @xl:flex-row @xl:items-center @xl:justify-between"><button type="button" class="m-danger">Cancelar assinatura</button><button type="button" class="m-primary w-full @xl:w-auto">Manter meu plano</button></div>`)}</div>` }));
+
+document.getElementById('root').innerHTML = frames.join('');
+
+/* Copiar com aria-live */
+const cp = document.getElementById('copy-pix');
+if (cp) cp.addEventListener('click', () => {
+  const live = document.getElementById('copy-live'), vis = document.getElementById('copy-vis');
+  try { if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById('pix-code').value); } catch (e) { /* mockup */ }
+  live.textContent = 'Código copiado'; vis.textContent = 'Código copiado';
+  setTimeout(() => { live.textContent = ''; vis.textContent = ''; }, 2500);
+});
+</script>
+</body>
+</html>
