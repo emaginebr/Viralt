@@ -68,4 +68,29 @@ public sealed class AnalyticsTools : ToolBase
         return ToolResults.Ok(performance,
             $"Campaign {campaignId}: {performance["totalParticipants"]} participants, {period}; {bestText}.");
     });
+
+    [McpServerTool(Name = "dashboard_get_overview", Title = "Account overview", ReadOnly = true, Idempotent = true, OpenWorld = false)]
+    [Description("Overview of every campaign the account can read (own and teams) for the last 7, 30 or 90 days: totals (campaigns, active, participants, points, referrals, views), " +
+                 "new participants per day (zero days included), return per entry type (approved completions, points, distinct participants and campaigns) and the top 5 campaigns. " +
+                 "Disqualified participants and pending/rejected submissions are not counted; no personal data.")]
+    public Task<CallToolResult> DashboardGetOverview(
+        [Description("Period in days: 7, 30 or 90 (default 30).")] int? days = null,
+        [Description("IANA time zone for the days, e.g. America/Sao_Paulo (default: Brazil).")] string? timezone = null,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        var query = new List<string>();
+        if (days.HasValue)
+            query.Add($"days={days.Value}");
+        if (!string.IsNullOrWhiteSpace(timezone))
+            query.Add($"tz={Uri.EscapeDataString(timezone.Trim())}");
+        var path = ApiRoutes.DASHBOARD_OVERVIEW + (query.Count > 0 ? "?" + string.Join("&", query) : "");
+
+        var node = await Api.GetJsonAsync(path, cancellationToken);
+        var overview = (node as JsonObject)?.DeepClone() as JsonObject ?? new JsonObject();
+        overview.Without("sucesso", "mensagem", "erros");
+        var totals = overview["totals"] as JsonObject;
+        return ToolResults.Ok(overview,
+            $"Last {overview["days"]} days ({overview["from"]} to {overview["to"]}, {overview["timezone"]}): {overview["periodParticipants"]} new participants; " +
+            $"{totals?["campaigns"]} campaigns ({totals?["activeCampaigns"]} active), {totals?["participants"]} participants in total.");
+    });
 }

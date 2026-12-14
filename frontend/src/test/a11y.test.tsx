@@ -30,6 +30,30 @@ vi.mock('../Services/analyticsService', () => ({
   },
 }));
 
+// Feature 018: the dashboard reads the overview, the plan (billing) and the user name.
+vi.mock('../Services/dashboardService', () => ({
+  dashboardService: {
+    getOverview: () => Promise.resolve({
+      sucesso: true, mensagem: null, erros: null,
+      days: 30, timezone: 'America/Sao_Paulo', from: '2026-11-14', to: '2026-12-13',
+      totals: { campaigns: 1, activeCampaigns: 1, participants: 3, points: 10, referrals: 0, views: 5 },
+      periodParticipants: 3, daily: [], entryTypes: [], topCampaigns: [],
+    }),
+  },
+  browserTimeZone: () => 'America/Sao_Paulo',
+}));
+vi.mock('../hooks/useAuth', () => {
+  const auth = { user: { userId: 1, name: 'Ana', email: 'ana@x.com', emailConfirmed: true } };
+  return { useAuth: () => auth, default: () => auth };
+});
+vi.mock('../hooks/useBilling', () => {
+  const billing = {
+    subscription: null as unknown, subscriptionState: 'loading', plans: [] as unknown[],
+    loadPlans: () => Promise.resolve(), loadSubscription: () => Promise.resolve(),
+  };
+  return { useBilling: () => billing, useOptionalBilling: () => billing, default: () => billing };
+});
+
 // The campaign row keeps stale counters (0): the detail page must show the analytics numbers.
 // Feature 015: the page reads the campaign in full (REST, like the builder) for the preview.
 vi.mock('../hooks/useCampaign', () => {
@@ -84,22 +108,25 @@ const renderCampaignDetail = () =>
   );
 
 describe('DashboardPage stats <dl>', () => {
-  it('only has <div> groups, each directly holding one <dt> followed by one <dd>', async () => {
+  it('only has <div> groups, each holding one <dt> followed by its <dd> values', async () => {
     render(
       <MemoryRouter>
         <DashboardPage />
       </MemoryRouter>,
     );
 
-    const term = await screen.findByText('adminUi.dashboard.totalEntries');
+    const term = await screen.findByText('dashboard.stats.points');
     const list = term.closest('dl');
     expect(list).not.toBeNull();
 
     const groups = Array.from(list.children);
-    expect(groups).toHaveLength(3);
+    expect(groups).toHaveLength(6);
     for (const group of groups) {
       expect(group.tagName).toBe('DIV');
-      expect(Array.from(group.children).map((child) => child.tagName)).toEqual(['DT', 'DD']);
+      const tags = Array.from(group.children).map((child) => child.tagName);
+      expect(tags[0]).toBe('DT');
+      expect(tags.length).toBeGreaterThanOrEqual(2);
+      expect(tags.slice(1).every((tag) => tag === 'DD')).toBe(true);
     }
 
     expect(term.tagName).toBe('DT');

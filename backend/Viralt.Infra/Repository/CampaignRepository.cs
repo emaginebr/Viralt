@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Viralt.Domain.Models;
 using Viralt.Infra.Context;
 using Viralt.Infra.Interfaces.Repository;
@@ -60,6 +61,18 @@ public class CampaignRepository : ICampaignRepository<Campaign>
             || _context.Prizes.Any(p => p.Image == imageKey)
             // Feature 014 (research R5): brand logos share the campaigns/{userId}/ keys.
             || _context.Brands.Any(b => b.LogoImage == imageKey);
+    }
+
+    public IList<(long CampaignId, string Title, string Slug, int Status, long ViewCount)> ListSummariesByOwners(IReadOnlyCollection<long> ownerIds)
+    {
+        var owners = ownerIds.ToList();
+        return _context.Campaigns
+            .AsNoTracking()
+            .Where(c => owners.Contains(c.UserId))
+            .Select(c => new { c.CampaignId, c.Title, c.Slug, c.Status, c.ViewCount })
+            .AsEnumerable()
+            .Select(c => (c.CampaignId, c.Title, c.Slug, c.Status, c.ViewCount))
+            .ToList();
     }
 
     public int CountByUser(long userId)

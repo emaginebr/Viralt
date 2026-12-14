@@ -27,16 +27,17 @@ const withStrongDate = (text: string, date: string) => {
 
 export interface NextChargeCardProps {
   subscription: SubscriptionInfo;
-  /** Opens the shared "Trocar cartão" modal. */
-  onChangeCard: () => void;
   paymentsEnabled: boolean;
 }
+
+/** "Trocar cartão" page (feature 018): replaces the card change modal. */
+export const CARD_CHANGE_URL = '/account/plan/card';
 
 /**
  * "Próxima cobrança" (docs/design/account-plan.md §4.3): amount and date of the next charge and the
  * payment method of the subscription; overdue and canceled states; "Trocar cartão" only for card.
  */
-export const NextChargeCard = ({ subscription, onChangeCard, paymentsEnabled }: NextChargeCardProps) => {
+export const NextChargeCard = ({ subscription, paymentsEnabled }: NextChargeCardProps) => {
   const { t, i18n } = useTranslation();
   const name = planName(t, subscription.planKey);
   const overdue = isOverdue(subscription);
@@ -117,9 +118,13 @@ export const NextChargeCard = ({ subscription, onChangeCard, paymentsEnabled }: 
 
       {isCard && !canceled && (
         <div className="mt-auto flex flex-col gap-2 sm:flex-row">
-          <Button variant="outline" size="sm" disabled={!paymentsEnabled} onClick={onChangeCard}>
-            {t('billing.account.changeCard')}
-          </Button>
+          {paymentsEnabled ? (
+            <Link to={CARD_CHANGE_URL} className={buttonClasses({ variant: 'outline', size: 'sm' })}>
+              {t('billing.account.changeCard')}
+            </Link>
+          ) : (
+            <Button variant="outline" size="sm" disabled>{t('billing.account.changeCard')}</Button>
+          )}
         </div>
       )}
     </Card>

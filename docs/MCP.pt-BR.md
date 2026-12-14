@@ -1,6 +1,6 @@
 # Servidor MCP e tokens de acesso
 
-> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 59 ferramentas (inclusive as de marcas, de time, de plano e o desempenho da campanha), o MCP como recurso dos planos Business e Enterprise, limites, erros, logs e a regra de manutenção.
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 60 ferramentas (inclusive as de marcas, de time, de plano, o desempenho da campanha e a visão geral da conta), o MCP como recurso dos planos Business e Enterprise, limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-13
@@ -204,7 +204,7 @@ Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
 
 ## Ferramentas
 
-São **59 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015, as 8 de time da feature 016 e as 3 de plano da feature 017). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+São **60 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015, as 8 de time da feature 016, as 3 de plano da feature 017 e `dashboard_get_overview` da feature 018). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
 
 Convenções:
 
@@ -221,6 +221,7 @@ Tipos: **L** leitura, **E** escrita, **D** destrutiva (irreversível ou envia e-
 |---|---|---|---|
 | `account_get_profile` | L | Perfil do dono do token (id, nome, e-mail, e-mail confirmado, criação) | `GET api/auth/me` |
 | `dashboard_get_analytics` | L | Totais da conta: campanhas ativas, participantes e pontos | GraphQL `dashboardAnalytics` |
+| `dashboard_get_overview` | L | Visão geral de todas as campanhas que a conta lê (próprias e dos times) nos últimos `days` (7, 30 ou 90; padrão 30) no fuso `timezone` (IANA, opcional): totais (campanhas, ativas, participantes, pontos, indicações, visualizações), participantes novos por dia (dias zerados incluídos), retorno por tipo de tarefa (conclusões aprovadas, pontos, participantes e campanhas distintos) e as 5 campanhas com mais cadastros no período. Desqualificados e envios pendentes/recusados não contam; sem dados pessoais. `days` inválido → `INVALID_PERIOD`. Veja [`DESEMPENHO.pt-BR.md`](DESEMPENHO.pt-BR.md#visão-geral-da-conta-dashboard) | `GET api/Dashboard/overview` |
 | `campaign_get_analytics` | L | Números de uma campanha: participantes, pontos, visualizações, conversão e indicações | GraphQL `campaignAnalytics` (+ `campaignById`) |
 | `campaign_get_performance` | L | Desempenho de uma campanha (`campaignId`): participantes novos por dia no fuso da campanha (dias zerados incluídos, até 366 dias) e, para cada tarefa, conclusões aprovadas, pontos e participantes distintos, da melhor para a pior. Desqualificados e envios pendentes/recusados não contam. Veja [`DESEMPENHO.pt-BR.md`](DESEMPENHO.pt-BR.md) | `GET api/Campaign/performance/{campaignId}` |
 
@@ -488,4 +489,4 @@ O serviço `viralt-mcp` do `docker-compose.yml` publica `${MCP_PORT:-5100}:8080`
 | Ferramentas de time | `backend/Viralt.Mcp/Tools/TeamTools.cs` (feature 016, [`TIMES.pt-BR.md`](TIMES.pt-BR.md)) |
 | Ferramentas de plano | `backend/Viralt.Mcp/Tools/BillingTools.cs` (feature 017, [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md)) |
 | MCP como recurso do plano | `backend/Viralt.Domain/Services/PlanLimitService.cs` (`EnsureMcpAllowed`), `backend/Viralt.API/Auth/PersonalAccessTokenHandler.cs` |
-| Especificação | `specs/013-mcp-server/`; deltas em `specs/014-brands/contracts/mcp-tools.md`, `specs/016-teams/contracts/mcp-tools.md` e `specs/017-asaas-plans/contracts/mcp-tools.md` |
+| Especificação | `specs/013-mcp-server/`; deltas em `specs/014-brands/contracts/mcp-tools.md`, `specs/016-teams/contracts/mcp-tools.md`, `specs/017-asaas-plans/contracts/mcp-tools.md` e `specs/018-payment-wizard-dashboard/contracts/mcp-tools.md` |

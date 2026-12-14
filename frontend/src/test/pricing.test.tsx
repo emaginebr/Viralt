@@ -157,7 +157,7 @@ describe('PricingSection', () => {
     authMock.isAuthenticated = true;
     billingMock.currentPlanKey = 'enterprise';
     renderSection();
-    expect(within(card('Business')).getByRole('link', { name: 'Mudar para o Business' })).toHaveAttribute('href', '/account/plan?change=business');
+    expect(within(card('Business')).getByRole('link', { name: 'Mudar para o Business' })).toHaveAttribute('href', '/account/plan/change?plan=business');
   });
 
   it('payments disabled: paid buttons are disabled with the explanation', () => {

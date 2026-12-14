@@ -25,9 +25,12 @@ export interface PlanHeroCardProps {
   price: number | null;
   /** "Manter assinatura" / "Desfazer troca" in progress. */
   keeping?: boolean;
-  onChangePlan: () => void;
+  /** Undo of a scheduled change/cancellation (reversible, no confirmation). */
   onKeep: () => void;
 }
+
+/** Plan change page (feature 018): replaces the plan change modal. */
+export const PLAN_CHANGE_URL = '/account/plan/change';
 
 type Tone = 'primary' | 'info' | 'warning' | 'danger';
 
@@ -50,7 +53,7 @@ interface TimelineEnd {
  * "Seu plano" (docs/design/account-plan.md §4.2): name, status badge, price and the timeline — the
  * only place that describes what happens next (renewal, scheduled change, cancellation, overdue).
  */
-export const PlanHeroCard = ({ subscription, price, keeping = false, onChangePlan, onKeep }: PlanHeroCardProps) => {
+export const PlanHeroCard = ({ subscription, price, keeping = false, onKeep }: PlanHeroCardProps) => {
   const { t, i18n } = useTranslation();
   const name = planName(t, subscription.planKey);
   const isFree = subscription.planKey === 'free';
@@ -197,14 +200,14 @@ export const PlanHeroCard = ({ subscription, price, keeping = false, onChangePla
         <div className="mt-auto flex flex-col gap-3 pt-1 sm:flex-row">
           {isFree ? (
             <>
-              <Button variant="primary" leftIcon={<FontAwesomeIcon icon={faRocket} aria-hidden="true" />} onClick={onChangePlan}>
-                {t('billing.account.upgrade')}
+              <Button asChild variant="primary" leftIcon={<FontAwesomeIcon icon={faRocket} aria-hidden="true" />}>
+                <Link to={PLAN_CHANGE_URL}>{t('billing.account.upgrade')}</Link>
               </Button>
               <Link to="/#planos" className={buttonClasses({ variant: 'outline' })}>{t('billing.account.comparePlans')}</Link>
             </>
           ) : (
-            <Button variant="secondary" leftIcon={<FontAwesomeIcon icon={faArrowRightArrowLeft} aria-hidden="true" />} onClick={onChangePlan}>
-              {t('billing.account.changePlan')}
+            <Button asChild variant="secondary" leftIcon={<FontAwesomeIcon icon={faArrowRightArrowLeft} aria-hidden="true" />}>
+              <Link to={PLAN_CHANGE_URL}>{t('billing.account.changePlan')}</Link>
             </Button>
           )}
         </div>

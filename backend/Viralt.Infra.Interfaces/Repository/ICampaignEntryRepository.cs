@@ -17,6 +17,14 @@ public interface ICampaignEntryRepository<TModel> where TModel : class
     /// Completions of deleted entries (<c>entry_id</c> null) and entries without completions are not returned.
     /// </summary>
     IReadOnlyList<(long EntryId, int Completions, long Points, int Participants)> SummarizeApprovedCompletions(long campaignId);
+    /// <summary>
+    /// Feature 018 (dashboard, research R5): approved completions (<c>status = 1</c>) by participants that are
+    /// not disqualified, of the entries of the campaigns, completed at or after <paramref name="sinceUtc"/>,
+    /// grouped by action type in one query: completions, sum of points, distinct participants and distinct campaigns.
+    /// Completions of deleted entries are not returned.
+    /// </summary>
+    IReadOnlyList<(int EntryType, int Completions, long Points, int Participants, int Campaigns)> SummarizeApprovedCompletionsByType(
+        IReadOnlyCollection<long> campaignIds, DateTime sinceUtc);
     TModel Insert(TModel model);
     TModel Update(TModel model);
     void Delete(long entryId);

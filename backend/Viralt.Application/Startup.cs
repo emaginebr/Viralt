@@ -194,6 +194,7 @@ public static class Startup
         #region Domain Services
         services.AddScoped<ICampaignService, CampaignService>();
         services.AddScoped<ICampaignPerformanceService, CampaignPerformanceService>();
+        services.AddScoped<IDashboardOverviewService, DashboardOverviewService>();
         services.AddScoped<ICampaignEntryService, CampaignEntryService>();
         services.AddScoped<IEntryCompletionService, EntryCompletionService>();
         services.AddScoped<IEntryAnswerService, EntryAnswerService>();

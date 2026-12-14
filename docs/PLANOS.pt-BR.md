@@ -1,6 +1,6 @@
 # Planos e pagamentos
 
-> Planos do Viralt (Gratuito, Basic, Business e Enterprise), preços e limites, tabela de preços, contratação com PIX, boleto ou cartão, cartão salvo, troca de plano e cancelamento, inadimplência com tolerância, conciliação, e-mails, MCP, endpoints, códigos de erro, configuração e o passo manual de cadastrar o webhook.
+> Planos do Viralt (Gratuito, Basic, Business e Enterprise), preços e limites, tabela de preços, contratação em wizard de 5 passos com PIX, boleto ou cartão, páginas de ação sem modais, cartão salvo, troca de plano e cancelamento, inadimplência com tolerância, conciliação, e-mails, MCP, endpoints, códigos de erro, configuração e o passo manual de cadastrar o webhook.
 
 **Created:** 2026-12-13
 **Last Updated:** 2026-12-13
@@ -97,13 +97,15 @@ O plano **efetivo** é calculado na leitura (`PlanService.ResolveEffective`): va
 Resumo do que o organizador vê, sem detalhes técnicos:
 
 - **Onde**: menu da conta > **Plano e pagamentos** (`/account/plan`). Ali ficam o plano atual, o uso (campanhas, marcas, membros) contra os limites, a próxima cobrança (data e valor), a forma de pagamento, o cartão salvo, os dados de cobrança e o histórico de pagamentos.
-- **Contratar**: escolha o plano na página principal ou em "Trocar de plano"; a tela de pagamento (`/account/plan/checkout`) mostra o resumo e as três formas de pagamento.
+- **Contratar**: escolha o plano na página principal ou em "Trocar de plano"; a contratação é um passo a passo em 5 etapas (`/account/plan/checkout`): **Plano** → **Dados de cobrança** → **Forma de pagamento** → **Pagamento** → **Concluído**, com o resumo do pedido sempre visível. Escolher a forma de pagamento não cobra nada: o PIX ou o boleto só é gerado no passo **Pagamento**, ao clicar em "Gerar". Recarregar a página ou usar o Voltar do navegador mantém o passo e a cobrança já gerada. Veja [Wizard de contratação](#wizard-de-contratação).
   - **PIX**: aparece o QR Code e o "copia e cola"; o plano é liberado assim que o pagamento é identificado (a tela atualiza sozinha). O código vale 24 horas; depois disso, use "Gerar novo PIX".
   - **Boleto**: aparece a linha digitável e o botão para baixar o PDF; vence em 3 dias e o plano é liberado quando a compensação é identificada.
   - **Cartão de crédito**: a resposta é imediata. Você pode marcar "salvar cartão" para as próximas renovações.
-- **Dados de cobrança**: no primeiro PIX ou boleto, o Viralt pede nome e CPF ou CNPJ. No cartão, os dados do titular já preenchem o cadastro.
+- **Dados de cobrança**: o passo **Dados de cobrança** pede nome e CPF ou CNPJ quando ainda não há cadastro (com cadastro válido, mostra o resumo com "Editar"). Também dá para alterar em `/account/plan/payer`.
+- **Sem janelas sobrepostas**: nenhuma ação de plano ou pagamento abre modal. Trocar de plano, trocar o cartão, editar os dados de cobrança, cancelar e pagar um pedido pendente são páginas próprias (veja [Páginas de ação](#páginas-de-ação)).
+- **Pagar uma cobrança pendente**: o alerta da página do plano, o dashboard e a linha "Pagar" / "Ver cobrança" do histórico abrem `/account/plan/checkout?order={id}`, direto no passo **Pagamento**.
 - **Fazer upgrade**: você paga só a diferença: o valor dos dias que ainda restavam no plano atual vira desconto (com um valor mínimo de cobrança). O novo plano vale assim que o pagamento é confirmado.
-- **Fazer downgrade ou cancelar**: o plano atual continua até o fim do período já pago; a troca acontece na data da renovação. Até lá, dá para desfazer ("Manter assinatura").
+- **Fazer downgrade ou cancelar**: o plano atual continua até o fim do período já pago; a troca acontece na data da renovação. Até lá, dá para desfazer ("Desfazer mudança" em `/account/plan/change`). O cancelamento é confirmado na página `/account/plan/cancel`.
 - **Se a renovação não for paga**: os recursos continuam liberados por 7 dias de tolerância, com aviso por e-mail. Depois disso, a conta volta ao Gratuito. Nada é apagado: campanhas, marcas e configurações ficam guardadas e os limites do Gratuito valem só para novas ações.
 
 ---
@@ -118,9 +120,11 @@ sequenceDiagram
     participant PR as Provedor de pagamento
     participant DB as PostgreSQL
 
-    P->>API: GET api/Billing/plan/preview?planKey=
+    P->>API: GET api/Billing/plan/preview?planKey= (passo plan)
     API-->>P: valor, crédito proporcional, mínimo aplicado
-    P->>API: POST api/Billing/subscription { planKey, payment }
+    P->>API: PUT api/Billing/profile (passo payer, se preciso)
+    Note over P: passo method: só escolhe, nada é cobrado
+    P->>API: POST api/Billing/subscription { planKey, payment } (passo payment, botão Pagar ou Gerar)
     API->>PR: cliente + assinatura/cobrança
     API->>DB: subscriptions + orders (pending)
     alt cartão
@@ -165,6 +169,46 @@ Regras:
 - **Pedido pendente**: `POST api/Billing/orders/{id}/cancel` cancela uma primeira cobrança ou um upgrade pendente; renovações só são canceladas junto com a assinatura (`400`).
 - **O plano só é liberado** depois que a API relê a cobrança no provedor e confere situação e valor; o corpo do aviso nunca é confiável. Valor diferente do pedido leva o pedido para `review` sem liberar o plano.
 - **Dados sensíveis**: número do cartão, CVV e dados do titular nunca são gravados nem registrados em log; rotas com cartão ou CPF/CNPJ têm `[SensitivePayload]`. CPF/CNPJ aparece mascarado nas respostas.
+
+### Wizard de contratação
+
+Desde a feature 018, `/account/plan/checkout` (`Pages/CheckoutPage`) é um wizard de 5 passos. O estado fica **só na URL** (nada em `localStorage`/`sessionStorage`; os dados do cartão ficam apenas no formulário). Especificação visual em [`design/payment-wizard.md`](design/payment-wizard.md).
+
+| Parâmetro | Valores | Observação |
+|---|---|---|
+| `plan` | `basic`, `business`, `enterprise` | Ausente com `order`: vem do pedido |
+| `step` | `plan`, `payer`, `method`, `payment`, `done` | Corrigido pela guarda de passos |
+| `method` | `saved_card`, `credit_card`, `pix`, `boleto` | Escolhido no passo `method` |
+| `order` | id do pedido | Existe depois de gerar a cobrança ou ao pagar um pedido pendente |
+
+| # | Passo | Conteúdo | Ações |
+|---|---|---|---|
+| 1 | `plan` | Plano, preço, recursos e prévia (crédito da troca, valor a pagar agora) | Continuar; "Trocar plano" → `/account/plan/change` |
+| 2 | `payer` | Nome e CPF/CNPJ; com cadastro válido, resumo com "Editar" | Voltar; Continuar (salva com `PUT api/Billing/profile`) |
+| 3 | `method` | Cartão salvo (se houver), novo cartão, PIX, boleto. **Nada é cobrado** | Voltar; Continuar |
+| 4 | `payment` | Cartão novo: formulário + "Pagar". Cartão salvo: confirmação + "Pagar". PIX/boleto: botão "Gerar", que chama `POST api/Billing/subscription` e troca a URL para `order={id}` (com `replace`); depois aparece o QR Code ou a linha digitável, com polling | Voltar (só antes de gerar a cobrança); "Cancelar cobrança" com pedido pendente |
+| 5 | `done` | Sucesso, novo plano e próxima renovação | "Ir para o painel"; "Ver meu plano" |
+
+Regras:
+
+- **PIX e boleto só nascem no passo `payment`**: navegar entre passos nunca cria cobrança. Recarregar a página com `order` reabre a mesma cobrança, sem gerar outra.
+- Cada avanço entra no histórico do navegador (o Voltar do navegador volta um passo). A **guarda de passos** (`resolveStep`, `Pages/CheckoutPage/wizardState.ts`) corrige com `replace` um acesso direto a um passo adiantado: sem plano válido → `/account/plan/change`; sem dados de cobrança → `payer`; sem forma de pagamento → `method`; `payment` de PIX/boleto sem `order` → `method`; pedido pago → `done`.
+- `?order={id}` sem `plan` entra direto em `payment`, com os passos 1 a 3 marcados como concluídos. Pedido expirado ou cancelado volta para `method`, sem `order`.
+- O resumo do pedido fica ao lado (telas largas) ou acima (telas estreitas). O stepper marca o passo atual com `aria-current="step"` e o foco vai para o título a cada passo.
+
+### Páginas de ação
+
+Nenhuma ação de plano ou pagamento usa modal nem diálogo de confirmação: cada uma é uma página com breadcrumb (Painel › Meu plano › {página}) e link "Voltar para meu plano". Ao terminar, voltam para `/account/plan` com um aviso de sucesso.
+
+| Rota | O que faz |
+|---|---|
+| `/account/plan/checkout?order={id}` | Pagar um pedido pendente (o wizard abre no passo `payment`) |
+| `/account/plan/change` (`?plan=`) | Grade de planos com o atual marcado. Plano maior → wizard. Plano menor ou Gratuito → confirmação na mesma página (`?plan=x&step=confirm`) com a data em que passa a valer. Com mudança agendada, o plano atual mostra "Desfazer mudança" |
+| `/account/plan/card` (`?step=card\|done`) | Trocar o cartão da assinatura em 2 passos: cartão + titular → concluído |
+| `/account/plan/payer` (`?return=`) | Editar nome e CPF/CNPJ; ao salvar, volta para `return` (padrão `/account/plan`) |
+| `/account/plan/cancel` | Confirmação do cancelamento: até quando o plano vale e o que se perde; "Cancelar assinatura" / "Manter plano" |
+
+Links antigos `/account/plan?plan=x` redirecionam (com `replace`) para `/account/plan/change?plan=x`.
 
 ---
 
@@ -420,6 +464,7 @@ Para testar com o Sandbox fora do ambiente local, cadastre um webhook no Sandbox
 | Token com plano sem MCP | `backend/Viralt.API/Auth/PersonalAccessTokenHandler.cs` |
 | E-mails | `backend/Viralt.Infra/EmailTemplates/pt/payment-*`, `plan-downgraded`, `subscription-canceled`; `EmailNotificationService` |
 | MCP | `backend/Viralt.Mcp/Tools/BillingTools.cs`, `ToolRouteMap.cs` |
-| Frontend | `frontend/src/Pages/HomePage/PricingSection.tsx`, `Pages/AccountPlanPage/`, `Pages/CheckoutPage/` |
+| Frontend | `frontend/src/Pages/HomePage/PricingSection.tsx`, `Pages/AccountPlanPage/`, `Pages/CheckoutPage/` (wizard: `useCheckoutWizard.ts`, `wizardState.ts`, `steps/`), `Pages/PlanChangePage/`, `Pages/CardChangePage/`, `Pages/PayerEditPage/`, `Pages/CancelSubscriptionPage/`, `Components/billing/` |
+| Design do wizard e das páginas de ação | `docs/design/payment-wizard.md`, `specs/018-payment-wizard-dashboard/` |
 | Especificação | `specs/017-asaas-plans/` (spec, plan, data-model, `contracts/api-billing.md`, quickstart) |
 | Skills | `pagamento-asaas` (desenho), `dotnet-asaas` (integração) |

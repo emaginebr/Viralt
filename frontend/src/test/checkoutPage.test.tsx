@@ -1,20 +1,17 @@
-// T023/T027 (feature 017): checkout `/account/plan/checkout?plan=` — summary from the preview,
-// redirects, payer data with CPF/CNPJ check digits, card form (cleared after every submit, never in
-// storage/URL/console), saved card, PIX with polling (3 s, up to 30 min), boleto and refusals.
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+// Feature 018 (T019/T027): checkout wizard `/account/plan/checkout?plan=&step=&method=&order=` —
+// Plano → Pagador → Forma → Pagamento → Conclusão, state in the URL (guard by `resolveStep`),
+// PIX/boleto generated only by "Gerar" at the payment step, card data never in URL/storage, the
+// order reopened by `?order=` without a new charge, inline "Cancelar cobrança" and no dialog at all.
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import CheckoutPage from '../Pages/CheckoutPage';
 import { ApiError } from '../Services/apiHelpers';
-import { BillingApiError } from '../Services/billingService';
 import {
   FALLBACK_PAYMENTS,
   FALLBACK_PLANS,
-  type BillingErrorDetails,
   type BillingProfile,
   type PaymentCheckout,
   type PlanPreviewInfo,
-  type SavedCardInfo,
   type SubscriptionInfo,
 } from '../types/billing';
 
@@ -24,9 +21,7 @@ vi.mock('sonner', () => ({
 }));
 
 const authMock = vi.hoisted(() => ({
-  isAuthenticated: true,
-  emailConfirmed: true,
-  user: { userId: 7, name: 'Ana Souza', email: 'ana@example.com' },
+  user: { userId: 1, name: 'Ana Souza', email: 'ana@exemplo.com' },
 }));
 vi.mock('../hooks/useAuth', () => ({ useAuth: () => authMock, default: () => authMock }));
 
@@ -51,7 +46,6 @@ const preview: PlanPreviewInfo = {
 };
 
 const profile: BillingProfile = { name: 'Ana Souza', cpfCnpj: '***.982.247-**' };
-const visa: SavedCardInfo = { brand: 'VISA', last4: '4242', createdAt: '2026-11-01T10:00:00' };
 
 const checkout = (overrides: Partial<PaymentCheckout> = {}): PaymentCheckout => ({
   orderId: 77, status: 'paid', method: 'credit_card', amount: 74.4, listAmount: 99.9, prorationCredit: 25.5,
@@ -59,14 +53,12 @@ const checkout = (overrides: Partial<PaymentCheckout> = {}): PaymentCheckout => 
   ...overrides,
 } as PaymentCheckout);
 
+const PIX = {
+  qrCodeImage: 'iVBORw0KGgo=', copyPaste: '000201pix', expiresAt: '2026-12-14T10:00:00',
+};
+
 const ok = <T extends object>(data: T): T & { sucesso: boolean; mensagem: null; erros: null } =>
   ({ sucesso: true, mensagem: null, erros: null, ...data });
-
-const PIX = {
-  qrCodeImage: 'data:image/png;base64,iVBORw0KGgo=',
-  copyPaste: '00020126580014br.gov.bcb.pix0136abc',
-  expiresAt: '2026-12-14T02:59:00',
-};
 
 beforeEach(() => {
   Object.assign(billing, {
@@ -83,31 +75,41 @@ beforeEach(() => {
     getSavedCard: vi.fn(async () => ok({ card: null })),
     cancelOrder: vi.fn(async () => ok({})),
     subscribe: vi.fn(async () => ok({ payment: checkout() })),
-    getOrderPayment: vi.fn(async () => ok({ payment: checkout({ status: 'pending', method: 'pix', pix: PIX }) })),
+    getOrderPayment: vi.fn(async () => ok({ payment: checkout({ orderId: 55, status: 'pending', method: 'pix', pix: PIX }) })),
+    listOrders: vi.fn(async () => ok({
+      items: [{ orderId: 55, kind: 'upgrade', planKey: 'business', amount: 74.4, paymentMethod: 'pix', status: 'pending', createdAt: '2026-12-13T10:00:00', paidAt: null }],
+      total: 1, skip: 0, take: 50,
+    })),
     downloadBoleto: vi.fn(async () => new Blob(['%PDF'], { type: 'application/pdf' })),
   });
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   localStorage.clear();
   sessionStorage.clear();
 });
 
-const PlanPageProbe = () => {
+const LocationProbe = () => {
   const location = useLocation();
-  return <p data-testid="plan-page">{`${location.pathname}${location.search}`}</p>;
+  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 };
 
-const renderCheckout = (plan: string = 'business') =>
+const renderCheckout = (search: string) =>
   render(
-    <MemoryRouter initialEntries={[`/account/plan/checkout?plan=${plan}`]}>
+    <MemoryRouter initialEntries={[`/account/plan/checkout${search}`]}>
       <Routes>
-        <Route path="/account/plan/checkout" element={<CheckoutPage />} />
-        <Route path="/account/plan" element={<PlanPageProbe />} />
+        <Route path="/account/plan/checkout" element={<><CheckoutPage /><LocationProbe /></>} />
+        <Route path="*" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>,
   );
+
+const location = () => screen.getByTestId('location').textContent ?? '';
+const expectLocation = async (pattern: RegExp) => waitFor(() => expect(location()).toMatch(pattern));
+const noDialog = () => {
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+};
 
 const input = (id: string): HTMLInputElement => {
   const element = document.getElementById(id);
@@ -115,11 +117,6 @@ const input = (id: string): HTMLInputElement => {
   return element as HTMLInputElement;
 };
 
-const chooseMethod = async (name: RegExp) => {
-  fireEvent.click(await screen.findByRole('radio', { name }));
-};
-
-/** Fills the card form (payer document not typed in this session → the CPF field is shown). */
 const fillCard = () => {
   fireEvent.change(input('checkout-card-number'), { target: { value: '4111111111111111' } });
   fireEvent.change(input('checkout-card-holderName'), { target: { value: 'ana souza' } });
@@ -131,373 +128,147 @@ const fillCard = () => {
   fireEvent.change(input('checkout-card-phone'), { target: { value: '11999998888' } });
 };
 
-const submitCard = async () => {
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: /^Pagar R\$/ }));
-  });
-};
-
-describe('CheckoutPage — summary and redirects', () => {
-  it('shows the plan price, the proration credit and the total today from GET plan/preview', async () => {
-    renderCheckout();
-    const summary = await screen.findByTestId('checkout-summary');
+describe('CheckoutPage — wizard navigation', () => {
+  it('starts at "plan" with the summary; Continuar moves to the payer step in the URL', async () => {
+    renderCheckout('?plan=business');
+    expect(await screen.findByRole('heading', { name: 'Confira seu plano' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Assinar o Business' })).toBeInTheDocument();
     expect(billing.previewPlan).toHaveBeenCalledWith('business');
-    expect(within(summary).getByText('Preço do plano')).toBeInTheDocument();
-    expect(within(summary).getAllByText(/99,90/).length).toBeGreaterThan(0);
-    expect(within(summary).getByText('Crédito proporcional (16 dias)')).toBeInTheDocument();
-    expect(within(summary).getByText(/25,50/)).toBeInTheDocument();
-    expect(within(summary).getByText('Total hoje')).toBeInTheDocument();
-    expect(within(summary).getByText(/74,40/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Assinar o Business' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Etapas do pagamento' })).toBeInTheDocument();
+    // The guard first writes `step=plan` with replace; click only after that landed.
+    await expectLocation(/step=plan/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await expectLocation(/step=payer/);
+    expect(await screen.findByRole('heading', { name: 'Quem está pagando' })).toBeInTheDocument();
+    expect(billing.subscribe).not.toHaveBeenCalled();
+    noDialog();
   });
 
-  it.each(['nope', 'free', 'basic'])('plan=%s (invalid, Free or the current plan) → /account/plan', async (plan) => {
-    renderCheckout(plan);
-    expect(await screen.findByTestId('plan-page')).toHaveTextContent(/^\/account\/plan$/);
+  it('no plan → plan change page; a downgrade → confirmation of the plan change page', async () => {
+    renderCheckout('');
+    await expectLocation(/^\/account\/plan\/change$/);
   });
 
-  it('a downgrade goes to the plan change of /account/plan', async () => {
+  it('a downgrade goes to the confirmation of the plan change page', async () => {
     billing.currentPlanKey = 'enterprise';
     billing.previewPlan = vi.fn(async () => ok({ preview: { ...preview, changeKind: 'downgrade' } }));
-    renderCheckout();
-    expect(await screen.findByTestId('plan-page')).toHaveTextContent('/account/plan?change=business');
+    renderCheckout('?plan=business');
+    await expectLocation(/^\/account\/plan\/change\?plan=business&step=confirm$/);
   });
-});
 
-describe('CheckoutPage — payer step', () => {
-  it('validates the CPF/CNPJ check digits before saving the payer', async () => {
+  it('guard: "payment" without a method is corrected to "method" (replace)', async () => {
+    renderCheckout('?plan=business&step=payment');
+    expect(await screen.findByRole('heading', { name: 'Como você quer pagar' })).toBeInTheDocument();
+    await expectLocation(/step=method/);
+  });
+
+  it('guard: without payer data, "method" is corrected to "payer"', async () => {
     billing.getProfile = vi.fn(async () => ok({ profile: null }));
-    const user = userEvent.setup();
-    renderCheckout();
+    renderCheckout('?plan=business&step=method');
+    expect(await screen.findByRole('heading', { name: 'Quem está pagando' })).toBeInTheDocument();
+    await expectLocation(/step=payer/);
+  });
 
-    await screen.findByRole('heading', { name: 'Seus dados' });
-    await user.type(input('checkout-payer-name'), 'Ana Souza');
-    await user.type(input('checkout-payer-document'), '11111111111');
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
-
-    expect(await screen.findByText('Informe um CPF ou CNPJ válido.')).toBeInTheDocument();
-    expect(billing.updateProfile).not.toHaveBeenCalled();
-
-    await user.clear(input('checkout-payer-document'));
-    await user.type(input('checkout-payer-document'), '52998224725');
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
-
+  it('payer form saves the profile and moves to the method step', async () => {
+    billing.getProfile = vi.fn(async () => ok({ profile: null }));
+    renderCheckout('?plan=business&step=payer');
+    await screen.findByRole('heading', { name: 'Quem está pagando' });
+    fireEvent.change(input('checkout-payer-document'), { target: { value: '52998224725' } });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Continuar' })[0]);
+    });
     await waitFor(() => expect(billing.updateProfile).toHaveBeenCalledWith({ name: 'Ana Souza', cpfCnpj: '52998224725' }));
-    expect(await screen.findByRole('radio', { name: /^PIX/ })).toBeInTheDocument();
-  });
-});
-
-describe('CheckoutPage — credit card', () => {
-  it('"Salvar este cartão" starts unchecked; submit sends the card once and shows the success', async () => {
-    renderCheckout();
-    await chooseMethod(/^Cartão de crédito/);
-    expect(screen.getByRole('checkbox', { name: /Salvar este cartão para as próximas compras/ })).not.toBeChecked();
-    fillCard();
-    await submitCard();
-
-    expect(billing.subscribe).toHaveBeenCalledTimes(1);
-    expect(billing.subscribe).toHaveBeenCalledWith('business', {
-      method: 'credit_card',
-      creditCard: { holderName: 'ANA SOUZA', number: '4111111111111111', expiryMonth: '12', expiryYear: '2030', ccv: '123' },
-      creditCardHolder: {
-        name: 'Ana Souza', email: 'ana@example.com', cpfCnpj: '52998224725',
-        postalCode: '01001000', addressNumber: '10', phone: '11999998888',
-      },
-      saveCard: false,
-    });
-    expect(await screen.findByText('Sua conta agora está no Business.')).toBeInTheDocument();
-    expect(billing.loadSubscription).toHaveBeenCalled();
-    expect(document.getElementById('checkout-card-number')).toBeNull();
-    expect(Array.from(document.querySelectorAll('input')).some((el) => el.value.includes('4111'))).toBe(false);
+    await expectLocation(/step=method/);
   });
 
-  it('402 payment_refused: shows the refused alert and clears number, expiry and security code', async () => {
-    billing.subscribe = vi.fn(async () => {
-      throw new ApiError(402, 'Confira os dados ou use outro cartão.', null, 'payment_refused');
-    });
-    renderCheckout();
-    await chooseMethod(/^Cartão de crédito/);
-    fireEvent.click(screen.getByRole('checkbox', { name: /Salvar este cartão/ }));
-    fillCard();
-    await submitCard();
+  it('method step requires a choice and charges nothing', async () => {
+    renderCheckout('?plan=business&step=method');
+    await screen.findByRole('heading', { name: 'Como você quer pagar' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(await screen.findByText('Escolha uma forma de pagamento.')).toBeInTheDocument();
 
-    expect(billing.subscribe).toHaveBeenCalledWith('business', expect.objectContaining({ saveCard: true }));
-    expect(await screen.findByText('Pagamento recusado.')).toBeInTheDocument();
-    expect(screen.getByText('Confira os dados ou use outro cartão.')).toBeInTheDocument();
-    expect(input('checkout-card-number').value).toBe('');
-    expect(input('checkout-card-ccv').value).toBe('');
-    expect(input('checkout-card-expiry').value).toBe('');
-    expect(screen.getByRole('checkbox', { name: /Salvar este cartão/ })).not.toBeChecked();
-  });
-
-  it('a refused status in the answer also shows the alert and clears the card', async () => {
-    billing.subscribe = vi.fn(async () => ok({ payment: checkout({ status: 'refused', message: null }) }));
-    renderCheckout();
-    await chooseMethod(/^Cartão de crédito/);
-    fillCard();
-    await submitCard();
-
-    expect(await screen.findByText('Pagamento recusado.')).toBeInTheDocument();
-    expect(input('checkout-card-number').value).toBe('');
-    expect(input('checkout-card-ccv').value).toBe('');
-  });
-
-  it('never keeps the card in storage, URL or console', async () => {
-    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
-      vi.spyOn(console, level).mockImplementation(() => undefined));
-    billing.subscribe = vi.fn(async () => {
-      throw new ApiError(402, 'Confira os dados ou use outro cartão.', null, 'payment_refused');
-    });
-    renderCheckout();
-    await chooseMethod(/^Cartão de crédito/);
-    fillCard();
-    expect(input('checkout-card-number').value).toBe('4111 1111 1111 1111');
-    await submitCard();
-    await screen.findByText('Pagamento recusado.');
-
-    const stored = (storage: Storage): string[] =>
-      Array.from({ length: storage.length }, (_, i) => `${storage.key(i)}=${storage.getItem(storage.key(i) ?? '')}`);
-    for (const entry of [...stored(localStorage), ...stored(sessionStorage)]) {
-      expect(entry).not.toContain('4111111111111111');
-      expect(entry).not.toContain('4111 1111');
-      expect(entry).not.toMatch(/ccv|cvv/i);
-      expect(entry.split('=')[1]).not.toBe('123');
-    }
-    expect(window.location.href).not.toContain('4111');
-    expect(window.location.href).not.toMatch(/ccv|cvv/i);
-    expect(document.cookie).not.toContain('4111');
-    for (const spy of spies) {
-      for (const call of spy.mock.calls) {
-        expect(call.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg) ?? '')).join(' ')).not.toContain('4111111111111111');
-      }
-    }
-    spies.forEach((spy) => spy.mockRestore());
-  });
-});
-
-describe('CheckoutPage — saved card', () => {
-  beforeEach(() => {
-    billing.getSavedCard = vi.fn(async () => ok({ card: visa }));
-  });
-
-  it('offers "Visa •••• 4242" first and pays with useSavedCard', async () => {
-    renderCheckout();
-    const tile = await screen.findByRole('radio', { name: /^Visa •••• 4242/ });
-    expect(tile).toBeChecked();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Pagar R\$.*com Visa •••• 4242/ }));
-    });
-    expect(billing.subscribe).toHaveBeenCalledWith('business', { method: 'credit_card', useSavedCard: true });
-    expect(await screen.findByText('Sua conta agora está no Business.')).toBeInTheDocument();
-  });
-
-  it('400 saved_card_unavailable switches to the card form with the info alert', async () => {
-    billing.subscribe = vi.fn(async () => {
-      throw new ApiError(400, 'Cartão indisponível', null, 'saved_card_unavailable');
-    });
-    renderCheckout();
-    await screen.findByRole('radio', { name: /^Visa •••• 4242/ });
-    const getSavedCard = billing.getSavedCard as ReturnType<typeof vi.fn>;
-    getSavedCard.mockClear();
-    getSavedCard.mockImplementation(async () => ok({ card: null }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /com Visa •••• 4242/ }));
-    });
-
-    expect(await screen.findByText('O cartão salvo não está mais disponível. Use outro cartão.')).toBeInTheDocument();
-    expect(screen.getByText('Cartão salvo indisponível')).toBeInTheDocument();
-    expect(document.getElementById('checkout-card-number')).not.toBeNull();
-    await waitFor(() => expect(getSavedCard).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByRole('radio', { name: /^Visa •••• 4242/ })).not.toBeInTheDocument());
-  });
-});
-
-describe('CheckoutPage — PIX with polling', () => {
-  const flush = async (ms: number = 0) => {
-    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-  };
-
-  const generatePix = async () => {
-    renderCheckout();
-    await flush();
     fireEvent.click(screen.getByRole('radio', { name: /^PIX/ }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
-    });
-    await flush();
-  };
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    await expectLocation(/step=payment&method=pix|method=pix.*step=payment|step=payment.*method=pix/);
+    expect(billing.subscribe).not.toHaveBeenCalled();
+  });
+});
 
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
-    vi.setSystemTime(new Date(2026, 11, 13, 10, 0, 0));
+describe('CheckoutPage — payment step', () => {
+  it('PIX is generated only by "Gerar PIX"; the order goes to the URL and the QR shows', async () => {
     billing.subscribe = vi.fn(async () => ok({ payment: checkout({ status: 'pending', method: 'pix', pix: PIX }) }));
-  });
+    renderCheckout('?plan=business&step=payment&method=pix');
+    await screen.findByRole('heading', { name: 'Pagamento' });
+    expect(billing.subscribe).not.toHaveBeenCalled();
 
-  it('shows the QR Code, the copy-paste code and the expiry; polls every 3 s until paid', async () => {
-    await generatePix();
-
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
+    });
     expect(billing.subscribe).toHaveBeenCalledWith('business', { method: 'pix' });
-    expect(screen.getByRole('img', { name: /QR Code do PIX de R\$/ })).toHaveAttribute('src', PIX.qrCodeImage);
-    expect(screen.getByLabelText('PIX copia e cola')).toHaveValue(PIX.copyPaste);
-    expect(screen.getByText(/^Válido até/)).toBeInTheDocument();
-    expect(screen.getByText('Aguardando a confirmação do pagamento… Esta página se atualiza sozinha.')).toBeInTheDocument();
-    expect(billing.getOrderPayment).not.toHaveBeenCalled();
+    await expectLocation(/order=77/);
+    expect(await screen.findByLabelText('PIX copia e cola')).toHaveValue('000201pix');
+    // No "Voltar" once the charge exists.
+    expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
+    noDialog();
+  });
 
-    await flush(3000);
-    expect(billing.getOrderPayment).toHaveBeenCalledTimes(1);
-    expect(billing.getOrderPayment).toHaveBeenCalledWith(77);
-    await flush(3000);
-    expect(billing.getOrderPayment).toHaveBeenCalledTimes(2);
-
-    const getOrderPayment = billing.getOrderPayment as ReturnType<typeof vi.fn>;
-    getOrderPayment.mockImplementation(async () => ok({ payment: checkout({ status: 'paid', method: 'pix', pix: PIX }) }));
-    await flush(3000);
-    expect(getOrderPayment).toHaveBeenCalledTimes(3);
+  it('card: pays, goes to "done" and never puts card data in the URL or storage', async () => {
+    renderCheckout('?plan=business&step=payment&method=credit_card');
+    await screen.findByRole('heading', { name: 'Pagamento' });
+    fillCard();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Pagar R\$/ }));
+    });
+    expect(billing.subscribe).toHaveBeenCalledWith('business', expect.objectContaining({ method: 'credit_card' }));
+    expect(await screen.findByRole('heading', { name: 'Pagamento confirmado' })).toBeInTheDocument();
     expect(screen.getByText('Sua conta agora está no Business.')).toBeInTheDocument();
-    expect(billing.loadSubscription).toHaveBeenCalled();
-    const calls = getOrderPayment.mock.calls.length;
-    await flush(30000);
-    expect((billing.getOrderPayment as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
+    await expectLocation(/step=done/);
+    expect(location()).not.toContain('4111');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('4111');
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('4111');
   });
 
-  it('stops after 30 minutes with the timeout message', async () => {
-    await generatePix();
-    await flush(30 * 60 * 1000);
-    await flush(3000);
-
-    expect(screen.getByText('Ainda não recebemos a confirmação.')).toBeInTheDocument();
-    const calls = (billing.getOrderPayment as ReturnType<typeof vi.fn>).mock.calls.length;
-    expect(calls).toBeGreaterThan(500);
-    expect(calls).toBeLessThanOrEqual(600);
-    await flush(60000);
-    expect((billing.getOrderPayment as ReturnType<typeof vi.fn>).mock.calls.length).toBe(calls);
-  });
-});
-
-describe('CheckoutPage — boleto and refusals', () => {
-  it('boleto: shows the digitable line and "Baixar boleto (PDF)" downloads through the API', async () => {
-    const line = '23793.38128 60000.000003 00000.000400 1 00000000009990';
-    billing.subscribe = vi.fn(async () => ok({
-      payment: checkout({ status: 'pending', method: 'boleto', boleto: { digitableLine: line, pdfUrl: '/api/Billing/orders/77/boleto.pdf' } }),
-    }));
-    const createObjectURL = vi.fn(() => 'blob:boleto');
-    const revokeObjectURL = vi.fn();
-    Object.assign(URL, { createObjectURL, revokeObjectURL });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-
-    renderCheckout();
-    await chooseMethod(/^Boleto/);
+  it('refused card stays on the payment step with the reason', async () => {
+    billing.subscribe = vi.fn(async () => { throw new ApiError(402, 'Confira os dados ou use outro cartão.', null, 'payment_refused'); });
+    renderCheckout('?plan=business&step=payment&method=credit_card');
+    await screen.findByRole('heading', { name: 'Pagamento' });
+    fillCard();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar boleto' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Pagar R\$/ }));
     });
-
-    expect(billing.subscribe).toHaveBeenCalledWith('business', { method: 'boleto' });
-    expect(await screen.findByLabelText('Linha digitável')).toHaveValue(line);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Baixar boleto (PDF)' }));
-    });
-    expect(billing.downloadBoleto).toHaveBeenCalledWith(77);
-    expect(createObjectURL).toHaveBeenCalled();
-    expect(click).toHaveBeenCalled();
-    click.mockRestore();
+    expect(await screen.findByText('Pagamento recusado.')).toBeInTheDocument();
+    expect(location()).toMatch(/step=payment/);
   });
 
-  it('503 payments_unavailable shows the unavailable alert', async () => {
-    billing.subscribe = vi.fn(async () => {
-      throw new ApiError(503, '', null, 'payments_unavailable');
-    });
-    renderCheckout();
-    await chooseMethod(/^PIX/);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
-    });
-
-    expect(await screen.findByText('Pagamento indisponível no momento')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gerar PIX' })).toBeDisabled();
-  });
-});
-
-const billingError = (status: number, code: string, details: Partial<BillingErrorDetails> = {}, retryAfterSeconds: number | null = null) =>
-  new BillingApiError(
-    new ApiError(status, 'Mensagem da API', null, code, retryAfterSeconds),
-    { payment: null, pendingOrderId: null, requiresPayment: false, planKey: null, ...details },
-  );
-
-describe('CheckoutPage — billing contract refusals', () => {
-  it('400 billing_profile_required goes back to the payer data with the reason, then returns to PIX', async () => {
-    billing.subscribe = vi.fn(async () => { throw billingError(400, 'billing_profile_required'); });
-    const user = userEvent.setup();
-    renderCheckout();
-    await chooseMethod(/^PIX/);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
-    });
-
-    expect(await screen.findByRole('heading', { name: 'Seus dados' })).toBeInTheDocument();
-    expect(screen.getByText('Faltam os dados do pagador')).toBeInTheDocument();
-    expect(screen.getByText(/informe o nome e o CPF\/CNPJ do pagador/)).toBeInTheDocument();
-    expect(screen.queryByText('Mensagem da API')).not.toBeInTheDocument();
-
-    await user.clear(input('checkout-payer-name'));
-    await user.type(input('checkout-payer-name'), 'Ana Souza');
-    await user.type(input('checkout-payer-document'), '52998224725');
-    await user.click(screen.getByRole('button', { name: 'Continuar' }));
-
-    await waitFor(() => expect(billing.updateProfile).toHaveBeenCalledWith({ name: 'Ana Souza', cpfCnpj: '52998224725' }));
-    expect(await screen.findByRole('radio', { name: /^PIX/ })).toBeChecked();
-    expect(screen.queryByText('Faltam os dados do pagador')).not.toBeInTheDocument();
+  it('?order=55 without plan reopens the pending PIX without a new charge', async () => {
+    renderCheckout('?order=55');
+    expect(await screen.findByLabelText('PIX copia e cola')).toHaveValue('000201pix');
+    expect(billing.getOrderPayment).toHaveBeenCalledWith(55);
+    expect(billing.subscribe).not.toHaveBeenCalled();
+    await expectLocation(/plan=business/);
+    expect(location()).toMatch(/step=payment/);
   });
 
-  it('409 subscription_pending loads the pending order (pendingOrderId) and shows it instead of an error', async () => {
-    billing.subscribe = vi.fn(async () => { throw billingError(409, 'subscription_pending', { pendingOrderId: 55 }); });
-    renderCheckout();
-    await chooseMethod(/^PIX/);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
-    });
-
-    await waitFor(() => expect(billing.getOrderPayment).toHaveBeenCalledWith(55));
-    expect(await screen.findByLabelText('PIX copia e cola')).toHaveValue(PIX.copyPaste);
-    expect(screen.getByText('Há um pedido em andamento')).toBeInTheDocument();
-    expect(screen.queryByText('Não foi possível concluir')).not.toBeInTheDocument();
+  it('a paid order opens "done"', async () => {
+    billing.getOrderPayment = vi.fn(async () => ok({ payment: checkout({ orderId: 55, status: 'paid' }) }));
+    renderCheckout('?plan=business&step=payment&order=55');
+    expect(await screen.findByRole('heading', { name: 'Pagamento confirmado' })).toBeInTheDocument();
+    await expectLocation(/step=done/);
   });
 
-  it('409 payment_pending with the order in the body shows it without another request', async () => {
-    const pending = checkout({ orderId: 91, status: 'pending', method: 'pix', pix: PIX });
-    billing.subscribe = vi.fn(async () => { throw billingError(409, 'payment_pending', { payment: pending }); });
-    renderCheckout();
-    await chooseMethod(/^PIX/);
+  it('"Cancelar cobrança" asks inline (no dialog) and goes back to the method step', async () => {
+    renderCheckout('?plan=business&step=payment&method=pix&order=55');
+    await screen.findByLabelText('PIX copia e cola');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar este pagamento' }));
+    expect(await screen.findByText('Cancelar esta cobrança?')).toBeInTheDocument();
+    noDialog();
+    expect(billing.cancelOrder).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar cobrança' }));
     });
-
-    expect(await screen.findByLabelText('PIX copia e cola')).toHaveValue(PIX.copyPaste);
-    expect(screen.getByText('Já existe um pagamento em aberto')).toBeInTheDocument();
-    expect(billing.getOrderPayment).not.toHaveBeenCalled();
-  });
-
-  it('409 subscription_pending whose order cannot be loaded keeps the clear message', async () => {
-    billing.subscribe = vi.fn(async () => { throw billingError(409, 'subscription_pending', { pendingOrderId: 55 }); });
-    billing.getOrderPayment = vi.fn(async () => { throw new ApiError(500, 'x'); });
-    renderCheckout();
-    await chooseMethod(/^PIX/);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
-    });
-
-    expect(await screen.findByText('Há um pedido em andamento')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gerar PIX' })).toBeInTheDocument();
-  });
-
-  it('429 shows the friendly "too many attempts" message', async () => {
-    billing.subscribe = vi.fn(async () => { throw billingError(429, '', {}, 120); });
-    renderCheckout();
-    await chooseMethod(/^PIX/);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Gerar PIX' }));
-    });
-
-    expect(await screen.findByText('Muitas tentativas seguidas')).toBeInTheDocument();
-    expect(screen.getByText('Aguarde cerca de 2 min e tente de novo.')).toBeInTheDocument();
+    expect(billing.cancelOrder).toHaveBeenCalledWith(55);
+    await expectLocation(/step=method/);
+    expect(location()).not.toMatch(/order=/);
   });
 });

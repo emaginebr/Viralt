@@ -24,4 +24,10 @@ public interface ICampaignRepository<TModel> where TModel : class
 
     /// <summary>Campaigns owned by <paramref name="userId"/> (<c>campaigns.user_id</c>, any status; feature 017 plan limit).</summary>
     int CountByUser(long userId);
+
+    /// <summary>
+    /// Feature 018 (dashboard): id, title, slug, status and view count of every campaign whose
+    /// <c>user_id</c> is in <paramref name="ownerIds"/>, in a single projected query.
+    /// </summary>
+    IList<(long CampaignId, string Title, string Slug, int Status, long ViewCount)> ListSummariesByOwners(IReadOnlyCollection<long> ownerIds);
 }

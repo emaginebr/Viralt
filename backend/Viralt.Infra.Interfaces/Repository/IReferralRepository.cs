@@ -10,5 +10,7 @@ public interface IReferralRepository<TModel> where TModel : class
     /// (<c>entry_id</c> null), or null. Used when the referred friend confirms the e-mail.
     /// </summary>
     TModel GetUncreditedByReferred(long referredClientId);
+    /// <summary>Feature 018 (dashboard): number of referrals of the campaigns, in one count query.</summary>
+    int CountByCampaigns(IReadOnlyCollection<long> campaignIds);
     TModel Insert(TModel model);
 }

@@ -75,7 +75,7 @@ const PlanAction = ({ plan, state }: { plan: PlanInfo; state: PlanCardState }) =
 
   return (
     <Button asChild variant="outline" size="lg" fullWidth>
-      <Link to={`/account/plan?change=${plan.key}`}>{t('plans.cta.changeTo', { plan: name })}</Link>
+      <Link to={`/account/plan/change?plan=${plan.key}`}>{t('plans.cta.changeTo', { plan: name })}</Link>
     </Button>
   );
 };

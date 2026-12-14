@@ -1,9 +1,9 @@
 # Desempenho da campanha
 
-> Os gráficos de desempenho da página da campanha no painel (cadastros por dia e tarefas com mais retorno): métricas, regras de contagem, fuso, período, endpoint, ferramenta MCP e a página com a prévia.
+> Os gráficos de desempenho da página da campanha no painel (cadastros por dia e tarefas com mais retorno) e a visão geral da conta no dashboard: métricas, regras de contagem, fuso, período, endpoints, ferramentas MCP e as páginas.
 
 **Created:** 2026-12-11
-**Last Updated:** 2026-12-11
+**Last Updated:** 2026-12-13
 
 ---
 
@@ -17,8 +17,9 @@
 6. [Ferramenta MCP](#ferramenta-mcp)
 7. [Página da campanha](#página-da-campanha)
 8. [Filtro por marca na lista](#filtro-por-marca-na-lista)
-9. [Fora do escopo](#fora-do-escopo)
-10. [Referência para desenvolvimento](#referência-para-desenvolvimento)
+9. [Visão geral da conta (dashboard)](#visão-geral-da-conta-dashboard)
+10. [Fora do escopo](#fora-do-escopo)
+11. [Referência para desenvolvimento](#referência-para-desenvolvimento)
 
 ---
 
@@ -196,9 +197,92 @@ Entregue na mesma feature:
 
 ---
 
+## Visão geral da conta (dashboard)
+
+Desde a feature 018, o dashboard do painel (`/admin`, também em `/admin/dashboard`; `Pages/DashboardPage`) é a visão geral da conta. Especificação visual em [`design/dashboard.md`](design/dashboard.md).
+
+### Blocos da página
+
+Na ordem:
+
+1. **Boas-vindas**: "Bem-vindo(a), {primeiro nome}". Sem campanhas, o subtítulo convida a criar a primeira (CTA); com campanhas, resume "X campanhas ativas e Y novos participantes nos últimos N dias".
+2. **Alerta de cobrança**: aparece com assinatura pendente ou em atraso, ou com pedido pendente (`pendingOrderId`), e leva ao pagamento em `/account/plan/checkout?order={id}` (veja [`PLANOS.pt-BR.md`](PLANOS.pt-BR.md#para-o-organizador)).
+3. **Plano e limites**: nome do plano, situação e próxima renovação, com "Gerenciar plano" e "Fazer upgrade" (fora do Enterprise). Campanhas e marcas aparecem como "X de Y" com barra (a partir de 80% em alerta, 100% em erro com CTA de upgrade; sem limite = "Ilimitado"), mais os membros do time. Time, MCP e ações sociais do Instagram aparecem como incluídos ou indisponíveis, com o plano necessário e link para `/#planos`.
+4. **Estatísticas gerais**: seletor de período 7/30/90 dias; cartões de totais (campanhas ativas, participantes, novos no período, pontos, indicações, visualizações); gráfico diário de cadastros (`Components/charts/`, com tabela de dados equivalente); tabela por tipo de tarefa; as 5 campanhas com mais cadastros no período, com link para `/campaigns/{id}`.
+5. **Atalhos** que já existiam.
+
+Cada bloco tem skeleton próprio e erro isolado com "Tentar de novo".
+
+```mermaid
+flowchart LR
+    dash["Dashboard<br/>/admin"] -->|JWT| ov
+    dash -->|JWT| sub["GET api/Billing/subscription<br/>+ GET api/Billing/plans"]
+    mcp["MCP<br/>dashboard_get_overview"] -->|token pessoal vrt_pat_| ov
+    ov["GET api/Dashboard/overview"] --> svc["DashboardOverviewService"]
+    svc --> acc["IAccessService<br/>ReadableOwnerIds"]
+    svc --> camp[("campaigns")]
+    svc --> clients[("clients")]
+    svc --> refs[("referrals")]
+    svc --> ce[("client_entries<br/>status = 1")]
+```
+
+### Plano e limites
+
+Não há endpoint novo para esse bloco: ele reusa `GET api/Billing/subscription` (`planKey`, `status`, `planRenewsAt`, `overdue`, `pendingOrderId`, `usage`, `limits`), a mesma fonte da página do plano. O "plano necessário" de um recurso indisponível é o primeiro plano do catálogo (`GET api/Billing/plans`) que o libera.
+
+### `GET api/Dashboard/overview`
+
+`[Authorize]` (JWT do painel ou token pessoal `vrt_pat_…`), só leitura, exige e-mail confirmado. Por token pessoal, vale a regra do MCP no plano (`403` `PLAN_LIMIT_REACHED`, `limit: "mcp"`).
+
+| Parâmetro | Obrigatório | Valores | Padrão |
+|---|---|---|---|
+| `days` | não | `7`, `30` ou `90` | `30` |
+| `tz` | não | fuso IANA (ex.: `America/Sao_Paulo`) | ausente ou inválido usa o padrão de `CampaignTimeZone` (`America/Sao_Paulo`) |
+
+**200**
+
+```json
+{
+  "days": 30,
+  "timezone": "America/Sao_Paulo",
+  "from": "2026-11-14",
+  "to": "2026-12-13",
+  "totals": { "campaigns": 4, "activeCampaigns": 2, "participants": 1520, "points": 8400, "referrals": 310, "views": 12030 },
+  "periodParticipants": 300,
+  "daily": [ { "date": "2026-11-14", "registrations": 12 } ],
+  "entryTypes": [ { "entryType": 52, "completions": 300, "points": 900, "participants": 280, "campaigns": 2 } ],
+  "topCampaigns": [ { "campaignId": 10, "title": "Sorteio de Natal", "slug": "natal", "status": 2, "periodParticipants": 300, "totalParticipants": 900 } ],
+  "sucesso": true
+}
+```
+
+| Campo | Regra |
+|---|---|
+| Escopo | Campanhas de todos os donos que a conta lê (`IAccessService.ReadableOwnerIds`): as próprias e as dos times. Nenhum dado pessoal de participante |
+| `from` / `to` | Período no fuso: de hoje − (`days` − 1) até hoje |
+| `totals` | **Todo o histórico** das campanhas legíveis: `campaigns`, `activeCampaigns` (publicadas), `participants` e `points` (sem desqualificados), `referrals`, `views` (soma de `view_count`) |
+| `periodParticipants` / `daily` | Cadastros no período, um item por dia com zeros incluídos (mesmo formato da feature 015) |
+| `entryTypes` | Só os tipos com conclusões aprovadas no período; ordem: conclusões → pontos → tipo |
+| `topCampaigns` | Até 5; ordem: cadastros no período → total de participantes → id |
+
+As regras de contagem são as da página da campanha ([Regras de contagem](#regras-de-contagem)): desqualificados e envios pendentes/recusados ficam de fora. Conta sem campanhas recebe totais zerados, `daily` com zeros e listas vazias. O cálculo usa poucas consultas agrupadas no banco, independentes do número de campanhas.
+
+| HTTP | `code` | Quando |
+|---|---|---|
+| `400` | `INVALID_PERIOD` | `days` fora de 7/30/90 |
+| `401` | | Sem autenticação |
+| `403` | `EMAIL_NOT_CONFIRMED` | E-mail da conta não confirmado |
+| `403` | `PLAN_LIMIT_REACHED` | Chamada por token pessoal num plano sem MCP |
+
+### Ferramenta MCP
+
+`dashboard_get_overview` (leitura, idempotente) chama `GET api/Dashboard/overview` com `days` (opcional) e `timezone` (IANA, opcional, enviado como `tz`). Saída: o JSON sem `sucesso`/`mensagem`/`erros` mais um resumo em texto. `dashboard_get_analytics` (GraphQL) continua disponível. Veja [`MCP.pt-BR.md`](MCP.pt-BR.md#conta-e-números).
+
+---
+
 ## Fora do escopo
 
-Visualizações por dia, origem dos cadastros (indicação × direto), seletor de período e paginação completa no servidor da lista de campanhas.
+Visualizações por dia, origem dos cadastros (indicação × direto), seletor de período na página da campanha (o dashboard tem 7/30/90 dias) e paginação completa no servidor da lista de campanhas.
 
 ---
 
@@ -214,3 +298,9 @@ Visualizações por dia, origem dos cadastros (indicação × direto), seletor d
 | Ferramenta MCP | `backend/Viralt.Mcp/Tools/AnalyticsTools.cs` |
 | Página e gráficos | `frontend/src/Pages/CampaignDetailPage/`, `frontend/src/Components/charts/` |
 | Especificação da feature | `specs/015-campaign-insights/` |
+| Visão geral: endpoint | `backend/Viralt.API/Controllers/DashboardController.cs` |
+| Visão geral: cálculo | `backend/Viralt.Domain/Services/DashboardOverviewService.cs` |
+| Visão geral: DTOs | `backend/Viralt.DTO/Dashboard/` |
+| Visão geral: consultas | `ICampaignRepository.ListSummariesByOwners`, `IClientRepository.SummarizeByCampaigns` / `ListCreatedAtByCampaigns`, `IReferralRepository.CountByCampaigns`, `ICampaignEntryRepository.SummarizeApprovedCompletionsByType` |
+| Visão geral: página | `frontend/src/Pages/DashboardPage/` (design em `docs/design/dashboard.md`) |
+| Visão geral: especificação | `specs/018-payment-wizard-dashboard/` |

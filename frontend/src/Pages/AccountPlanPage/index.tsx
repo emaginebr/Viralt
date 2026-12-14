@@ -1,35 +1,37 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { PLAN_KEYS, type BillingProfile, type PaymentCheckout, type PlanKey, type SavedCardInfo, type SubscriptionInfo } from '../../types/billing';
+import { PLAN_KEYS, type BillingProfile, type PlanKey, type SavedCardInfo, type SubscriptionInfo } from '../../types/billing';
 import { useBilling } from '../../hooks/useBilling';
-import { Alert, Button, PageContainer, PageHeader, Skeleton, SkeletonGroup, useConfirm } from '../../Components/ui';
+import { Alert, Button, PageContainer, PageHeader, Skeleton, SkeletonGroup, buttonClasses } from '../../Components/ui';
 import { planName, priceOf } from '../../Components/billing/planFormat';
 import { formatBillingDate } from '../../Components/billing/billingFormat';
 import { toBillingError } from '../../Components/billing/billingErrors';
-import { PlanHeroCard } from './PlanHeroCard';
+import { PlanHeroCard, PLAN_CHANGE_URL } from './PlanHeroCard';
 import { NextChargeCard, UpgradeCard } from './NextChargeCard';
 import { UsageCard } from './UsageCard';
 import { PaymentMethodCard } from './PaymentMethodCard';
-import { ChangeCardModal } from './ChangeCardModal';
-import { ChangePlanModal } from './ChangePlanModal';
-import { OrderHistory } from './OrderHistory';
+import { OrderHistory, orderPaymentUrl } from './OrderHistory';
 import { CancelSubscriptionSection } from './CancelSubscriptionSection';
-import { PaymentModal } from './PaymentModal';
 import { isOverdue } from './planPageUtils';
 
 const toPlanKey = (value: string | null): PlanKey | null =>
   (value && (PLAN_KEYS as readonly string[]).includes(value) ? (value as PlanKey) : null);
 
+/** `/account/plan/change` with an optional preselected plan. */
+const planChangeUrl = (plan: PlanKey | null): string => (plan ? `${PLAN_CHANGE_URL}?plan=${plan}` : PLAN_CHANGE_URL);
+
 /**
  * Status alert (docs/design/account-plan.md §4.1): only overdue and pending payment. Canceled and
- * scheduled changes live in the timeline of the plan card.
+ * scheduled changes live in the timeline of the plan card. "Pagar agora" / "Ver pagamento" open the
+ * `payment` step of the wizard (`/account/plan/checkout?order=`), never a modal (feature 018).
  */
-const StatusAlert = ({ subscription, onPay }: { subscription: SubscriptionInfo; onPay: (orderId: number) => void }) => {
+const StatusAlert = ({ subscription }: { subscription: SubscriptionInfo }) => {
   const { t, i18n } = useTranslation();
   const name = planName(t, subscription.planKey);
   const until = formatBillingDate(subscription.planRenewsAt, i18n.language);
+  const orderId = subscription.pendingOrderId;
 
   if (isOverdue(subscription)) {
     return (
@@ -37,10 +39,10 @@ const StatusAlert = ({ subscription, onPay }: { subscription: SubscriptionInfo; 
         <Alert
           variant="danger"
           title={t('billing.account.alerts.overdueTitle')}
-          action={subscription.pendingOrderId !== null ? (
-            <Button variant="primary" size="sm" onClick={() => onPay(subscription.pendingOrderId as number)}>
+          action={orderId !== null ? (
+            <Link to={orderPaymentUrl(orderId)} className={buttonClasses({ variant: 'primary', size: 'sm' })}>
               {t('billing.account.alerts.payNow')}
-            </Button>
+            </Link>
           ) : undefined}
         >
           {t('billing.account.alerts.overdueText', { plan: name, date: formatBillingDate(subscription.nextDueDate, i18n.language) || until })}
@@ -48,17 +50,17 @@ const StatusAlert = ({ subscription, onPay }: { subscription: SubscriptionInfo; 
       </div>
     );
   }
-  if (subscription.pendingOrderId !== null) {
+  if (orderId !== null) {
     return (
       <div className="lg:col-span-12">
         <Alert
           variant="info"
           title={t('billing.account.alerts.pendingTitle')}
-          action={
-            <Button variant="outline" size="sm" onClick={() => onPay(subscription.pendingOrderId as number)}>
+          action={(
+            <Link to={orderPaymentUrl(orderId)} className={buttonClasses({ variant: 'outline', size: 'sm' })}>
               {t('billing.history.viewPayment')}
-            </Button>
-          }
+            </Link>
+          )}
         >
           {t('billing.account.alerts.pendingText')}
         </Alert>
@@ -82,26 +84,26 @@ const PageSkeleton = ({ label }: { label: string }) => (
 /**
  * `/account/plan` — "Plano e pagamentos" (feature 017, docs/design/account-plan.md, direction
  * "Extrato de assinatura"): plan with timeline, next charge (or upgrade on Free), usage, payment
- * method and payer, history and, isolated at the end, the cancellation.
+ * method and payer, history and, isolated at the end, the cancellation. Feature 018: every action
+ * is a link to its own page or wizard step — no modal and no confirm dialog.
  */
 const AccountPlanPage = () => {
-  const { t, i18n } = useTranslation();
-  const confirm = useConfirm();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const {
     plans, payments, subscription, subscriptionState, loadPlans, loadSubscription,
-    getSavedCard, getProfile, cancelSubscription, changePlan,
+    getSavedCard, getProfile, changePlan,
   } = useBilling();
-  const requestedPlan = toPlanKey(searchParams.get('change'));
-  const [changeOpen, setChangeOpen] = useState<boolean>(requestedPlan !== null);
-  const [changeInitial, setChangeInitial] = useState<PlanKey | null>(requestedPlan);
-  const [cardModal, setCardModal] = useState(false);
   const [savedCard, setSavedCard] = useState<SavedCardInfo | null>(null);
   const [profile, setProfile] = useState<BillingProfile | null>(null);
-  const [paymentOrderId, setPaymentOrderId] = useState<number | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
-  const [canceling, setCanceling] = useState(false);
   const [keeping, setKeeping] = useState(false);
+
+  // Legacy links (`?change=x` / `?plan=x`) now open the plan change page.
+  const legacyPlan = searchParams.has('change') || searchParams.has('plan')
+    ? toPlanKey(searchParams.get('change') ?? searchParams.get('plan'))
+    : undefined;
 
   useEffect(() => {
     const site = import.meta.env.VITE_WEBSITE_NAME || 'Viralt';
@@ -125,45 +127,7 @@ const AccountPlanPage = () => {
     setHistoryKey((key) => key + 1);
   }, [loadSubscription]);
 
-  const openChange = (plan: PlanKey | null = null) => {
-    setChangeInitial(plan);
-    setChangeOpen(true);
-  };
-
-  const closeChange = () => {
-    setChangeOpen(false);
-    if (searchParams.has('change')) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('change');
-      setSearchParams(next, { replace: true });
-    }
-  };
-
-  const cancel = async () => {
-    if (!subscription) return;
-    const name = planName(t, subscription.planKey);
-    const ok = await confirm({
-      title: t('billing.account.cancelTitle'),
-      description: t('billing.account.cancelBody', { plan: name, date: formatBillingDate(subscription.planRenewsAt, i18n.language) }),
-      confirmLabel: t('billing.account.cancelConfirm'),
-      cancelLabel: t('billing.account.cancelKeep'),
-      tone: 'danger',
-    });
-    if (!ok) return;
-    setCanceling(true);
-    try {
-      const result = await cancelSubscription();
-      if (!result.sucesso) throw new Error(result.mensagem ?? t('billing.errors.genericText'));
-      toast.success(t('billing.account.canceled'));
-      refresh();
-    } catch (err) {
-      toast.error(toBillingError(t, err).message);
-    } finally {
-      setCanceling(false);
-    }
-  };
-
-  /** "Manter assinatura" / "Desfazer troca": `PUT api/Billing/plan` with the current plan. */
+  /** "Manter assinatura" / "Desfazer troca": `PUT api/Billing/plan` with the current plan (reversible). */
   const keep = async () => {
     if (!subscription) return;
     setKeeping(true);
@@ -179,10 +143,7 @@ const AccountPlanPage = () => {
     }
   };
 
-  const onPaymentFinal = (payment: PaymentCheckout) => {
-    if (payment.status === 'paid') toast.success(t('billing.checkout.successTitle'));
-    refresh();
-  };
+  if (legacyPlan !== undefined) return <Navigate to={planChangeUrl(legacyPlan)} replace />;
 
   const loadingSubscription = !subscription && (subscriptionState === 'idle' || subscriptionState === 'loading');
   const isFree = subscription?.planKey === 'free';
@@ -204,27 +165,22 @@ const AccountPlanPage = () => {
 
       {subscription && (
         <div className="grid gap-4 md:gap-6 lg:grid-cols-12">
-          <StatusAlert subscription={subscription} onPay={setPaymentOrderId} />
+          <StatusAlert subscription={subscription} />
 
           <PlanHeroCard
             subscription={subscription}
             price={priceOf(plans, subscription.planKey)}
             keeping={keeping}
-            onChangePlan={() => openChange()}
             onKeep={() => { void keep(); }}
           />
 
           {isFree ? (
             <UpgradeCard subscription={subscription} plans={plans} paymentsEnabled={payments.enabled} />
           ) : (
-            <NextChargeCard
-              subscription={subscription}
-              paymentsEnabled={payments.enabled}
-              onChangeCard={() => setCardModal(true)}
-            />
+            <NextChargeCard subscription={subscription} paymentsEnabled={payments.enabled} />
           )}
 
-          <UsageCard subscription={subscription} plans={plans} onOpenPlans={openChange} />
+          <UsageCard subscription={subscription} plans={plans} onOpenPlans={(plan) => navigate(planChangeUrl(plan))} />
 
           <PaymentMethodCard
             subscription={subscription}
@@ -232,44 +188,13 @@ const AccountPlanPage = () => {
             profile={profile}
             paymentsEnabled={payments.enabled}
             onSavedCardChange={setSavedCard}
-            onProfileChange={setProfile}
-            onChangeCard={() => setCardModal(true)}
           />
 
-          <OrderHistory onViewPayment={setPaymentOrderId} reloadKey={historyKey} />
+          <OrderHistory reloadKey={historyKey} />
 
-          {canCancel && (
-            <CancelSubscriptionSection
-              planName={planName(t, subscription.planKey)}
-              onCancel={() => { void cancel(); }}
-              canceling={canceling}
-            />
-          )}
+          {canCancel && <CancelSubscriptionSection planName={planName(t, subscription.planKey)} />}
         </div>
       )}
-
-      {subscription && (
-        <ChangePlanModal
-          open={changeOpen}
-          plans={plans}
-          subscription={subscription}
-          paymentsEnabled={payments.enabled}
-          initialPlan={changeInitial}
-          onClose={closeChange}
-          onChanged={refresh}
-        />
-      )}
-
-      <ChangeCardModal
-        open={cardModal}
-        onOpenChange={setCardModal}
-        savedCard={savedCard}
-        profile={profile}
-        onSavedCardChange={setSavedCard}
-        onSubscriptionCardChange={refresh}
-      />
-
-      <PaymentModal orderId={paymentOrderId} onClose={() => setPaymentOrderId(null)} onFinal={onPaymentFinal} />
     </PageContainer>
   );
 };
