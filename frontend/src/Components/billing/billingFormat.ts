@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { parseUtcDate } from '../../Services/apiHelpers';
 import { cardBrandLabel } from '../../Services/paymentRules';
 import type { BadgeVariant } from '../ui/Badge';
-import type { OrderPaymentStatus, PaymentMethod, SavedCardInfo, SubscriptionInfo } from '../../types/billing';
+import type { OrderKind, OrderPaymentStatus, PaymentMethod, SavedCardInfo, SubscriptionInfo } from '../../types/billing';
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -54,6 +54,20 @@ export const cardLabel = (t: TFunction, card: Pick<SavedCardInfo, 'brand' | 'las
 export const cardSrLabel = (t: TFunction, card: Pick<SavedCardInfo, 'brand' | 'last4'>): string =>
   t('billing.card.srLabel', { brand: cardBrandLabel(card.brand, t('billing.card.genericBrand')), last4: card.last4 });
 
+/**
+ * The pending order is the renewal of the next monthly charge, already inside the notice window
+ * (feature 019): `pendingOrderId` only carries a renewal once it is due soon, and the server sets
+ * `nextChargeOrderId` to that same renewal. Overdue is handled before this check by the callers.
+ */
+export const isRenewalDue = (subscription: SubscriptionInfo): boolean =>
+  subscription.pendingOrderId !== null && subscription.pendingOrderId === subscription.nextChargeOrderId;
+
+/** "Pagar adiantado": the next charge is an already generated PIX/boleto renewal (feature 019). */
+export const canPayNextChargeEarly = (subscription: SubscriptionInfo): boolean =>
+  subscription.nextChargeOrderId !== null
+  && subscription.paymentMethod !== 'credit_card'
+  && !subscription.cancelAtPeriodEnd;
+
 /** Subscription states of the account plan page (docs/design/pricing.md §3.2/§3.3). */
 export type SubscriptionBadge = { variant: BadgeVariant; key: 'active' | 'overdue' | 'canceled' | 'pending' } | null;
 
@@ -64,4 +78,18 @@ export const subscriptionBadge = (subscription: SubscriptionInfo): SubscriptionB
   if (subscription.status === 'pending') return { variant: 'info', key: 'pending' };
   if (subscription.status === 'active') return { variant: 'success', key: 'active' };
   return null;
+};
+
+/**
+ * A monthly charge (renewal) waiting for payment whose due date has not passed yet (feature 019):
+ * it is shown as "Vence em {data}", never as a pending or overdue payment.
+ */
+export const isRenewalNotYetDue = (
+  order: { kind: OrderKind; status: OrderPaymentStatus; dueDate: string | null },
+  now: Date = new Date(),
+): boolean => {
+  if (order.kind !== 'renewal' || order.status !== 'pending') return false;
+  const due = billingTime(order.dueDate);
+  if (Number.isNaN(due)) return false;
+  return due >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 };

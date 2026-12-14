@@ -99,6 +99,26 @@ describe('billingService checkout', () => {
     });
   });
 
+  it('getOrderPayment maps kind, upcoming and canCancel of a renewal (feature 019)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      payment: {
+        orderId: 11, kind: 'renewal', upcoming: true, canCancel: false, status: 'pending', method: 'pix', amount: 49.9,
+        pix: { qrCodeImage: QR, copyPaste: '00020126PIX', expiresAt: '2027-01-08T02:59:00' },
+      },
+    }));
+
+    const result = await billingService.getOrderPayment(11);
+
+    expect(result.payment).toMatchObject({ orderId: 11, kind: 'renewal', upcoming: true, canCancel: false });
+  });
+
+  it('without canCancel from the server, only a pending first payment/upgrade by PIX or boleto can be canceled', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ payment: { orderId: 12, kind: 'upgrade', status: 'pending', method: 'pix', amount: 9.9 } }));
+    expect((await billingService.getOrderPayment(12)).payment).toMatchObject({ canCancel: true, upcoming: false });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ payment: { orderId: 13, kind: 'renewal', status: 'pending', method: 'pix', amount: 9.9 } }));
+    expect((await billingService.getOrderPayment(13)).payment).toMatchObject({ canCancel: false });
+  });
+
   it('getOrderPayment maps a boleto and keeps a pdfUrl of the API itself', async () => {
     fetchMock.mockResolvedValue(jsonResponse({
       payment: {

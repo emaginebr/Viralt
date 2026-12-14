@@ -1,9 +1,9 @@
 # Planos e pagamentos
 
-> Planos do Viralt (Gratuito, Basic, Business e Enterprise), preços e limites, tabela de preços, contratação em wizard de 5 passos com PIX, boleto ou cartão, páginas de ação sem modais, cartão salvo, troca de plano e cancelamento, inadimplência com tolerância, conciliação, e-mails, MCP, endpoints, códigos de erro, configuração e o passo manual de cadastrar o webhook.
+> Planos do Viralt (Gratuito, Basic, Business e Enterprise), preços e limites, tabela de preços, contratação em wizard de 5 passos com PIX, boleto ou cartão, páginas de ação sem modais, cartão salvo, troca de plano e cancelamento, mensalidade gerada com antecedência ("Vence em {data}", pagamento adiantado), inadimplência com tolerância, conciliação, e-mails, MCP, endpoints, códigos de erro, configuração e o passo manual de cadastrar o webhook.
 
 **Created:** 2026-12-13
-**Last Updated:** 2026-12-13
+**Last Updated:** 2026-12-14
 
 ---
 
@@ -104,6 +104,8 @@ Resumo do que o organizador vê, sem detalhes técnicos:
 - **Dados de cobrança**: o passo **Dados de cobrança** pede nome e CPF ou CNPJ quando ainda não há cadastro (com cadastro válido, mostra o resumo com "Editar"). Também dá para alterar em `/account/plan/payer`.
 - **Sem janelas sobrepostas**: nenhuma ação de plano ou pagamento abre modal. Trocar de plano, trocar o cartão, editar os dados de cobrança, cancelar e pagar um pedido pendente são páginas próprias (veja [Páginas de ação](#páginas-de-ação)).
 - **Pagar uma cobrança pendente**: o alerta da página do plano, o dashboard e a linha "Pagar" / "Ver cobrança" do histórico abrem `/account/plan/checkout?order={id}`, direto no passo **Pagamento**.
+- **Próxima mensalidade**: logo depois de assinar, a cobrança da mensalidade seguinte já é gerada. Ela **não** é um pagamento pendente: aparece no histórico como **"Vence em {data}"** (nunca "Aguardando pagamento"; ao abrir a cobrança, a tela diz "Sua mensalidade vence em {data}." em vez de "Aguardando a confirmação"), alimenta a data e o valor da próxima cobrança e pode ser paga antes do tempo com **"Pagar adiantado"**. Nenhum alerta aparece até faltarem 5 dias para o vencimento; a partir daí, a página do plano e o dashboard mostram "Sua mensalidade vence em {data}" com o link para pagar. Veja [Mensalidade gerada com antecedência](#mensalidade-gerada-com-antecedência).
+- **Cancelar uma cobrança**: "Cancelar cobrança" só aparece na primeira cobrança de uma assinatura ou de um upgrade ainda pendente. A mensalidade não se cancela sozinha: para parar de pagar, cancele a assinatura em `/account/plan/cancel`.
 - **Fazer upgrade**: você paga só a diferença: o valor dos dias que ainda restavam no plano atual vira desconto (com um valor mínimo de cobrança). O novo plano vale assim que o pagamento é confirmado.
 - **Fazer downgrade ou cancelar**: o plano atual continua até o fim do período já pago; a troca acontece na data da renovação. Até lá, dá para desfazer ("Desfazer mudança" em `/account/plan/change`). O cancelamento é confirmado na página `/account/plan/cancel`.
 - **Se a renovação não for paga**: os recursos continuam liberados por 7 dias de tolerância, com aviso por e-mail. Depois disso, a conta volta ao Gratuito. Nada é apagado: campanhas, marcas e configurações ficam guardadas e os limites do Gratuito valem só para novas ações.
@@ -186,7 +188,7 @@ Desde a feature 018, `/account/plan/checkout` (`Pages/CheckoutPage`) é um wizar
 | 1 | `plan` | Plano, preço, recursos e prévia (crédito da troca, valor a pagar agora) | Continuar; "Trocar plano" → `/account/plan/change` |
 | 2 | `payer` | Nome e CPF/CNPJ; com cadastro válido, resumo com "Editar" | Voltar; Continuar (salva com `PUT api/Billing/profile`) |
 | 3 | `method` | Cartão salvo (se houver), novo cartão, PIX, boleto. **Nada é cobrado** | Voltar; Continuar |
-| 4 | `payment` | Cartão novo: formulário + "Pagar". Cartão salvo: confirmação + "Pagar". PIX/boleto: botão "Gerar", que chama `POST api/Billing/subscription` e troca a URL para `order={id}` (com `replace`); depois aparece o QR Code ou a linha digitável, com polling | Voltar (só antes de gerar a cobrança); "Cancelar cobrança" com pedido pendente |
+| 4 | `payment` | Cartão novo: formulário + "Pagar". Cartão salvo: confirmação + "Pagar". PIX/boleto: botão "Gerar", que chama `POST api/Billing/subscription` e troca a URL para `order={id}` (com `replace`); depois aparece o QR Code ou a linha digitável, com polling | Voltar (só antes de gerar a cobrança); "Cancelar cobrança" só com `canCancel`; em renovação, link "Cancelar assinatura" → `/account/plan/cancel` |
 | 5 | `done` | Sucesso, novo plano e próxima renovação | "Ir para o painel"; "Ver meu plano" |
 
 Regras:
@@ -233,7 +235,7 @@ Links antigos `/account/plan?plan=x` redirecionam (com `replace`) para `/account
 | Voltar ao Gratuito | `PUT api/Billing/plan { planKey: "free" }` | Cancelamento no fim do período (`cancelAtPeriodEnd: true`) |
 | Desfazer | `PUT api/Billing/plan` com o **plano atual** | Desfaz a troca agendada ou o cancelamento ("Manter assinatura") |
 | Plano mais caro por `PUT plan` | — | `402` `payment_required` (upgrade exige pagamento) |
-| Cancelar | `DELETE api/Billing/subscription` | Nada mais é cobrado; o plano vale até `planRenewsAt`. Sai o e-mail `subscription-canceled` |
+| Cancelar | `DELETE api/Billing/subscription` | Nada mais é cobrado; o plano vale até `planRenewsAt`. A mensalidade seguinte já gerada e não paga é removida no provedor e marcada como cancelada. Sai o e-mail `subscription-canceled` |
 
 Assinatura cancelada (pelo `DELETE` ou pelo Gratuito agendado) **não tem tolerância**: no fim do período pago a conciliação marca a assinatura como `canceled`, devolve a conta ao Gratuito e envia `plan-downgraded`.
 
@@ -257,10 +259,42 @@ stateDiagram-v2
 
 - **Cartão**: o provedor cobra a renovação automaticamente no cartão da assinatura.
 - **PIX/boleto**: a cobrança da renovação é gerada e o organizador recebe `payment-pending` com o link da página do plano.
-- **Pagamento em dia**: continua o período (o novo fim é contado a partir do fim anterior), e sai `payment-confirmed`.
+- **Pagamento em dia** (inclusive adiantado): continua o período (o novo fim é contado a partir do fim anterior), e sai `payment-confirmed`.
 - **Vencida sem pagamento**: a assinatura fica `overdue` (`overdue: true` em `GET subscription`), sai `payment-overdue` com a data limite da tolerância e, `Payments:OverdueSecondNoticeDays` (3) dias depois, um lembrete (`reminder`). Os recursos continuam liberados por `Payments:GraceDays` (7) dias depois de `plan_renews_at`.
 - **Tolerância esgotada**: o plano efetivo vira Gratuito na hora (cálculo na leitura, sem depender de job); a conciliação grava a volta e envia **um** `plan-downgraded`. Nada é apagado ou despublicado.
 - **Voltou a pagar**: quando um pagamento é aplicado, o plano volta e os membros do time recuperam o acesso (o vínculo e as permissões nunca foram apagados).
+
+### Mensalidade gerada com antecedência
+
+Desde a feature 019. O provedor gera a cobrança da mensalidade seguinte (pedido `renewal` pendente) logo depois da criação ou do pagamento da assinatura, bem antes do vencimento. Não é cobrança em dobro: é a próxima mensalidade. Para não confundir o organizador, a situação dessa renovação é **derivada na leitura** a partir do vencimento (sem status novo nem migration), com a janela `Payments:RenewalNoticeDays` (padrão **5** dias):
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> AVencer: renovação gerada (pendente)
+    AVencer --> VenceEmBreve: hoje + RenewalNoticeDays >= vencimento
+    VenceEmBreve --> EmAtraso: vencimento passou sem pagamento
+    AVencer --> Paga: "Pagar adiantado"
+    VenceEmBreve --> Paga: pagamento
+    EmAtraso --> Paga: pagamento na tolerância
+    EmAtraso --> Gratuito: tolerância esgotada
+    AVencer: Vence em {data} (upcoming)
+    VenceEmBreve: Vence em breve
+    EmAtraso: Em atraso (overdue)
+```
+
+| Situação | Regra | O que o organizador vê | API |
+|---|---|---|---|
+| **A vencer** | Renovação pendente com vencimento **> hoje + `RenewalNoticeDays`** | Nenhum alerta. Histórico com o rótulo "Vence em {data}" (nunca "Aguardando pagamento"; o mesmo rótulo vale dentro da janela até o vencimento) e a ação "Pagar adiantado"; o card da próxima cobrança mostra data, valor e "Pagar adiantado" | `upcoming: true`; **fora** de `pendingOrderId`; alimenta `nextDueDate`, `nextChargeAmount` e `nextChargeOrderId` |
+| **Vence em breve** | Pendente, vencimento dentro da janela e ainda não vencido | Aviso "Sua mensalidade vence em {data}" na página do plano e no dashboard, com o link para pagar (nunca "Pagamento pendente") | `upcoming: false`; entra em `pendingOrderId`; continua em `nextChargeOrderId` |
+| **Em atraso** | Vencimento passou sem pagamento | Fluxo de atraso e tolerância de sempre (acima), sem mudança de regra | `overdue: true` |
+
+Regras:
+
+- **Pagar adiantado**: abre `/account/plan/checkout?order={nextChargeOrderId}` no passo **Pagamento**. O pagamento estende o período como uma renovação paga em dia.
+- **"Cancelar cobrança" só com `canCancel`**: o servidor marca `canCancel: true` apenas em pedido pendente que **não** é renovação (a primeira cobrança de uma assinatura ou de um upgrade). O frontend não repete a regra, só lê o campo. Uma renovação não se cancela isoladamente (`POST api/Billing/orders/{id}/cancel` → `400`): no passo **Pagamento** de uma renovação aparece o link "Cancelar assinatura" para `/account/plan/cancel`. Qualquer recusa ao cancelar aparece na tela com a mensagem do servidor.
+- **Cancelar a assinatura** remove no provedor a mensalidade seguinte ainda não paga e a marca como cancelada; um **upgrade** cancela as renovações pendentes da assinatura anterior.
+- Contas que já tinham a renovação antecipada passam a ver o comportamento novo no primeiro acesso depois do deploy, sem ação do organizador e sem perder a mensalidade seguinte.
 
 ---
 
@@ -311,8 +345,8 @@ Três ferramentas **só de leitura** (veja [`MCP.pt-BR.md`](MCP.pt-BR.md#plano-e
 | Ferramenta | Rota |
 |---|---|
 | `billing_plans_list` | `GET api/Billing/plans` |
-| `billing_subscription_get` | `GET api/Billing/subscription` |
-| `billing_orders_list` | `GET api/Billing/orders` |
+| `billing_subscription_get` | `GET api/Billing/subscription` (inclui `nextChargeOrderId`; `pendingOrderId` sem renovações a vencer) |
+| `billing_orders_list` | `GET api/Billing/orders` (cada pedido com `upcoming` e `canCancel`) |
 
 Contratar, pagar, trocar plano, cancelar, dados de cobrança, cartão salvo, PDF do boleto e cancelamento de pedido ficam fora do MCP (sessão do painel; listados em `ToolRouteMap.Excluded`). Como todo uso de token exige plano com MCP, essas ferramentas só funcionam em contas Business ou Enterprise.
 
@@ -325,7 +359,7 @@ Todas as rotas agem só sobre a **conta de quem chama** (pedido de outra conta �
 | Método | Rota | Auth | RL | Descrição |
 |---|---|---|---|---|
 | GET | `api/Billing/plans` | anônimo | | `{ plans: [{ key, name, price, highlight, limits: { campaigns, brands, team, allSocialActions, mcp, viraltBadge } }], payments: { enabled, methods, minimumChargeBrl } }` (`null` = ilimitado) |
-| GET | `api/Billing/subscription` | JWT ou token | | `subscription { planKey, planName, planRenewsAt, status, billingCycle, nextDueDate, nextChargeAmount, paymentMethod, card { brand, last4, createdAt }, scheduledPlanKey, cancelAtPeriodEnd, overdue, pendingOrderId, usage { campaigns, brands, members }, limits }` |
+| GET | `api/Billing/subscription` | JWT ou token | | `subscription { planKey, planName, planRenewsAt, status, billingCycle, nextDueDate, nextChargeAmount, nextChargeOrderId, paymentMethod, card { brand, last4, createdAt }, scheduledPlanKey, cancelAtPeriodEnd, overdue, pendingOrderId, usage { campaigns, brands, members }, limits }`. Com renovação pendente já gerada, `nextDueDate`/`nextChargeAmount` vêm dela e `nextChargeOrderId` aponta para ela; `pendingOrderId` não traz renovação a vencer |
 | GET | `api/Billing/plan/preview?planKey=` | JWT ou token | | Prévia da troca (veja acima) |
 | POST | `api/Billing/subscription` | interativo | RL | Nova assinatura ou upgrade → `201` com `payment` |
 | PUT | `api/Billing/plan` | interativo | RL | Downgrade / Gratuito agendado; plano atual desfaz |
@@ -334,10 +368,10 @@ Todas as rotas agem só sobre a **conta de quem chama** (pedido de outra conta �
 | GET | `api/Billing/profile` | interativo | | `{ name, cpfCnpj }` (mascarado) |
 | PUT | `api/Billing/profile` | interativo | RL | Salva nome e CPF/CNPJ; CPF/CNPJ novo apaga o cartão salvo |
 | GET / DELETE | `api/Billing/saved-card` | interativo | | Cartão salvo `{ brand, last4, createdAt }` ou `null` / remove |
-| GET | `api/Billing/orders?skip&take` | JWT ou token | | `{ items: [{ orderId, kind, planKey, amount, paymentMethod, status, dueDate, paidAt, createdAt }], hasMore }` (`take` padrão 20, máximo 100) |
-| GET | `api/Billing/orders/{orderId}/payment` | JWT ou token | | Situação + PIX/boleto (polling) |
+| GET | `api/Billing/orders?skip&take` | JWT ou token | | `{ items: [{ orderId, kind, planKey, amount, paymentMethod, status, dueDate, paidAt, createdAt, upcoming, canCancel }], hasMore }` (`take` padrão 20, máximo 100) |
+| GET | `api/Billing/orders/{orderId}/payment` | JWT ou token | | Situação + PIX/boleto (polling); `payment` traz `kind` (`subscription`, `upgrade`, `renewal`), `upcoming` e `canCancel` |
 | GET | `api/Billing/orders/{orderId}/boleto.pdf` | JWT ou token | | PDF do boleto servido pela API |
-| POST | `api/Billing/orders/{orderId}/cancel` | interativo | RL | Cancela pedido pendente (renovação → `400`) |
+| POST | `api/Billing/orders/{orderId}/cancel` | interativo | RL | Cancela pedido pendente com `canCancel` (renovação → `400`: cancele a assinatura) |
 | POST | `api/webhooks/payments` | header `asaas-access-token` | | Avisos do provedor |
 
 Mudanças em rotas existentes:
@@ -416,6 +450,7 @@ Sem a chave do provedor, o pagamento fica **desligado**: a API sobe normalmente,
 | `Payments__BoletoDueDays` | `PAYMENTS_BOLETO_DUE_DAYS` | `3` | Vencimento do boleto |
 | `Payments__PlanPeriodDays` | `PAYMENTS_PLAN_PERIOD_DAYS` | `30` | Período usado no crédito proporcional |
 | `Payments__GraceDays` | `PAYMENTS_GRACE_DAYS` | `7` | Tolerância depois de `plan_renews_at` |
+| `Payments__RenewalNoticeDays` | `PAYMENTS_RENEWAL_NOTICE_DAYS` | `5` | Janela de aviso da mensalidade: renovação pendente com vencimento além de hoje + N dias aparece como "Vence em {data}" (sem alerta); dentro dela aparece "Sua mensalidade vence em {data}". Mínimo 0 |
 | `Payments__OverdueSecondNoticeDays` | `PAYMENTS_OVERDUE_SECOND_NOTICE_DAYS` | `3` | Dias até o lembrete de atraso |
 | `Payments__MinimumChargeBrl` | `PAYMENTS_MINIMUM_CHARGE_BRL` | `5.00` | Valor mínimo de um upgrade |
 

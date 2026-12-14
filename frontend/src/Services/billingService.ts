@@ -121,6 +121,7 @@ export const toSubscription = (value: unknown): SubscriptionInfo | null => {
     cancelAtPeriodEnd: raw.cancelAtPeriodEnd === true,
     overdue: raw.overdue === true || status === 'overdue',
     pendingOrderId: toNumberOrNull(raw.pendingOrderId),
+    nextChargeOrderId: toNumberOrNull(raw.nextChargeOrderId),
     usage: {
       campaigns: toNumberOrNull(usage.campaigns) ?? 0,
       brands: toNumberOrNull(usage.brands) ?? 0,
@@ -165,20 +166,34 @@ const toOrderKind = (value: unknown): OrderKind => {
   return (ORDER_KINDS as readonly string[]).includes(kind) ? (kind as OrderKind) : 'subscription';
 };
 
+/**
+ * `canCancel` from the server (feature 019); an older API without the field falls back to the same
+ * rule the server applies: pending, not a renewal, PIX or boleto.
+ */
+const toCanCancel = (value: unknown, status: OrderPaymentStatus, kind: OrderKind, method: PaymentMethod | null): boolean =>
+  (typeof value === 'boolean'
+    ? value
+    : status === 'pending' && kind !== 'renewal' && (method === 'pix' || method === 'boleto'));
+
 const toOrder = (value: unknown): BillingOrder | null => {
   if (!isObject(value)) return null;
   const orderId = toNumberOrNull(value.orderId);
   if (orderId === null) return null;
+  const kind = toOrderKind(value.kind);
+  const status = toOrderStatus(value.status);
+  const paymentMethod = toPaymentMethod(value.paymentMethod);
   return {
     orderId,
-    kind: toOrderKind(value.kind),
+    kind,
     planKey: toPlanKey(value.planKey),
     amount: toNumberOrNull(value.amount) ?? 0,
-    paymentMethod: toPaymentMethod(value.paymentMethod),
-    status: toOrderStatus(value.status),
+    paymentMethod,
+    status,
     dueDate: toStringOrNull(value.dueDate),
     paidAt: toStringOrNull(value.paidAt),
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
+    upcoming: value.upcoming === true,
+    canCancel: toCanCancel(value.canCancel, status, kind, paymentMethod),
   };
 };
 
@@ -214,10 +229,16 @@ export const toPaymentCheckout = (value: unknown): PaymentCheckout | null => {
   const boleto = isObject(raw.boleto) && typeof raw.boleto.digitableLine === 'string'
     ? { digitableLine: raw.boleto.digitableLine, pdfUrl: toApiPath(raw.boleto.pdfUrl) }
     : null;
+  const kind = toOrderKind(raw.kind);
+  const status = toOrderStatus(raw.status);
+  const method = toPaymentMethod(raw.method);
   return {
     orderId,
-    status: toOrderStatus(raw.status),
-    method: toPaymentMethod(raw.method),
+    kind,
+    upcoming: raw.upcoming === true,
+    canCancel: toCanCancel(raw.canCancel, status, kind, method),
+    status,
+    method,
     amount: toNumberOrNull(raw.amount) ?? 0,
     listAmount: toNumberOrNull(raw.listAmount) ?? 0,
     prorationCredit: toNumberOrNull(raw.prorationCredit) ?? 0,

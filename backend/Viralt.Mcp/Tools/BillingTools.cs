@@ -37,7 +37,9 @@ public sealed class BillingTools : ToolBase
     [McpServerTool(Name = "billing_subscription_get", Title = "Get plan and subscription", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Plan of the account and its subscription: subscription { planKey, planName, planRenewsAt (paid until, UTC), status " +
                  "(null without subscription, else pending|active|overdue|canceled), nextDueDate, nextChargeAmount (BRL), paymentMethod (pix|boleto|credit_card), card " +
-                 "{ brand, last4 }, scheduledPlanKey (downgrade at the next renewal), cancelAtPeriodEnd, overdue, pendingOrderId, " +
+                 "{ brand, last4 }, scheduledPlanKey (downgrade at the next renewal), cancelAtPeriodEnd, overdue, pendingOrderId (order awaiting " +
+                 "payment that needs attention; a renewal due more than a few days ahead is not included), nextChargeOrderId (renewal already " +
+                 "generated for the next monthly charge, null otherwise; nextDueDate and nextChargeAmount come from it), " +
                  "usage { campaigns, brands, members }, limits }. Paying, changing or cancelling the plan is done only in the Viralt panel.")]
     public Task<CallToolResult> BillingSubscriptionGet(CancellationToken cancellationToken = default) => Run(async () =>
     {
@@ -51,7 +53,8 @@ public sealed class BillingTools : ToolBase
     [McpServerTool(Name = "billing_orders_list", Title = "List payments", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Payment history of the account, most recent first: items [{ orderId, kind (subscription|upgrade|renewal), planKey, " +
                  "amount (BRL), paymentMethod, status (pending|paid|refused|expired|canceled|refunded|review), " +
-                 "dueDate, paidAt, createdAt }] and hasMore/nextSkip. Paged with skip/take (default 20, max 100).")]
+                 "dueDate, paidAt, createdAt, upcoming (pending renewal due more than a few days ahead: the next charge, not a pending payment), " +
+                 "canCancel (the order can be cancelled; renewals never, they stop by cancelling the plan) }] and hasMore/nextSkip. Paged with skip/take (default 20, max 100).")]
     public Task<CallToolResult> BillingOrdersList(
         [Description("Items to skip (default 0).")] int? skip = null,
         [Description("Items to return (default 20, max 100).")] int? take = null,

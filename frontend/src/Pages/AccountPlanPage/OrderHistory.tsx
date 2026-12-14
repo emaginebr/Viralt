@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faReceipt } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDay, faReceipt } from '@fortawesome/free-solid-svg-icons';
 import type { BillingOrder } from '../../types/billing';
 import { useBilling } from '../../hooks/useBilling';
 import { Alert, Badge, Button, Card, buttonClasses, Skeleton, SkeletonGroup, Table, type TableColumn } from '../../Components/ui';
 import { formatBrl, planName } from '../../Components/billing/planFormat';
-import { formatBillingDate, orderStatusBadge, paymentMethodLabel } from '../../Components/billing/billingFormat';
+import { formatBillingDate, isRenewalNotYetDue, orderStatusBadge, paymentMethodLabel } from '../../Components/billing/billingFormat';
 import { badgeIcon, blockTitleClasses } from './planPageUtils';
 
 export const ORDERS_PAGE_SIZE = 10;
@@ -22,6 +22,9 @@ export interface OrderHistoryProps {
 
 const canViewPayment = (order: BillingOrder): boolean =>
   order.status === 'pending' && order.paymentMethod !== 'credit_card';
+
+/** Renewal already generated for the next month (feature 019): "A vencer", never "Pendente". */
+const isUpcoming = (order: BillingOrder): boolean => order.upcoming && order.status === 'pending';
 
 /**
  * "Histórico de pagamentos" (docs/design/account-plan.md §4.6): table from 768 px, list below
@@ -62,15 +65,27 @@ export const OrderHistory = ({ reloadKey = 0 }: OrderHistoryProps) => {
     }
   };
 
-  const dateOf = (order: BillingOrder) => formatBillingDate(order.paidAt ?? order.createdAt, i18n.language);
+  // An upcoming renewal is dated by its due date (when it will be charged), not by when it was generated.
+  const dateOf = (order: BillingOrder) => formatBillingDate(
+    isRenewalNotYetDue(order) ? order.dueDate ?? order.createdAt : order.paidAt ?? order.createdAt,
+    i18n.language,
+  );
   const descriptionOf = (order: BillingOrder) => t(`billing.history.kind.${order.kind}`, { plan: planName(t, order.planKey) });
   const statusOf = (order: BillingOrder) => {
+    if (isRenewalNotYetDue(order)) {
+      // Feature 019: a monthly charge before its due date is information ("Vence em"), not "Aguardando pagamento".
+      return (
+        <Badge variant="neutral" icon={<FontAwesomeIcon icon={faCalendarDay} />}>
+          {t('billing.history.dueOn', { date: formatBillingDate(order.dueDate, i18n.language) })}
+        </Badge>
+      );
+    }
     const variant = orderStatusBadge[order.status];
     return <Badge variant={variant} icon={badgeIcon(variant)}>{t(`billing.status.${order.status}`)}</Badge>;
   };
   const viewButton = (order: BillingOrder, className?: string) => (
     <Link to={orderPaymentUrl(order.orderId)} className={buttonClasses({ variant: 'outline', size: 'sm', className })}>
-      {t('billing.history.viewPayment')}
+      {isUpcoming(order) ? t('billing.history.payEarly') : t('billing.history.viewPayment')}
     </Link>
   );
 

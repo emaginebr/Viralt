@@ -1190,8 +1190,7 @@
       "activeCampaigns": "Active campaigns",
       "totalParticipants": "Total participants",
       "totalEntries": "Total entries",
-      "noAnalytics": "No performance data available yet.",
-      "shortcuts": "Dashboard shortcuts"
+      "noAnalytics": "No performance data available yet."
     }
   },
   "dashboard": {
@@ -1220,6 +1219,12 @@
         "textNoPlan": "We are waiting for your charge to be confirmed.",
         "cta": "View charge",
         "plan": "View my plan"
+      },
+      "renewalDue": {
+        "title": "Your monthly fee is due on {{date}}.",
+        "titleNoDate": "Your monthly fee is due soon.",
+        "text": "The {{plan}} charge is already available for payment.",
+        "cta": "Pay monthly fee"
       }
     },
     "plan": {
@@ -2834,7 +2839,9 @@
       "cancel": "Cancel this payment",
       "timeoutTitle": "We have not received the confirmation yet.",
       "timeoutText": "You can follow it in Plan and payments.",
-      "checkAgain": "Check again"
+      "checkAgain": "Check again",
+      "dueTitle": "Your monthly charge is due on {{date}}.",
+      "dueText": "It is not due yet: you can pay it until that date with the code above. The confirmation shows up here automatically."
     },
     "success": {
       "title": "Payment confirmed",
@@ -2913,6 +2920,8 @@
         "cancelTitle": "Cancel this charge?",
         "cancelText": "The code or slip stops being valid. You can generate another anytime.",
         "keepCharge": "Keep charge",
+        "renewalCancelHint": "This monthly fee is part of your subscription and cannot be canceled on its own. To stop paying, cancel the subscription.",
+        "cancelSubscription": "Cancel subscription",
         "cancelled": "Charge cancelled.",
         "refused": "Payment refused. Check the details or use another card.",
         "savedGone": "The saved card is no longer available. Use another card.",
@@ -3009,6 +3018,9 @@
         "payNow": "Pay now",
         "pendingTitle": "Awaiting payment.",
         "pendingText": "The plan changes as soon as the payment is confirmed.",
+        "renewalDueTitle": "Your monthly fee is due on {{date}}.",
+        "renewalDueTitleNoDate": "Your monthly fee is due soon.",
+        "renewalDueText": "The {{plan}} charge is already available. Pay it by the due date to stay on the plan.",
         "canceledTitle": "Subscription canceled.",
         "canceledText": "{{plan}} is valid until {{date}}; after that the account moves to Free.",
         "keep": "Keep subscription",
@@ -3132,6 +3144,8 @@
       "emptyText": "Once you subscribe to a plan, every charge shows up here with its payment method and status.",
       "loadMore": "Load more",
       "loadFailed": "Could not load the history.",
+      "dueOn": "Due on {{date}}",
+      "payEarly": "Pay in advance",
       "viewPayment": "View payment",
       "kind": {
         "subscription": "{{plan}} subscription",

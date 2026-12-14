@@ -47,6 +47,7 @@ data:
   Payments__BoletoDueDays: "3"
   Payments__PlanPeriodDays: "30"
   Payments__GraceDays: "7"
+  Payments__RenewalNoticeDays: "5"
   Payments__OverdueSecondNoticeDays: "3"
   Payments__MinimumChargeBrl: "5.00"
 

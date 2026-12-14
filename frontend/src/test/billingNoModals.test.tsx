@@ -46,7 +46,7 @@ const business: SubscriptionInfo = {
   planKey: 'business', planRenewsAt: '2027-01-08T12:00:00', status: 'active', billingCycle: 'monthly',
   nextDueDate: '2027-01-08', nextChargeAmount: 99.9, paymentMethod: 'credit_card',
   card: { brand: 'VISA', last4: '4242', createdAt: '2026-11-01T10:00:00' },
-  scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null,
+  scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null, nextChargeOrderId: null,
   usage: { campaigns: 2, brands: 1, members: 0 },
   limits: FALLBACK_PLANS[2].limits,
 };

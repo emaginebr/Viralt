@@ -6,7 +6,7 @@ import { PLAN_KEYS, type BillingProfile, type PlanKey, type SavedCardInfo, type 
 import { useBilling } from '../../hooks/useBilling';
 import { Alert, Button, PageContainer, PageHeader, Skeleton, SkeletonGroup, buttonClasses } from '../../Components/ui';
 import { planName, priceOf } from '../../Components/billing/planFormat';
-import { formatBillingDate } from '../../Components/billing/billingFormat';
+import { formatBillingDate, isRenewalDue } from '../../Components/billing/billingFormat';
 import { toBillingError } from '../../Components/billing/billingErrors';
 import { PlanHeroCard, PLAN_CHANGE_URL } from './PlanHeroCard';
 import { NextChargeCard, UpgradeCard } from './NextChargeCard';
@@ -46,6 +46,25 @@ const StatusAlert = ({ subscription }: { subscription: SubscriptionInfo }) => {
           ) : undefined}
         >
           {t('billing.account.alerts.overdueText', { plan: name, date: formatBillingDate(subscription.nextDueDate, i18n.language) || until })}
+        </Alert>
+      </div>
+    );
+  }
+  if (orderId !== null && isRenewalDue(subscription)) {
+    // Renewal inside the notice window (feature 019): a reminder with the payment link, not a problem.
+    const due = formatBillingDate(subscription.nextDueDate, i18n.language);
+    return (
+      <div className="lg:col-span-12">
+        <Alert
+          variant="info"
+          title={due ? t('billing.account.alerts.renewalDueTitle', { date: due }) : t('billing.account.alerts.renewalDueTitleNoDate')}
+          action={(
+            <Link to={orderPaymentUrl(orderId)} className={buttonClasses({ variant: 'primary', size: 'sm' })}>
+              {t('billing.account.alerts.payNow')}
+            </Link>
+          )}
+        >
+          {t('billing.account.alerts.renewalDueText', { plan: name })}
         </Alert>
       </div>
     );

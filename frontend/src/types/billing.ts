@@ -84,8 +84,13 @@ export interface SubscriptionInfo {
   cancelAtPeriodEnd: boolean;
   /** A renewal is unpaid but still inside the tolerance. */
   overdue: boolean;
-  /** Pending order of the account (first payment, upgrade or renewal waiting for PIX/boleto). */
+  /**
+   * Pending order that needs attention (first payment, upgrade, or a renewal inside the notice
+   * window). A renewal due later is not here: it is the next charge (`nextChargeOrderId`, feature 019).
+   */
   pendingOrderId: number | null;
+  /** Renewal already generated that pays the next monthly charge (can be paid in advance); null otherwise. */
+  nextChargeOrderId: number | null;
   usage: PlanUsage;
   limits: PlanLimits;
 }
@@ -169,6 +174,10 @@ export interface BillingOrder {
   dueDate: string | null;
   paidAt: string | null;
   createdAt: string;
+  /** Pending renewal due beyond the notice window: the next charge, not a pending payment (feature 019). */
+  upcoming: boolean;
+  /** The server accepts "Cancelar cobrança" (pending first payment/upgrade by PIX or boleto). */
+  canCancel: boolean;
 }
 
 export interface BillingOrderListResult {
@@ -253,6 +262,12 @@ export interface CheckoutBoleto {
 /** Payment of an order (`PaymentCheckoutInfo`): the checkout answer and the polling answer. */
 export interface PaymentCheckout {
   orderId: number;
+  /** Kind of the order (feature 019): a renewal cannot be canceled, only the subscription. */
+  kind: OrderKind;
+  /** Pending renewal due beyond the notice window (feature 019). */
+  upcoming: boolean;
+  /** The server accepts "Cancelar cobrança" for this order (feature 019). */
+  canCancel: boolean;
   status: OrderPaymentStatus;
   method: PaymentMethod | null;
   amount: number;

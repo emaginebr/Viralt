@@ -35,7 +35,7 @@ vi.mock('../hooks/useBilling', () => ({
 const subscription: SubscriptionInfo = {
   planKey: 'basic', planRenewsAt: '2027-01-08T00:00:00', status: 'active', billingCycle: 'monthly',
   nextDueDate: '2027-01-08', nextChargeAmount: 49.9, paymentMethod: 'pix', card: null,
-  scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null,
+  scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null, nextChargeOrderId: null,
   usage: { campaigns: 2, brands: 1, members: 0 },
   limits: FALLBACK_PLANS[1].limits,
 };
@@ -48,7 +48,7 @@ const preview: PlanPreviewInfo = {
 const profile: BillingProfile = { name: 'Ana Souza', cpfCnpj: '***.982.247-**' };
 
 const checkout = (overrides: Partial<PaymentCheckout> = {}): PaymentCheckout => ({
-  orderId: 77, status: 'paid', method: 'credit_card', amount: 74.4, listAmount: 99.9, prorationCredit: 25.5,
+  orderId: 77, kind: 'upgrade', upcoming: false, canCancel: true, status: 'paid', method: 'credit_card', amount: 74.4, listAmount: 99.9, prorationCredit: 25.5,
   dueDate: '2026-12-13', pix: null, boleto: null, card: null, message: null, cardSaved: null, cardSavedMessage: null,
   ...overrides,
 } as PaymentCheckout);
@@ -270,5 +270,46 @@ describe('CheckoutPage — payment step', () => {
     expect(billing.cancelOrder).toHaveBeenCalledWith(55);
     await expectLocation(/step=method/);
     expect(location()).not.toMatch(/order=/);
+  });
+
+  // Feature 019: a renewal cannot be canceled alone (the server refuses), only the subscription.
+  it('renewal order: no "Cancelar cobrança", link "Cancelar assinatura" → /account/plan/cancel', async () => {
+    billing.getOrderPayment = vi.fn(async () => ok({
+      payment: checkout({
+        orderId: 56, kind: 'renewal', upcoming: true, canCancel: false, status: 'pending', method: 'pix', pix: PIX, dueDate: '2099-01-08',
+      }),
+    }));
+    billing.listOrders = vi.fn(async () => ok({
+      items: [{
+        orderId: 56, kind: 'renewal', planKey: 'basic', amount: 49.9, paymentMethod: 'pix', status: 'pending',
+        createdAt: '2026-12-13T10:00:00', paidAt: null, dueDate: '2027-01-08', upcoming: true, canCancel: false,
+      }],
+      total: 1, skip: 0, take: 50,
+    }));
+    renderCheckout('?order=56');
+    expect(await screen.findByLabelText('PIX copia e cola')).toHaveValue('000201pix');
+    expect(screen.queryByRole('button', { name: 'Cancelar este pagamento' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancelar cobrança' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cancelar assinatura' })).toHaveAttribute('href', '/account/plan/cancel');
+    // Not due yet: a calm "vence em" note, never the "Aguardando a confirmação…" spinner.
+    expect(screen.getByTestId('renewal-due-note')).toHaveTextContent('Sua mensalidade vence em 08/01/2099.');
+    expect(screen.queryByText(/Aguardando a confirmação/)).not.toBeInTheDocument();
+    expect(billing.cancelOrder).not.toHaveBeenCalled();
+    expect(billing.subscribe).not.toHaveBeenCalled();
+    noDialog();
+  });
+
+  it('server refusing the cancel shows the error toast and keeps the charge', async () => {
+    const { toast } = await import('sonner');
+    billing.cancelOrder = vi.fn(async () => { throw new ApiError(409, 'Esta cobrança não pode ser cancelada.', null, 'cancel_renewal'); });
+    renderCheckout('?plan=business&step=payment&method=pix&order=55');
+    await screen.findByLabelText('PIX copia e cola');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar este pagamento' }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancelar cobrança' }));
+    });
+    expect(billing.cancelOrder).toHaveBeenCalledWith(55);
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(location()).toMatch(/order=55/);
   });
 });

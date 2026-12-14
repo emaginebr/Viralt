@@ -23,6 +23,7 @@ vi.mock('../hooks/useAuth', () => {
 const free: SubscriptionInfo = {
   planKey: 'free', planRenewsAt: null, status: 'none', billingCycle: null, nextDueDate: null, nextChargeAmount: null,
   paymentMethod: null, card: null, scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null,
+  nextChargeOrderId: null,
   usage: { campaigns: 1, brands: 0, members: 0 },
   limits: { campaigns: 1, brands: 1, team: false, allSocialActions: false, mcp: false, viraltBadge: true },
 };
@@ -82,6 +83,19 @@ describe('DashboardPage — welcome, plan and limits (US3)', () => {
     )).toBeInTheDocument();
   });
 
+  it('order: statistics first, then "Seu plano" and the limits; no campaign shortcut links', async () => {
+    getOverview.mockResolvedValue(overview());
+    renderPage();
+    const stats = await screen.findByTestId('dashboard-stats');
+    const plan = screen.getByTestId('dashboard-plan');
+    const limits = screen.getByTestId('dashboard-limits');
+    expect(stats.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(plan.compareDocumentPosition(limits) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Atalhos do painel' })).not.toBeInTheDocument();
+    // Only the welcome header keeps its "Nova campanha" button.
+    expect(screen.getAllByRole('link', { name: 'Nova campanha' })).toHaveLength(1);
+  });
+
   it('Free at the limit: campaigns "1 de 1" reached with upgrade CTA; team/MCP/Instagram unavailable from the first plan', async () => {
     getOverview.mockResolvedValue(overview());
     renderPage();
@@ -124,6 +138,39 @@ describe('DashboardPage — welcome, plan and limits (US3)', () => {
     renderPage();
     expect(screen.getByText('Pagamento em atraso.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pagar agora' })).toHaveAttribute('href', '/account/plan/checkout?order=42');
+    await screen.findByTestId('dashboard-tiles');
+  });
+
+  // Feature 019: the renewal generated right after a PIX subscription is the next charge, not a pending payment.
+  it('only an upcoming renewal (nextChargeOrderId, no pendingOrderId): no billing alert', async () => {
+    billing.subscription = {
+      ...enterprise, planKey: 'basic', paymentMethod: 'pix', pendingOrderId: null, nextChargeOrderId: 31, nextDueDate: '2027-01-08',
+    };
+    getOverview.mockResolvedValue(overview());
+    renderPage();
+    await screen.findByTestId('dashboard-tiles');
+    expect(screen.queryByText('Pagamento pendente.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagamento em atraso.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sua mensalidade vence em/)).not.toBeInTheDocument();
+  });
+
+  it('renewal inside the notice window: info "Sua mensalidade vence em {data}" with the payment link', async () => {
+    billing.subscription = {
+      ...enterprise, planKey: 'basic', paymentMethod: 'pix', pendingOrderId: 31, nextChargeOrderId: 31, nextDueDate: '2027-01-08',
+    };
+    getOverview.mockResolvedValue(overview());
+    renderPage();
+    expect(screen.getByText('Sua mensalidade vence em 08/01/2027.')).toBeInTheDocument();
+    expect(screen.queryByText('Pagamento pendente.')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pagar mensalidade' })).toHaveAttribute('href', '/account/plan/checkout?order=31');
+    await screen.findByTestId('dashboard-tiles');
+  });
+
+  it('pending first payment or upgrade keeps "Pagamento pendente."', async () => {
+    billing.subscription = { ...enterprise, planKey: 'basic', status: 'pending', pendingOrderId: 30, nextChargeOrderId: null };
+    getOverview.mockResolvedValue(overview());
+    renderPage();
+    expect(screen.getByText('Pagamento pendente.')).toBeInTheDocument();
     await screen.findByTestId('dashboard-tiles');
   });
 

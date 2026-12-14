@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faBullhorn, faChevronRight, faPlus, faRotateRight, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { useBilling } from '../../hooks/useBilling';
 import { dashboardService } from '../../Services/dashboardService';
 import { DASHBOARD_PERIODS, type DashboardOverview, type DashboardPeriod } from '../../types/dashboard';
-import { Alert, Button, Card, PageContainer, Skeleton, SkeletonGroup, Spinner, cn, focusRing } from '../../Components/ui';
+import { Alert, Button, PageContainer, Skeleton, SkeletonGroup, Spinner, cn } from '../../Components/ui';
 import WelcomeHeader from './WelcomeHeader';
 import BillingAlert from './BillingAlert';
 import PlanSummaryCard from './PlanSummaryCard';
@@ -16,12 +16,6 @@ import OverviewStats from './OverviewStats';
 import DailyChart from './DailyChart';
 import TopCampaigns from './TopCampaigns';
 import EntryTypeTable from './EntryTypeTable';
-
-interface IShortcut {
-  to: string;
-  icon: IconDefinition;
-  label: string;
-}
 
 type StatsState = 'loading' | 'ready' | 'failed';
 
@@ -48,8 +42,8 @@ const StatsSkeleton = ({ label }: { label: string }) => (
 
 /**
  * Organizer dashboard (`/admin`, feature 018 US3 + US4, docs/design/dashboard.md): welcome, billing
- * alert, plan and limits (account billing context) and the overview of every readable campaign
- * (`GET api/Dashboard/overview`). The overview has its own state: its loading or error never hides
+ * alert, the overview of every readable campaign (`GET api/Dashboard/overview`) first, then plan and
+ * limits (account billing context). No shortcut links (campaigns are in the navigation). The overview has its own state: its loading or error never hides
  * the plan blocks.
  */
 const DashboardPage = () => {
@@ -96,11 +90,6 @@ const DashboardPage = () => {
   const retryPlan = useCallback(() => { void loadSubscription(); }, [loadSubscription]);
   const planFailed = subscriptionState === 'failed';
   const planLoading = !subscription && !planFailed;
-
-  const shortcuts: IShortcut[] = useMemo(() => [
-    { to: '/campaigns', icon: faBullhorn, label: t('layout.nav.campaigns') },
-    { to: '/campaigns/new', icon: faPlus, label: t('layout.nav.newCampaign') },
-  ], [t]);
 
   // First load (or a failure without data): skeleton / error; a period change keeps the previous data.
   const firstLoad = statsState === 'loading' && !overview;
@@ -149,6 +138,21 @@ const DashboardPage = () => {
 
       <BillingAlert subscription={subscription} />
 
+      <section aria-labelledby="dashboard-stats-title" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="dashboard-stats-title" className="font-display text-xl font-semibold">{t('dashboard.stats.title')}</h2>
+            <p className="text-sm text-muted-foreground">{t('dashboard.stats.subtitle')}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {refreshing && <Spinner size="sm" label={t('dashboard.welcome.loading')} />}
+            <PeriodSelector value={days} onChange={changePeriod} />
+          </div>
+        </div>
+        <p aria-live="polite" className="sr-only">{announce}</p>
+        {statsContent}
+      </section>
+
       {planFailed ? (
         <Alert
           variant="warning"
@@ -166,44 +170,6 @@ const DashboardPage = () => {
           <PlanLimitsCard subscription={subscription} plans={plans} loading={planLoading} />
         </div>
       )}
-
-      <section aria-labelledby="dashboard-stats-title" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 id="dashboard-stats-title" className="font-display text-xl font-semibold">{t('dashboard.stats.title')}</h2>
-            <p className="text-sm text-muted-foreground">{t('dashboard.stats.subtitle')}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {refreshing && <Spinner size="sm" label={t('dashboard.welcome.loading')} />}
-            <PeriodSelector value={days} onChange={changePeriod} />
-          </div>
-        </div>
-        <p aria-live="polite" className="sr-only">{announce}</p>
-        {statsContent}
-      </section>
-
-      <Card className="overflow-hidden lg:max-w-md">
-        <nav aria-label={t('adminUi.dashboard.shortcuts')}>
-          <ul className="divide-y divide-border">
-            {shortcuts.map((item) => (
-              <li key={item.to}>
-                <Link
-                  to={item.to}
-                  className={cn(
-                    'flex min-h-14 items-center gap-3 px-5 py-3 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-surface-2',
-                    focusRing,
-                    'focus-visible:-outline-offset-2',
-                  )}
-                >
-                  <FontAwesomeIcon icon={item.icon} fixedWidth aria-hidden="true" className="text-muted-foreground" />
-                  <span className="flex-1">{item.label}</span>
-                  <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" className="text-xs text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </Card>
     </PageContainer>
   );
 };

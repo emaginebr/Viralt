@@ -1190,8 +1190,7 @@
       "activeCampaigns": "Campañas activas",
       "totalParticipants": "Participantes en total",
       "totalEntries": "Inscripciones en total",
-      "noAnalytics": "Todavía no hay datos de rendimiento.",
-      "shortcuts": "Accesos directos del panel"
+      "noAnalytics": "Todavía no hay datos de rendimiento."
     }
   },
   "dashboard": {
@@ -1220,6 +1219,12 @@
         "textNoPlan": "Estamos esperando la confirmación de tu cobro.",
         "cta": "Ver cobro",
         "plan": "Ver mi plan"
+      },
+      "renewalDue": {
+        "title": "Tu mensualidad vence el {{date}}.",
+        "titleNoDate": "Tu mensualidad vence pronto.",
+        "text": "El cobro de {{plan}} ya está disponible para pago.",
+        "cta": "Pagar mensualidad"
       }
     },
     "plan": {
@@ -2834,7 +2839,9 @@
       "cancel": "Cancelar este pago",
       "timeoutTitle": "Todavía no recibimos la confirmación.",
       "timeoutText": "Puedes seguirlo en Plan y pagos.",
-      "checkAgain": "Verificar de nuevo"
+      "checkAgain": "Verificar de nuevo",
+      "dueTitle": "Tu mensualidad vence el {{date}}.",
+      "dueText": "Todavía no venció: puedes pagarla hasta esa fecha con el código de arriba. La confirmación aparece aquí automáticamente."
     },
     "success": {
       "title": "Pago confirmado",
@@ -2913,6 +2920,8 @@
         "cancelTitle": "¿Cancelar este cobro?",
         "cancelText": "El código o boleto deja de valer. Puedes generar otro cuando quieras.",
         "keepCharge": "Mantener cobro",
+        "renewalCancelHint": "Esta mensualidad forma parte de tu suscripción y no se puede cancelar por separado. Para dejar de pagar, cancela la suscripción.",
+        "cancelSubscription": "Cancelar suscripción",
         "cancelled": "Cobro cancelado.",
         "refused": "Pago rechazado. Revisa los datos o usa otra tarjeta.",
         "savedGone": "La tarjeta guardada ya no está disponible. Usa otra tarjeta.",
@@ -3009,6 +3018,9 @@
         "payNow": "Pagar ahora",
         "pendingTitle": "Esperando el pago.",
         "pendingText": "El plan cambia en cuanto se confirme el pago.",
+        "renewalDueTitle": "Tu mensualidad vence el {{date}}.",
+        "renewalDueTitleNoDate": "Tu mensualidad vence pronto.",
+        "renewalDueText": "El cobro de {{plan}} ya está disponible. Págalo antes del vencimiento para seguir en el plan.",
         "canceledTitle": "Suscripción cancelada.",
         "canceledText": "{{plan}} vale hasta el {{date}}; después la cuenta pasa al plan Gratuito.",
         "keep": "Mantener suscripción",
@@ -3132,6 +3144,8 @@
       "emptyText": "Cuando te suscribas a un plan, cada cobro aparece aquí con la forma de pago y la situación.",
       "loadMore": "Cargar más",
       "loadFailed": "No fue posible cargar el historial.",
+      "dueOn": "Vence el {{date}}",
+      "payEarly": "Pagar por adelantado",
       "viewPayment": "Ver pago",
       "kind": {
         "subscription": "Contratación de {{plan}}",

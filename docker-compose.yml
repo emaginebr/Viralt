@@ -57,6 +57,7 @@ services:
       Payments__BoletoDueDays: ${PAYMENTS_BOLETO_DUE_DAYS:-3}
       Payments__PlanPeriodDays: ${PAYMENTS_PLAN_PERIOD_DAYS:-30}
       Payments__GraceDays: ${PAYMENTS_GRACE_DAYS:-7}
+      Payments__RenewalNoticeDays: ${PAYMENTS_RENEWAL_NOTICE_DAYS:-5}
       Payments__OverdueSecondNoticeDays: ${PAYMENTS_OVERDUE_SECOND_NOTICE_DAYS:-3}
       Payments__MinimumChargeBrl: ${PAYMENTS_MINIMUM_CHARGE_BRL:-5.00}
       # Cifragem do token do cartão salvo (base64 de 32 bytes).
