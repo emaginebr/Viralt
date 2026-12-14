@@ -111,12 +111,18 @@ public class BillingService : IBillingService
         var plan = await _planService.GetEffectivePlanAsync(userId);
         var subscription = await _subscriptions.GetInForceByUserAsync(userId);
         var pendingSubscription = subscription == null ? await _subscriptions.GetPendingByUserAsync(userId) : null;
-        var pendingOrder = await GetPendingOrderAsync(userId);
+        var now = Now();
+        // A renewal due beyond the notice window is the next charge, not a pending payment (feature 019).
+        var pendingOrder = await GetPendingOrderAsync(userId, now);
+        var renewal = subscription == null ? null : await _orders.GetPendingByUserAsync(userId, Order.KIND_RENEWAL);
+        if (renewal != null && renewal.SubscriptionId != subscription.SubscriptionId)
+            renewal = null;
         var card = await _savedCards.GetByUserAsync(userId);
 
         var current = subscription ?? pendingSubscription;
         var scheduled = PlanCatalog.Find(subscription?.ScheduledPlanKey);
         var charging = subscription != null && !subscription.CancelAtPeriodEnd;
+        var nextCharge = charging ? renewal : null;
 
         return new SubscriptionInfo
         {
@@ -125,14 +131,19 @@ public class BillingService : IBillingService
             PlanRenewsAt = plan.IsPaid ? user.PlanRenewsAt : null,
             Status = current == null ? null : StatusOf(current.Status),
             BillingCycle = current?.BillingCycle,
-            NextDueDate = charging ? subscription.NextDueDate ?? subscription.CurrentPeriodEnd : null,
-            NextChargeAmount = charging ? (scheduled?.Price ?? subscription.Value) : null,
+            NextDueDate = nextCharge != null && nextCharge.DueDate.HasValue
+                ? nextCharge.DueDate
+                : charging ? subscription.NextDueDate ?? subscription.CurrentPeriodEnd : null,
+            NextChargeAmount = nextCharge != null
+                ? nextCharge.Amount
+                : charging ? (scheduled?.Price ?? subscription.Value) : null,
             PaymentMethod = current?.PaymentMethod,
             Card = ToCardInfo(card),
             ScheduledPlanKey = subscription?.ScheduledPlanKey,
             CancelAtPeriodEnd = subscription?.CancelAtPeriodEnd ?? false,
             Overdue = subscription?.Status == SubscriptionStatus.Overdue,
             PendingOrderId = pendingOrder?.OrderId,
+            NextChargeOrderId = nextCharge?.OrderId,
             Usage = _planLimits.GetUsage(userId),
             Limits = PlanLimitsInfo.From(plan)
         };
@@ -200,6 +211,7 @@ public class BillingService : IBillingService
         skip = Math.Max(0, skip);
         take = take <= 0 ? DEFAULT_TAKE : Math.Min(take, MAX_TAKE);
         var page = await _orders.ListByUserAsync(userId, skip, take + 1);
+        var now = Now();
         return new OrderListResult
         {
             Sucesso = true,
@@ -213,7 +225,9 @@ public class BillingService : IBillingService
                 Status = StatusOf(o.PaymentStatus),
                 DueDate = o.DueDate,
                 PaidAt = o.PaidAt,
-                CreatedAt = o.CreatedAt
+                CreatedAt = o.CreatedAt,
+                Upcoming = IsUpcomingRenewal(o, now),
+                CanCancel = CanCancel(o)
             }).ToList(),
             HasMore = page.Count > take
         };
@@ -299,7 +313,7 @@ public class BillingService : IBillingService
             throw new DomainValidationException(BillingMessages.DOWNGRADE_USE_PLAN);
 
         var kind = inForce != null ? Order.KIND_UPGRADE : Order.KIND_SUBSCRIPTION;
-        var pending = await GetPendingOrderAsync(userId, Order.KIND_SUBSCRIPTION, Order.KIND_UPGRADE);
+        var pending = await GetPendingOrderAsync(userId, null, Order.KIND_SUBSCRIPTION, Order.KIND_UPGRADE);
         if (pending != null)
         {
             if (!isCard && string.Equals(pending.PlanKey, target.Key, StringComparison.OrdinalIgnoreCase) && pending.PaymentMethod == method)
@@ -826,10 +840,10 @@ public class BillingService : IBillingService
     {
         await using var held = await AcquireAsync(userId, cancellationToken);
         var order = await RequireOrderAsync(userId, orderId);
-        if (order.Kind == Order.KIND_RENEWAL)
-            throw new DomainValidationException(BillingMessages.CANCEL_RENEWAL);
-        if (order.PaymentStatus != OrderPaymentStatus.Pending)
-            throw new DomainValidationException(BillingMessages.CANCEL_NOT_PENDING);
+        if (!CanCancel(order))
+            throw new DomainValidationException(order.Kind == Order.KIND_RENEWAL
+                ? BillingMessages.CANCEL_RENEWAL
+                : BillingMessages.CANCEL_NOT_PENDING);
 
         var subscription = order.SubscriptionId.HasValue ? await _subscriptions.GetByIdAsync(order.SubscriptionId.Value) : null;
         if (PaymentsEnabled)
@@ -890,7 +904,11 @@ public class BillingService : IBillingService
         return order;
     }
 
-    private async Task<Order> GetPendingOrderAsync(long userId, params string[] kinds)
+    /// <summary>
+    /// Latest pending order of the given kinds (all kinds when none). With <paramref name="now"/>, renewals due
+    /// beyond the notice window (<see cref="IsUpcomingRenewal"/>) are skipped: they are not a pending payment.
+    /// </summary>
+    private async Task<Order> GetPendingOrderAsync(long userId, DateTime? now, params string[] kinds)
     {
         if (kinds == null || kinds.Length == 0)
             kinds = new[] { Order.KIND_SUBSCRIPTION, Order.KIND_UPGRADE, Order.KIND_RENEWAL };
@@ -898,11 +916,33 @@ public class BillingService : IBillingService
         foreach (var kind in kinds)
         {
             var order = await _orders.GetPendingByUserAsync(userId, kind);
-            if (order != null && (latest == null || order.OrderId > latest.OrderId))
+            if (order == null || (now.HasValue && IsUpcomingRenewal(order, now.Value)))
+                continue;
+            if (latest == null || order.OrderId > latest.OrderId)
                 latest = order;
         }
         return latest;
     }
+
+    /// <summary>
+    /// A pending renewal due later than <c>now + Payments:RenewalNoticeDays</c> (feature 019): the provider already
+    /// generated the next monthly charge, which is shown as the next charge, never as a pending payment.
+    /// </summary>
+    public bool IsUpcomingRenewal(Order order, DateTime now) =>
+        order != null
+        && order.Kind == Order.KIND_RENEWAL
+        && order.PaymentStatus == OrderPaymentStatus.Pending
+        && order.DueDate.HasValue
+        && order.DueDate.Value > now.AddDays(_settings.EffectiveRenewalNoticeDays);
+
+    /// <summary>
+    /// Same rule as <see cref="CancelOrderAsync"/>: only a pending order that is not a renewal (a renewal is
+    /// stopped by cancelling the subscription). The payment method is not restricted, as before.
+    /// </summary>
+    public static bool CanCancel(Order order) =>
+        order != null
+        && order.PaymentStatus == OrderPaymentStatus.Pending
+        && order.Kind != Order.KIND_RENEWAL;
 
     private async Task<(UserSavedCard Card, string Token)> RequireSavedCardAsync(long userId, string currentCustomerId)
     {
@@ -1089,7 +1129,9 @@ public class BillingService : IBillingService
         return BillingException.Unavailable(BillingMessages.UNEXPECTED);
     }
 
-    public static PaymentCheckoutInfo ToCheckout(Order order)
+    public PaymentCheckoutInfo ToCheckout(Order order) => ToCheckout(order, IsUpcomingRenewal(order, Now()));
+
+    public static PaymentCheckoutInfo ToCheckout(Order order, bool upcoming)
     {
         var status = StatusOf(order.PaymentStatus);
         var pending = order.PaymentStatus == OrderPaymentStatus.Pending;
@@ -1102,7 +1144,10 @@ public class BillingService : IBillingService
             ListAmount = order.ListAmount,
             ProrationCredit = order.ProrationCredit,
             DueDate = order.DueDate,
-            Message = MessageOf(order)
+            Message = MessageOf(order),
+            Kind = order.Kind,
+            Upcoming = upcoming,
+            CanCancel = CanCancel(order)
         };
         if (order.PaymentMethod == PaymentMethods.PIX && pending && !string.IsNullOrWhiteSpace(order.PixPayload))
             info.Pix = new CheckoutPixInfo

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarDay, faCircleCheck } from '@fortawesome/free-solid-svg-icons';
 import type { PaymentCheckout } from '../../types/billing';
 import { usePaymentStatus, type PaymentPollState } from '../../hooks/usePaymentStatus';
 import { Alert, Button, Spinner } from '../ui';
@@ -18,11 +18,24 @@ export interface PaymentWaitingProps {
   canceling?: boolean;
   /** Hides the "Ir para Plano e pagamentos" link (already on that page). */
   hidePlanLink?: boolean;
+  /** Formatted due date of a monthly charge not yet due (feature 019): calm "vence em" note, no spinner. */
+  dueOn?: string | null;
 }
 
 /** "Aguardando a confirmação" (docs/design/pricing.md §4.9): live region while polling. */
-export const PaymentWaiting = ({ state, onRestart, onCancel, canceling = false, hidePlanLink = false }: PaymentWaitingProps) => {
+export const PaymentWaiting = ({ state, onRestart, onCancel, canceling = false, hidePlanLink = false, dueOn = null }: PaymentWaitingProps) => {
   const { t } = useTranslation();
+  if (dueOn) {
+    return (
+      <div role="status" aria-live="polite" className="flex items-start gap-3 rounded-lg bg-muted p-4 text-sm" data-testid="renewal-due-note">
+        <FontAwesomeIcon icon={faCalendarDay} aria-hidden="true" className="mt-0.5 text-muted-foreground" />
+        <div>
+          <p className="font-semibold">{t('billing.waiting.dueTitle', { date: dueOn })}</p>
+          <p className="text-muted-foreground">{t('billing.waiting.dueText')}</p>
+        </div>
+      </div>
+    );
+  }
   if (state === 'timeout') {
     return (
       <Alert variant="info" title={t('billing.waiting.timeoutTitle')}>
@@ -95,6 +108,8 @@ export interface OrderPaymentViewProps {
   /** "Gerar novo PIX/boleto" after it expired. */
   onRegenerate?: () => void;
   hidePlanLink?: boolean;
+  /** Formatted due date when the order is a monthly charge not yet due (feature 019). */
+  dueOn?: string | null;
 }
 
 /**
@@ -109,6 +124,7 @@ export const OrderPaymentView = ({
   canceling,
   onRegenerate,
   hidePlanLink,
+  dueOn,
 }: OrderPaymentViewProps) => {
   const { payment: current, state, restart } = usePaymentStatus({ orderId: initial.orderId, initial, onFinal });
   const payment = current ?? initial;
@@ -124,7 +140,7 @@ export const OrderPaymentView = ({
       {payment.boleto && (
         <BoletoPanel orderId={payment.orderId} boleto={payment.boleto} amount={payment.amount} dueDate={payment.dueDate} />
       )}
-      <PaymentWaiting state={state} onRestart={restart} onCancel={onCancel} canceling={canceling} hidePlanLink={hidePlanLink} />
+      <PaymentWaiting state={state} onRestart={restart} onCancel={onCancel} canceling={canceling} hidePlanLink={hidePlanLink} dueOn={dueOn} />
     </div>
   );
 };

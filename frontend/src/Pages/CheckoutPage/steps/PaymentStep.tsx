@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import type {
   BillingProfile,
@@ -18,8 +19,9 @@ import { CreditCardForm } from '../../../Components/billing/CreditCardForm';
 import { SavedCardOption } from '../../../Components/billing/SavedCardOption';
 import { OrderPaymentView } from '../../../Components/billing/OrderPaymentView';
 import { formatBrl } from '../../../Components/billing/planFormat';
-import { cardLabel } from '../../../Components/billing/billingFormat';
+import { cardLabel, formatBillingDate, isRenewalNotYetDue } from '../../../Components/billing/billingFormat';
 import { toBillingError, type BillingErrorView } from '../../../Components/billing/billingErrors';
+import { CANCEL_SUBSCRIPTION_URL } from '../../AccountPlanPage/CancelSubscriptionSection';
 import type { WizardMethod } from '../wizardState';
 
 export interface PaymentStepProps {
@@ -63,7 +65,7 @@ export const PaymentStep = forwardRef<HTMLHeadingElement, PaymentStepProps>(({
   planKey, method, amount, order, savedCard, profile, payerDocument, paymentsEnabled,
   onCreated, onPaid, onSwitchMethod, onUseNewCard, onSavedCardGone, onProfileRequired,
 }, ref) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { subscribe, cancelOrder, getOrderPayment } = useBilling();
   const [submitting, setSubmitting] = useState(false);
@@ -172,7 +174,11 @@ export const PaymentStep = forwardRef<HTMLHeadingElement, PaymentStepProps>(({
   );
 
   const hasCharge = order !== null;
-  const canCancelCharge = hasCharge && order.status === 'pending' && order.method !== 'credit_card';
+  // Only what the server accepts to cancel (feature 019): a renewal is never canceled here, only the subscription.
+  const canCancelCharge = hasCharge && order.canCancel && order.status === 'pending';
+  const isPendingRenewal = hasCharge && order.kind === 'renewal' && order.status === 'pending';
+  // A monthly charge before its due date: calm "vence em {data}" note instead of "Aguardando a confirmação…".
+  const dueOn = hasCharge && isRenewalNotYetDue(order) ? formatBillingDate(order.dueDate, i18n.language) : null;
 
   return (
     <WizardPanel
@@ -252,7 +258,17 @@ export const PaymentStep = forwardRef<HTMLHeadingElement, PaymentStepProps>(({
           onFinal={(final) => { if (final.status === 'paid') onPaid(final); }}
           onCancel={canCancelCharge && !confirmingCancel ? () => setConfirmingCancel(true) : undefined}
           onRegenerate={onSwitchMethod}
+          dueOn={dueOn}
         />
+      )}
+
+      {isPendingRenewal && (
+        <p className="text-sm text-muted-foreground" data-testid="renewal-cancel-hint">
+          {t('billing.wizard.payment.renewalCancelHint')}{' '}
+          <Link to={CANCEL_SUBSCRIPTION_URL} className="font-medium text-primary underline-offset-4 hover:underline">
+            {t('billing.wizard.payment.cancelSubscription')}
+          </Link>
+        </p>
       )}
 
       {hasCharge && confirmingCancel && (

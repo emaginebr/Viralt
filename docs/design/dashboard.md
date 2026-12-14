@@ -3,11 +3,11 @@
 Entrega do `ux-designer` para `specs/018-payment-wizard-dashboard` (contrato `contracts/ui-routes.md`
 §Dashboard, `contracts/api-dashboard.md`). **Sem token novo**: usa o `theme.css` atual e `Components/ui/` +
 `Components/charts/`. Mockup: [`mockups/dashboard.html`](./mockups/dashboard.html) (quadros A–J).
-Substitui o conteúdo de `Pages/DashboardPage/index.tsx` (rota `/campaigns`); os atalhos atuais
-(`adminUi.dashboard.shortcuts`) continuam no fim da página, sem mudança.
+Substitui o conteúdo de `Pages/DashboardPage/index.tsx` (rota `/admin`). Os antigos atalhos "Campanhas" /
+"Nova campanha" no fim da página foram retirados (já existem na navegação e no cabeçalho de boas-vindas).
 
 Direção visual: **bento minimalista, "painel de bordo"**. Uma saudação curta, o que exige ação (cobrança),
-depois o que a conta tem (plano e limites) e, por último, o desempenho. Números grandes em Fredoka
+depois o desempenho (estatísticas gerais) e, por último, o que a conta tem (plano e limites). Números grandes em Fredoka
 (`font-display tabular-nums`), texto em Figtree, cores só por token e **sempre com texto/ícone junto**.
 Sem modais.
 
@@ -17,15 +17,14 @@ Sem modais.
 PageContainer (default, max-w-7xl)
  ├ DashboardWelcome                         (1)
  ├ BillingAlert                             (2, só se pendente/em atraso)
- ├ div.grid.gap-6.lg:grid-cols-12           (3)
- │   ├ PlanSummaryCard   lg:col-span-5
- │   └ PlanLimitsCard    lg:col-span-7
  ├ section "Estatísticas gerais"            (4)
  │   ├ cabeçalho: h2 + PeriodSelector
  │   ├ dl.grid StatTile × 6
  │   ├ div.grid.lg:grid-cols-12:  ChartCard (col-span-7) + TopCampaignsCard (col-span-5)
  │   └ EntryTypesCard (tabela/lista)
- └ nav de atalhos (existente)
+ └ div.grid.gap-6.lg:grid-cols-12           (3)
+     ├ PlanSummaryCard   lg:col-span-5
+     └ PlanLimitsCard    lg:col-span-7
 ```
 
 DOM e ordem visual coincidem (sem `order`). O bloco 4 **tem estado próprio**: erro ou carregamento dele não

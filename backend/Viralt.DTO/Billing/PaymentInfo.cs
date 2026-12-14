@@ -166,6 +166,18 @@ public class PaymentCheckoutInfo
 
     [JsonPropertyName("cardSavedMessage")]
     public string CardSavedMessage { get; set; }
+
+    /// <summary><see cref="OrderKinds"/>.</summary>
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; }
+
+    /// <summary>Pending renewal due later than the notice window: next charge, not a pending payment.</summary>
+    [JsonPropertyName("upcoming")]
+    public bool Upcoming { get; set; }
+
+    /// <summary>True when <c>POST api/Billing/orders/{id}/cancel</c> accepts this order.</summary>
+    [JsonPropertyName("canCancel")]
+    public bool CanCancel { get; set; }
 }
 
 public class PaymentCheckoutResult : CodedStatusResult

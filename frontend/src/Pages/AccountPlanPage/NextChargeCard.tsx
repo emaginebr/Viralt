@@ -7,7 +7,10 @@ import { Alert, Badge, Button, Card, buttonClasses, cn } from '../../Components/
 import { CardBrandIcon } from '../../Components/billing/CardBrandIcon';
 import { planFeatureItems } from '../../Components/billing/PlanFeatureList';
 import { checkoutUrl, formatBrl, nextPlanKey, planName } from '../../Components/billing/planFormat';
-import { cardLabel, cardSrLabel, formatBillingDate, paymentMethodLabel } from '../../Components/billing/billingFormat';
+import {
+  canPayNextChargeEarly, cardLabel, cardSrLabel, formatBillingDate, paymentMethodLabel,
+} from '../../Components/billing/billingFormat';
+import { orderPaymentUrl } from './OrderHistory';
 import { toCardBrand } from '../../Services/paymentRules';
 import { badgeIcon, blockTitleClasses, eyebrowClasses, isOverdue, overdueDeadline } from './planPageUtils';
 
@@ -114,6 +117,17 @@ export const NextChargeCard = ({ subscription, paymentsEnabled }: NextChargeCard
       )}
       {method && !isCard && !canceled && (
         <p className="text-sm text-muted-foreground">{t(`billing.account.sentByEmail.${method}`)}</p>
+      )}
+
+      {!overdue && canPayNextChargeEarly(subscription) && subscription.nextChargeOrderId !== null && (
+        <div className="mt-auto flex flex-col gap-2 sm:flex-row">
+          <Link
+            to={orderPaymentUrl(subscription.nextChargeOrderId)}
+            className={buttonClasses({ variant: 'outline', size: 'sm' })}
+          >
+            {t('billing.history.payEarly')}
+          </Link>
+        </div>
       )}
 
       {isCard && !canceled && (

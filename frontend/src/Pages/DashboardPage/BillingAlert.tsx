@@ -2,13 +2,20 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button } from '../../Components/ui';
 import { planName } from '../../Components/billing/planFormat';
-import { formatBillingDate } from '../../Components/billing/billingFormat';
+import { formatBillingDate, isRenewalDue } from '../../Components/billing/billingFormat';
 import type { SubscriptionInfo } from '../../types/billing';
 
-/** Pending/overdue charge of the account (FR-017); null when nothing needs action. */
-export const billingAlertKind = (subscription: SubscriptionInfo | null): 'overdue' | 'pending' | null => {
+export type BillingAlertKind = 'overdue' | 'renewalDue' | 'pending';
+
+/**
+ * Pending/overdue charge of the account (FR-017); null when nothing needs action. A renewal due
+ * soon is a reminder (`renewalDue`, feature 019), never "Pagamento pendente"; an upcoming renewal
+ * does not come in `pendingOrderId` and raises no alert at all.
+ */
+export const billingAlertKind = (subscription: SubscriptionInfo | null): BillingAlertKind | null => {
   if (!subscription) return null;
   if (subscription.overdue || subscription.status === 'overdue') return 'overdue';
+  if (isRenewalDue(subscription)) return 'renewalDue';
   if (subscription.status === 'pending' || subscription.pendingOrderId !== null) return 'pending';
   return null;
 };
@@ -47,6 +54,24 @@ export const BillingAlert = ({ subscription }: BillingAlertProps) => {
         {date
           ? t('dashboard.billing.overdue.text', { date, plan })
           : t('dashboard.billing.overdue.textNoDate', { plan })}
+      </Alert>
+    );
+  }
+
+  if (kind === 'renewalDue') {
+    const date = formatBillingDate(subscription.nextDueDate, i18n.language);
+    return (
+      <Alert
+        variant="info"
+        announce={false}
+        title={date ? t('dashboard.billing.renewalDue.title', { date }) : t('dashboard.billing.renewalDue.titleNoDate')}
+        action={(
+          <Button asChild size="sm">
+            <Link to={to}>{t('dashboard.billing.renewalDue.cta')}</Link>
+          </Button>
+        )}
+      >
+        {t('dashboard.billing.renewalDue.text', { plan })}
       </Alert>
     );
   }

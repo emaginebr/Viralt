@@ -74,8 +74,16 @@ public class SubscriptionInfo
     [JsonPropertyName("overdue")]
     public bool Overdue { get; set; }
 
+    /// <summary>
+    /// Order awaiting payment that needs attention. Renewals due later than the notice window
+    /// (<c>Payments:RenewalNoticeDays</c>) are not included: they are the next charge (<see cref="NextChargeOrderId"/>).
+    /// </summary>
     [JsonPropertyName("pendingOrderId")]
     public long? PendingOrderId { get; set; }
+
+    /// <summary>Renewal already generated that pays the next monthly charge (can be paid in advance); <c>null</c> otherwise.</summary>
+    [JsonPropertyName("nextChargeOrderId")]
+    public long? NextChargeOrderId { get; set; }
 
     [JsonPropertyName("usage")]
     public PlanUsageInfo Usage { get; set; }
@@ -162,6 +170,14 @@ public class OrderInfo
 
     [JsonPropertyName("createdAt")]
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>Pending renewal due later than the notice window: next charge, not a pending payment.</summary>
+    [JsonPropertyName("upcoming")]
+    public bool Upcoming { get; set; }
+
+    /// <summary>True when <c>POST api/Billing/orders/{id}/cancel</c> accepts this order.</summary>
+    [JsonPropertyName("canCancel")]
+    public bool CanCancel { get; set; }
 }
 
 public class OrderListResult : StatusResult

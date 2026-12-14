@@ -44,14 +44,15 @@ const business: SubscriptionInfo = {
   planKey: 'business', planRenewsAt: '2027-01-08T12:00:00', status: 'active', billingCycle: 'monthly',
   nextDueDate: '2027-01-08', nextChargeAmount: 99.9, paymentMethod: 'credit_card',
   card: { brand: 'VISA', last4: '4242', createdAt: '2026-11-01T10:00:00' },
-  scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null,
+  scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null, nextChargeOrderId: null,
   usage: { campaigns: 12, brands: 10, members: 4 },
   limits: FALLBACK_PLANS[2].limits,
 };
 
 const order = (orderId: number, overrides: Partial<BillingOrder> = {}): BillingOrder => ({
   orderId, kind: 'renewal', planKey: 'business', amount: 99.9, paymentMethod: 'credit_card', status: 'paid',
-  dueDate: '2026-11-08', paidAt: '2026-11-08T12:00:00', createdAt: '2026-11-08T12:00:00', ...overrides,
+  dueDate: '2026-11-08', paidAt: '2026-11-08T12:00:00', createdAt: '2026-11-08T12:00:00',
+  upcoming: false, canCancel: false, ...overrides,
 });
 
 const downgradePreview: PlanPreviewInfo = {
@@ -69,7 +70,7 @@ const firstPage = [
 ];
 
 const pendingPix: PaymentCheckout = {
-  orderId: 30, status: 'pending', method: 'pix', amount: 99.9, listAmount: 99.9, prorationCredit: 0, dueDate: null,
+  orderId: 30, kind: 'subscription', upcoming: false, canCancel: true, status: 'pending', method: 'pix', amount: 99.9, listAmount: 99.9, prorationCredit: 0, dueDate: null,
   pix: { qrCodeImage: 'data:image/png;base64,iVBORw0KGgo=', copyPaste: '000201pix', expiresAt: '2026-12-14T02:59:00' },
   boleto: null, card: null, message: null, cardSaved: null, cardSavedMessage: null,
 };
@@ -239,6 +240,59 @@ describe('AccountPlanPage — plan, usage and billing', () => {
     expect(within(screen.getByTestId('plan-timeline')).getByText('Pague até 08/01/2027')).toBeInTheDocument();
   });
 
+  // Feature 019: the renewal the provider generates right after a PIX subscription is the next charge.
+  it('only an upcoming renewal: no pending alert, next charge with "Pagar adiantado", history "Vence em {data}"', async () => {
+    billing.subscription = {
+      ...business, paymentMethod: 'pix', card: null, pendingOrderId: null, nextChargeOrderId: 31, nextDueDate: '2027-01-08',
+    };
+    billing.listOrders = vi.fn(async () => ok({
+      items: [
+        order(31, {
+          kind: 'renewal', status: 'pending', paymentMethod: 'pix', paidAt: null, dueDate: '2099-01-08',
+          createdAt: '2026-12-10T09:05:00', upcoming: true, canCancel: false,
+        }),
+        order(30, { kind: 'subscription', paymentMethod: 'pix', paidAt: '2026-12-10T09:00:00', createdAt: '2026-12-10T09:00:00' }),
+      ],
+      hasMore: false,
+    }));
+    renderPage();
+    await settle();
+
+    expect(screen.queryByText('Aguardando o pagamento.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sua mensalidade vence em/)).not.toBeInTheDocument();
+
+    const next = screen.getByTestId('next-charge');
+    expect(next).toHaveTextContent('08/01/2027');
+    expect(within(next).getByRole('link', { name: 'Pagar adiantado' })).toHaveAttribute('href', '/account/plan/checkout?order=31');
+
+    const history = await screen.findByTestId('order-list');
+    expect(within(history).getByText('Vence em 08/01/2099')).toBeInTheDocument();
+    expect(within(history).queryByText('Aguardando pagamento')).not.toBeInTheDocument();
+    expect(within(history).getByRole('link', { name: 'Pagar adiantado' })).toHaveAttribute('href', '/account/plan/checkout?order=31');
+    expect(within(history).getByText(/^08\/01\/2099/)).toBeInTheDocument();
+  });
+
+  it('renewal inside the notice window: info alert "Sua mensalidade vence em {data}" with the payment link', async () => {
+    billing.subscription = {
+      ...business, paymentMethod: 'pix', card: null, pendingOrderId: 31, nextChargeOrderId: 31, nextDueDate: '2027-01-08',
+    };
+    renderPage();
+    await settle();
+
+    expect(screen.getByText('Sua mensalidade vence em 08/01/2027.')).toBeInTheDocument();
+    expect(screen.queryByText('Aguardando o pagamento.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagamento em atraso.')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pagar agora' })).toHaveAttribute('href', '/account/plan/checkout?order=31');
+  });
+
+  it('pending first payment keeps the "Aguardando o pagamento." alert', async () => {
+    billing.subscription = { ...business, status: 'pending', paymentMethod: 'pix', card: null, pendingOrderId: 30 };
+    renderPage();
+    await settle();
+    expect(screen.getByText('Aguardando o pagamento.')).toBeInTheDocument();
+    expect(screen.queryByText(/Sua mensalidade vence em/)).not.toBeInTheDocument();
+  });
+
   it('while loading: a skeleton with the same grid of the final layout', () => {
     billing.subscription = null;
     billing.subscriptionState = 'loading';
@@ -297,6 +351,7 @@ describe('AccountPlanPage — Free plan', () => {
   const free: SubscriptionInfo = {
     planKey: 'free', planRenewsAt: null, status: 'none', billingCycle: null, nextDueDate: null, nextChargeAmount: null,
     paymentMethod: null, card: null, scheduledPlanKey: null, cancelAtPeriodEnd: false, overdue: false, pendingOrderId: null,
+    nextChargeOrderId: null,
     usage: { campaigns: 1, brands: 1, members: 0 },
     limits: FALLBACK_PLANS[0].limits,
   };
