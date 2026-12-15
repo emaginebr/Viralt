@@ -1,12 +1,13 @@
 namespace Viralt.Mcp.Tests;
 
 /// <summary>
-/// The 60 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
+/// The 61 tools: the 42 of specs/013-mcp-server/contracts/mcp-tools.md (FR-017), the 5 brand tools of
 /// specs/014-brands/contracts/mcp-tools.md, <c>campaign_get_performance</c> of
 /// specs/015-campaign-insights/contracts/mcp-tools.md and the 8 team tools of
 /// specs/016-teams/contracts/mcp-tools.md and the 3 billing tools of
 /// specs/017-asaas-plans/contracts/mcp-tools.md and <c>dashboard_get_overview</c> of
-/// specs/018-payment-wizard-dashboard/contracts/api-dashboard.md, and their kind.
+/// specs/018-payment-wizard-dashboard/contracts/api-dashboard.md and <c>campaign_end</c> of
+/// specs/020-e2e-full-flow/contracts/api-campaign-end.md, and their kind.
 /// </summary>
 public static class ContractTools
 {
@@ -23,7 +24,7 @@ public static class ContractTools
     /// <summary>Marked <b>D</b> in the contract.</summary>
     public static readonly string[] Destructive =
     {
-        "brand_delete", "campaign_delete", "entry_delete", "field_delete", "prize_delete",
+        "brand_delete", "campaign_delete", "campaign_end", "entry_delete", "field_delete", "prize_delete",
         "participant_disqualify", "participant_delete", "entry_submission_reject",
         "winners_draw", "winner_notify", "winners_notify_all",
         "team_invite_revoke", "team_member_remove", "team_leave"

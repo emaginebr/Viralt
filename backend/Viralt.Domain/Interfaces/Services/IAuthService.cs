@@ -24,4 +24,11 @@ public interface IAuthService
     /// <c>CONFIRMATION_RATE_LIMITED</c> (1/min, 5/h, with <c>retryAfterSeconds</c>), <c>SEND_FAILED</c>.
     /// </summary>
     Task<EmailSendResult> ResendConfirmationAsync(long userId);
+    /// <summary>
+    /// Feature 020 (E2E shortcut, <c>POST api/testing/confirm-email</c>): confirms the e-mail of the test
+    /// organizer without the link. Idempotent. E-mail outside <c>Testing:EmailDomain</c> →
+    /// <c>DomainValidationException(TEST_EMAIL_DOMAIN)</c>; no account → <c>NotFoundException(USER_NOT_FOUND)</c>.
+    /// The stage/key checks are the caller's (controller).
+    /// </summary>
+    Task ConfirmEmailForTestingAsync(string email);
 }

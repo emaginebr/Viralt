@@ -19,10 +19,11 @@ import Breadcrumb from '../../Components/Breadcrumb';
 import ReadOnlyNotice from '../../Components/ReadOnlyNotice';
 import { useCampaignAccess } from '../../hooks/useCampaignAccess';
 
+/** Same values as `WinnerService.DrawWinners` and `winners.selection_method`: 1 random, 2 leaderboard, 3 manual. */
 const SELECTION_METHODS: { value: number; key: string }[] = [
-  { value: 0, key: 'random' },
-  { value: 1, key: 'leaderboard' },
-  { value: 2, key: 'manual' },
+  { value: 1, key: 'random' },
+  { value: 2, key: 'leaderboard' },
+  { value: 3, key: 'manual' },
 ];
 
 const WinnerSelectionPage = () => {
@@ -31,7 +32,7 @@ const WinnerSelectionPage = () => {
   const { winners, loading, error, loadWinners, drawWinners, notifyWinner, notifyAllWinners, clearError } = useWinner();
 
   const [winnerCount, setWinnerCount] = useState<number>(1);
-  const [selectionMethod, setSelectionMethod] = useState<number>(0);
+  const [selectionMethod, setSelectionMethod] = useState<number>(1);
   const [notifyResult, setNotifyResult] = useState<NotifyAllResult | null>(null);
 
   const notifyFailures = notifyResult?.falhas ?? [];

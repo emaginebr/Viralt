@@ -111,6 +111,10 @@ public static class Startup
         // Feature 016: team invite limits (Teams__EmailInviteDays, Teams__MaxEmailInvitesPerDay, Teams__LinkInviteMaxDays).
         // Feature 017: the brand and member limits come from the plan of the owner (PlanCatalog).
         services.Configure<TeamSettings>(configuration.GetSection(TeamSettings.SECTION));
+        // Feature 020: deployment stage (Deployment__Stage, missing/invalid = Production) and the testing
+        // shortcut / test e-mail domain (Testing__ApiKey secret, Testing__EmailDomain).
+        services.Configure<DeploymentSettings>(configuration.GetSection(DeploymentSettings.SECTION));
+        services.Configure<TestingSettings>(configuration.GetSection(TestingSettings.SECTION));
         // Feature 017: payment provider (optional: without Asaas__ApiKey payments are disabled; with a key the
         // configuration is validated at startup), payment rules and the secret encryption key.
         services.AddOptions<AsaasSettings>()

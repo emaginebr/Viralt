@@ -818,6 +818,16 @@
     "loadFailed": "Não foi possível carregar a campanha.",
     "backToCampaigns": "Voltar para Campanhas",
     "edit": "Editar",
+    "end": {
+      "button": "Encerrar campanha",
+      "title": "Encerrar esta campanha?",
+      "description": "A página pública deixa de aceitar participantes e passa a mostrar os ganhadores.",
+      "confirm": "Encerrar",
+      "confirming": "Encerrando…",
+      "cancel": "Voltar",
+      "success": "Campanha encerrada.",
+      "failed": "Não foi possível encerrar a campanha."
+    },
     "period": "Período",
     "noStartDate": "Sem data de início",
     "noEndDate": "Sem data de término",

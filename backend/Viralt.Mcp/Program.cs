@@ -93,7 +93,7 @@ public static class McpServerVersion
         "content links must belong to the brand. " +
         "Never guess ids: get brandId, campaignId, entryId, prizeId, fieldId, clientId, clientEntryId, submissionId and winnerId from the list/get tools " +
         "(brand_list, campaigns_list, campaign_get, entries_list, prizes_list, participants_list, entry_submissions_list, gallery_submissions_list, winners_list). " +
-        "Tools marked destructive (deletes, disqualify, reject, draw winners, notify winners by e-mail) cannot be undone: ask the user to confirm before calling them. " +
+        "Tools marked destructive (deletes, end campaign, disqualify, reject, draw winners, notify winners by e-mail) cannot be undone: ask the user to confirm before calling them. " +
         "Dates are ISO 8601 in UTC (e.g. 2026-12-31T23:59:00Z). " +
         "Lists are paged with skip/take (default 50, max 200) and return hasMore/nextSkip. " +
         "Update tools are patches: send only the fields to change. " +

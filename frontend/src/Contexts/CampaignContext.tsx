@@ -20,6 +20,8 @@ interface CampaignContextType {
   insertCampaign: (data: CampaignInsertInfo) => Promise<CampaignGetResult>;
   updateCampaign: (data: CampaignUpdateInfo) => Promise<CampaignGetResult>;
   deleteCampaign: (id: number) => Promise<StatusResult>;
+  /** Ends the campaign (status 3, feature 020); returns the updated campaign. */
+  endCampaign: (id: number) => Promise<CampaignGetResult>;
   // State Management
   /** Loads the list into `campaigns`; `filter.brandId` filters on the server (feature 015). */
   loadCampaigns: (take: number, filter?: CampaignListFilter) => Promise<void>;
@@ -103,6 +105,21 @@ export const CampaignProvider = ({ children }: PropsWithChildren) => {
     } catch (err) { return handleError(err); }
   }, [selectedCampaign]);
 
+  const endCampaign = useCallback(async (id: number): Promise<CampaignGetResult> => {
+    try {
+      setError(null);
+      const result = await campaignService.endCampaign(id);
+      if (result.sucesso && result.campaign) {
+        const ended = result.campaign;
+        setCampaigns((prev) => prev.map((item) =>
+          item.campaignId === id ? { ...item, status: ended.status } : item
+        ));
+        setSelectedCampaign((prev) => (prev?.campaignId === id ? { ...prev, status: ended.status } : prev));
+      }
+      return result;
+    } catch (err) { return handleError(err); }
+  }, []);
+
   // --- State Management ---
 
   const loadCampaigns = useCallback(async (take: number, filter?: CampaignListFilter): Promise<void> => {
@@ -131,7 +148,7 @@ export const CampaignProvider = ({ children }: PropsWithChildren) => {
 
   const value: CampaignContextType = {
     campaigns, selectedCampaign, loading, error,
-    listCampaigns, listByUser, getCampaignById, getCampaignFull, insertCampaign, updateCampaign, deleteCampaign,
+    listCampaigns, listByUser, getCampaignById, getCampaignFull, insertCampaign, updateCampaign, deleteCampaign, endCampaign,
     loadCampaigns, loadCampaignsByUser, setSelectedCampaign, clearError,
   };
 

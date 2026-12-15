@@ -818,6 +818,16 @@
     "loadFailed": "Could not load the campaign.",
     "backToCampaigns": "Back to Campaigns",
     "edit": "Edit",
+    "end": {
+      "button": "End campaign",
+      "title": "End this campaign?",
+      "description": "The public page stops accepting participants and starts showing the winners.",
+      "confirm": "End",
+      "confirming": "Ending…",
+      "cancel": "Back",
+      "success": "Campaign ended.",
+      "failed": "Could not end the campaign."
+    },
     "period": "Period",
     "noStartDate": "No start date",
     "noEndDate": "No end date",

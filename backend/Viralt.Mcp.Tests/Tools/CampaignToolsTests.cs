@@ -446,6 +446,37 @@ public class CampaignToolsTests
     }
 
     [Fact]
+    public async Task CampaignEnd_ShouldPostEnd()
+    {
+        _h.Api.OnJson("POST", "api/Campaign/end/7", """{"campaignId":7,"status":3,"isPublished":true}""");
+
+        var result = await _sut.CampaignEnd(7);
+
+        McpHarness.Structured(result)["status"]!.GetValue<int>().Should().Be(3);
+        _h.Api.Requests.Should().ContainSingle(r => r.Method == "POST" && r.Path == "api/Campaign/end/7");
+    }
+
+    [Fact]
+    public async Task CampaignEnd_ShouldForwardCampaignArchived_WhenTheApiAnswers409()
+    {
+        _h.Api.On("POST", "api/Campaign/end/7", HttpStatusCode.Conflict,
+            """{"sucesso":false,"mensagem":"A campanha está arquivada e não pode ser encerrada.","code":"CAMPAIGN_ARCHIVED"}""");
+
+        var result = await _sut.CampaignEnd(7);
+
+        result.IsError.Should().BeTrue();
+        McpHarness.ErrorCode(result).Should().Be("CAMPAIGN_ARCHIVED");
+    }
+
+    [Fact]
+    public async Task CampaignEnd_ShouldReturnNotFound_WhenTheApiAnswers404()
+    {
+        _h.Api.On("POST", "api/Campaign/end/99", HttpStatusCode.NotFound, null);
+
+        McpHarness.ErrorCode(await _sut.CampaignEnd(99)).Should().Be(ApiErrorCodes.NOT_FOUND);
+    }
+
+    [Fact]
     public async Task AnyTool_ShouldHideServerErrors()
     {
         _h.Api.On("DELETE", "api/Campaign/delete/7", HttpStatusCode.InternalServerError, """{"mensagem":"NullReferenceException at Viralt.Domain"}""");

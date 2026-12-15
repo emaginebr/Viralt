@@ -63,6 +63,8 @@ jobs:
         run: |
           dotnet restore Viralt.sln
           dotnet build Viralt.sln --configuration Release --no-restore
+          # Só projetos explícitos: Viralt.E2ETests (feature 020, navegador contra um ambiente no ar)
+          # compila com a solução, mas nunca roda aqui; ele tem o workflow próprio e2e.yml.
           dotnet test Viralt.Tests/Viralt.Tests.csproj --configuration Release --no-build
           # Testes do servidor MCP (feature 013), quando o projeto existir na solução.
           if [[ -f Viralt.Mcp.Tests/Viralt.Mcp.Tests.csproj ]]; then
@@ -364,6 +366,9 @@ jobs:
       # (lida pela API como variável de ambiente; `__` = `:` na configuração do .NET). Variável
       # vazia (secret opcional não cadastrado) fica de fora. Para adicionar um secret: inclua-o em
       # `env:` e na lista `for pair`; para remover, tire dos dois lugares (e da validação acima).
+      # Teste E2E (feature 020): VIRALT_TEST_API_KEY opcional vira Testing__ApiKey (chave do atalho
+      # api/testing/confirm-email); sem ele o atalho responde 404. Em Deployment__Stage=Production
+      # o atalho responde 404 mesmo com a chave.
       - name: Secrets do cluster
         env:
           VIRALT_CONNECTION_STRING: ${{ secrets.VIRALT_CONNECTION_STRING }}
@@ -375,6 +380,7 @@ jobs:
           VIRALT_PAYMENT_API_KEY: ${{ secrets.VIRALT_PAYMENT_API_KEY }}
           VIRALT_PAYMENT_WEBHOOK_TOKEN: ${{ secrets.VIRALT_PAYMENT_WEBHOOK_TOKEN }}
           VIRALT_SECRET_ENCRYPTION_KEY: ${{ secrets.VIRALT_SECRET_ENCRYPTION_KEY }}
+          VIRALT_TEST_API_KEY: ${{ secrets.VIRALT_TEST_API_KEY }}
           GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER || vars.GHCR_PULL_USER }}
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
         run: |
@@ -400,7 +406,8 @@ jobs:
             BazzucaMedia__ApiKey:VIRALT_BAZZUCAMEDIA_API_KEY \
             Asaas__ApiKey:VIRALT_PAYMENT_API_KEY \
             Asaas__WebhookToken:VIRALT_PAYMENT_WEBHOOK_TOKEN \
-            Security__SecretEncryptionKey:VIRALT_SECRET_ENCRYPTION_KEY; do
+            Security__SecretEncryptionKey:VIRALT_SECRET_ENCRYPTION_KEY \
+            Testing__ApiKey:VIRALT_TEST_API_KEY; do
             key="${pair%%:*}"
             var="${pair#*:}"
             [[ -n "${!var:-}" ]] || continue

@@ -27,6 +27,11 @@ namespace Viralt.Domain.Services;
 /// filled. Organizer e-mails always show it; participant e-mails follow the plan of the campaign owner
 /// (<see cref="IPlanLimitService.HasViraltBadge"/>; free plan = badge).
 /// </para>
+/// <para>
+/// Feature 020 (research R5): outside production (<c>Deployment:Stage</c> ≠ Production) an e-mail whose
+/// recipients all end with <c>@{Testing:EmailDomain}</c> is not sent to the provider: it is logged
+/// (template id + recipient id, never the address) and reported to the caller as sent.
+/// </para>
 /// </summary>
 public class EmailNotificationService : IEmailNotificationService
 {
@@ -57,6 +62,8 @@ public class EmailNotificationService : IEmailNotificationService
     private readonly ILogger<EmailNotificationService> _logger;
     private readonly IBrandRepository<Brand> _brandRepository;
     private readonly IPlanLimitService _planLimits;
+    private readonly DeploymentSettings _deployment;
+    private readonly TestingSettings _testing;
 
     public EmailNotificationService(
         IEmailTemplateService templateService,
@@ -64,7 +71,9 @@ public class EmailNotificationService : IEmailNotificationService
         IOptions<FrontendSetting> frontendSetting,
         ILogger<EmailNotificationService> logger = null,
         IBrandRepository<Brand> brandRepository = null,
-        IPlanLimitService planLimits = null)
+        IPlanLimitService planLimits = null,
+        IOptions<DeploymentSettings> deployment = null,
+        IOptions<TestingSettings> testing = null)
     {
         _templateService = templateService;
         _mailerSendAppService = mailerSendAppService;
@@ -72,6 +81,9 @@ public class EmailNotificationService : IEmailNotificationService
         _logger = logger ?? NullLogger<EmailNotificationService>.Instance;
         _brandRepository = brandRepository;
         _planLimits = planLimits;
+        // Without the settings (unit tests) the stage is Production: nothing is suppressed.
+        _deployment = deployment?.Value ?? new DeploymentSettings();
+        _testing = testing?.Value ?? new TestingSettings();
     }
 
     public Task<bool> SendAccountWelcomeAsync(User user, string confirmationCode) =>
@@ -251,7 +263,7 @@ public class EmailNotificationService : IEmailNotificationService
                     ["campaignTitle"] = campaign.Title,
                     ["prizeTitle"] = prize?.Title
                 });
-            await _mailerSendAppService.SendMail(mail);
+            await SendOrSuppressAsync(mail, EmailTemplateIds.WINNER_NOTIFICATION, RECIPIENT_CLIENT, client?.ClientId);
         }
         catch (Exception ex)
         {
@@ -265,7 +277,7 @@ public class EmailNotificationService : IEmailNotificationService
     {
         try
         {
-            await _mailerSendAppService.SendMail(build());
+            await SendOrSuppressAsync(build(), templateId, recipientKind, recipientId);
             return true;
         }
         catch (Exception ex)
@@ -274,6 +286,27 @@ public class EmailNotificationService : IEmailNotificationService
             return false;
         }
     }
+
+    /// <summary>
+    /// Single send point: outside production, a mail addressed only to the test domain is suppressed
+    /// (logged without the address); everything else goes to <see cref="IMailerSendAppService"/>.
+    /// </summary>
+    private async Task SendOrSuppressAsync(MailerInfo mail, string templateId, string recipientKind, long? recipientId)
+    {
+        if (IsSuppressed(mail))
+        {
+            _logger.LogInformation("E-mail suppressed for test domain: {TemplateId} for the {RecipientKind} {RecipientId}",
+                templateId, recipientKind, recipientId);
+            return;
+        }
+        await _mailerSendAppService.SendMail(mail);
+    }
+
+    /// <summary>Stage not Production and every recipient in <c>@{Testing:EmailDomain}</c>.</summary>
+    public bool IsSuppressed(MailerInfo mail) =>
+        !_deployment.IsProduction
+        && mail?.To != null && mail.To.Count > 0
+        && mail.To.All(r => _testing.IsTestEmail(r?.Email));
 
     private void LogFailure(Exception ex, string templateId, string recipientKind, long? recipientId)
     {

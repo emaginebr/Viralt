@@ -62,6 +62,7 @@ public static class ToolRouteMap
             ["campaign_set_published"] = new[] { ToolRoute.Post(Api.ApiRoutes.CAMPAIGN_UPDATE), ToolRoute.Get(Api.ApiRoutes.CAMPAIGN_GET) },
             ["campaign_duplicate"] = new[] { ToolRoute.Post(Api.ApiRoutes.CAMPAIGN_DUPLICATE) },
             ["campaign_delete"] = new[] { ToolRoute.Delete(Api.ApiRoutes.CAMPAIGN_DELETE) },
+            ["campaign_end"] = new[] { ToolRoute.Post(Api.ApiRoutes.CAMPAIGN_END) },
 
             // Entry methods
             ["entry_types_catalog"] = new[] { ToolRoute.Static("EntryActionTypes.Enabled (Viralt.DTO)") },
@@ -158,6 +159,9 @@ public static class ToolRouteMap
         new ExcludedRoute("GET", "api/Billing/orders/{orderId}/boleto.pdf", "boleto PDF download (panel only, feature 017)"),
         new ExcludedRoute("POST", "api/Billing/orders/{orderId}/cancel", "pending payment cancellation (interactive session only, feature 017)"),
         new ExcludedRoute("POST", "api/webhooks/payments", "payment provider webhook (anonymous, shared token, feature 017)"),
+        // Feature 020: environment of the instance and the E2E shortcut (anonymous, test key; never via MCP).
+        new ExcludedRoute("GET", "api/environment", "deployment stage and payment mode (anonymous, feature 020)"),
+        new ExcludedRoute("POST", "api/testing/confirm-email", "E2E testing shortcut (test key, outside production only, feature 020)"),
         new ExcludedRoute("GET", Api.ApiRoutes.BRAND_NETWORKS,
             "static catalog of networks (feature 014): included in the descriptions of the brand and entry tools")
     };

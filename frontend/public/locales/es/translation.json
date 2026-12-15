@@ -818,6 +818,16 @@
     "loadFailed": "No se pudo cargar la campaña.",
     "backToCampaigns": "Volver a Campañas",
     "edit": "Editar",
+    "end": {
+      "button": "Finalizar campaña",
+      "title": "¿Finalizar esta campaña?",
+      "description": "La página pública deja de aceptar participantes y pasa a mostrar a los ganadores.",
+      "confirm": "Finalizar",
+      "confirming": "Finalizando…",
+      "cancel": "Volver",
+      "success": "Campaña finalizada.",
+      "failed": "No se pudo finalizar la campaña."
+    },
     "period": "Periodo",
     "noStartDate": "Sin fecha de inicio",
     "noEndDate": "Sin fecha de fin",
