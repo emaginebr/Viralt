@@ -11,8 +11,8 @@ namespace Viralt.Mcp.Tests;
 /// <summary>
 /// T042 — route coverage (FR-026): every route of an <c>[Authorize]</c> controller of <c>Viralt.API</c>
 /// (class route + verb template) must be called by an MCP tool (<see cref="ToolRouteMap.RestRoutes"/>) or
-/// be listed in <see cref="ToolRouteMap.Excluded"/>; the tools must be exactly the 60 of the contracts (013 + 014 + 015 + 016 +
-/// the 3 billing tools of 017 + <c>dashboard_get_overview</c> of 018). A tool may also call an anonymous organizer-facing route (<c>GET api/Billing/plans</c>).
+/// be listed in <see cref="ToolRouteMap.Excluded"/>; the tools must be exactly the 61 of the contracts (013 + 014 + 015 + 016 +
+/// the 3 billing tools of 017 + <c>dashboard_get_overview</c> of 018 + <c>campaign_end</c> of 020). A tool may also call an anonymous organizer-facing route (<c>GET api/Billing/plans</c>).
 /// </summary>
 public class RouteCoverageTests
 {
@@ -101,12 +101,12 @@ public class RouteCoverageTests
     }
 
     [Fact]
-    public void Tools_ShouldBeExactlyThe60OfTheContract()
+    public void Tools_ShouldBeExactlyThe61OfTheContract()
     {
         var declared = ToolAnnotationsTests.Attributes().Keys.ToHashSet(StringComparer.Ordinal);
         var contract = ContractTools.All.ToHashSet(StringComparer.Ordinal);
 
-        contract.Should().HaveCount(60);
+        contract.Should().HaveCount(61);
         contract.Except(declared).Should().BeEmpty("every tool of contracts/mcp-tools.md must exist with the exact name ([McpServerTool(Name = ...)])");
         declared.Except(contract).Should().BeEmpty("no tool may exist outside contracts/mcp-tools.md");
     }

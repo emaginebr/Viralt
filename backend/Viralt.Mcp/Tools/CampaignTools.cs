@@ -212,6 +212,20 @@ public sealed class CampaignTools : ToolBase
         return ToolResults.Ok(result, $"Campaign {campaignId} deleted.");
     });
 
+    [McpServerTool(Name = "campaign_end", Title = "End campaign", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("DESTRUCTIVE: Ends the campaign (status Ended): the public page stops accepting participants and shows the " +
+                 "winners. Cannot be undone from the panel; ask the user to confirm." +
+                 " Calling it again on an ended campaign changes nothing. An archived campaign answers CAMPAIGN_ARCHIVED." +
+                 " Needs write access on the brand (owner or team member with permission): a reader gets ACCESS_WRITE_REQUIRED.")]
+    public Task<CallToolResult> CampaignEnd(
+        [Description("Campaign id (from campaigns_list).")] long campaignId,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        RequirePositive(campaignId, nameof(campaignId));
+        var ended = await Api.PostJsonAsync(ApiRoutes.Format(ApiRoutes.CAMPAIGN_END, campaignId), null, cancellationToken);
+        return ToolResults.Ok(ended, $"Campaign {campaignId} ended (status {ended?["status"]}).");
+    });
+
     /// <summary>
     /// Current campaign as the base of a full update: <c>GET api/Campaign/get/{id}</c> returns the whole
     /// <c>CampaignInfo</c> of the owner (password, geoCountries and welcome e-mail texts included), so the

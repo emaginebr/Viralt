@@ -19,6 +19,12 @@ public class CampaignService : ICampaignService
     public const string EMAIL_NOT_CONFIRMED = "Confirme seu e-mail para criar campanhas.";
     public const string PUBLISH_CALENDAR_WITHOUT_END = "A ação \"Adicionar à agenda\" precisa do fim do evento ou da data de término da campanha.";
     public const string BRAND_REQUIRED = "Escolha a marca da campanha.";
+    public const string CAMPAIGN_ARCHIVED = "A campanha está arquivada e não pode ser encerrada.";
+
+    /// <summary><c>campaigns.status</c>: 3 Ended (closes the public page, shows the winners).</summary>
+    public const int STATUS_ENDED = 3;
+    /// <summary><c>campaigns.status</c>: 5 Archived.</summary>
+    public const int STATUS_ARCHIVED = 5;
     public const string BRAND_CHANGE_NOT_ALLOWED = "A marca não pode ser trocada: a campanha já foi publicada ou já tem participantes.";
 
     private readonly ICampaignRepository<Campaign> _repository;
@@ -173,6 +179,20 @@ public class CampaignService : ICampaignService
         _repository.Delete(campaignId);
         // Prize images are cleaned when the prizes are deleted (PrizeService.Delete).
         _imageCleanup.DeleteUnreferenced(images);
+    }
+
+    public CampaignInfo End(long campaignId, long userId)
+    {
+        var model = _access.GetCampaign(campaignId, userId, AccessLevel.Write);
+        if (model.Status == STATUS_ARCHIVED)
+            throw new ConflictException(CAMPAIGN_ARCHIVED, CampaignCodes.CAMPAIGN_ARCHIVED);
+        if (model.Status != STATUS_ENDED)
+        {
+            // Only the status: end time, publication and winners stay as they are.
+            model.Status = STATUS_ENDED;
+            model = _repository.Update(model) ?? model;
+        }
+        return MapToDto(model, LoadBrand(model.BrandId), CanChangeBrand(model), userId);
     }
 
     public List<CampaignInfo> ListByUser(long userId)

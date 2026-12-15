@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Viralt.Domain.Exceptions;
 using Viralt.Domain.Interfaces.Services;
 using Viralt.Domain.Models;
@@ -10,6 +11,8 @@ using Viralt.Domain.Utils;
 using Viralt.DTO.Auth;
 using Viralt.DTO.Campaign;
 using Viralt.DTO.Email;
+using Viralt.DTO.Settings;
+using Viralt.DTO.Testing;
 using Viralt.DTO.Users;
 using Viralt.Infra.Interfaces.AppServices;
 using Viralt.Infra.Interfaces.Repository;
@@ -41,6 +44,8 @@ public class AuthService : IAuthService
     public const string MSG_INVALID_CONFIRMATION_LINK = "Link de confirmação inválido";
     public const string MSG_CONFIRMATION_LINK_EXPIRED = "O link de confirmação venceu";
     public const string MSG_CONFIRMATION_LINK_USED = "Este link de confirmação já foi usado";
+    public const string MSG_TEST_EMAIL_DOMAIN = "O e-mail não pertence ao domínio de teste";
+    public const string MSG_USER_NOT_FOUND = "Conta não encontrada";
 
     public const int NAME_MIN_LENGTH = 2;
     public const int NAME_MAX_LENGTH = 120;
@@ -60,6 +65,7 @@ public class AuthService : IAuthService
     private readonly ILogger<AuthService> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly IMemoryCache _memoryCache;
+    private readonly TestingSettings _testingSettings;
 
     /// <param name="memoryCache">Resend limits (singleton in DI). When omitted (unit tests), each instance gets its own.</param>
     public AuthService(
@@ -71,7 +77,8 @@ public class AuthService : IAuthService
         IEmailConfirmationService confirmationService,
         ILogger<AuthService> logger,
         TimeProvider timeProvider = null,
-        IMemoryCache memoryCache = null)
+        IMemoryCache memoryCache = null,
+        IOptions<TestingSettings> testingSettings = null)
     {
         _userRepository = userRepository;
         _resetTokenRepository = resetTokenRepository;
@@ -82,6 +89,7 @@ public class AuthService : IAuthService
         _logger = logger ?? NullLogger<AuthService>.Instance;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _memoryCache = memoryCache ?? new MemoryCache(new MemoryCacheOptions());
+        _testingSettings = testingSettings?.Value ?? new TestingSettings();
     }
 
     public async Task<AuthResult> RegisterAsync(RegisterInfo info)
@@ -319,6 +327,28 @@ public class AuthService : IAuthService
         // Feature 016: the API filter / admin GraphQL release the account at once.
         EmailConfirmedCache.Invalidate(_memoryCache, user.UserId);
         return new ConfirmEmailResult { Sucesso = true, Mensagem = MSG_EMAIL_CONFIRMED };
+    }
+
+    public async Task ConfirmEmailForTestingAsync(string email)
+    {
+        var normalized = User.NormalizeEmail(email);
+        if (!_testingSettings.IsTestEmail(normalized))
+            throw new DomainValidationException(MSG_TEST_EMAIL_DOMAIN, new[] { MSG_TEST_EMAIL_DOMAIN }, TestingCodes.TEST_EMAIL_DOMAIN);
+
+        var user = await _userRepository.GetByEmailAsync(normalized);
+        if (user == null)
+            throw new NotFoundException(MSG_USER_NOT_FOUND, TestingCodes.USER_NOT_FOUND);
+
+        if (!user.EmailConfirmed)
+        {
+            var now = Now();
+            user.EmailConfirmedAt = now;
+            user.UpdatedAt = now;
+            await _userRepository.UpdateAsync(user);
+        }
+        // Same as the link confirmation: the API filter / admin GraphQL release the account at once.
+        EmailConfirmedCache.Invalidate(_memoryCache, user.UserId);
+        _logger.LogInformation("E-mail of test account {UserId} confirmed by the testing shortcut", user.UserId);
     }
 
     public async Task<EmailSendResult> ResendConfirmationAsync(long userId)

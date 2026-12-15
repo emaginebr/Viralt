@@ -1,0 +1,75 @@
+name: E2E (fluxo completo)
+
+# Teste E2E do fluxo completo (feature 020, specs/020-e2e-full-flow/contracts/e2e-runner.md):
+# Playwright (Chromium) contra um ambiente no ar, por padrão o cluster (https://viralt.site), que se
+# declara homologação. O próprio teste recusa um alvo com stage=production ou pagamentos fora do
+# Sandbox (GET api/environment) antes de criar qualquer dado.
+#
+# Só manual (Actions → E2E (fluxo completo) → base_url). O deploy-prod.yml não chama este workflow.
+#
+# Secrets (de repositório, para serem lidos por este job sem environment):
+#   VIRALT_TEST_API_KEY        → E2E__TestKey (mesmo valor do Testing__ApiKey gravado no cluster
+#                                pelo deploy-prod.yml)
+#   VIRALT_E2E_CARD_NUMBER, VIRALT_E2E_CARD_EXPIRY (MM/AAAA), VIRALT_E2E_CARD_CVV,
+#   VIRALT_E2E_CARD_HOLDER, VIRALT_E2E_HOLDER_DOCUMENT → cartão e CPF de teste do Sandbox
+#
+# Segurança: secrets entram só por `env:` (nunca interpolados em `run:`), nenhum passo usa
+# `set -x`, e o relatório já sai mascarado pelo teste (chave, cartão, CVV, documento e senha = ***).
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Endereço do frontend a testar (nunca produção)"
+        required: true
+        default: https://viralt.site
+
+permissions:
+  contents: read
+
+# Uma execução por vez: cada uma cria conta, assinatura e campanha no alvo.
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: Fluxo completo (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build — Viralt.E2ETests
+        run: dotnet build backend/Viralt.E2ETests
+
+      # playwright.ps1 é gerado no build (pacote Microsoft.Playwright); pwsh já vem no ubuntu-latest.
+      - name: Instalar Chromium
+        run: pwsh backend/Viralt.E2ETests/bin/Debug/net8.0/playwright.ps1 install --with-deps chromium
+
+      - name: Teste E2E
+        env:
+          E2E__BaseUrl: ${{ inputs.base_url }}
+          E2E__TestKey: ${{ secrets.VIRALT_TEST_API_KEY }}
+          E2E__CardNumber: ${{ secrets.VIRALT_E2E_CARD_NUMBER }}
+          E2E__CardExpiry: ${{ secrets.VIRALT_E2E_CARD_EXPIRY }}
+          E2E__CardCvv: ${{ secrets.VIRALT_E2E_CARD_CVV }}
+          E2E__CardHolder: ${{ secrets.VIRALT_E2E_CARD_HOLDER }}
+          E2E__HolderDocument: ${{ secrets.VIRALT_E2E_HOLDER_DOCUMENT }}
+        run: dotnet test backend/Viralt.E2ETests --no-build --logger "console;verbosity=normal"
+
+      # Sempre, inclusive em falha: report.json/report.md e, na etapa que falhou, step-N.png e trace.zip.
+      - name: Relatório
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report-${{ github.run_id }}
+          path: backend/Viralt.E2ETests/TestResults/e2e
+          if-no-files-found: warn
+          retention-days: 14

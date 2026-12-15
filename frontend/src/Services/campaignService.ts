@@ -501,6 +501,18 @@ class CampaignService {
     return this.toGetResult(await this.handleResponse<CampaignDto | FailureBody>(response));
   }
 
+  /**
+   * End a campaign (REST POST /api/Campaign/end/{id}, feature 020): status becomes 3 (Ended), the
+   * public page stops accepting participants and shows the winners. Idempotent when already ended;
+   * archived → 409 `CAMPAIGN_ARCHIVED`, reader → 403 `ACCESS_WRITE_REQUIRED` (both throw).
+   */
+  async endCampaign(id: number): Promise<CampaignGetResult> {
+    const response = await fetch(`${API_BASE}/end/${id}`, {
+      method: 'POST', headers: getHeaders(true),
+    });
+    return this.toGetResult(await this.handleResponse<CampaignDto | FailureBody>(response));
+  }
+
   /** Delete a campaign by ID (REST DELETE /api/Campaign/delete/{id}) */
   async delete(id: number): Promise<StatusResult> {
     const response = await fetch(`${API_BASE}/delete/${id}`, {

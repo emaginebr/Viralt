@@ -120,6 +120,25 @@ public class CampaignController : ViraltControllerBase
         }
     }
 
+    /// <summary>
+    /// Ends the campaign (feature 020, contracts/api-campaign-end.md): status 3 Ended, idempotent; the
+    /// public page stops accepting participants. Write access: no access → 404, team reader → 403
+    /// <c>ACCESS_WRITE_REQUIRED</c>, archived → 409 <c>CAMPAIGN_ARCHIVED</c>. Returns the updated campaign.
+    /// </summary>
+    [HttpPost("end/{id}")]
+    [ProducesResponseType(typeof(CampaignInfo), 200)]
+    public IActionResult End(long id)
+    {
+        try
+        {
+            return Ok(_campaignService.End(id, CurrentUserId));
+        }
+        catch (Exception ex)
+        {
+            return HandleException(ex);
+        }
+    }
+
     [HttpPost("duplicate/{id}")]
     public IActionResult Duplicate(long id)
     {

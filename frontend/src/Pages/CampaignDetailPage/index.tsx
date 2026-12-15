@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-  faCalendar, faChartColumn, faCheck, faCode, faCopy, faEye, faPen, faTrophy, faUsers,
+  faCalendar, faChartColumn, faCheck, faCode, faCopy, faEye, faFlagCheckered, faPen, faTrophy, faUsers,
   type IconDefinition,
 } from '@fortawesome/free-solid-svg-icons';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -92,7 +92,7 @@ const CampaignDetailPage = () => {
   const { campaignId } = useParams<{ campaignId: string }>();
   const campaignIdNum = parseInt(campaignId || '0', 10);
 
-  const { getCampaignById, getCampaignFull } = useCampaign();
+  const { getCampaignById, getCampaignFull, endCampaign } = useCampaign();
   const { listByCampaign: listPrizes, getPrizeById } = usePrize();
   const { listEntryMethods } = useCampaignEntry();
   // Same band rule as the builder (docs/design/campaign-detail.md §2.1): the width of the page
@@ -112,6 +112,23 @@ const CampaignDetailPage = () => {
   /** Tasks and prizes of the preview (loaded after the campaign; a failure only hides the preview). */
   const [previewData, setPreviewData] = useState<{ entries: EntryMethod[]; prizes: PrizeInfo[] } | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  /** Feature 020: inline confirmation to end the campaign (no modal). */
+  const [endConfirmOpen, setEndConfirmOpen] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [endError, setEndError] = useState<string | null>(null);
+  const endTriggerRef = useRef<HTMLButtonElement>(null);
+  const endTitleRef = useRef<HTMLHeadingElement>(null);
+  /** Where focus goes after the confirmation closes: back to the trigger (cancel) or nowhere (ended). */
+  const restoreEndFocus = useRef(false);
+
+  useEffect(() => {
+    if (endConfirmOpen) {
+      endTitleRef.current?.focus();
+    } else if (restoreEndFocus.current) {
+      restoreEndFocus.current = false;
+      endTriggerRef.current?.focus();
+    }
+  }, [endConfirmOpen]);
 
   // The campaign is read like the builder reads it to edit (feature 015, T017): full owner read
   // (REST), tasks from the organizer list (GraphQL as fallback) and every prize in full.
@@ -192,6 +209,37 @@ const CampaignDetailPage = () => {
     });
   };
 
+  const openEndConfirm = () => {
+    setEndError(null);
+    setEndConfirmOpen(true);
+  };
+
+  const cancelEndConfirm = () => {
+    setEndError(null);
+    restoreEndFocus.current = true;
+    setEndConfirmOpen(false);
+  };
+
+  const confirmEndCampaign = async () => {
+    setEnding(true);
+    setEndError(null);
+    try {
+      const result = await endCampaign(campaignIdNum);
+      if (!result.sucesso) {
+        setEndError(result.mensagem || t('campaignDetail.end.failed'));
+        return;
+      }
+      const ended = result.campaign;
+      setCampaign((prev) => (prev ? { ...prev, status: ended?.status ?? 3 } : prev));
+      setEndConfirmOpen(false);
+      toast.success(t('campaignDetail.end.success'));
+    } catch (err) {
+      setEndError(err instanceof Error && err.message ? err.message : t('campaignDetail.end.failed'));
+    } finally {
+      setEnding(false);
+    }
+  };
+
   const breadcrumbLabel = t('shared.breadcrumb');
 
   if (loading) {
@@ -240,6 +288,8 @@ const CampaignDetailPage = () => {
   const previewNote = t('campaignDetail.preview.note');
   // Feature 016 (teams.md §6.3): read access hides the write actions (missing access = owner).
   const access = accessOf(campaign);
+  // Feature 020: writers end a campaign that is not Ended (3) nor Archived (5).
+  const canEnd = access.canWrite && campaign.status !== 3 && campaign.status !== 5;
 
   return (
     <PageContainer variant="builder">
@@ -273,9 +323,53 @@ const CampaignDetailPage = () => {
                   {t('campaignDetail.edit')}
                 </Button>
               )}
+              {canEnd && !endConfirmOpen && (
+                <Button
+                  ref={endTriggerRef}
+                  variant="secondary"
+                  leftIcon={<FontAwesomeIcon icon={faFlagCheckered} aria-hidden="true" />}
+                  onClick={openEndConfirm}
+                >
+                  {t('campaignDetail.end.button')}
+                </Button>
+              )}
             </>
           )}
         />
+
+        {canEnd && endConfirmOpen && (
+          <section
+            id="end-campaign-confirm"
+            data-testid="end-campaign-confirm"
+            aria-labelledby="end-campaign-title"
+            className="mb-6 rounded-lg border border-l-4 border-warning/30 border-l-warning bg-warning-subtle p-5"
+          >
+            <h2
+              id="end-campaign-title"
+              ref={endTitleRef}
+              tabIndex={-1}
+              className="flex items-center gap-2 font-display text-lg font-bold focus:outline-none"
+            >
+              <FontAwesomeIcon icon={faFlagCheckered} aria-hidden="true" className="text-warning" />
+              {t('campaignDetail.end.title')}
+            </h2>
+            <p className="mt-2 text-sm text-foreground">{t('campaignDetail.end.description')}</p>
+            {endError && <Alert variant="danger" className="mt-4">{endError}</Alert>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant="danger"
+                loading={ending}
+                loadingText={t('campaignDetail.end.confirming')}
+                onClick={() => { void confirmEndCampaign(); }}
+              >
+                {t('campaignDetail.end.confirm')}
+              </Button>
+              <Button variant="outline" disabled={ending} onClick={cancelEndConfirm}>
+                {t('campaignDetail.end.cancel')}
+              </Button>
+            </div>
+          </section>
+        )}
 
         {!access.canWrite && <ReadOnlyNotice ownerName={campaign.owner?.name} className="mb-6" />}
 

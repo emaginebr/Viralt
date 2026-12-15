@@ -1,9 +1,9 @@
 # Servidor MCP e tokens de acesso
 
-> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 60 ferramentas (inclusive as de marcas, de time, de plano, o desempenho da campanha e a visão geral da conta), o MCP como recurso dos planos Business e Enterprise, limites, erros, logs e a regra de manutenção.
+> O que é o servidor MCP do Viralt, como ele fala com a API, como funcionam os tokens de acesso pessoais, como conectar os assistentes de IA, a lista das 61 ferramentas (inclusive as de marcas, de time, de plano, o desempenho da campanha, a visão geral da conta e o encerramento da campanha), o MCP como recurso dos planos Business e Enterprise, limites, erros, logs e a regra de manutenção.
 
 **Created:** 2026-12-09
-**Last Updated:** 2026-12-13
+**Last Updated:** 2026-12-14
 
 ---
 
@@ -204,7 +204,7 @@ Em `.vscode/mcp.json` (a chave é `servers` e o tipo é `http`):
 
 ## Ferramentas
 
-São **60 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015, as 8 de time da feature 016, as 3 de plano da feature 017 e `dashboard_get_overview` da feature 018). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
+São **61 ferramentas** (42 da feature 013, as 5 de marcas da feature 014, `campaign_get_performance` da feature 015, as 8 de time da feature 016, as 3 de plano da feature 017, `dashboard_get_overview` da feature 018 e `campaign_end` da feature 020). Nomes, descrições e parâmetros estão em inglês (padrão dos clientes MCP), com valores permitidos e exemplos. Anotações MCP: `readOnlyHint` nas leituras e `destructiveHint` nas destrutivas, para o assistente pedir confirmação antes de executar.
 
 Convenções:
 
@@ -282,9 +282,12 @@ Cada conta tem o próprio time (feature 016, veja [`TIMES.pt-BR.md`](TIMES.pt-BR
 | `campaign_update` | E | Altera a campanha (patch). Aceita `brandId`: a troca só é permitida enquanto a campanha não está publicada e não tem participantes (`BRAND_CHANGE_NOT_ALLOWED`) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
 | `campaign_set_published` | E | Publica ou despublica (publicar exige ao menos uma tarefa) | `GET api/Campaign/get/{id}` + `POST api/Campaign/update` |
 | `campaign_duplicate` | E | Cria uma cópia não publicada ("(Copy)", slug novo, contadores zerados). Exige e-mail da conta confirmado | `POST api/Campaign/duplicate/{id}` |
+| `campaign_end` | D | Encerra a campanha (`campaignId`; status 3 Encerrada): a página pública para de aceitar participantes e passa a mostrar os ganhadores. Não muda `endTime`, publicação nem ganhadores; idempotente. Exige gravação na marca (`ACCESS_WRITE_REQUIRED`); campanha arquivada → `CAMPAIGN_ARCHIVED`. Não se desfaz pelo painel: confirme com o usuário. Veja [`E2E.pt-BR.md`](E2E.pt-BR.md#encerrar-campanha) | `POST api/Campaign/end/{id}` |
 | `campaign_delete` | D | Exclui a campanha e as imagens dela | `DELETE api/Campaign/delete/{id}` |
 
-**Times nas campanhas (feature 016).** `campaigns_list` e `campaign_get` incluem as campanhas das marcas do time, com `owner`, `access` e `createdByUserId`. Criar, editar, publicar, duplicar e excluir exigem gravação na marca (`ACCESS_WRITE_REQUIRED`); a campanha criada por um membro pertence ao dono da marca. Trocar a marca exige gravação na origem e no destino, do mesmo dono.
+**Times nas campanhas (feature 016).** `campaigns_list` e `campaign_get` incluem as campanhas das marcas do time, com `owner`, `access` e `createdByUserId`. Criar, editar, publicar, duplicar, encerrar e excluir exigem gravação na marca (`ACCESS_WRITE_REQUIRED`); a campanha criada por um membro pertence ao dono da marca. Trocar a marca exige gravação na origem e no destino, do mesmo dono.
+
+**Encerrar e rotas de teste (feature 020).** `campaign_end` é o equivalente do botão "Encerrar campanha" do painel. As rotas anônimas `GET api/environment` (estágio da instância e modo de pagamentos) e `POST api/testing/confirm-email` (atalho do teste E2E, só fora de produção e com a chave de testes) não têm ferramenta e ficam em `ToolRouteMap.Excluded`; veja [`E2E.pt-BR.md`](E2E.pt-BR.md).
 
 **Limite de campanhas (feature 017).** `campaign_create` e `campaign_duplicate` contam as campanhas do **dono da marca** contra o plano dele (Gratuito 1, Basic 10, Business e Enterprise ilimitadas); acima disso, `PLAN_LIMIT_REACHED` (`limit: "campaigns"`). Nada é apagado nem despublicado quando a conta cai de plano. Criar uma tarefa (ou trocar o tipo dela) com as ações de Instagram 2 e 53–57 exige plano pago (`limit: "social"`; `entry_types_catalog` marca `requiresPaidPlan`); tarefas que já existem continuam funcionando e podem ser editadas sem trocar o tipo.
 

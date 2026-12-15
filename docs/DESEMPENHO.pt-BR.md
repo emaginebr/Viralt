@@ -3,7 +3,7 @@
 > Os gráficos de desempenho da página da campanha no painel (cadastros por dia e tarefas com mais retorno) e a visão geral da conta no dashboard: métricas, regras de contagem, fuso, período, endpoints, ferramentas MCP e as páginas.
 
 **Created:** 2026-12-11
-**Last Updated:** 2026-12-13
+**Last Updated:** 2026-12-14
 
 ---
 
@@ -167,6 +167,8 @@ A página usa container query, como o construtor:
 | estreito < 896 px | Uma coluna; botão "Ver prévia" no cabeçalho abre a prévia em modal |
 
 Ordem do conteúdo: cabeçalho → números totais → **Cadastros por dia** → **Tarefas com mais retorno** → atalhos (participantes, ganhadores, editar) → código de incorporação.
+
+**Encerrar campanha (feature 020).** Quem tem escrita vê o botão secundário "Encerrar campanha" enquanto o status não é Encerrada (3) nem Arquivada (5). A confirmação é na própria página ("Encerrar" / "Voltar"), sem modal; ao confirmar, o painel chama `POST api/Campaign/end/{id}`, o badge muda para "Encerrada" e a página pública passa a mostrar os ganhadores. Detalhes em [`E2E.pt-BR.md`](E2E.pt-BR.md#encerrar-campanha). Encerrar não altera a data de término (`endTime`), que é o que define o período do gráfico de cadastros (veja [Período](#período)).
 
 ### Prévia
 

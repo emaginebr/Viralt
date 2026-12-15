@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Viralt.Mcp", "Viralt.Mcp\Vi
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Viralt.Mcp.Tests", "Viralt.Mcp.Tests\Viralt.Mcp.Tests.csproj", "{DB2063BD-7831-43E5-8A81-0CAD850C56C5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Viralt.E2ETests", "Viralt.E2ETests\Viralt.E2ETests.csproj", "{43913A72-095B-477B-83E5-70DBE19D5CBA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -181,6 +183,18 @@ Global
 		{DB2063BD-7831-43E5-8A81-0CAD850C56C5}.Release|x64.Build.0 = Release|Any CPU
 		{DB2063BD-7831-43E5-8A81-0CAD850C56C5}.Release|x86.ActiveCfg = Release|Any CPU
 		{DB2063BD-7831-43E5-8A81-0CAD850C56C5}.Release|x86.Build.0 = Release|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Debug|x64.Build.0 = Debug|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Debug|x86.Build.0 = Debug|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Release|x64.ActiveCfg = Release|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Release|x64.Build.0 = Release|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Release|x86.ActiveCfg = Release|Any CPU
+		{43913A72-095B-477B-83E5-70DBE19D5CBA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

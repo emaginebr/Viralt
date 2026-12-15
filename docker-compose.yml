@@ -62,6 +62,11 @@ services:
       Payments__MinimumChargeBrl: ${PAYMENTS_MINIMUM_CHARGE_BRL:-5.00}
       # Cifragem do token do cartão salvo (base64 de 32 bytes).
       Security__SecretEncryptionKey: ${VIRALT_SECRET_ENCRYPTION_KEY:-}
+      # Teste E2E (feature 020): o ambiente local se apresenta como homologação (GET api/environment).
+      # Sem VIRALT_TEST_API_KEY o atalho POST api/testing/confirm-email responde 404.
+      Deployment__Stage: Homologation
+      Testing__ApiKey: ${VIRALT_TEST_API_KEY:-}
+      Testing__EmailDomain: e2e.viralt.test
     ports:
       - "${API_PORT:-5000}:8080"
     depends_on:

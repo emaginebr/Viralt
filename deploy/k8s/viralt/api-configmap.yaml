@@ -35,6 +35,12 @@ data:
   Teams__MaxEmailInvitesPerDay: "30"
   Teams__LinkInviteMaxDays: "30"
 
+  # Estágio do ambiente (feature 020): viralt.site é homologação até ser promovido a produção
+  # (troque para Production na promoção; em Production o atalho de teste responde 404).
+  # Testing__ApiKey é secret (viralt-api-secrets, a partir de VIRALT_TEST_API_KEY; opcional).
+  Deployment__Stage: Homologation
+  Testing__EmailDomain: e2e.viralt.test
+
   # Pagamentos (feature 017). Asaas__Environment fica no Secret viralt-api-secrets: a pipeline o
   # deriva da chave (Production para $aact_prod_, Sandbox para $aact_hmlg_ — cobranças de teste).
   # Secrets (Asaas__ApiKey, Asaas__WebhookToken, Security__SecretEncryptionKey) ficam no Secret
