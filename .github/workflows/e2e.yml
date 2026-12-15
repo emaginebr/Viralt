@@ -7,11 +7,11 @@ name: E2E (fluxo completo)
 #
 # Só manual (Actions → E2E (fluxo completo) → base_url). O deploy-prod.yml não chama este workflow.
 #
-# Secrets (de repositório, para serem lidos por este job sem environment):
-#   VIRALT_TEST_API_KEY        → E2E__TestKey (mesmo valor do Testing__ApiKey gravado no cluster
-#                                pelo deploy-prod.yml)
-#   VIRALT_E2E_CARD_NUMBER, VIRALT_E2E_CARD_EXPIRY (MM/AAAA), VIRALT_E2E_CARD_CVV,
-#   VIRALT_E2E_CARD_HOLDER, VIRALT_E2E_HOLDER_DOCUMENT → cartão e CPF de teste do Sandbox
+# Único secret (de repositório, lido por este job sem environment):
+#   VIRALT_TEST_API_KEY → E2E__TestKey (mesmo valor do Testing__ApiKey gravado no cluster pelo
+#                         deploy-prod.yml)
+# Cartão e CPF: o teste usa por padrão os dados públicos de teste do Sandbox (E2ESettings); só
+# funcionam porque o alvo é obrigado a estar em Sandbox.
 #
 # Segurança: secrets entram só por `env:` (nunca interpolados em `run:`), nenhum passo usa
 # `set -x`, e o relatório já sai mascarado pelo teste (chave, cartão, CVV, documento e senha = ***).
@@ -57,11 +57,6 @@ jobs:
         env:
           E2E__BaseUrl: ${{ inputs.base_url }}
           E2E__TestKey: ${{ secrets.VIRALT_TEST_API_KEY }}
-          E2E__CardNumber: ${{ secrets.VIRALT_E2E_CARD_NUMBER }}
-          E2E__CardExpiry: ${{ secrets.VIRALT_E2E_CARD_EXPIRY }}
-          E2E__CardCvv: ${{ secrets.VIRALT_E2E_CARD_CVV }}
-          E2E__CardHolder: ${{ secrets.VIRALT_E2E_CARD_HOLDER }}
-          E2E__HolderDocument: ${{ secrets.VIRALT_E2E_HOLDER_DOCUMENT }}
         run: dotnet test backend/Viralt.E2ETests --no-build --logger "console;verbosity=normal"
 
       # Sempre, inclusive em falha: report.json/report.md e, na etapa que falhou, step-N.png e trace.zip.

@@ -2,7 +2,9 @@ namespace Viralt.E2ETests.Infrastructure;
 
 /// <summary>
 /// Settings of the E2E run, read from <c>E2E__*</c> environment variables (contracts/e2e-runner.md).
-/// Secrets (test key, card, CVV, document) only come from the environment, never from the repository.
+/// The test key only comes from the environment. The card and holder default to the provider's public
+/// Sandbox test data (the run refuses any target whose payments are not Sandbox, see EnvironmentGuard),
+/// so only <c>E2E__BaseUrl</c> and <c>E2E__TestKey</c> are required; <c>E2E__Card*</c> override them.
 /// </summary>
 public sealed class E2ESettings
 {
@@ -10,6 +12,11 @@ public sealed class E2ESettings
     public const string DEFAULT_EMAIL_DOMAIN = "e2e.viralt.test";
     public const int DEFAULT_ACTION_DELAY_MS = 2500;
     public const int DEFAULT_PARTICIPANTS = 15;
+    public const string DEFAULT_CARD_NUMBER = "5162306219378829";
+    public const string DEFAULT_CARD_EXPIRY = "05/2030";
+    public const string DEFAULT_CARD_CVV = "318";
+    public const string DEFAULT_CARD_HOLDER = "E2E Teste";
+    public const string DEFAULT_HOLDER_DOCUMENT = "24971563792";
 
     public string BaseUrl { get; init; } = string.Empty;
     public string ApiUrl { get; init; } = string.Empty;
@@ -33,6 +40,7 @@ public sealed class E2ESettings
     public static E2ESettings FromLookup(Func<string, string?> lookup)
     {
         string Get(string name) => (lookup($"E2E__{name}") ?? string.Empty).Trim();
+        string GetOr(string name, string fallback) => Get(name) is { Length: > 0 } value ? value : fallback;
 
         var baseUrl = Get("BaseUrl").TrimEnd('/');
         var apiUrl = Get("ApiUrl").TrimEnd('/');
@@ -42,11 +50,11 @@ public sealed class E2ESettings
             ApiUrl = string.IsNullOrEmpty(apiUrl) ? baseUrl : apiUrl,
             TestKey = Get("TestKey"),
             EmailDomain = string.IsNullOrEmpty(Get("EmailDomain")) ? DEFAULT_EMAIL_DOMAIN : Get("EmailDomain"),
-            CardNumber = Get("CardNumber"),
-            CardExpiry = Get("CardExpiry"),
-            CardCvv = Get("CardCvv"),
-            CardHolder = Get("CardHolder"),
-            HolderDocument = Get("HolderDocument"),
+            CardNumber = GetOr("CardNumber", DEFAULT_CARD_NUMBER),
+            CardExpiry = GetOr("CardExpiry", DEFAULT_CARD_EXPIRY),
+            CardCvv = GetOr("CardCvv", DEFAULT_CARD_CVV),
+            CardHolder = GetOr("CardHolder", DEFAULT_CARD_HOLDER),
+            HolderDocument = GetOr("HolderDocument", DEFAULT_HOLDER_DOCUMENT),
             Headless = !bool.TryParse(Get("Headless"), out var headless) || headless,
             ActionDelayMs = int.TryParse(Get("ActionDelayMs"), out var delay) && delay >= 0 ? delay : DEFAULT_ACTION_DELAY_MS,
             Participants = int.TryParse(Get("Participants"), out var count) && count >= 2 ? count : DEFAULT_PARTICIPANTS,
@@ -60,11 +68,6 @@ public sealed class E2ESettings
         void Check(string value, string name) { if (string.IsNullOrWhiteSpace(value)) missing.Add($"E2E__{name}"); }
         Check(BaseUrl, "BaseUrl");
         Check(TestKey, "TestKey");
-        Check(CardNumber, "CardNumber");
-        Check(CardExpiry, "CardExpiry");
-        Check(CardCvv, "CardCvv");
-        Check(CardHolder, "CardHolder");
-        Check(HolderDocument, "HolderDocument");
         return missing;
     }
 
