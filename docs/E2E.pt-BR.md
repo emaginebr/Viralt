@@ -161,11 +161,13 @@ O teste lê tudo de variáveis de ambiente; nada fica no código.
 | `E2E__ApiUrl` | não | padrão = `E2E__BaseUrl` (local: `http://localhost:5000`) |
 | `E2E__TestKey` | sim | mesmo valor de `Testing__ApiKey` do alvo |
 | `E2E__EmailDomain` | não | `e2e.viralt.test` |
-| `E2E__CardNumber` | sim | cartão de teste do Sandbox |
-| `E2E__CardExpiry` | sim | `MM/AAAA` (ex.: `12/2030`) |
-| `E2E__CardCvv` | sim | CVV do cartão de teste |
-| `E2E__CardHolder` | sim | nome impresso no cartão |
-| `E2E__HolderDocument` | sim | CPF de teste do titular |
+| `E2E__CardNumber` | não | cartão de teste do Sandbox (padrão `5162306219378829`) |
+| `E2E__CardExpiry` | não | `MM/AAAA` (padrão `05/2030`) |
+| `E2E__CardCvv` | não | CVV do cartão de teste (padrão `318`) |
+| `E2E__CardHolder` | não | nome impresso no cartão (padrão `E2E Teste`) |
+| `E2E__HolderDocument` | não | CPF de teste do titular (padrão `24971563792`) |
+
+O cartão e o CPF padrão são os dados públicos de teste do Sandbox: só funcionam lá, e o teste recusa qualquer alvo cujos pagamentos não sejam Sandbox.
 | `E2E__Headless` | não | `true` |
 | `E2E__ActionDelayMs` | não | `2500` |
 | `E2E__Participants` | não | `15` |
@@ -202,8 +204,6 @@ Docker roda **só dentro do WSL2** (skill `wsl-docker`); não há `docker` no Wi
    ```powershell
    $env:E2E__BaseUrl = "http://localhost:3000"; $env:E2E__ApiUrl = "http://localhost:5000"
    $env:E2E__TestKey = "<mesmo VIRALT_TEST_API_KEY>"
-   $env:E2E__CardNumber = "<cartão de teste do Sandbox>"; $env:E2E__CardExpiry = "12/2030"; $env:E2E__CardCvv = "123"
-   $env:E2E__CardHolder = "E2E Teste"; $env:E2E__HolderDocument = "<CPF de teste>"
    dotnet test backend/Viralt.E2ETests --logger "console;verbosity=normal"
    ```
 
@@ -217,16 +217,7 @@ Para ver o navegador, use `$env:E2E__Headless = "false"`.
 
 ### Pré-requisitos (uma vez)
 
-1. Cadastre os secrets **de repositório** no GitHub (Settings → Secrets and variables → Actions → *Repository secrets*; o job do E2E não usa `environment`):
-
-   | Secret | Uso |
-   |---|---|
-   | `VIRALT_TEST_API_KEY` | chave do atalho; vira `Testing__ApiKey` no cluster e `E2E__TestKey` no teste |
-   | `VIRALT_E2E_CARD_NUMBER` | `E2E__CardNumber` |
-   | `VIRALT_E2E_CARD_EXPIRY` | `E2E__CardExpiry` (`MM/AAAA`) |
-   | `VIRALT_E2E_CARD_CVV` | `E2E__CardCvv` |
-   | `VIRALT_E2E_CARD_HOLDER` | `E2E__CardHolder` |
-   | `VIRALT_E2E_HOLDER_DOCUMENT` | `E2E__HolderDocument` |
+1. Cadastre o secret **de repositório** `VIRALT_TEST_API_KEY` no GitHub (Settings → Secrets and variables → Actions → *Repository secrets*; o job do E2E não usa `environment`). É a chave do atalho: vira `Testing__ApiKey` no cluster e `E2E__TestKey` no teste. Não há secrets de cartão: o teste usa os dados de teste do Sandbox.
 
 2. Rode o **deploy** (`deploy-prod.yml`) **depois** de cadastrar `VIRALT_TEST_API_KEY`: é o deploy que grava `Testing__ApiKey` no Secret `viralt-api-secrets`. Sem esse passo o atalho responde `404` e a etapa 1 falha.
 3. Confirme que a chave de pagamentos do cluster (`VIRALT_PAYMENT_API_KEY`) é a do **Sandbox** (prefixo `$aact_hmlg_`; o deploy grava `Asaas__Environment=Sandbox` a partir dele). Com a chave de produção, `GET api/environment` responde `payments: "production"` e o teste se recusa a rodar.

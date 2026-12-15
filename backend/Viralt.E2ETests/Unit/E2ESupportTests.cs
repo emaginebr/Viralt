@@ -29,10 +29,21 @@ public class E2ESupportTests
 
         var missing = settings.MissingRequired();
 
-        Assert.Contains("E2E__TestKey", missing);
-        Assert.Contains("E2E__CardCvv", missing);
-        Assert.DoesNotContain("E2E__CardNumber", missing);
-        Assert.DoesNotContain("E2E__BaseUrl", missing);
+        Assert.Equal(new[] { "E2E__TestKey" }, missing);
+    }
+
+    [Fact]
+    public void Settings_Card_DefaultsToSandboxTestData_AndCanBeOverridden()
+    {
+        var defaults = Settings(new() { ["E2E__BaseUrl"] = "http://localhost:3000" });
+        Assert.Equal(E2ESettings.DEFAULT_CARD_NUMBER, defaults.CardNumber);
+        Assert.Equal(E2ESettings.DEFAULT_CARD_EXPIRY, defaults.CardExpiry);
+        Assert.Equal(E2ESettings.DEFAULT_CARD_CVV, defaults.CardCvv);
+        Assert.Equal(E2ESettings.DEFAULT_CARD_HOLDER, defaults.CardHolder);
+        Assert.Equal(E2ESettings.DEFAULT_HOLDER_DOCUMENT, defaults.HolderDocument);
+
+        var overridden = Settings(new() { ["E2E__BaseUrl"] = "http://localhost:3000", ["E2E__CardNumber"] = "4444" });
+        Assert.Equal("4444", overridden.CardNumber);
     }
 
     [Theory]

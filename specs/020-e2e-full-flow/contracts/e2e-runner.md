@@ -8,7 +8,7 @@
 | `E2E__ApiUrl` | não | default = `E2E__BaseUrl` (local: `http://localhost:5000`) |
 | `E2E__TestKey` | sim | mesmo valor de `Testing__ApiKey` do alvo |
 | `E2E__EmailDomain` | não | `e2e.viralt.test` |
-| `E2E__CardNumber`, `E2E__CardExpiry` (MM/AAAA), `E2E__CardCvv`, `E2E__CardHolder`, `E2E__HolderDocument` | sim | cartão e CPF de teste do sandbox |
+| `E2E__CardNumber`, `E2E__CardExpiry` (MM/AAAA), `E2E__CardCvv`, `E2E__CardHolder`, `E2E__HolderDocument` | não | cartão e CPF de teste do sandbox (padrão: dados públicos de teste do Sandbox) |
 | `E2E__Headless` | não | `true` |
 | `E2E__ActionDelayMs` | não | `2500` |
 | `E2E__Participants` | não | `15` |

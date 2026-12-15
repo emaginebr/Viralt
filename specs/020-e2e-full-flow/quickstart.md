@@ -15,8 +15,7 @@
 ```powershell
 $env:E2E__BaseUrl = "http://localhost:3000"; $env:E2E__ApiUrl = "http://localhost:5000"
 $env:E2E__TestKey = "<mesmo VIRALT_TEST_API_KEY>"
-$env:E2E__CardNumber = "<cartão de teste do sandbox>"; $env:E2E__CardExpiry = "12/2030"; $env:E2E__CardCvv = "123"
-$env:E2E__CardHolder = "E2E Teste"; $env:E2E__HolderDocument = "<CPF de teste>"
+# cartão e CPF: padrão = dados de teste do Sandbox (E2E__Card* / E2E__HolderDocument sobrescrevem)
 dotnet test backend/Viralt.E2ETests --logger "console;verbosity=normal"
 ```
 
