@@ -129,6 +129,20 @@ public class E2ESupportTests
     }
 
     [Fact]
+    public void Masker_KeepsE2EAddressesAndSlugsWhoseDigitsLookLikeACard()
+    {
+        const string runId = "20261215120252-67l4";
+        var masker = new SecretMasker(new[] { "4111111111111111" }, allowed: new[] { runId });
+
+        for (var i = 1; i <= 15; i++)
+        {
+            var line = $"ganhador p{i}-{runId}@e2e.viralt.test em /c/e2e-{runId}";
+            Assert.Equal(line, masker.Mask(line));
+        }
+        Assert.Equal("cartão *** e (***)", masker.Mask("cartão 4111111111111111 e (5555555555554444)"));
+    }
+
+    [Fact]
     public async Task Report_FailureSkipsLaterSteps_AndWritesJsonAndMarkdown()
     {
         var root = Path.Combine(Path.GetTempPath(), "viralt-e2e-tests", Guid.NewGuid().ToString("N"));

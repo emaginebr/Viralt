@@ -5,14 +5,15 @@ namespace Viralt.E2ETests.Infrastructure;
 /// <summary>
 /// Masks key, card, CVV, document and password in every text that goes to the report or the console
 /// (contracts/e2e-runner.md "Mascaramento"): known values are replaced by <c>***</c> (short ones such as the
-/// CVV only as a whole word), and any other 13–19 digit run that passes the Luhn check (a card number) too.
-/// Allowed values (the runId) are never masked.
+/// CVV only as a whole word), and any other standalone 13–19 digit run that passes the Luhn check (a card
+/// number) too. A digit run glued to letters, digits, '_' or '-' (e-mails, slugs, ids such as
+/// <c>p1-20261215120252-67l4@…</c>) is part of a bigger token, not a card. Allowed values (the runId) are never masked.
 /// </summary>
 public sealed class SecretMasker
 {
     public const string MASK = "***";
     private const int SHORT_SECRET_LENGTH = 6;
-    private static readonly Regex CardLike = new(@"(?<!\d)(?:\d[ .\-]?){12,18}\d(?!\d)", RegexOptions.Compiled);
+    private static readonly Regex CardLike = new(@"(?<![\p{L}\p{N}_\-])(?:\d[ .\-]?){12,18}\d(?![\p{L}\p{N}_])", RegexOptions.Compiled);
     private readonly List<string> _secrets = new();
     private readonly List<string> _allowed = new();
 
